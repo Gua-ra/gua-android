@@ -99,7 +99,7 @@ internal fun ExpressionPanelView(
                 },
             ),
         )
-        ExpressionTabs(selected = state.tab, onSelect = { state.panelSink(PanelEvent.SelectTab(it)) })
+        ExpressionTabs(selected = state.tab, showsGifs = state.showsGifs, onSelect = { state.panelSink(PanelEvent.SelectTab(it)) })
         when (state.tab) {
             ExpressionTab.Emoji -> state.emojiPickerState?.let { emojiPickerState ->
                 emojiPickerRenderer.Render(
@@ -161,9 +161,10 @@ private fun Grabber(
 }
 
 @Composable
-private fun ExpressionTabs(selected: ExpressionTab, onSelect: (ExpressionTab) -> Unit) {
-    SecondaryTabRow(selectedTabIndex = selected.ordinal) {
-        ExpressionTab.entries.forEach { tab ->
+private fun ExpressionTabs(selected: ExpressionTab, showsGifs: Boolean, onSelect: (ExpressionTab) -> Unit) {
+    val tabs = ExpressionTab.entries.filter { showsGifs || it != ExpressionTab.Gif }
+    SecondaryTabRow(selectedTabIndex = tabs.indexOf(selected).coerceAtLeast(0)) {
+        tabs.forEach { tab ->
             Tab(
                 selected = tab == selected,
                 onClick = { onSelect(tab) },

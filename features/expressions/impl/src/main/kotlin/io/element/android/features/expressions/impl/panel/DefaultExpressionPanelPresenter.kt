@@ -101,9 +101,11 @@ class DefaultExpressionPanelPresenter(
     override fun present(): ExpressionPanelState {
         val coroutineScope = rememberCoroutineScope()
         val isEnabled by remember { featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs) }.collectAsState(initial = false)
+        val showsGifs by remember { featureFlagService.isFeatureEnabledFlow(FeatureFlags.GifSearch) }.collectAsState(initial = false)
         var isOpen by remember { mutableStateOf(false) }
         var hasOpened by remember { mutableStateOf(false) }
         var tab by remember { mutableStateOf(ExpressionTab.Stickers) }
+        val shownTab = if (tab == ExpressionTab.Gif && !showsGifs) ExpressionTab.Stickers else tab
         var stickerQuery by remember { mutableStateOf("") }
         var gifQuery by remember { mutableStateOf("") }
         var gifBrowse by remember { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
@@ -151,8 +153,8 @@ class DefaultExpressionPanelPresenter(
             gifBrowse == GifBrowse.Favourites -> favouriteGifIds
             else -> gifBrowse
         }
-        LaunchedEffect(isOpen, tab, gifRequestKey, gifReload) {
-            if (!isOpen || tab != ExpressionTab.Gif) return@LaunchedEffect
+        LaunchedEffect(isOpen, shownTab, gifRequestKey, gifReload) {
+            if (!isOpen || shownTab != ExpressionTab.Gif) return@LaunchedEffect
             loadMoreJob?.cancel()
             if (!gifProvider.isAvailable) {
                 gifContent = GifContent.Unavailable
@@ -274,12 +276,13 @@ class DefaultExpressionPanelPresenter(
         }
 
         fun handlePanelEvent(event: PanelEvent) {
+            if (!showsGifs && event.needsGifs()) return
             when (event) {
                 is PanelEvent.SelectTab -> {
                     tab = event.tab
                     coroutineScope.launch { panelStore.setLastTab(event.tab) }
                 }
-                is PanelEvent.UpdateQuery -> if (tab == ExpressionTab.Gif) gifQuery = event.query else stickerQuery = event.query
+                is PanelEvent.UpdateQuery -> if (shownTab == ExpressionTab.Gif) gifQuery = event.query else stickerQuery = event.query
                 is PanelEvent.InsertEmoji -> {
                     composer.insertEmoji(event.emoji)
                     coroutineScope.launch { addRecentEmoji(event.emoji) }
@@ -385,7 +388,8 @@ class DefaultExpressionPanelPresenter(
         return DefaultExpressionPanelState(
             isEnabled = isEnabled,
             isOpen = isEnabled && isOpen,
-            tab = tab,
+            tab = shownTab,
+            showsGifs = showsGifs,
             stickerQuery = stickerQuery,
             gifQuery = gifQuery,
             emojiPickerState = emojiPickerState,
@@ -403,6 +407,30 @@ class DefaultExpressionPanelPresenter(
     }
 
     private fun List<StickerPack>.packNameOf(url: String): String? = firstOrNull { pack -> pack.stickers.any { it.image.url == url } }?.displayName
+
+    private fun PanelEvent.needsGifs(): Boolean = when (this) {
+        is PanelEvent.SelectTab -> tab == ExpressionTab.Gif
+        is PanelEvent.BrowseGifs,
+        PanelEvent.LoadMoreGifs,
+        PanelEvent.RetryGifs,
+        is PanelEvent.OpenGif,
+        is PanelEvent.ToggleGifFavourite,
+        is PanelEvent.SendGif -> true
+        is PanelEvent.UpdateQuery,
+        is PanelEvent.InsertEmoji,
+        is PanelEvent.SendSticker,
+        is PanelEvent.ShowStickerActions,
+        is PanelEvent.ToggleStickerFavourite,
+        is PanelEvent.RemoveRecentSticker,
+        is PanelEvent.RequestDeleteSticker,
+        PanelEvent.ConfirmDeleteSticker,
+        is PanelEvent.SaveSticker,
+        PanelEvent.CreateSticker,
+        is PanelEvent.SetCutOut,
+        is PanelEvent.UpdateStickerText,
+        is PanelEvent.SaveCreatedSticker,
+        PanelEvent.DismissOverlay -> false
+    }
 
     private companion object {
         val SEARCH_DEBOUNCE = 300.milliseconds
