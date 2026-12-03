@@ -124,11 +124,11 @@ jobs:
       - name: Run unit tests
         # Test tasks are build-cacheable; --rerun makes them execute instead of restoring a cached result.
         # The flavored :app module and the JVM modules have no testDebugUnitTest task, so their tests are named separately.
-        run: ./gradlew :app:testGplayDebugUnitTest --rerun :libraries:core:test --rerun :tests:detekt-rules:test --rerun testDebugUnitTest --rerun $CI_GRADLE_ARG_PROPERTIES
+        run: ./gradlew :app:testGplayDebugUnitTest --rerun :libraries:core:test --rerun :tests:detekt-rules:test --rerun testDebugUnitTest --rerun $CI_GRADLE_ARG_PROPERTIES --no-daemon
       - name: Verify screenshots
         # A separate call: naming a paparazzi task applies screenshot settings to every test task in the call.
         # --no-build-cache because --rerun on verifyPaparazziDebug does not reach the test tasks it runs.
-        run: ./gradlew verifyPaparazziDebug --no-build-cache $CI_GRADLE_ARG_PROPERTIES --continue
+        run: ./gradlew verifyPaparazziDebug --no-build-cache $CI_GRADLE_ARG_PROPERTIES --no-daemon --continue
       - name: Upload test/screenshot failures
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
