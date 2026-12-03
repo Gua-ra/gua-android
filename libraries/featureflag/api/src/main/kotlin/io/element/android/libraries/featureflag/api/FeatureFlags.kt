@@ -201,6 +201,13 @@ enum class FeatureFlags(
         defaultValue = { buildMeta -> buildMeta.buildType != BuildType.RELEASE || buildMeta.applicationId.endsWith(".dev") },
         isFinished = false,
     ),
+    GifSearch(
+        key = "feature.gif_search",
+        title = "GIF search",
+        description = "Show the GIF tab in the sticker and GIF panel. Off in every build until a GIF provider is chosen.",
+        defaultValue = { false },
+        isFinished = false,
+    ),
 }
 
 /**
