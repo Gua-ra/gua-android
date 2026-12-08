@@ -78,6 +78,8 @@ Photos with no `original_url` come from the photographer's own files and are not
 
 Artwork licensed to Gua for its official apps only is restricted: its name, credit and manifest entry stay public, but its file lives in the private repository `Gua-ra/gua-licensed-assets`, laid out as `wallpapers/<file>` with the exact bytes the manifest's `sha256` pins. Official builds, the two Play jobs of `publish-play.yml`, check that repository out to `.licensed-store` with a token from a GitHub App that can only read it, and run `node tools/licensed-assets/stage.mjs --require`, which copies each restricted file into `app/licensed-assets/wallpapers/` after checking its sha256. Only the gplay flavour packages that folder, and those jobs upload no artifact and save no Gradle cache.
 
+Ordinary CI checks that this holds. `check-tree.mjs` fails if a tracked file has the name or the bytes of a restricted file, or sits in `.licensed-store/` or `app/licensed-assets/`. `check-apk.mjs` fails if the debug APKs it builds hold a restricted file, before they are uploaded.
+
 A build without the store, such as F-Droid, a fork or a local build, needs nothing: the stage step is skipped, the artwork is left out of the gallery and the photo credits, and a chat themed with it shows its `fallback_preset`. To build with the store locally, set `GUA_LICENSED_ASSETS_DIR` to a checkout of it and run `node tools/licensed-assets/stage.mjs` before Gradle.
 
 A new restricted artwork needs:
