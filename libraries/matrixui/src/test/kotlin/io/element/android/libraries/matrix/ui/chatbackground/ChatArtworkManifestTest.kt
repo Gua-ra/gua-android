@@ -76,6 +76,7 @@ class ChatArtworkManifestTest {
             } else {
                 val entryCredit = entry.obj("credit")
                 message.that(credit.author).isEqualTo(entryCredit.string("author"))
+                message.that(credit.text).isEqualTo(entryCredit["text"]?.jsonPrimitive?.content)
                 message.that(credit.licence.manifestName).isEqualTo(entryCredit.string("licence"))
                 message.that(credit.licence.deedUrl).isEqualTo(entryCredit.string("licence_url"))
                 message.that(credit.sourceUrl).isEqualTo(entryCredit.getValue("source_url").jsonPrimitive.contentOrNull)
@@ -93,6 +94,7 @@ class ChatArtworkManifestTest {
             message.that(chunks.keys).doesNotContain("EXIF")
             val xmp = chunks.getValue("XMP ").decodeToString()
             message.that(xmp).contains("<dc:creator><rdf:Seq><rdf:li>${xmlEscaped(credit.author)}</rdf:li></rdf:Seq></dc:creator>")
+            message.that(xmp).contains("<rdf:li xml:lang=\"x-default\">${xmlEscaped(credit.text ?: "Photo: ${credit.author}")}. ")
             message.that(xmp).contains("<xmpRights:WebStatement>${credit.licence.deedUrl}</xmpRights:WebStatement>")
             val source = credit.sourceUrl
             if (source == null) {

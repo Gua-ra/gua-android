@@ -109,4 +109,16 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
         waitForIdle()
         assertThat(unavailable).containsExactly(wolf)
     }
+
+    @Test
+    fun `a test can stand in for a build that holds the restricted artwork`() = runAndroidComposeUiTest<ComponentActivity> {
+        var unavailable: Set<ChatArtwork>? = null
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalUnavailableArtworks provides emptySet()) {
+                unavailable = rememberUnavailableArtworks()
+            }
+        }
+        waitForIdle()
+        assertThat(unavailable).isEmpty()
+    }
 }

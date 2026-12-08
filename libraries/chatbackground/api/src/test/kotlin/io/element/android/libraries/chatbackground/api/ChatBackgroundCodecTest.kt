@@ -162,6 +162,12 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
+    fun `only the smiling maned wolf has a credit worded by its licence`() {
+        assertThat(ChatArtwork.photos.filter { it.credit?.text != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
+        assertThat(ChatArtwork.PhotoManedWolfSmiling.credit?.text).isEqualTo("Foto: Gabriel Bonfa")
+    }
+
+    @Test
     fun `a photo reads back the same as written`() {
         val photo = ChatBackground.Photo(
             url = "mxc://gua.global/AbCdEf",

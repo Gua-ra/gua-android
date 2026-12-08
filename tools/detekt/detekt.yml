@@ -245,6 +245,7 @@ Compose:
       - LocalMessageMenuController
       - LocalChatBackgroundActive
       - LocalOutgoingBubbleColor
+      - LocalUnavailableArtworks
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

@@ -10,6 +10,7 @@ package io.element.android.libraries.matrix.ui.chatbackground
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import io.element.android.libraries.chatbackground.api.ChatArtwork
@@ -24,9 +25,13 @@ private val RESTRICTED: Set<ChatArtwork> = ChatArtwork.entries.filter { it.isRes
 fun unavailableArtworks(assetNames: Collection<String>): Set<ChatArtwork> =
     RESTRICTED.filterTo(mutableSetOf()) { it.lightFile !in assetNames }
 
+/** Set only by tests, to stand in for a build that holds the given artworks' files or lacks them. */
+val LocalUnavailableArtworks = staticCompositionLocalOf<Set<ChatArtwork>?> { null }
+
 /** Previews and screenshots never show a restricted artwork, whatever the build holds. */
 @Composable
 fun rememberUnavailableArtworks(): Set<ChatArtwork> {
+    LocalUnavailableArtworks.current?.let { return it }
     if (LocalInspectionMode.current) return RESTRICTED
     val context = LocalContext.current
     return remember(context) { UnavailableArtworks.get(context) }

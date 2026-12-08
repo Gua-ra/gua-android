@@ -327,6 +327,7 @@ enum class ChatArtwork(
             author = "Gabriel Bonfa",
             licence = ChatPhotoLicence.AllRightsReserved,
             sourceUrl = null,
+            text = "Foto: Gabriel Bonfa",
         ),
         isRestricted = true,
     ),

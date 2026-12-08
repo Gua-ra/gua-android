@@ -479,7 +479,7 @@ function xmlText(s) {
 }
 
 export function photoXmp(photo) {
-  const rights = `Photo: ${photo.author}. ${photo.licence}, ${photo.licence_url}. Cropped and resized.`;
+  const rights = `${photo.credit_text || `Photo: ${photo.author}`}. ${photo.licence}, ${photo.licence_url}. Cropped and resized.`;
   return [
     '<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>',
     '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
@@ -624,6 +624,7 @@ export function photoEntry(photo, webp, fallback) {
     bubble: photo.bubble,
     credit: {
       author: photo.author,
+      ...(photo.credit_text ? { text: photo.credit_text } : {}),
       licence: photo.licence,
       licence_url: photo.licence_url,
       source_url: photo.source_url,

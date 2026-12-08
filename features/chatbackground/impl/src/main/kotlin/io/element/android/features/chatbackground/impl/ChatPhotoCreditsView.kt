@@ -60,10 +60,14 @@ private val THUMBNAIL_SHAPE = RoundedCornerShape(8.dp)
 internal fun ChatPhotoLicence.displayName(): String = nameRes?.let { stringResource(it) } ?: manifestName
 
 @Composable
-internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): String = if (withLicence) {
-    stringResource(R.string.gua_chat_theme_photo_credit_licence, credit.author, credit.licence.displayName())
-} else {
-    stringResource(R.string.gua_chat_theme_photo_credit, credit.author)
+internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): String {
+    val text = credit.text
+    return when {
+        text == null && withLicence -> stringResource(R.string.gua_chat_theme_photo_credit_licence, credit.author, credit.licence.displayName())
+        text == null -> stringResource(R.string.gua_chat_theme_photo_credit, credit.author)
+        withLicence -> "$text · ${credit.licence.displayName()}"
+        else -> text
+    }
 }
 
 /** Never disabled, so members who cannot change the theme still reach the credits. */
