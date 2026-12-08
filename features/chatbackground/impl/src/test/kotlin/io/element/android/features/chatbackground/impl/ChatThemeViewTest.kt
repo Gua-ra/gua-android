@@ -15,8 +15,10 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
@@ -531,7 +534,7 @@ class ChatThemeViewTest : RobolectricTest() {
         setChatThemeView(aChatThemeState(showsPhotoCredits = true))
         val context: Context = activity!!
         val list = onNode(hasScrollToIndexAction())
-        ChatArtwork.photos.forEachIndexed { index, photo ->
+        ChatArtwork.photos.filterNot { it.isRestricted }.forEachIndexed { index, photo ->
             val credit = requireNotNull(photo.credit)
             list.performScrollToIndex(index)
             val inRow = hasParent(hasAnyChild(hasText(context.getString(photo.nameRes))))
@@ -540,6 +543,55 @@ class ChatThemeViewTest : RobolectricTest() {
             onNode(hasText(context.getString(R.string.gua_chat_theme_photo_changes)) and inRow).assertExists()
             val source = onNode(hasText(context.getString(R.string.gua_chat_theme_photo_source)) and inRow)
             if (credit.sourceUrl == null) source.assertDoesNotExist() else source.assertExists()
+        }
+    }
+
+    @Test
+    fun `a restricted photo this build lacks has no tile, no picker entry and no credit`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling
+        var page: ChatThemePage by mutableStateOf(ChatThemePage.Gallery)
+        var showsPhotoCredits by mutableStateOf(false)
+        setContent {
+            ChatThemeView(
+                state = aChatThemeState(page = page, showsPhotoCredits = showsPhotoCredits),
+                onBackClick = EnsureNeverCalled(),
+                onOpenUrl = EnsureNeverCalledWithParam(),
+            )
+        }
+        val context: Context = activity!!
+        val wolfName = context.getString(wolf.nameRes)
+        val photosRow = hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription("Photo: ", substring = true))
+        val offered = ChatArtwork.photos.count { !it.isRestricted }
+        val offersUnrestricted = SemanticsMatcher("$offered tiles") { it.config[SemanticsProperties.CollectionInfo].columnCount == offered }
+        // The tile after the wolf's place, so the wolf would be composed beside it if it were offered.
+        val nextPhoto = hasContentDescription(context.getString(ChatArtwork.PhotoYukonTrail.nameRes), substring = true)
+        listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
+            page = it
+            onNode(photosRow).assert(offersUnrestricted)
+            onNode(photosRow).performScrollTo().performScrollToNode(nextPhoto)
+            onNode(hasContentDescription(wolfName, substring = true)).assertDoesNotExist()
+        }
+        showsPhotoCredits = true
+        onNode(hasScrollToIndexAction()).performScrollToIndex(ChatArtwork.photos.indexOf(wolf))
+        onNodeWithText(context.getString(ChatArtwork.PhotoYukonTrail.nameRes)).assertExists()
+        onNodeWithText(wolfName).assertDoesNotExist()
+        onNode(hasText("Gabriel Bonfa", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a chat themed with a restricted photo this build lacks shows no credit for it`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling.theme
+        var state by mutableStateOf(aChatThemeState(current = wolf))
+        setContent {
+            ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+        }
+        listOf(
+            aChatThemeState(current = wolf),
+            aChatThemeState(current = wolf, page = ChatThemePage.BubblePicker(selection = ChatBubbleColor.Green)),
+            aChatThemeState(current = oceanTeal, preview = ChatThemePreview(wolf, wolf)),
+        ).forEach {
+            state = it
+            onNode(hasText("Photo:", substring = true)).assertDoesNotExist()
         }
     }
 

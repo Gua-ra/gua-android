@@ -110,7 +110,8 @@
       "crop": { "x": 880, "y": 0, "w": 2343, "h": 5078 },
       "anchor": { "x": 0.38, "y": 0.32 },
       "bubble": { "light": "blue", "dark": "purple" },
-      "fallback_preset": "mint"
+      "fallback_preset": "mint",
+      "restricted": true
     },
     {
       "id": "photo-yukon-trail",

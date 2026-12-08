@@ -86,6 +86,7 @@ fun ChatBackgroundCanvas(
 ) {
     val context = LocalContext.current
     val animationsEnabled = remember(context) { context.areAnimationsEnabled() }
+    val unavailable = rememberUnavailableArtworks()
     transition.Crossfade(
         modifier = modifier
             .fillMaxSize()
@@ -93,16 +94,16 @@ fun ChatBackgroundCanvas(
         animationSpec = if (animationsEnabled) tween(CROSSFADE_DURATION_MS) else snap(),
     ) { background ->
         Box(modifier = Modifier.fillMaxSize()) {
-            when (background) {
+            when (val shown = background.resolved(unavailable)) {
                 ChatBackground.None -> Box(Modifier.fillMaxSize().background(ElementTheme.colors.bgCanvasDefault))
                 is ChatBackground.Preset -> {
-                    val fill = background.preset.fill(ElementTheme.isLightTheme)
+                    val fill = shown.preset.fill(ElementTheme.isLightTheme)
                     val grain = if (fill is ChatBackgroundFill.Solid) null else rememberWallpaperGrain()
                     Box(Modifier.fillMaxSize().drawChatBackgroundFill(fill).wallpaperGrain(grain))
                     ChatBackgroundScrim(photoDim = null)
                 }
-                is ChatBackground.Art -> ArtBackground(background.artwork)
-                is ChatBackground.Photo -> PhotoBackground(background)
+                is ChatBackground.Art -> ArtBackground(shown.artwork)
+                is ChatBackground.Photo -> PhotoBackground(shown)
             }
         }
     }

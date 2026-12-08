@@ -48,6 +48,11 @@ class ChatThemeSectionTest {
     }
 
     @Test
+    fun `Featured never offers a restricted artwork, which builds without the licensed store lack`() {
+        assertThat(ChatThemeSection.Featured.themes.map { (it.background as ChatBackground.Art).artwork }.filter { it.isRestricted }).isEmpty()
+    }
+
+    @Test
     fun `Live, Nature and Patterns hold their artworks in catalog order`() {
         assertThat(ChatThemeSection.Live.themes.map { it.artworkId() }).containsExactly(
             "glass-drops",

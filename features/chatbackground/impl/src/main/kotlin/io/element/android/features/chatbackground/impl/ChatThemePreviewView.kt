@@ -36,6 +36,8 @@ import io.element.android.libraries.designsystem.theme.components.SegmentedButto
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
+import io.element.android.libraries.matrix.ui.chatbackground.resolved
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
@@ -57,7 +59,7 @@ internal fun ChatThemePreviewView(
         },
         bottomBar = {
             PreviewControls(
-                credit = preview.shown.background.photoCredit,
+                credit = preview.shown.background.resolved(rememberUnavailableArtworks()).photoCredit,
                 isDarkPreview = isDarkPreview,
                 saveLabel = saveLabel,
                 canChange = canChange,

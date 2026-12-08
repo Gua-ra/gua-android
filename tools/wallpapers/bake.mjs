@@ -37,6 +37,7 @@ const PHOTO_MODIFIED = 'cropped and resized';
 const LAB_FILES = ['lab/1-live.js', 'lab/2-nature.js', 'lab/3-minimal-patterns.js'];
 const IOS_DIR = 'ElementX/Resources/Wallpapers';
 const ANDROID_DIR = 'libraries/matrixui/src/main/assets/wallpapers';
+const LICENSED_ENV = 'GUA_LICENSED_ASSETS_DIR';
 // The Lab page's full-screen triangle, since its page script is not in lab/.
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
 // The Lab's full-size preview canvas: a phone 860 points tall at 2x.
@@ -628,7 +629,19 @@ export function photoEntry(photo, webp, fallback) {
       source_url: photo.source_url,
       modified: PHOTO_MODIFIED,
     },
+    ...(photo.restricted ? { restricted: true } : {}),
   };
+}
+
+// A restricted file lives only in the private store, so finding one in an app folder means it is about to be published.
+function assertNoRestrictedFiles(files, dirs) {
+  const found = dirs.flatMap((dir) => files.filter((f) => fs.existsSync(path.join(dir, f))).map((f) => path.join(dir, f)));
+  if (found.length) throw new Error(`${found.join(', ')} is restricted and belongs only in the licensed asset store; delete it. Nothing written.`);
+}
+
+// Directories are skipped: iOS stages licensed files into Wallpapers/Licensed.
+function unlistedFiles(dir, isListed) {
+  return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile() && !isListed(d.name)).map((d) => d.name);
 }
 
 // Rewrites only the photo entries; the rest of manifest.json stays byte-identical.
@@ -645,9 +658,15 @@ function bakePhotos(args) {
   if (iosText !== androidText) throw new Error('manifest.json differs between the platforms');
   const manifest = JSON.parse(androidText);
   if (serializeManifest(manifest) !== androidText) throw new Error('manifest.json is not in the format the bake writes');
+  const restricted = photos.filter((p) => p.restricted).map((p) => `${p.id}.webp`);
+  if (restricted.length && !args.licensed) {
+    throw new Error(`photos.json marks ${restricted.join(', ')} restricted; pass --licensed <store> or set ${LICENSED_ENV}. Nothing written.`);
+  }
+  assertNoRestrictedFiles(restricted, dirs);
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gua-photos-'));
   const files = new Map();
+  const licensedFiles = new Map();
   const baked = [];
   try {
     for (const photo of photos) {
@@ -656,7 +675,7 @@ function bakePhotos(args) {
       const nearest = nearestPreset(mean);
       const fallback = photo.fallback_preset || nearest.id;
       if (fallback !== nearest.id) console.warn(`note: ${photo.id} keeps fallback ${fallback}; the nearest preset now is ${nearest.id}`);
-      files.set(`${photo.id}.webp`, webp);
+      (photo.restricted ? licensedFiles : files).set(`${photo.id}.webp`, webp);
       baked.push({ entry: photoEntry(photo, webp, fallback), nearest });
       process.stderr.write(`${photo.id}.webp ${Date.now() - started} ms\n`);
     }
@@ -668,9 +687,10 @@ function bakePhotos(args) {
 
   console.log(`\n${'photo'.padEnd(26)} ${'KB'.padStart(7)}  ${'fallback'.padEnd(9)} nearest by hue`);
   for (const { entry, nearest } of baked) {
-    console.log(`${entry.id.padEnd(26)} ${kb(files.get(entry.files.light).length)}  ${entry.fallback_preset.padEnd(9)} ${describeNearest(nearest)}`);
+    const webp = files.get(entry.files.light) || licensedFiles.get(entry.files.light);
+    console.log(`${entry.id.padEnd(26)} ${kb(webp.length)}  ${entry.fallback_preset.padEnd(9)} ${describeNearest(nearest)}`);
   }
-  const total = [...files.values()].reduce((s, b) => s + b.length, 0);
+  const total = [...files.values(), ...licensedFiles.values()].reduce((s, b) => s + b.length, 0);
   console.log(`\nPhotos ${(total / 1e6).toFixed(2)} MB (${total} bytes) per platform, limit ${PHOTO_BUDGET_LIMIT / 1e6} MB`);
   if (total > PHOTO_BUDGET_LIMIT) {
     console.error('Over the photo budget; nothing written.');
@@ -681,17 +701,24 @@ function bakePhotos(args) {
   for (const dir of dirs) {
     for (const [name, buf] of files) fs.writeFileSync(path.join(dir, name), buf);
     fs.writeFileSync(path.join(dir, 'manifest.json'), manifestBytes);
-    const extra = fs.readdirSync(dir).filter((f) => !listed.has(f) && f !== 'manifest.json');
+    const extra = unlistedFiles(dir, (f) => listed.has(f) || f === 'manifest.json');
     if (extra.length) console.warn(`warning: ${dir} also holds ${extra.join(', ')}, which manifest.json does not list`);
+  }
+  if (licensedFiles.size) {
+    const store = path.join(args.licensed, 'wallpapers');
+    fs.mkdirSync(store, { recursive: true });
+    for (const [name, buf] of licensedFiles) fs.writeFileSync(path.join(store, name), buf);
+    console.log(`Wrote ${[...licensedFiles.keys()].join(', ')} to ${store}; commit it to the private store, not here.`);
   }
 }
 
 function parseArgs(argv) {
-  const a = { android: null, ios: null, playwrightCore: null, cwebp: 'cwebp', png: null, only: null, imagesOnly: false, photos: null };
+  const a = { android: null, ios: null, playwrightCore: null, cwebp: 'cwebp', png: null, only: null, imagesOnly: false, photos: null, licensed: process.env[LICENSED_ENV] || null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === '--android') { a.android = v; i++; }
     else if (k === '--photos') { a.photos = v; i++; }
+    else if (k === '--licensed') { a.licensed = v; i++; }
     else if (k === '--ios') { a.ios = v; i++; }
     else if (k === '--playwright-core') { a.playwrightCore = v; i++; }
     else if (k === '--cwebp') { a.cwebp = v; i++; }
@@ -812,6 +839,7 @@ async function main() {
   const previous = path.join(args.android, ANDROID_DIR, 'manifest.json');
   const photoEntries = fs.existsSync(previous) ? JSON.parse(fs.readFileSync(previous, 'utf8')).artworks.filter((e) => e.section === PHOTOS_SECTION) : [];
   const photoFiles = new Set(photoEntries.flatMap((e) => Object.values(e.files)));
+  const restrictedFiles = [...new Set(photoEntries.filter((e) => e.restricted).flatMap((e) => Object.values(e.files)))];
   const manifest = {
     generator: { script: 'gua-android tools/wallpapers/bake.mjs', version: GENERATOR_VERSION, chromium: lab.chromiumVersion, cwebp: cwebpVer },
     noise: { file: 'noise.webp', sha256: sha256(noise), width: NOISE_SIZE, height: NOISE_SIZE },
@@ -844,10 +872,11 @@ async function main() {
   }
   if (platforms.some((p) => total(p) > BUDGET_TARGET)) console.warn('warning: above the 4 MB target');
 
+  assertNoRestrictedFiles(restrictedFiles, platforms.map((p) => p.dir));
   for (const p of platforms) {
     fs.mkdirSync(p.dir, { recursive: true });
     for (const [name, buf] of p.files) fs.writeFileSync(path.join(p.dir, name), buf);
-    const extra = fs.readdirSync(p.dir).filter((f) => !p.files.has(f) && !photoFiles.has(f));
+    const extra = unlistedFiles(p.dir, (f) => p.files.has(f) || photoFiles.has(f));
     if (extra.length) {
       const why = args.imagesOnly ? '; --images-only leaves shader ports out, so do not commit them with this manifest' : '';
       console.warn(`warning: ${p.dir} also holds ${extra.join(', ')}, which manifest.json does not list${why}`);

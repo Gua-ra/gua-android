@@ -52,6 +52,7 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
 
 private val THUMBNAIL_SHAPE = RoundedCornerShape(8.dp)
 
@@ -105,6 +106,7 @@ internal fun ChatPhotoCreditsView(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val unavailable = rememberUnavailableArtworks()
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -120,7 +122,7 @@ internal fun ChatPhotoCreditsView(
                 .consumeWindowInsets(padding),
             contentPadding = PaddingValues(vertical = 8.dp),
         ) {
-            items(ChatArtwork.photos) { photo ->
+            items(ChatArtwork.photos.filterNot { it in unavailable }) { photo ->
                 PhotoCreditRow(photo = photo, credit = requireNotNull(photo.credit), onOpenUrl = onOpenUrl)
             }
         }

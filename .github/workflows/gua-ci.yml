@@ -72,6 +72,7 @@ jobs:
           bash -n .github/workflows/scripts/publish-play-gate.sh
           node --check .github/workflows/scripts/publish-firebase-app-distribution.mjs
           node --test .github/workflows/scripts/publish-play-gate.test.mjs .github/workflows/scripts/publish-firebase-app-distribution.test.mjs
+          node --test tools/licensed-assets/stage.test.mjs
 
   # --- 2. Build the primary fork artifact. ----------------------------------
   build:

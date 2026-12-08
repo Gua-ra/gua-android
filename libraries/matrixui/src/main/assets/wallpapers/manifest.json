@@ -638,7 +638,8 @@
         "licence_url": "https://github.com/Gua-ra/gua-android/blob/develop/tools/wallpapers/licenses/LicenseRef-Gabriel-Bonfa-Photo.txt",
         "source_url": null,
         "modified": "cropped and resized"
-      }
+      },
+      "restricted": true
     },
     {
       "id": "photo-yukon-trail",
