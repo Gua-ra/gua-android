@@ -47,6 +47,8 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColor
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
+import io.element.android.libraries.matrix.ui.chatbackground.resolved
 import io.element.android.libraries.chatbackground.api.R as ChatBackgroundR
 
 @Composable
@@ -129,6 +131,7 @@ private fun ChatThemeGalleryView(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val unavailable = rememberUnavailableArtworks()
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -162,14 +165,14 @@ private fun ChatThemeGalleryView(
                 }
                 RoundOptionButton(
                     label = stringResource(R.string.gua_chat_theme_wallpaper),
-                    currentValue = stringResource(state.baseTheme.background.wallpaperNameRes),
+                    currentValue = stringResource(state.baseTheme.background.resolved(unavailable).wallpaperNameRes),
                     enabled = state.canChange,
                     onClick = { state.eventSink(ChatThemeEvent.OpenWallpaperPicker) },
                 ) {
                     ChatBackgroundCanvas(background = state.shownBase.background, modifier = Modifier.fillMaxSize())
                 }
             }
-            state.shownBase.background.photoCredit?.let { credit ->
+            state.shownBase.background.resolved(unavailable).photoCredit?.let { credit ->
                 PhotoCreditLine(
                     credit = credit,
                     onClick = { state.eventSink(ChatThemeEvent.OpenPhotoCredits) },
@@ -196,7 +199,7 @@ private fun ChatThemeGalleryView(
                             )
                         }
                     }
-                    items(section.themes) { theme ->
+                    items(section.themes.filter { (it.background as? ChatBackground.Art)?.artwork !in unavailable }) { theme ->
                         val credit = theme.background.photoCredit
                         ChatThemeTile(
                             theme = theme,

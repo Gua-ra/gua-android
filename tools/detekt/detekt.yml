@@ -246,6 +246,7 @@ Compose:
       - LocalChatBackgroundActive
       - LocalOutgoingBubbleColor
       - LocalLiveWallpaperHidden
+      - LocalUnavailableArtworks
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

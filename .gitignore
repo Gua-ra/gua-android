@@ -121,3 +121,7 @@ lint/tmp/
 .DS_Store
 
 checkouts/**
+
+# Licensed artwork from the private store; see tools/licensed-assets/stage.mjs
+/.licensed-store/
+/app/licensed-assets/

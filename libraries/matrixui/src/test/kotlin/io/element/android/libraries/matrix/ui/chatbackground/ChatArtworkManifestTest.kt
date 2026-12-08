@@ -30,6 +30,11 @@ class ChatArtworkManifestTest {
     private val manifest = Json.parseToJsonElement(File(assets, "manifest.json").readText()).jsonObject
     private val artworks = manifest.getValue("artworks").jsonArray.map { it.jsonObject }
 
+    // Set only where the private store is checked out; without it a restricted artwork's files are not checked.
+    private val store = System.getenv("GUA_LICENSED_ASSETS_DIR")?.takeIf { it.isNotEmpty() }?.let { File(it, "wallpapers") }
+
+    private fun fileOf(artwork: ChatArtwork, name: String): File? = if (artwork.isRestricted) store?.let { File(it, name) } else File(assets, name)
+
     @Test
     fun `the catalog lists the manifest's artworks in its order`() {
         assertThat(ChatArtwork.entries.map { it.id }).isEqualTo(artworks.map { it.string("id") })
@@ -54,6 +59,16 @@ class ChatArtworkManifestTest {
             } else {
                 message.that(entry["still_time"]).isNull()
             }
+            message.that(artwork.isRestricted).isEqualTo(entry["restricted"]?.jsonPrimitive?.boolean ?: false)
+        }
+    }
+
+    @Test
+    fun `a restricted artwork's files are not in the assets`() {
+        ChatArtwork.entries.filter { it.isRestricted }.forEach { artwork ->
+            listOf(artwork.lightFile, artwork.darkFile).forEach { file ->
+                assertWithMessage(file).that(File(assets, file).exists()).isFalse()
+            }
         }
     }
 
@@ -67,6 +82,7 @@ class ChatArtworkManifestTest {
             } else {
                 val entryCredit = entry.obj("credit")
                 message.that(credit.author).isEqualTo(entryCredit.string("author"))
+                message.that(credit.text).isEqualTo(entryCredit["text"]?.jsonPrimitive?.content)
                 message.that(credit.licence.manifestName).isEqualTo(entryCredit.string("licence"))
                 message.that(credit.licence.deedUrl).isEqualTo(entryCredit.string("licence_url"))
                 message.that(credit.sourceUrl).isEqualTo(entryCredit.getValue("source_url").jsonPrimitive.contentOrNull)
@@ -79,11 +95,12 @@ class ChatArtworkManifestTest {
     fun `every photo carries its credit in XMP and no EXIF`() {
         ChatArtwork.photos.forEach { photo ->
             val credit = requireNotNull(photo.credit)
-            val chunks = webpChunks(File(assets, photo.lightFile))
+            val chunks = webpChunks(fileOf(photo, photo.lightFile) ?: return@forEach)
             val message = assertWithMessage(photo.id)
             message.that(chunks.keys).doesNotContain("EXIF")
             val xmp = chunks.getValue("XMP ").decodeToString()
             message.that(xmp).contains("<dc:creator><rdf:Seq><rdf:li>${xmlEscaped(credit.author)}</rdf:li></rdf:Seq></dc:creator>")
+            message.that(xmp).contains("<rdf:li xml:lang=\"x-default\">${xmlEscaped(credit.text ?: "Photo: ${credit.author}")}. ")
             message.that(xmp).contains("<xmpRights:WebStatement>${credit.licence.deedUrl}</xmpRights:WebStatement>")
             val source = credit.sourceUrl
             if (source == null) {
@@ -99,8 +116,9 @@ class ChatArtworkManifestTest {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val checksums = entry.obj("sha256")
             listOfNotNull(artwork.lightFile, artwork.darkFile, artwork.shaderFile).forEach { file ->
-                assertWithMessage(file).that(File(assets, file).exists()).isTrue()
-                assertWithMessage(file).that(sha256(File(assets, file))).isEqualTo(checksums.string(file))
+                val image = fileOf(artwork, file) ?: return@forEach
+                assertWithMessage(file).that(image.exists()).isTrue()
+                assertWithMessage(file).that(sha256(image)).isEqualTo(checksums.string(file))
             }
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.roomdetails.impl.members.aRoomMember
 import io.element.android.features.userprofile.shared.aUserProfileState
+import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
@@ -340,6 +341,20 @@ class RoomDetailsViewTest : RobolectricTest() {
             ),
         )
         onNodeWithText(activity!!.getString(ChatTheme.STOCK.nameRes(isLight = true))).assertExists()
+    }
+
+    @Config(qualifiers = "h1500dp")
+    @Test
+    fun `the chat theme row names a photo this build lacks after its fallback`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling
+        setRoomDetailView(
+            state = aRoomDetailsState(
+                eventSink = EventsRecorder(expectEvents = false),
+                chatBackgroundRow = ChatBackgroundRowState(wolf.theme, canChange = true),
+            ),
+        )
+        onNodeWithText(activity!!.getString(wolf.fallbackPreset.nameRes)).assertExists()
+        onNodeWithText(activity!!.getString(wolf.nameRes)).assertDoesNotExist()
     }
 
     @Config(qualifiers = "h1500dp")

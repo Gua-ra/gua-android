@@ -56,6 +56,8 @@ jobs:
           GUA_CONSTRAINTS_SKIP_HISTORY: ${{ steps.scan_range.outputs.base == '' && '1' || '' }}
       - name: Check translations
         run: python3 tools/scripts/check-translations.py
+      - name: Check that no licensed artwork is tracked
+        run: node tools/licensed-assets/check-tree.mjs
       # CI=true makes the Firebase tests fail, not skip, when the runner lacks the JDK or the Android
       # build-tools, so green here means every case ran.
       - name: Check workflow scripts
@@ -63,6 +65,7 @@ jobs:
           bash -n .github/workflows/scripts/publish-play-gate.sh
           node --check .github/workflows/scripts/publish-firebase-app-distribution.mjs
           node --test .github/workflows/scripts/publish-play-gate.test.mjs .github/workflows/scripts/publish-firebase-app-distribution.test.mjs
+          node --test tools/licensed-assets/stage.test.mjs tools/licensed-assets/check-tree.test.mjs tools/licensed-assets/check-apk.test.mjs
 
   # --- 2. Build the primary fork artifact. ----------------------------------
   build:
@@ -85,6 +88,9 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
       - name: Assemble Gplay debug APK
         run: ./gradlew :app:assembleGplayDebug $CI_GRADLE_ARG_PROPERTIES
+      # The APK below is a public artifact, so it must not hold licensed artwork.
+      - name: Check the APKs hold no licensed artwork
+        run: node tools/licensed-assets/check-apk.mjs app/build/outputs/apk/gplay/debug/*.apk
       - name: Upload debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

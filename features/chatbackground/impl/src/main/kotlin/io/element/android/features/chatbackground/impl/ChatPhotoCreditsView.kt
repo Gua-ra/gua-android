@@ -52,6 +52,7 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
 
 private val THUMBNAIL_SHAPE = RoundedCornerShape(8.dp)
 
@@ -59,10 +60,14 @@ private val THUMBNAIL_SHAPE = RoundedCornerShape(8.dp)
 internal fun ChatPhotoLicence.displayName(): String = nameRes?.let { stringResource(it) } ?: manifestName
 
 @Composable
-internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): String = if (withLicence) {
-    stringResource(R.string.gua_chat_theme_photo_credit_licence, credit.author, credit.licence.displayName())
-} else {
-    stringResource(R.string.gua_chat_theme_photo_credit, credit.author)
+internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): String {
+    val text = credit.text
+    return when {
+        text == null && withLicence -> stringResource(R.string.gua_chat_theme_photo_credit_licence, credit.author, credit.licence.displayName())
+        text == null -> stringResource(R.string.gua_chat_theme_photo_credit, credit.author)
+        withLicence -> "$text · ${credit.licence.displayName()}"
+        else -> text
+    }
 }
 
 /** Never disabled, so members who cannot change the theme still reach the credits. */
@@ -105,6 +110,7 @@ internal fun ChatPhotoCreditsView(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val unavailable = rememberUnavailableArtworks()
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -120,7 +126,7 @@ internal fun ChatPhotoCreditsView(
                 .consumeWindowInsets(padding),
             contentPadding = PaddingValues(vertical = 8.dp),
         ) {
-            items(ChatArtwork.photos) { photo ->
+            items(ChatArtwork.photos.filterNot { it in unavailable }) { photo ->
                 PhotoCreditRow(photo = photo, credit = requireNotNull(photo.credit), onOpenUrl = onOpenUrl)
             }
         }
