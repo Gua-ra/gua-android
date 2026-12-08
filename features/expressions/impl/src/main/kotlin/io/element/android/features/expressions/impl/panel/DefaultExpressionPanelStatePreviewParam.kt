@@ -45,6 +45,7 @@ internal fun aGifItem(id: String, width: Int = 200, height: Int = 150) = GifItem
 
 internal fun aDefaultExpressionPanelState(
     tab: ExpressionTab = ExpressionTab.Stickers,
+    showsGifs: Boolean = true,
     stickerSections: List<StickerSection> = listOf(
         StickerSection(StickerSectionKind.Recent, listOf("cat", "dog", "wave").map { StickerTile(aStickerImage(it), null) }.toImmutableList()),
         StickerSection(StickerSectionKind.Favourites, listOf("love").map { StickerTile(aStickerImage(it), null) }.toImmutableList()),
@@ -63,6 +64,7 @@ internal fun aDefaultExpressionPanelState(
     isEnabled = true,
     isOpen = true,
     tab = tab,
+    showsGifs = showsGifs,
     stickerQuery = "",
     gifQuery = "",
     emojiPickerState = null,

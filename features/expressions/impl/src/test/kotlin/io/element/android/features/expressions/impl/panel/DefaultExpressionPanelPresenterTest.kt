@@ -205,6 +205,53 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `with GIF search off there is no GIF tab and nothing reaches the GIF provider`() = runTest {
+        val providerCalls = mutableListOf<String>()
+        val sentGifs = mutableListOf<String>()
+        createPresenter(
+            isGifSearchEnabled = false,
+            panelStore = InMemoryExpressionPanelStore(tab = ExpressionTab.Gif),
+            gifProvider = FakeGifProvider(
+                searchResult = { query, _ ->
+                    providerCalls += "search $query"
+                    Result.success(GifPage(emptyList(), 1, false))
+                },
+                trendingResult = {
+                    providerCalls += "trending"
+                    Result.success(GifPage(emptyList(), 1, false))
+                },
+                itemsResult = {
+                    providerCalls += "items"
+                    Result.success(emptyList())
+                },
+            ),
+            gifSender = FakeGifSender(sendResult = { item, _, _, _ ->
+                sentGifs += item.id
+                Result.success(Unit)
+            }),
+        ).test {
+            val state = awaitEnabled()
+            state.eventSink(ExpressionPanelEvent.Open)
+            val open = consumeItemsUntilPredicate { it.isOpen }.last().asDefault()
+            assertThat(open.showsGifs).isFalse()
+            assertThat(open.tab).isEqualTo(ExpressionTab.Stickers)
+
+            open.panelSink(PanelEvent.SelectTab(ExpressionTab.Gif))
+            open.panelSink(PanelEvent.UpdateQuery("cat"))
+            open.panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
+            open.panelSink(PanelEvent.RetryGifs)
+            open.panelSink(PanelEvent.OpenGif(aGif("g1")))
+            open.panelSink(PanelEvent.SendGif(aGif("g1"), "hi"))
+            val last = consumeItemsUntilTimeout().lastOrNull()?.asDefault() ?: open
+            assertThat(last.tab).isEqualTo(ExpressionTab.Stickers)
+            assertThat(last.gifQuery).isEmpty()
+            assertThat(last.overlay).isNull()
+            assertThat(providerCalls).isEmpty()
+            assertThat(sentGifs).isEmpty()
+        }
+    }
+
+    @Test
     fun `trending loads first, then pages while there is more`() = runTest {
         val pages = mutableListOf<Int>()
         val provider = FakeGifProvider(trendingResult = { page ->
@@ -445,6 +492,7 @@ class DefaultExpressionPanelPresenterTest {
 
     private fun TestScope.createPresenter(
         isEnabled: Boolean = true,
+        isGifSearchEnabled: Boolean = true,
         composer: ExpressionComposer = RecordingComposer(),
         recents: List<StickerImage> = emptyList(),
         library: StickerLibrary = StickerLibrary.EMPTY,
@@ -463,7 +511,9 @@ class DefaultExpressionPanelPresenterTest {
     ) = DefaultExpressionPanelPresenter(
         composer = composer,
         room = FakeJoinedRoom(),
-        featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to isEnabled)),
+        featureFlagService = FakeFeatureFlagService(
+            initialState = mapOf(FeatureFlags.StickersAndGifs.key to isEnabled, FeatureFlags.GifSearch.key to isGifSearchEnabled),
+        ),
         stickerLibrarySetting = stickerLibrarySetting,
         gifLibrarySetting = FakeGifLibrarySetting(),
         recentStickersStore = recentStickersStore,
