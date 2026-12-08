@@ -60,8 +60,8 @@ class ChatBackgroundArtTest : RobolectricTest() {
     }
 
     @Test
-    fun `in a preview every artwork's still decodes in place in both appearances, covering the frame`() {
-        ChatArtwork.entries.flatMap { listOf(it.lightFile, it.darkFile) }.forEach { file ->
+    fun `in a preview every unrestricted artwork's still decodes in place in both appearances, covering the frame`() {
+        ChatArtwork.entries.filterNot { it.isRestricted }.flatMap { listOf(it.lightFile, it.darkFile) }.forEach { file ->
             val still = decodeWallpaperStill(context, file, widthPx = 231, heightPx = 410)
             assertWithMessage(file).that(still).isNotNull()
             assertWithMessage(file).that(still!!.width).isIn(231 until 1290)

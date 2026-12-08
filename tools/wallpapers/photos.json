@@ -102,6 +102,7 @@
       "id": "photo-maned-wolf-smiling",
       "names": { "en": "Smiling Maned Wolf", "pt-BR": "Lobo-guará sorrindo", "es": "Aguará guazú sonriente", "fr": "Loup à crinière souriant" },
       "author": "Gabriel Bonfa",
+      "credit_text": "Foto: Gabriel Bonfa",
       "licence": "All rights reserved",
       "licence_url": "https://github.com/Gua-ra/gua-android/blob/develop/tools/wallpapers/licenses/LicenseRef-Gabriel-Bonfa-Photo.txt",
       "source_url": null,
@@ -110,7 +111,8 @@
       "crop": { "x": 880, "y": 0, "w": 2343, "h": 5078 },
       "anchor": { "x": 0.38, "y": 0.32 },
       "bubble": { "light": "blue", "dark": "purple" },
-      "fallback_preset": "mint"
+      "fallback_preset": "mint",
+      "restricted": true
     },
     {
       "id": "photo-yukon-trail",

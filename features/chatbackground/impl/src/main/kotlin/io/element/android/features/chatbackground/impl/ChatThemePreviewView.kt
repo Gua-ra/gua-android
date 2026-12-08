@@ -51,6 +51,8 @@ import io.element.android.libraries.matrix.ui.chatbackground.LiveWallpaperCues
 import io.element.android.libraries.matrix.ui.chatbackground.liveWallpaperChatAreaEnd
 import io.element.android.libraries.matrix.ui.chatbackground.rememberLiveWallpaperCanAnimate
 import io.element.android.libraries.matrix.ui.chatbackground.rememberLiveWallpaperVisibleArea
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
+import io.element.android.libraries.matrix.ui.chatbackground.resolved
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
@@ -80,7 +82,7 @@ internal fun ChatThemePreviewView(
         },
         bottomBar = {
             PreviewControls(
-                credit = preview.shown.background.photoCredit,
+                credit = preview.shown.background.resolved(rememberUnavailableArtworks()).photoCredit,
                 isDarkPreview = isDarkPreview,
                 saveLabel = saveLabel,
                 canChange = canChange,

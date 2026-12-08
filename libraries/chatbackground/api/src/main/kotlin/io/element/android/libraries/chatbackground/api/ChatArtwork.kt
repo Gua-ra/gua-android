@@ -28,6 +28,8 @@ enum class ChatArtwork(
     val stillTime: Float = 0f,
     /** Non-null exactly for photos, which must show it wherever they are offered. */
     val credit: ChatPhotoCredit? = null,
+    /** Its file comes from the private licensed-asset store, so only official builds have it. */
+    val isRestricted: Boolean = false,
 ) {
     GlassDrops(
         id = "glass-drops",
@@ -389,7 +391,9 @@ enum class ChatArtwork(
             author = "Gabriel Bonfa",
             licence = ChatPhotoLicence.AllRightsReserved,
             sourceUrl = null,
+            text = "Foto: Gabriel Bonfa",
         ),
+        isRestricted = true,
     ),
     PhotoYukonTrail(
         id = "photo-yukon-trail",
