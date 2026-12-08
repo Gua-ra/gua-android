@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
+import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import timber.log.Timber
 
@@ -34,6 +35,9 @@ fun rememberUnavailableArtworks(): Set<ChatArtwork> {
 /** An artwork this build lacks draws as its fallback, as on builds that do not know it. */
 fun ChatBackground.resolved(unavailable: Set<ChatArtwork>): ChatBackground =
     if (this is ChatBackground.Art && artwork in unavailable) ChatBackground.Preset(artwork.fallbackPreset) else this
+
+/** Names and draws the theme as this build shows it, keeping its bubbles. */
+fun ChatTheme.resolved(unavailable: Set<ChatArtwork>): ChatTheme = copy(background = background.resolved(unavailable))
 
 private object UnavailableArtworks {
     @Volatile

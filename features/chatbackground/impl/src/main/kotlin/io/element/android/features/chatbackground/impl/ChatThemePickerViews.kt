@@ -233,7 +233,8 @@ private fun ChatThemePreviewCard(
     theme: ChatTheme,
     modifier: Modifier = Modifier,
 ) {
-    val description = "${stringResource(R.string.gua_chat_background_preview_a11y)}, ${stringResource(theme.nameRes(ElementTheme.isLightTheme))}"
+    val shownName = stringResource(theme.resolved(rememberUnavailableArtworks()).nameRes(ElementTheme.isLightTheme))
+    val description = "${stringResource(R.string.gua_chat_background_preview_a11y)}, $shownName"
     Box(
         modifier = modifier
             .fillMaxWidth()

@@ -165,7 +165,7 @@ private fun ChatThemeGalleryView(
                 }
                 RoundOptionButton(
                     label = stringResource(R.string.gua_chat_theme_wallpaper),
-                    currentValue = stringResource(state.baseTheme.background.wallpaperNameRes),
+                    currentValue = stringResource(state.baseTheme.background.resolved(unavailable).wallpaperNameRes),
                     enabled = state.canChange,
                     onClick = { state.eventSink(ChatThemeEvent.OpenWallpaperPicker) },
                 ) {

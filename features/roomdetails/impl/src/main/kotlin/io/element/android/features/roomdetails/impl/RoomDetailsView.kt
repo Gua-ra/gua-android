@@ -89,6 +89,8 @@ import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
+import io.element.android.libraries.matrix.ui.chatbackground.resolved
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toText
 import io.element.android.libraries.testtags.TestTags
@@ -744,7 +746,7 @@ private fun ChatBackgroundItem(
             null
         },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Theme())),
-        trailingContent = ListItemContent.Text(stringResource(row.theme.nameRes(ElementTheme.isLightTheme))),
+        trailingContent = ListItemContent.Text(stringResource(row.theme.resolved(rememberUnavailableArtworks()).nameRes(ElementTheme.isLightTheme))),
         // Stays enabled without permission so members can reach a photo's credits.
         onClick = onClick,
     )

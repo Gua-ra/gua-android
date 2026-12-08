@@ -596,6 +596,24 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `a chat themed with a restricted photo this build lacks is named after its fallback`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling
+        var state by mutableStateOf(aChatThemeState(current = wolf.theme))
+        setContent {
+            ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+        }
+        val context: Context = activity!!
+        val mint = context.getString(ChatBackgroundPreset.Mint.nameRes)
+        val wolfName = context.getString(wolf.nameRes)
+        val namesTheWolf = listOf(hasText(wolfName, substring = true), hasContentDescription(wolfName, substring = true), hasStateDescription(wolfName))
+        onNodeWithText(context.getString(R.string.gua_chat_theme_wallpaper)).assert(hasStateDescription(mint))
+        namesTheWolf.forEach { onNode(it).assertDoesNotExist() }
+        state = aChatThemeState(current = wolf.theme, page = ChatThemePage.BubblePicker(selection = ChatBubbleColor.Green))
+        onNodeWithContentDescription("${context.getString(R.string.gua_chat_background_preview_a11y)}, $mint").assertExists()
+        namesTheWolf.forEach { onNode(it).assertDoesNotExist() }
+    }
+
+    @Test
     fun `the photo credits open the licence and the source, and back cancels`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         val openedUrls = mutableListOf<String>()
