@@ -111,6 +111,9 @@ jobs:
   #   GUA_RELEASE_KEYSTORE_PASSWORD, GUA_RELEASE_KEY_ALIAS, GUA_RELEASE_KEY_PASSWORD
   #   PLAY_SERVICE_ACCOUNT_JSON    - a Play Console service-account JSON with "Release to testing tracks"
   #   GUA_DEV_LOCAL_PROPERTIES     - the gua.* dev-host lines normally kept in local.properties
+  # and, in both the dev and production environments:
+  #   GUA_LICENSED_ASSETS_APP_KEY  - private key of the GitHub App that can read Gua-ra/gua-licensed-assets,
+  #                                  with its id in the variable GUA_LICENSED_ASSETS_APP_ID
   publish-qa:
     name: Publish QA to Google Play (${{ needs.gate.outputs.track }})
     needs: gate
@@ -208,8 +211,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      # Never saved: the build cache would hold the licensed artwork, and a cache saved on the default
+      # branch can be restored by any workflow run in this public repo, fork pull requests included.
       - name: Configure gradle
         uses: gradle/actions/setup-gradle@5e2ebd065dc2488b7a6ad670704656cbbe1e8f60 # v6.1.1
+        with:
+          cache-read-only: true
       - name: Decode upload keystore
         env:
           GUA_RELEASE_KEYSTORE_BASE64: ${{ secrets.GUA_RELEASE_KEYSTORE_BASE64 }}
@@ -220,6 +227,28 @@ jobs:
         env:
           GUA_DEV_LOCAL_PROPERTIES: ${{ secrets.GUA_DEV_LOCAL_PROPERTIES }}
         run: printf '%s\n' "$GUA_DEV_LOCAL_PROPERTIES" >> local.properties
+      # Artwork licensed for the official apps only comes from a private store. --require fails the build
+      # rather than ship it without that artwork.
+      - name: Get a read-only token for the licensed asset store
+        id: licensed-store-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.GUA_LICENSED_ASSETS_APP_ID }}
+          private-key: ${{ secrets.GUA_LICENSED_ASSETS_APP_KEY }}
+          owner: Gua-ra
+          repositories: gua-licensed-assets
+          permission-contents: read
+      - name: Check out the licensed asset store
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: Gua-ra/gua-licensed-assets
+          token: ${{ steps.licensed-store-token.outputs.token }}
+          path: .licensed-store
+          persist-credentials: false
+      - name: Stage licensed artwork
+        env:
+          GUA_LICENSED_ASSETS_DIR: ${{ github.workspace }}/.licensed-store
+        run: node tools/licensed-assets/stage.mjs --require
       # gua.versionCodeOffset is what makes a label usable more than once: Play rejects a
       # versionCode it has already accepted, and the CalVer code in Versions.kt only moves when the
       # release script bumps it. The run number is unique and always increasing, so every QA upload
@@ -375,12 +404,37 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      # Never saved: the build cache would hold the licensed artwork, and a cache saved on the default
+      # branch can be restored by any workflow run in this public repo, fork pull requests included.
       - name: Configure gradle
         uses: gradle/actions/setup-gradle@5e2ebd065dc2488b7a6ad670704656cbbe1e8f60 # v6.1.1
+        with:
+          cache-read-only: true
       - name: Decode upload keystore
         env:
           GUA_RELEASE_KEYSTORE_BASE64: ${{ secrets.GUA_RELEASE_KEYSTORE_BASE64 }}
         run: echo "$GUA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/gua-upload.jks"
+      # Same licensed artwork as the QA build, from the same store.
+      - name: Get a read-only token for the licensed asset store
+        id: licensed-store-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.GUA_LICENSED_ASSETS_APP_ID }}
+          private-key: ${{ secrets.GUA_LICENSED_ASSETS_APP_KEY }}
+          owner: Gua-ra
+          repositories: gua-licensed-assets
+          permission-contents: read
+      - name: Check out the licensed asset store
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: Gua-ra/gua-licensed-assets
+          token: ${{ steps.licensed-store-token.outputs.token }}
+          path: .licensed-store
+          persist-credentials: false
+      - name: Stage licensed artwork
+        env:
+          GUA_LICENSED_ASSETS_DIR: ${{ github.workspace }}/.licensed-store
+        run: node tools/licensed-assets/stage.mjs --require
       # No versionCode offset and no dev hosts: a production build is exactly the CalVer version in
       # Versions.kt, pointing at gua.global. If Play rejects the versionCode as already used, the
       # release number in Versions.kt needs bumping; that is the intended signal, not a CI bug.
@@ -400,6 +454,24 @@ jobs:
           releaseFiles: app/build/outputs/bundle/gplayRelease/app-gplay-release.aab
           track: ${{ needs.gate.outputs.track }}
           status: ${{ needs.gate.outputs.status }}
+
+  tag-source:
+    name: Tag the uploaded commit
+    needs: publish-prod
+    if: needs.publish-prod.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create play/<versionCode>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: play/${{ needs.publish-prod.outputs.version_code }}
+          SHA: ${{ github.sha }}
+        # A re-run finds the tag already pointing at the same commit.
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" ||
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha | grep -qx "$SHA"
 
   # Android beta testers get every production-signed upload through Firebase App Distribution: this
   # job follows every successful publish-prod, whether it went to production, internal, alpha or
