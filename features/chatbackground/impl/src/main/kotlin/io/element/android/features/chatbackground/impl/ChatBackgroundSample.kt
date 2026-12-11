@@ -7,7 +7,6 @@
 
 package io.element.android.features.chatbackground.impl
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +24,10 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.designsystem.chatbackground.LocalChatBackgroundActive
+import io.element.android.libraries.designsystem.chatbackground.bubbleBackground
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
 import io.element.android.libraries.designsystem.chatbackground.legibilityCapsule
 import io.element.android.libraries.designsystem.theme.components.Text
-import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColor
 
 @Composable
@@ -51,9 +51,11 @@ internal fun ChatBackgroundSampleMessages(
                 style = ElementTheme.typography.fontBodyMdMedium,
                 color = ElementTheme.colors.textPrimary,
             )
+            val incoming = incomingBubbleStyle()
             SampleBubble(
                 text = stringResource(R.string.gua_chat_background_sample_incoming),
-                color = ElementTheme.colors.messageFromOtherBackground,
+                color = incoming.color,
+                hasShadow = incoming.hasShadow,
                 modifier = Modifier.align(Alignment.Start),
             )
             SampleBubble(
@@ -70,11 +72,12 @@ private fun SampleBubble(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
+    hasShadow: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .widthIn(max = 240.dp)
-            .background(color, RoundedCornerShape(12.dp))
+            .bubbleBackground(color, RoundedCornerShape(12.dp), hasShadow)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(

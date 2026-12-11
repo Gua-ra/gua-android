@@ -101,6 +101,10 @@ import io.element.android.features.messages.impl.timeline.model.event.ensureActi
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.mustBeProtected
 import io.element.android.libraries.architecture.AsyncData
+import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleReplyColor
+import io.element.android.libraries.designsystem.chatbackground.LocalIsInIncomingBubble
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleShadow
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
 import io.element.android.libraries.designsystem.chatbackground.legibilityCapsule
 import io.element.android.libraries.designsystem.colors.AvatarColorsProvider
 import io.element.android.libraries.designsystem.components.EqualWidthColumn
@@ -435,11 +439,13 @@ private fun ThreadSummaryView(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
+        val chipShape = RoundedCornerShape(8.dp)
         Row(
             modifier = Modifier
                 .then(if (!isOutgoing) Modifier.padding(start = 16.dp) else Modifier)
+                .incomingBubbleShadow(chipShape, hasShadow = !isOutgoing && incomingBubbleStyle().hasShadow)
                 .graphicsLayer {
-                    shape = RoundedCornerShape(8.dp)
+                    shape = chipShape
                     clip = true
                 }
                 .background(MessageEventBubbleDefaults.backgroundBubbleColor(isOutgoing))
@@ -938,7 +944,7 @@ private fun MessageEventBubbleContent(
                     traversalIndex = -1f
                 },
                 content = { onContentLayoutChange ->
-                    eventContentView(contentModifier, onContentLayoutChange)
+                    CompositionLocalProvider(LocalIsInIncomingBubble provides !event.isMine) { eventContentView(contentModifier, onContentLayoutChange) }
                 }
             )
         }
@@ -962,7 +968,11 @@ private fun MessageEventBubbleContent(
 
             val contentHasError = currentContentValidationState.hasError() || inReplyTo is InReplyToDetails.Error
             val borderColor = if (contentHasError) ElementTheme.colors.borderCriticalSubtle else ElementTheme.colors.separatorPrimary
-            val backgroundColor = if (contentHasError) ElementTheme.colors.bgCriticalSubtle else ElementTheme.colors.bgCanvasDefault
+            val backgroundColor = when {
+                contentHasError -> ElementTheme.colors.bgCriticalSubtle
+                !event.isMine && incomingBubbleStyle().hasShadow -> IncomingBubbleReplyColor
+                else -> ElementTheme.colors.bgCanvasDefault
+            }
             Box(
                 modifier = talkbackCompatModifier
                     .border(1.dp, borderColor, shape)
