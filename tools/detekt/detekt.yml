@@ -248,6 +248,7 @@ Compose:
       - LocalLiveWallpaperHidden
       - LocalPlayGifsAutomatically
       - LocalUnavailableArtworks
+      - LocalIsInIncomingBubble
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

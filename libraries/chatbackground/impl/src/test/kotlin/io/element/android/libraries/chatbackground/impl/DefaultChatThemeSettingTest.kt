@@ -9,23 +9,36 @@ package io.element.android.libraries.chatbackground.impl
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.chatbackground.api.ChatBackground
+import io.element.android.libraries.chatbackground.api.ChatBackgroundCodec
+import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoUpload
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.ChatThemeDefaultContent
+import io.element.android.libraries.chatbackground.api.ChatThemeEdit
+import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
+import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultChatThemeSettingTest {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
     private val oceanTeal = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean), ChatBubbleColor.Teal)
     private val oceanTealContent = """{"bubble":"teal","kind":"preset","preset":"ocean","v":1}"""
     private val dawnBlue = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Blue)
@@ -142,7 +155,7 @@ class DefaultChatThemeSettingTest {
         setting.preload()
         runCurrent()
 
-        launch { setting.set(dawnBlue) }
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
         runCurrent()
         assertThat(setting.theme.value).isEqualTo(dawnBlue)
         assertThat(writes).isEmpty()
@@ -159,7 +172,7 @@ class DefaultChatThemeSettingTest {
         setting.preload()
         runCurrent()
 
-        assertThat(setting.set(ChatTheme.STOCK).isSuccess).isTrue()
+        assertThat(setting.set(ChatThemeEdit.Remove).isSuccess).isTrue()
 
         assertThat(writes).containsExactly("global.gua.chat_theme" to "{}")
         assertThat(setting.theme.value).isEqualTo(ChatTheme.STOCK)
@@ -174,7 +187,7 @@ class DefaultChatThemeSettingTest {
         setting.preload()
         runCurrent()
 
-        launch { setting.set(dawnBlue) }
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
         runCurrent()
         roomListService.emitSyncUpdate()
         settle()
@@ -206,7 +219,7 @@ class DefaultChatThemeSettingTest {
         roomListService.postState(RoomListService.State.Running)
         setting.preload()
         runCurrent()
-        setting.set(dawnBlue)
+        setting.set(ChatThemeEdit.Theme(dawnBlue))
         advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
 
         roomListService.postState(RoomListService.State.Idle)
@@ -225,7 +238,7 @@ class DefaultChatThemeSettingTest {
         setting.preload()
         runCurrent()
 
-        val result = setting.set(dawnBlue)
+        val result = setting.set(ChatThemeEdit.Theme(dawnBlue))
 
         assertThat(result.isFailure).isTrue()
         assertThat(setting.theme.value).isEqualTo(oceanTeal)
@@ -242,13 +255,312 @@ class DefaultChatThemeSettingTest {
         setting.preload()
         runCurrent()
 
-        launch { setting.set(oceanTeal) }
-        launch { setting.set(dawnBlue) }
+        launch { setting.set(ChatThemeEdit.Theme(oceanTeal)) }
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
         settle()
 
         assertThat(writes.map { it.second }).containsExactly(oceanTealContent, dawnBlueContent).inOrder()
         assertThat(setting.theme.value).isEqualTo(dawnBlue)
     }
+
+    @Test
+    fun `a bubble change keeps an artwork this build does not know, and the raw content is cached`() = runTest {
+        val cache = InMemoryChatBackgroundCache()
+        val writes = mutableListOf<Pair<String, String>>()
+        val unknownArt = """{"art":"future-artwork","bubble":"teal","fallback_preset":"ocean","kind":"art","v":1}"""
+        val setting = createSetting(cache = cache, stored = { unknownArt }, writes = writes)
+        setting.preload()
+        runCurrent()
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+        assertThat(setting.isContentUnderstood.value).isFalse()
+        assertThat(cache.defaultTheme).isEqualTo(unknownArt)
+
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isSuccess).isTrue()
+
+        val written = """{"art":"future-artwork","bubble":"pink","fallback_preset":"ocean","kind":"art","v":1}"""
+        assertThat(writes).containsExactly("global.gua.chat_theme" to written)
+        assertThat(cache.defaultTheme).isEqualTo(written)
+    }
+
+    @Test
+    fun `a photo that is not on the server is never written`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(stored = { oceanTealContent }, writes = writes)
+        setting.preload()
+        runCurrent()
+
+        val result = setting.set(ChatThemeEdit.Wallpaper(aPhoto(url = "file:///data/photo.jpg")))
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(writes).isEmpty()
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+    }
+
+    @Test
+    fun `a local photo is kept on this device only and shows with the stored bubbles`() = runTest {
+        val cache = InMemoryChatBackgroundCache()
+        val writes = mutableListOf<Pair<String, String>>()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, stored = { oceanTealContent }, writes = writes, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 60, alignX = 0, alignY = 1000).isSuccess).isTrue()
+
+        val file = photoFiles(sessionPaths).single()
+        assertThat(file.readBytes()).isEqualTo(aPhotoUpload.data)
+        assertThat(writes).isEmpty()
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(file, dim = 60, alignX = 0, alignY = 1000), ChatBubbleColor.Teal))
+        assertThat(setting.currentContent()).isEqualTo(ChatThemeDefaultContent(oceanTealContent, showsLocalPhoto = true))
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(file.name)
+        assertThat(cache.defaultPhoto?.basis).isEqualTo("""{"kind":"preset","preset":"ocean","v":1}""")
+    }
+
+    @Test
+    fun `a bubble change keeps the local photo`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val writes = mutableListOf<Pair<String, String>>()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(roomListService = roomListService, stored = { stored }, writes = writes, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isSuccess).isTrue()
+        stored = writes.single().second
+        roomListService.emitSyncUpdate()
+        settle()
+
+        val file = photoFiles(sessionPaths).single()
+        assertThat(stored).isEqualTo("""{"bubble":"pink","kind":"preset","preset":"ocean","v":1}""")
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(file), ChatBubbleColor.Pink))
+    }
+
+    @Test
+    fun `a wallpaper picked on another device deletes the local photo after a sync`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val cache = InMemoryChatBackgroundCache()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, roomListService = roomListService, stored = { stored }, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+
+        stored = dawnBlueContent
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
+    }
+
+    @Test
+    fun `a read before the first sync does not delete the local photo`() = runTest {
+        val roomListService = FakeRoomListService()
+        val sessionPaths = aSessionPaths()
+        val record = aKeptPhoto(sessionPaths)
+        val cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent, defaultPhoto = record)
+        val setting = createSetting(cache = cache, roomListService = roomListService, stored = { dawnBlueContent }, sessionPaths = sessionPaths)
+
+        setting.preload()
+        runCurrent()
+        roomListService.postState(RoomListService.State.Running)
+        settle()
+
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+        assertThat(photoFiles(sessionPaths).map { it.name }).containsExactly("kept.jpg")
+        assertThat(cache.defaultPhoto).isEqualTo(record)
+
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
+    }
+
+    @Test
+    fun `a photo record that cannot be read leaves every photo file in place`() = runTest {
+        val sessionPaths = aSessionPaths()
+        val record = aKeptPhoto(sessionPaths)
+        val cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent, defaultPhoto = record, defaultPhotoReadError = IOException("disk"))
+        val setting = createSetting(cache = cache, stored = { oceanTealContent }, sessionPaths = sessionPaths)
+
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+        assertThat(photoFiles(sessionPaths).map { it.name }).containsExactly("kept.jpg")
+        assertThat(cache.defaultPhoto).isEqualTo(record)
+    }
+
+    @Test
+    fun `a photo whose record cannot be saved is not kept, and the previous photo stays`() = runTest {
+        val cache = InMemoryChatBackgroundCache()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, stored = { oceanTealContent }, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+        val kept = photoFiles(sessionPaths).single()
+        val record = cache.defaultPhoto
+
+        cache.defaultPhotoWriteError = IOException("disk full")
+        val result = setting.setLocalPhoto(aPhotoUpload, dim = 80, alignX = 0, alignY = 0)
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(photoFiles(sessionPaths)).containsExactly(kept)
+        assertThat(cache.defaultPhoto).isEqualTo(record)
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(kept), ChatBubbleColor.Teal))
+    }
+
+    @Test
+    fun `the chosen wallpaper shows while it is written, and the local photo is deleted once the write succeeds`() = runTest {
+        val cache = InMemoryChatBackgroundCache()
+        val writes = mutableListOf<Pair<String, String>>()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, stored = { oceanTealContent }, writes = writes, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+
+        launch { setting.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Ocean))) }
+        runCurrent()
+        assertThat(writes).isEmpty()
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+        assertThat(setting.currentContent()).isEqualTo(ChatThemeDefaultContent(oceanTealContent, showsLocalPhoto = false))
+        assertThat(photoFiles(sessionPaths)).hasSize(1)
+        assertThat(cache.defaultPhoto).isNotNull()
+
+        settle()
+        assertThat(writes).containsExactly("global.gua.chat_theme" to oceanTealContent)
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
+    }
+
+    @Test
+    fun `a failed write keeps the local photo`() = runTest {
+        val cache = InMemoryChatBackgroundCache()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(
+            cache = cache,
+            stored = { oceanTealContent },
+            writeResult = { Result.failure(Exception("offline")) },
+            sessionPaths = sessionPaths,
+        )
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+        val file = photoFiles(sessionPaths).single()
+
+        val result = setting.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn)))
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(photoFiles(sessionPaths)).containsExactly(file)
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(file.name)
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(file), ChatBubbleColor.Teal))
+        assertThat(setting.currentContent().showsLocalPhoto).isTrue()
+    }
+
+    @Test
+    fun `a preset chosen for the default deletes the local photo and is written`() = runTest {
+        val cache = InMemoryChatBackgroundCache()
+        val writes = mutableListOf<Pair<String, String>>()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, stored = { oceanTealContent }, writes = writes, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+
+        assertThat(setting.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn))).isSuccess).isTrue()
+
+        assertThat(writes).containsExactly("global.gua.chat_theme" to """{"bubble":"teal","kind":"preset","preset":"dawn","v":1}""")
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Teal))
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
+    }
+
+    @Test
+    fun `a default photo on the server still shows and is left alone`() = runTest {
+        val roomListService = FakeRoomListService()
+        val writes = mutableListOf<Pair<String, String>>()
+        val uploaded = ChatTheme(aPhoto(url = "mxc://gua.global/photo"), ChatBubbleColor.Blue)
+        val setting = createSetting(roomListService = roomListService, stored = { ChatBackgroundCodec.encode(uploaded) }, writes = writes)
+        setting.preload()
+        runCurrent()
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(setting.theme.value).isEqualTo(uploaded)
+        assertThat(writes).isEmpty()
+
+        setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null))
+
+        assertThat(writes.single().second).isEqualTo(ChatBackgroundCodec.encode(uploaded.copy(bubble = ChatBubbleColor.Pink)))
+    }
+
+    @Test
+    fun `signing out deletes the local photo, and none is kept after it`() = runTest {
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(stored = { oceanTealContent }, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+        assertThat(photoFiles(sessionPaths)).hasSize(1)
+
+        sessionPaths.deleteRecursively()
+
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isFailure).isTrue()
+        assertThat(sessionPaths.fileDirectory.exists()).isFalse()
+    }
+
+    private val aPhotoUpload = ChatBackgroundPhotoUpload(data = ByteArray(100) { it.toByte() }, width = 800, height = 600, blurhash = "LEHV6nWB2yk8")
+
+    private fun aPhoto(url: String) = ChatBackground.Photo(
+        url = url,
+        mimetype = "image/jpeg",
+        width = 800,
+        height = 600,
+        size = 1_000,
+        blurhash = null,
+    )
+
+    private fun aLocalPhoto(file: File, dim: Int = 35, alignX: Int = 500, alignY: Int = 500) = ChatBackground.Photo(
+        url = "file://${file.absolutePath}",
+        mimetype = "image/jpeg",
+        width = aPhotoUpload.width,
+        height = aPhotoUpload.height,
+        size = aPhotoUpload.data.size.toLong(),
+        blurhash = aPhotoUpload.blurhash,
+        dim = dim,
+        alignX = alignX,
+        alignY = alignY,
+    )
+
+    private fun aKeptPhoto(sessionPaths: SessionPaths): LocalDefaultPhoto {
+        val directory = File(sessionPaths.fileDirectory, "chat-theme-default-photo").apply { mkdirs() }
+        File(directory, "kept.jpg").writeBytes(aPhotoUpload.data)
+        return LocalDefaultPhoto(
+            fileName = "kept.jpg",
+            width = aPhotoUpload.width,
+            height = aPhotoUpload.height,
+            size = aPhotoUpload.data.size.toLong(),
+            blurhash = aPhotoUpload.blurhash,
+            dim = 35,
+            alignX = 500,
+            alignY = 500,
+            basis = """{"kind":"preset","preset":"ocean","v":1}""",
+        )
+    }
+
+    private fun aSessionPaths() = SessionPaths(fileDirectory = temporaryFolder.newFolder("files"), cacheDirectory = temporaryFolder.newFolder("cache"))
+
+    private fun photoFiles(sessionPaths: SessionPaths) = File(sessionPaths.fileDirectory, "chat-theme-default-photo").listFiles().orEmpty().toList()
 
     private fun TestScope.settle() {
         advanceTimeBy(10)
@@ -262,8 +574,10 @@ class DefaultChatThemeSettingTest {
         readResult: () -> Result<String?> = { Result.success(stored()) },
         writes: MutableList<Pair<String, String>> = mutableListOf(),
         writeResult: () -> Result<Unit> = { Result.success(Unit) },
+        sessionPaths: SessionPaths = SessionPaths(File(temporaryFolder.root, "files"), File(temporaryFolder.root, "cache")),
     ) = DefaultChatThemeSetting(
         matrixClient = FakeMatrixClient(
+            sessionPaths = sessionPaths,
             roomListService = roomListService,
             getAccountDataLambda = { type ->
                 assertThat(type).isEqualTo("global.gua.chat_theme")
@@ -275,6 +589,7 @@ class DefaultChatThemeSettingTest {
             },
         ),
         cache = cache,
+        dispatchers = testCoroutineDispatchers(),
         sessionCoroutineScope = backgroundScope,
     )
 }

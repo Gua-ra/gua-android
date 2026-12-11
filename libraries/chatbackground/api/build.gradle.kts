@@ -18,7 +18,7 @@ android {
 dependencies {
     implementation(projects.libraries.core)
     api(projects.libraries.matrix.api)
-    implementation(libs.serialization.json)
+    api(libs.serialization.json)
     implementation(libs.androidx.annotationjvm)
     api(libs.coroutines.core)
 

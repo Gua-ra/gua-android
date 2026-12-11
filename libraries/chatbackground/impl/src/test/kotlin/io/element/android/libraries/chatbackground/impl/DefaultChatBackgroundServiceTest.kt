@@ -14,6 +14,8 @@ import io.element.android.libraries.chatbackground.api.ChatBackgroundCodec
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.ChatThemeDefaultContent
+import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomStateEvent
@@ -21,6 +23,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
@@ -139,7 +142,7 @@ class DefaultChatBackgroundServiceTest {
             assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
             assertThat(awaitItem()).isEqualTo(preset(ChatBackgroundPreset.Mint))
 
-            assertThat(service.set(room, preset(ChatBackgroundPreset.Night)).isSuccess).isTrue()
+            assertThat(service.set(room, ChatThemeEdit.Theme(preset(ChatBackgroundPreset.Night)), noDefault).isSuccess).isTrue()
             assertThat(awaitItem()).isEqualTo(preset(ChatBackgroundPreset.Night))
             assertThat(cache.entries[A_ROOM_ID]).isEqualTo(stored("night", "\$sent", 1_001))
 
@@ -164,8 +167,8 @@ class DefaultChatBackgroundServiceTest {
         )
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.NotFound))
 
-        service.set(room, preset(ChatBackgroundPreset.Aurora))
-        service.set(room, ChatTheme.STOCK)
+        service.set(room, ChatThemeEdit.Theme(preset(ChatBackgroundPreset.Aurora)), noDefault)
+        service.set(room, ChatThemeEdit.Remove, noDefault)
 
         assertThat(sent).containsExactly(
             Triple("global.gua.room.background", "", """{"kind":"preset","preset":"aurora","v":1}"""),
@@ -187,10 +190,71 @@ class DefaultChatBackgroundServiceTest {
 
         service.themeFlow(room).test {
             assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
-            assertThat(service.set(room, theme).isSuccess).isTrue()
+            assertThat(service.set(room, ChatThemeEdit.Theme(theme), noDefault).isSuccess).isTrue()
             assertThat(awaitItem()).isEqualTo(theme)
         }
         assertThat(sent).containsExactly("""{"bubble":"orange","kind":"preset","preset":"dusk","v":1}""")
+    }
+
+    @Test
+    fun `a bubble change keeps an artwork this build does not know`() = runTest {
+        val sent = mutableListOf<String>()
+        val room = FakeJoinedRoom(
+            sendStateEventRawResult = { _, _, content ->
+                sent += content
+                Result.success(EventId("\$sent"))
+            },
+        )
+        val unknownArt = """{"art":"future-artwork","bubble":"teal","fallback_preset":"ocean","kind":"art","v":1}"""
+        val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(StoredChatBackground(unknownArt, "\$server", 1_000))))
+
+        service.themeFlow(room).test {
+            assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
+            assertThat(awaitItem()).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean), ChatBubbleColor.Teal))
+            assertThat(service.isThemeUnderstoodFlow(room).first()).isFalse()
+            assertThat(service.set(room, ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null), noDefault).isSuccess).isTrue()
+            assertThat(awaitItem()).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean), ChatBubbleColor.Pink))
+        }
+        assertThat(sent).containsExactly("""{"art":"future-artwork","bubble":"pink","fallback_preset":"ocean","kind":"art","v":1}""")
+    }
+
+    @Test
+    fun `a chat without a theme takes the default's bubbles but never its photo`() = runTest {
+        val sent = mutableListOf<String>()
+        val room = FakeJoinedRoom(
+            sendStateEventRawResult = { _, _, content ->
+                sent += content
+                Result.success(EventId("\$sent"))
+            },
+        )
+        val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.NotFound))
+        val defaultPhoto = ChatBackgroundCodec.encode(ChatTheme(aPhoto("mxc://gua.global/photo"), ChatBubbleColor.Green))
+
+        service.themeFlow(room).test {
+            assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
+            service.set(room, ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn)), ChatThemeDefaultContent(defaultPhoto))
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(sent).containsExactly("""{"bubble":"green","kind":"preset","preset":"dawn","v":1}""")
+    }
+
+    @Test
+    fun `a photo that is not on the server is never sent`() = runTest {
+        val sent = mutableListOf<String>()
+        val room = FakeJoinedRoom(
+            sendStateEventRawResult = { _, _, content ->
+                sent += content
+                Result.success(EventId("\$sent"))
+            },
+        )
+        val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.NotFound))
+
+        val asTheme = service.set(room, ChatThemeEdit.Theme(ChatTheme(aPhoto("file:///data/photo.jpg"))), noDefault)
+        val asWallpaper = service.set(room, ChatThemeEdit.Wallpaper(aPhoto("https://example.org/photo.jpg")), noDefault)
+
+        assertThat(asTheme.isFailure).isTrue()
+        assertThat(asWallpaper.isFailure).isTrue()
+        assertThat(sent).isEmpty()
     }
 
     @Test
@@ -217,7 +281,7 @@ class DefaultChatBackgroundServiceTest {
         service.themeFlow(room).test {
             assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
             assertThat(awaitItem()).isEqualTo(preset(ChatBackgroundPreset.Mint))
-            assertThat(service.set(room, preset(ChatBackgroundPreset.Night)).isFailure).isTrue()
+            assertThat(service.set(room, ChatThemeEdit.Theme(preset(ChatBackgroundPreset.Night)), noDefault).isFailure).isTrue()
             expectNoEvents()
         }
     }
@@ -273,12 +337,22 @@ class DefaultChatBackgroundServiceTest {
 
         service.themeFlow(room).test {
             assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
-            assertThat(service.set(room, preset(ChatBackgroundPreset.Night)).isSuccess).isTrue()
+            assertThat(service.set(room, ChatThemeEdit.Theme(preset(ChatBackgroundPreset.Night)), noDefault).isSuccess).isTrue()
             assertThat(awaitItem()).isEqualTo(preset(ChatBackgroundPreset.Night))
             reply.complete(RoomStateResult.Found(stored("mint", "\$server", 1_000)))
             testScheduler.runCurrent()
             expectNoEvents()
         }
+    }
+
+    @Test
+    fun `stored content that shows no theme is still the chat's own, unlike empty content`() = runTest {
+        fun cacheOf(content: String) = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to StoredChatBackground(content, "\$cached", 1_000)))
+        val room = FakeJoinedRoom()
+
+        assertThat(createService(cache = cacheOf("""{"kind":"hologram","v":1}""")).hasOwnThemeFlow(room).first()).isTrue()
+        assertThat(createService(cache = cacheOf(ChatBackgroundCodec.REMOVED_CONTENT)).hasOwnThemeFlow(room).first()).isFalse()
+        assertThat(createService().hasOwnThemeFlow(room).first()).isFalse()
     }
 
     @Test
@@ -316,7 +390,18 @@ private class FakeRoomStateClient(private val result: suspend (RoomId) -> RoomSt
     override suspend fun chatBackground(roomId: RoomId): RoomStateResult = result(roomId)
 }
 
+private val noDefault = ChatThemeDefaultContent()
+
 private fun preset(preset: ChatBackgroundPreset) = ChatTheme(ChatBackground.Preset(preset))
+
+private fun aPhoto(url: String) = ChatBackground.Photo(
+    url = url,
+    mimetype = "image/jpeg",
+    width = 800,
+    height = 600,
+    size = 1_000,
+    blurhash = null,
+)
 
 private fun contentOf(preset: String) = """{"kind":"preset","preset":"$preset","v":1}"""
 
