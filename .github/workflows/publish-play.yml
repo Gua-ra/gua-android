@@ -227,7 +227,7 @@ jobs:
         env:
           GUA_DEV_LOCAL_PROPERTIES: ${{ secrets.GUA_DEV_LOCAL_PROPERTIES }}
         run: printf '%s\n' "$GUA_DEV_LOCAL_PROPERTIES" >> local.properties
-      # Artwork licensed for the official apps only is not in this repo. --require fails the build
+      # Artwork licensed for the official apps only comes from a private store. --require fails the build
       # rather than ship it without that artwork.
       - name: Get a read-only token for the licensed asset store
         id: licensed-store-token
