@@ -49,4 +49,7 @@
   <string name="gua_chat_theme_photo_credits">Crédits photo</string>
   <string name="gua_chat_theme_photo_source">Source</string>
   <string name="gua_chat_theme_photo_changes">Recadrée et redimensionnée pour les téléphones.</string>
+  <string name="gua_chat_background_photo_privacy_note">Les photos du thème d’une conversation sont envoyées sur votre serveur sans chiffrement de bout en bout, même dans les conversations chiffrées. Toute personne connectée à votre serveur qui a le lien peut les ouvrir, tout comme les administrateurs du serveur. Elles restent sur le serveur après un changement de thème, et vous ne pouvez pas les supprimer. Les personnes qui rejoignent la conversation plus tard peuvent les voir.</string>
+  <string name="gua_chat_theme_default_photo_local_note">Cette photo reste uniquement sur cet appareil. Elle n’est ni envoyée ni synchronisée avec vos autres appareils.</string>
+  <string name="gua_chat_theme_default_photo_uploaded_note">Une version précédente a envoyé cette photo sur votre serveur. Changer votre arrière-plan par défaut ne la supprime pas du serveur.</string>
 </resources>

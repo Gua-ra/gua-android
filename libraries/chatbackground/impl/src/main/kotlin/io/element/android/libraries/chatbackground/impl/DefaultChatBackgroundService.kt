@@ -12,6 +12,10 @@ import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.chatbackground.api.ChatBackgroundCodec
 import io.element.android.libraries.chatbackground.api.ChatBackgroundService
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.ChatThemeContent
+import io.element.android.libraries.chatbackground.api.ChatThemeDefaultContent
+import io.element.android.libraries.chatbackground.api.ChatThemeEdit
+import io.element.android.libraries.chatbackground.api.ChatThemeEditTarget
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.EventId
@@ -27,7 +31,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -85,6 +91,14 @@ class DefaultChatBackgroundService(
             .collect { send(it) }
     }
 
+    override fun isThemeUnderstoodFlow(room: JoinedRoom): Flow<Boolean> = flow { emitAll(slot(room.roomId)) }
+        .map { ChatBackgroundCodec.isUnderstood(it.stored?.contentJson) }
+        .distinctUntilChanged()
+
+    override fun hasOwnThemeFlow(room: JoinedRoom): Flow<Boolean> = flow { emitAll(slot(room.roomId)) }
+        .map { ChatThemeContent.hasContent(it.stored?.contentJson) }
+        .distinctUntilChanged()
+
     override fun onTimelineEvent(roomId: RoomId, eventId: EventId, timestamp: Long, contentJson: String?) {
         contentJson ?: return
         sessionCoroutineScope.launch {
@@ -92,8 +106,12 @@ class DefaultChatBackgroundService(
         }
     }
 
-    override suspend fun set(room: JoinedRoom, theme: ChatTheme): Result<Unit> {
-        val content = ChatBackgroundCodec.encode(theme)
+    override suspend fun set(room: JoinedRoom, edit: ChatThemeEdit, default: ChatThemeDefaultContent): Result<Unit> {
+        val current = slot(room.roomId).value.stored?.contentJson
+        val content = ChatThemeContent.applyEdit(current, edit, ChatThemeEditTarget.Room(default))
+        if (!ChatThemeContent.isWritable(content)) {
+            return Result.failure(IllegalArgumentException("Only an uploaded photo can be a chat theme"))
+        }
         return room.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content)
             .onFailure { Timber.e(it, "Failed to send the chat theme of ${room.roomId}") }
             .map { eventId ->

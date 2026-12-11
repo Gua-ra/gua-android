@@ -85,6 +85,20 @@ object ChatBackgroundCodec {
         }.toString()
     }
 
+    /** False for content this build would show otherwise than stored. */
+    fun isUnderstood(contentJson: String?): Boolean {
+        val content = tryOrNull { Json.parseToJsonElement(contentJson.orEmpty()) } as? JsonObject ?: return true
+        if (content.isEmpty()) return true
+        if (content["v"].integerOrNull() != VERSION) return false
+        return when (content["kind"].stringOrNull()) {
+            KIND_NONE -> true
+            KIND_PRESET -> ChatBackgroundPreset.fromId(content["preset"].stringOrNull()) != null
+            KIND_PHOTO -> decodePhoto(content["photo"]) is ChatBackground.Photo
+            KIND_ART -> ChatArtwork.fromId(content["art"].stringOrNull()) != null
+            else -> false
+        }
+    }
+
     private fun decodePreset(element: JsonElement?): ChatBackground {
         return ChatBackgroundPreset.fromId(element.stringOrNull())?.let(ChatBackground::Preset) ?: ChatBackground.None
     }

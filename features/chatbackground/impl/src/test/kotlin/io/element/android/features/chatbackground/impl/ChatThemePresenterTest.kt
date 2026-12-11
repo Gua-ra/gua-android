@@ -16,10 +16,12 @@ import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.chatbackground.test.FakeChatBackgroundPhotoProcessor
 import io.element.android.libraries.chatbackground.test.FakeChatBackgroundService
 import io.element.android.libraries.chatbackground.test.FakeChatThemeSetting
 import io.element.android.libraries.chatbackground.test.aChatBackgroundPhotoUpload
+import io.element.android.libraries.chatbackground.test.aLocalPhoto
 import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.room.CHAT_BACKGROUND_EVENT_TYPE
@@ -49,6 +51,8 @@ class ChatThemePresenterTest : RobolectricTest() {
     private val aPhotoUri: Uri = Uri.parse("content://photos/1")
     private val auroraGreen = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora), ChatBubbleColor.Green)
     private val sunsetPink = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Sunset), ChatBubbleColor.Pink)
+    private val unknownArtContent = """{"art":"future-artwork","bubble":"teal","fallback_preset":"ocean","kind":"art","v":1}"""
+    private val hologramContent = """{"kind":"hologram","v":1}"""
 
     @Test
     fun `chat mode starts on the chat's own theme and knows the default`() = runTest {
@@ -510,6 +514,185 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `a photo for the default is kept on this device, without the upload limit`() = runTest {
+        val setting = FakeChatThemeSetting(sunsetPink)
+        val upload = aChatBackgroundPhotoUpload(size = 1_000)
+        val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(500) }).apply {
+            givenUploadMediaResult(Result.failure(IllegalStateException("nothing is uploaded")))
+        }
+        val presenter = createDefaultPresenter(
+            setting = setting,
+            matrixClient = matrixClient,
+            pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
+            photoProcessor = FakeChatBackgroundPhotoProcessor { Result.success(upload) },
+        )
+
+        presenter.test {
+            awaitItem().eventSink(ChatThemeEvent.OpenWallpaperPicker)
+            awaitItem().eventSink(ChatThemeEvent.ChoosePhoto)
+            val previewing = consumeItemsUntilPredicate { it.photoDraft != null && it.action == AsyncAction.Uninitialized }.last()
+            previewing.eventSink(ChatThemeEvent.SetPhotoDim(60))
+            consumeItemsUntilPredicate { it.photoDraft?.dim == 60 }.last().eventSink(ChatThemeEvent.Save)
+            val saved = consumeItemsUntilPredicate { it.photoDraft == null && it.current.background is ChatBackground.Photo }.last()
+            assertThat(saved.page).isEqualTo(ChatThemePage.Gallery)
+            assertThat(saved.current.background).isEqualTo(aLocalPhoto(upload, dim = 60, alignX = 500, alignY = 500))
+            assertThat(saved.showsUploadedDefaultPhoto).isFalse()
+        }
+        assertThat(setting.localPhotos).containsExactly(FakeChatThemeSetting.LocalPhoto(upload, dim = 60, alignX = 500, alignY = 500))
+        assertThat(setting.sentEdits).isEmpty()
+    }
+
+    @Test
+    fun `a default photo uploaded by an earlier version is pointed out`() = runTest {
+        val uploaded = ChatTheme(ChatBackground.Photo("mxc://gua.global/photo", "image/jpeg", 800, 600, 1_000, null), ChatBubbleColor.Blue)
+
+        createDefaultPresenter(setting = FakeChatThemeSetting(uploaded)).test {
+            assertThat(awaitItem().showsUploadedDefaultPhoto).isTrue()
+        }
+        createChatPresenter(service = FakeChatBackgroundService(uploaded)).test {
+            assertThat(consumeItemsUntilPredicate { it.canChange }.last().showsUploadedDefaultPhoto).isFalse()
+        }
+    }
+
+    @Test
+    fun `a bubble change on a chat with an artwork this build does not know keeps the artwork`() = runTest {
+        val service = FakeChatBackgroundService(initialContent = unknownArtContent)
+        val presenter = createChatPresenter(service = service)
+
+        presenter.test {
+            val loaded = consumeItemsUntilPredicate { it.canChange && !it.isCurrentUnderstood }.last()
+            assertThat(loaded.current).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean), ChatBubbleColor.Teal))
+            loaded.eventSink(ChatThemeEvent.OpenBubblePicker)
+            consumeItemsUntilPredicate { it.page is ChatThemePage.BubblePicker }.last().eventSink(ChatThemeEvent.SelectBubble(ChatBubbleColor.Pink))
+            consumeItemsUntilPredicate { it.page == ChatThemePage.BubblePicker(selection = ChatBubbleColor.Pink) }.last().eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.Gallery && it.current.bubble == ChatBubbleColor.Pink }
+        }
+        assertThat(service.sentEdits).containsExactly(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null))
+        assertThat(service.sentContents).containsExactly("""{"art":"future-artwork","bubble":"pink","fallback_preset":"ocean","kind":"art","v":1}""")
+    }
+
+    @Test
+    fun `on a chat this build cannot show as stored, choosing the wallpaper it shows can be saved`() = runTest {
+        val service = FakeChatBackgroundService(initialContent = unknownArtContent)
+        val presenter = createChatPresenter(service = service)
+        val ocean = ChatBackground.Preset(ChatBackgroundPreset.Ocean)
+
+        presenter.test {
+            consumeItemsUntilPredicate { it.canChange && !it.isCurrentUnderstood }.last().eventSink(ChatThemeEvent.OpenWallpaperPicker)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.WallpaperPicker }.last().eventSink(ChatThemeEvent.SelectWallpaper(ocean))
+            val previewing = consumeItemsUntilPredicate { it.preview != null }.last()
+            assertThat(previewing.preview?.saved).isEqualTo(previewing.current)
+            assertThat(previewing.canSaveChoice(previewing.current, isPickerChoice = true)).isTrue()
+            assertThat(previewing.canSave(previewing.current, isPickerChoice = true)).isFalse()
+            previewing.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.preview == null && it.isCurrentUnderstood }
+        }
+        assertThat(service.sentContents).containsExactly("""{"bubble":"teal","kind":"preset","preset":"ocean","v":1}""")
+    }
+
+    @Test
+    fun `on a default this build cannot show as stored, choosing the wallpaper it shows can be saved`() = runTest {
+        val setting = FakeChatThemeSetting(initialContent = unknownArtContent)
+        val ocean = ChatBackground.Preset(ChatBackgroundPreset.Ocean)
+
+        createDefaultPresenter(setting = setting).test {
+            val loaded = awaitItem()
+            assertThat(loaded.isCurrentUnderstood).isFalse()
+            loaded.eventSink(ChatThemeEvent.OpenWallpaperPicker)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.WallpaperPicker }.last().eventSink(ChatThemeEvent.SelectWallpaper(ocean))
+            val previewing = consumeItemsUntilPredicate { it.preview != null }.last()
+            assertThat(previewing.preview?.saved).isEqualTo(previewing.current)
+            assertThat(previewing.canSaveChoice(previewing.current, isPickerChoice = true)).isTrue()
+            previewing.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.preview == null && it.isCurrentUnderstood }
+        }
+        assertThat(setting.sentContents).containsExactly("""{"bubble":"teal","kind":"preset","preset":"ocean","v":1}""")
+    }
+
+    @Test
+    fun `a chat never copies a default photo kept on this device`() = runTest {
+        val service = FakeChatBackgroundService()
+        val setting = FakeChatThemeSetting(sunsetPink)
+        setting.setLocalPhoto(aChatBackgroundPhotoUpload(), dim = 35, alignX = 500, alignY = 500)
+        val presenter = createChatPresenter(service = service, setting = setting)
+
+        presenter.test {
+            val loaded = consumeItemsUntilPredicate { it.canChange }.last()
+            assertThat(loaded.baseTheme).isEqualTo(ChatTheme(bubble = ChatBubbleColor.Pink))
+            loaded.eventSink(ChatThemeEvent.OpenBubblePicker)
+            consumeItemsUntilPredicate { it.page is ChatThemePage.BubblePicker }.last().eventSink(ChatThemeEvent.SelectBubble(ChatBubbleColor.Blue))
+            consumeItemsUntilPredicate { it.page == ChatThemePage.BubblePicker(selection = ChatBubbleColor.Blue) }.last().eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.Gallery && it.current == ChatTheme(bubble = ChatBubbleColor.Blue) }
+        }
+        assertThat(service.sentContents).containsExactly("""{"bubble":"blue","kind":"none","v":1}""")
+    }
+
+    @Test
+    fun `a chat whose own content shows the default starts the bubble picker from that content, as the write does`() = runTest {
+        val service = FakeChatBackgroundService(initialContent = hologramContent)
+        val skyPurple = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Sky), ChatBubbleColor.Purple)
+        val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(skyPurple))
+
+        presenter.test {
+            val loaded = consumeItemsUntilPredicate { it.canChange && it.hasOwnContent }.last()
+            assertThat(loaded.current).isEqualTo(ChatTheme.STOCK)
+            assertThat(loaded.defaultTheme).isEqualTo(skyPurple)
+            assertThat(loaded.baseTheme).isEqualTo(ChatTheme.STOCK)
+            loaded.eventSink(ChatThemeEvent.OpenBubblePicker)
+            val picking = consumeItemsUntilPredicate { it.page is ChatThemePage.BubblePicker }.last()
+            assertThat(picking.page).isEqualTo(ChatThemePage.BubblePicker(selection = null))
+            picking.eventSink(ChatThemeEvent.SelectBubble(ChatBubbleColor.Purple))
+            val purple = consumeItemsUntilPredicate { it.page == ChatThemePage.BubblePicker(selection = ChatBubbleColor.Purple) }.last()
+            val previewed = (purple.page as ChatThemePage.BubblePicker).appliedTo(purple.baseTheme)
+            assertThat(purple.canSave(previewed, isPickerChoice = true)).isTrue()
+            purple.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.Gallery && it.current == previewed }
+            assertThat(service.sentThemes).containsExactly(previewed)
+        }
+        assertThat(service.sentContents).containsExactly("""{"bubble":"purple","kind":"hologram","v":1}""")
+    }
+
+    @Test
+    fun `a wallpaper on a chat whose own content shows the default is previewed as written`() = runTest {
+        val service = FakeChatBackgroundService(initialContent = hologramContent)
+        val skyPurple = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Sky), ChatBubbleColor.Purple)
+        val mint = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Mint))
+        val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(skyPurple))
+
+        presenter.test {
+            consumeItemsUntilPredicate { it.canChange && it.hasOwnContent }.last().eventSink(ChatThemeEvent.OpenWallpaperPicker)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.WallpaperPicker }.last().eventSink(ChatThemeEvent.SelectWallpaper(mint.background))
+            val previewing = consumeItemsUntilPredicate { it.preview != null }.last()
+            assertThat(previewing.preview).isEqualTo(ChatThemePreview(shown = mint, saved = mint))
+            previewing.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.preview == null && it.current == mint }
+        }
+        assertThat(service.sentThemes).containsExactly(mint)
+    }
+
+    @Test
+    fun `a chat following a default with a photo this build cannot show starts from no wallpaper, as the write does`() = runTest {
+        val service = FakeChatBackgroundService()
+        val setting = FakeChatThemeSetting(initialContent = """{"fallback_preset":"sky","kind":"photo","photo":{"url":"mxc://gua.global/photo"},"v":2}""")
+        val presenter = createChatPresenter(service = service, setting = setting)
+
+        presenter.test {
+            val loaded = consumeItemsUntilPredicate { it.canChange }.last()
+            assertThat(loaded.defaultTheme).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Sky)))
+            assertThat(loaded.isDefaultPhoto).isTrue()
+            assertThat(loaded.baseTheme).isEqualTo(ChatTheme.STOCK)
+            loaded.eventSink(ChatThemeEvent.OpenBubblePicker)
+            consumeItemsUntilPredicate { it.page is ChatThemePage.BubblePicker }.last().eventSink(ChatThemeEvent.SelectBubble(ChatBubbleColor.Green))
+            val green = consumeItemsUntilPredicate { it.page == ChatThemePage.BubblePicker(selection = ChatBubbleColor.Green) }.last()
+            val previewed = (green.page as ChatThemePage.BubblePicker).appliedTo(green.baseTheme)
+            green.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.Gallery && it.current.bubble == ChatBubbleColor.Green }
+            assertThat(service.sentThemes).containsExactly(previewed)
+        }
+        assertThat(service.sentContents).containsExactly("""{"bubble":"green","kind":"none","v":1}""")
+    }
+
+    @Test
     fun `cancelling the photo goes back to the wallpaper picker`() = runTest {
         val presenter = createChatPresenter(
             matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }),
@@ -662,6 +845,7 @@ class ChatThemePresenterTest : RobolectricTest() {
             chatBackgroundService = service,
             chatThemeSetting = setting,
             mediaPreviewService = FakeMediaPreviewService(MutableStateFlow(mediaPreviewConfig)),
+            matrixClient = matrixClient,
         ),
         matrixClient = matrixClient,
         photoProcessor = photoProcessor,
@@ -670,10 +854,13 @@ class ChatThemePresenterTest : RobolectricTest() {
 
     private fun createDefaultPresenter(
         setting: FakeChatThemeSetting = FakeChatThemeSetting(),
+        matrixClient: FakeMatrixClient = FakeMatrixClient(),
+        pickerProvider: FakePickerProvider = FakePickerProvider(),
+        photoProcessor: FakeChatBackgroundPhotoProcessor = FakeChatBackgroundPhotoProcessor(),
     ) = ChatThemePresenter(
         target = PersonalDefaultChatThemeTarget(setting),
-        matrixClient = FakeMatrixClient(),
-        photoProcessor = FakeChatBackgroundPhotoProcessor(),
-        mediaPickerProvider = FakePickerProvider(),
+        matrixClient = matrixClient,
+        photoProcessor = photoProcessor,
+        mediaPickerProvider = pickerProvider,
     )
 }

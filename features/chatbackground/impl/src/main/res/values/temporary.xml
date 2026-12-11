@@ -49,4 +49,7 @@
   <string name="gua_chat_theme_photo_credits">Photo credits</string>
   <string name="gua_chat_theme_photo_source">Source</string>
   <string name="gua_chat_theme_photo_changes">Cropped and resized for phones.</string>
+  <string name="gua_chat_background_photo_privacy_note">Photos for a chat’s theme are uploaded to your server without end-to-end encryption, even in encrypted chats. Anyone signed in to your server who has the link can open them, and so can the server’s admins. They stay on the server after the theme changes, and you can’t delete them. People who join the chat later can see them.</string>
+  <string name="gua_chat_theme_default_photo_local_note">This photo stays on this device. It isn’t uploaded or synced to your other devices.</string>
+  <string name="gua_chat_theme_default_photo_uploaded_note">An earlier version uploaded this photo to your server. Changing your default doesn’t remove it from the server.</string>
 </resources>
