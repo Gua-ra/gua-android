@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.data.tryOrNull
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -32,6 +33,11 @@ interface ChatBackgroundCache {
     suspend fun loadDefaultTheme(): String?
 
     suspend fun saveDefaultTheme(contentJson: String)
+
+    /** A failure is a record that could not be read, which may still name a photo in use. */
+    suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?>
+
+    suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto?): Result<Unit>
 }
 
 // Lives in the session directory, so signing out deletes it.
@@ -46,6 +52,7 @@ class DataStoreChatBackgroundCache(
     }
     private val entriesKey = stringPreferencesKey("entries")
     private val defaultThemeKey = stringPreferencesKey("default_theme")
+    private val defaultPhotoKey = stringPreferencesKey("default_photo")
 
     override suspend fun load(): Map<RoomId, StoredChatBackground> {
         val json = tryOrNull { store.data.first()[entriesKey] } ?: return emptyMap()
@@ -68,6 +75,20 @@ class DataStoreChatBackgroundCache(
     override suspend fun saveDefaultTheme(contentJson: String) {
         tryOrNull { store.edit { it[defaultThemeKey] = contentJson } }
     }
+
+    override suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?> = runCatchingExceptions {
+        store.data.first()[defaultPhotoKey]?.let { Json.decodeFromString<LocalDefaultPhoto>(it) }
+    }
+
+    override suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto?): Result<Unit> = runCatchingExceptions {
+        store.edit { preferences ->
+            if (photo == null) {
+                preferences.remove(defaultPhotoKey)
+            } else {
+                preferences[defaultPhotoKey] = Json.encodeToString(photo)
+            }
+        }
+    }.map { }
 
     private companion object {
         const val MAX_ROOMS = 500

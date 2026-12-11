@@ -72,6 +72,7 @@ fun ChatThemeView(
             ChatBackgroundPhotoPreviewView(
                 draft = photoDraft,
                 theme = state.baseTheme,
+                mode = state.mode,
                 canChange = state.canChange,
                 eventSink = state.eventSink,
                 modifier = modifier,
@@ -82,7 +83,7 @@ fun ChatThemeView(
             ChatThemePreviewView(
                 preview = preview,
                 saveLabel = if (page == ChatThemePage.WallpaperPicker) stringResource(R.string.gua_chat_theme_action_set) else saveLabel(state.mode),
-                canChange = state.canSave(preview.saved, isPickerChoice = page == ChatThemePage.WallpaperPicker),
+                canChange = state.canSaveChoice(preview.saved, isPickerChoice = page == ChatThemePage.WallpaperPicker),
                 eventSink = state.eventSink,
                 modifier = modifier,
             )
@@ -222,6 +223,9 @@ private fun ChatThemeGalleryView(
                     }
                 ),
             )
+            if (state.showsUploadedDefaultPhoto) {
+                ChatThemeNote(text = stringResource(R.string.gua_chat_theme_default_photo_uploaded_note))
+            }
             if (state.hasPermission == false) {
                 ChatThemeNote(text = stringResource(R.string.gua_chat_theme_no_permission))
             }

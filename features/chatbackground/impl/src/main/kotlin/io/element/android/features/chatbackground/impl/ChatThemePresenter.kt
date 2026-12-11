@@ -24,6 +24,7 @@ import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoProcessor
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoUpload
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.mediapickers.api.PickerProvider
@@ -47,7 +48,7 @@ class ChatThemePresenter(
         val coroutineScope = rememberCoroutineScope()
         val targetState = target.present()
         val current = targetState.current
-        val base = baseChatTheme(target.mode, current, targetState.defaultTheme)
+        val base = baseChatTheme(target.mode, current, targetState.defaultTheme, targetState.hasOwnContent, targetState.isDefaultPhoto)
         val canChange = targetState.hasPermission == true
         var page by remember { mutableStateOf<ChatThemePage>(ChatThemePage.Gallery) }
         var preview by remember { mutableStateOf<ChatThemePreview?>(null) }
@@ -68,21 +69,29 @@ class ChatThemePresenter(
             page = ChatThemePage.Gallery
         }
 
+        fun editToSave(): ChatThemeEdit? {
+            val shown = preview
+            if (shown == null) {
+                val chosen = (page as? ChatThemePage.BubblePicker)?.appliedTo(base)?.normalized() ?: return null
+                if (!isChange(chosen, current, base, isPickerChoice = true)) return null
+                return ChatThemeEdit.Bubbles(chosen.bubble, chosen.bubbleDark)
+            }
+            val isPickerChoice = page == ChatThemePage.WallpaperPicker
+            if (!isChoiceChange(shown.saved, current, base, isPickerChoice, targetState.isCurrentUnderstood)) return null
+            return when {
+                isPickerChoice -> ChatThemeEdit.Wallpaper(shown.saved.background)
+                shown.saved == ChatTheme.STOCK -> ChatThemeEdit.Remove
+                else -> ChatThemeEdit.Theme(shown.saved)
+            }
+        }
+
         fun save() {
             val draft = photoDraft
-            val theme = preview?.saved ?: (page as? ChatThemePage.BubblePicker)?.appliedTo(base)
-            val isPickerChoice = preview == null || page == ChatThemePage.WallpaperPicker
-            val write: suspend () -> Result<Unit> = when {
-                draft != null -> {
-                    {
-                        matrixClient.uploadMedia(draft.upload.mimetype, draft.upload.data)
-                            .flatMap { url -> target.set(base.copy(background = draft.toPhoto(url))) }
-                    }
-                }
-                theme != null && isChange(theme, current, base, isPickerChoice) -> {
-                    { target.set(theme) }
-                }
-                else -> return
+            val write: suspend () -> Result<Unit> = if (draft != null) {
+                { target.setPhoto(draft) }
+            } else {
+                val edit = editToSave() ?: return
+                { target.set(edit) }
             }
             operation = ChatThemeOperation.Save
             coroutineScope.save(action, ::onSaved, write)
@@ -136,6 +145,9 @@ class ChatThemePresenter(
             defaultTheme = targetState.defaultTheme,
             hasPermission = targetState.hasPermission,
             isPhotoHidden = targetState.isPhotoHidden,
+            isCurrentUnderstood = targetState.isCurrentUnderstood,
+            hasOwnContent = targetState.hasOwnContent,
+            isDefaultPhoto = targetState.isDefaultPhoto,
             page = page,
             preview = preview,
             photoDraft = photoDraft,
@@ -150,7 +162,8 @@ class ChatThemePresenter(
         action.value = AsyncAction.Loading
         photoProcessor.process(uri)
             .flatMap { upload ->
-                val maxSize = matrixClient.getMaxFileUploadSize().getOrNull()
+                // The personal default's photo is never uploaded, so the server's limit does not apply.
+                val maxSize = if (target.mode == ChatThemeMode.Chat) matrixClient.getMaxFileUploadSize().getOrNull() else null
                 if (maxSize != null && upload.data.size > maxSize) Result.failure(PhotoTooLargeException()) else Result.success(upload)
             }
             .onSuccess {
@@ -170,15 +183,3 @@ class ChatThemePresenter(
             .onFailure { action.value = AsyncAction.Failure(it) }
     }
 }
-
-private fun ChatBackgroundPhotoDraft.toPhoto(url: String) = ChatBackground.Photo(
-    url = url,
-    mimetype = upload.mimetype,
-    width = upload.width,
-    height = upload.height,
-    size = upload.data.size.toLong(),
-    blurhash = upload.blurhash,
-    dim = dim,
-    alignX = alignX,
-    alignY = alignY,
-)

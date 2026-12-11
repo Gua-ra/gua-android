@@ -12,6 +12,9 @@ import io.element.android.libraries.matrix.api.core.RoomId
 class InMemoryChatBackgroundCache(
     initial: Map<RoomId, StoredChatBackground> = emptyMap(),
     var defaultTheme: String? = null,
+    var defaultPhoto: LocalDefaultPhoto? = null,
+    var defaultPhotoReadError: Exception? = null,
+    var defaultPhotoWriteError: Exception? = null,
 ) : ChatBackgroundCache {
     val entries = LinkedHashMap(initial)
 
@@ -25,5 +28,16 @@ class InMemoryChatBackgroundCache(
 
     override suspend fun saveDefaultTheme(contentJson: String) {
         defaultTheme = contentJson
+    }
+
+    override suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?> {
+        defaultPhotoReadError?.let { return Result.failure(it) }
+        return Result.success(defaultPhoto)
+    }
+
+    override suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto?): Result<Unit> {
+        defaultPhotoWriteError?.let { return Result.failure(it) }
+        defaultPhoto = photo
+        return Result.success(Unit)
     }
 }
