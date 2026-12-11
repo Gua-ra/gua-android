@@ -202,6 +202,7 @@ fun TimelineItemEventRow(
 
         TimelineItemEventContentView(
             eventId = event.eventId,
+            isMine = event.isMine,
             content = event.content,
             timelineProtectionState = timelineProtectionState,
             onContentClick = onContentClick,
@@ -639,6 +640,7 @@ private fun TimelineItemEventRowContent(
         val bubbleState = BubbleState(
             groupPosition = event.groupPosition,
             isMine = event.isMine,
+            displayBackground = event.content !is TimelineItemStickerContent,
             timelineRoomInfo = timelineRoomInfo,
         )
         MessageEventBubble(
@@ -931,7 +933,12 @@ private fun MessageEventBubbleContent(
 
         val threadDecoration = @Composable {
             if (showThreadDecoration) {
-                ThreadDecoration(modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp))
+                ThreadDecoration(
+                    modifier = Modifier
+                        .padding(top = 8.dp, start = 12.dp, end = 12.dp)
+                        // A sticker has no bubble, so over a chat background the label needs its own.
+                        .then(if (event.content is TimelineItemStickerContent) Modifier.legibilityCapsule() else Modifier)
+                )
             }
         }
         val contentWithTimestamp = @Composable {
