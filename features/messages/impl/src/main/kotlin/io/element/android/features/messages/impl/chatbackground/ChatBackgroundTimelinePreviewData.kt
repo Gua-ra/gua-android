@@ -19,6 +19,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
 import io.element.android.features.messages.impl.timeline.model.TimelineItemReadReceipts
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemChatBackgroundContent
+import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemLoadingIndicatorModel
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
@@ -35,6 +36,8 @@ import kotlinx.collections.immutable.persistentListOf
 
 internal fun aChatBackgroundTimelineItems(): ImmutableList<TimelineItem> = persistentListOf(
     TimelineItem.Virtual(UniqueId("typing"), TimelineItemTypingNotificationModel),
+    // No blurhash, so the sticker draws nothing and any bubble shadow behind it would show.
+    aTimelineItemEvent(content = aTimelineItemStickerContent(aspectRatio = 1f, blurhash = null)),
     aTimelineItemEvent(
         isMine = true,
         content = aTimelineItemTextContent(body = "Looks great!"),

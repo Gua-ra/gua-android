@@ -96,8 +96,9 @@ fun MessageEventBubble(
     val yOffsetPx = -(NEGATIVE_MARGIN_FOR_BUBBLE + avatarRadius).toPx()
 
     val updatedBorderColor by rememberUpdatedState(borderColor)
-    // GUA FORK: the shadow is drawn outside the clipped layer, which would cut it off.
-    val shadowContext = LocalGraphicsContext.current.shadowContext.takeIf { !state.isMine && incomingBubbleStyle().hasShadow }
+    // GUA FORK: the shadow is drawn outside the clipped layer, which would cut it off. A bubble without a
+    // background (a sticker) gets none, as the whole shadow would show through it.
+    val shadowContext = LocalGraphicsContext.current.shadowContext.takeIf { !state.isMine && state.displayBackground && incomingBubbleStyle().hasShadow }
     BoxWithConstraints(
         modifier = modifier
             .drawWithCache {
