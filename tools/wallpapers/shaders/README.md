@@ -38,6 +38,16 @@ The shaders work in GL coordinates: origin bottom-left, y up.
 | `u_tilt` | float2 | Device tilt in the interface's frame, each component in -1..1: (1,0) is the viewer to the right of the screen, (0,1) above it. (0,0) wherever tilt does not run. |
 | `u_origin` | float2 | Centre of the sent bubble in render-target pixels: the same space as `u_res` and `gl_FragCoord`/`fragCoord` (on iOS the half-size drawable, not points or view pixels), with y measured from the bottom, so `y = height - y_top_left`. (0,0) means each shader's default spot near the newest outgoing bubble. |
 
+## Plates
+
+Some shaders move a painted picture, the plate, instead of drawing everything. They declare `uniform sampler2D u_plate` and read it only through `vec3 plate(vec2 p)`, `p` in 0..1 with y up, framed like the still. The app decodes the plate at the render target's size, never larger, and samples it linearly with clamped edges and no colour conversion.
+
+- iOS: `gua_wallpaper_fragment` takes `texture2d<float>` at texture index 0, loaded with the picture's top row first and without sRGB decoding.
+- Android: `u_plate` is a child shader in the pixel space of `u_res`: a `BitmapShader` (clamp, linear) with a local matrix that scales the bitmap to `u_res`, set with `setInputShader`.
+- Web: texture unit 0, uploaded with `UNPACK_FLIP_Y_WEBGL` and no colour conversion.
+
+The goldens folder keeps each plate at 180x390, `<id>-<light|dark>-plate.png`, so every port is checked with the same texels.
+
 ## iOS (MSL)
 
 - Compile `<id>.msl` with `MTLDevice.makeLibrary(source:options:)` where `options.mathMode = .safe` and `options.mathFloatingPointFunctions = .precise`. Fast math changes the result by up to about 13 levels (see Goldens).

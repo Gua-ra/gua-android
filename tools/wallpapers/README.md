@@ -10,6 +10,7 @@ Into gua-android `libraries/matrixui/src/main/assets/wallpapers/` and gua-ios `E
 |---|---|
 | `<id>-light.webp`, `<id>-dark.webp` | Every artwork in `artworks.json`, 1290x2796, WebP `-q 80 -m 6`, no grain. Live artworks get a still frame of their shader. |
 | `<id>.msl` (iOS), `<id>.agsl` (Android) | Live artworks only, from `shaders/generate.mjs`, when that folder is present. |
+| `<id>-plate-light.webp`, `<id>-plate-dark.webp` | Live artworks from `art/` only: the picture their shader samples, framed like the still. `files.plate_light` and `files.plate_dark` in the manifest. |
 | `noise.webp` | 128x128 grey grain that tiles, lossless, for the apps to draw over the art. |
 | `<id>.webp` | Every photo in `photos.json`, 1290x2796, WebP `-q 82 -m 6`, one file for light and dark, or `<id>-light.webp` and `<id>-dark.webp` for a photo with a `dark` part. Restricted ones go to the licensed asset store. See [Photo wallpapers](#photo-wallpapers). |
 | `manifest.json` | Byte-identical on both platforms: per artwork `id`, `section`, `live`, `files`, `sha256`, `anchor`, `fallback_preset`, `bubble` and, for live ones, `still_time`; plus the noise tile and the generator version. `aliases` maps the ids of retired artworks to the ones shown in their place. Photo entries, right after Nature, also carry a `credit` (`author`, `text` when the photo has a `credit_text`, `licence`, `licence_url`, `source_url`, `modified`), a `credit_dark` of the same shape when the dark file is another photo, and restricted ones end with `"restricted": true`. Live artworks list both `files.msl` and `files.agsl`, but the `.msl` file ships only on iOS and the `.agsl` only on Android, so each platform checks only its own. |
@@ -35,7 +36,8 @@ Pinned tools, so a re-bake is byte-identical: Node 22, playwright-core 1.54.2 wi
 ## Sources
 
 - `lab/`: the Lab page's wallpaper modules, copied verbatim. To update, copy the whole script again.
-- `artworks.json`: the picked artworks in gallery order. `id` is the wire id, `lab` the Lab id, `option` the picked colour option, `anchor` the point of the image that stays on screen when it is cropped, `still_time` the shader time of a live still (the live view starts its clock there, see `shaders/README.md`).
+- `art/`: artworks drawn after the Lab, one module each, loaded by `art.mjs`. A still has `render(ctx, w, h, { dark })`. A live one has `plate(ctx, w, h, { dark })`, the picture, and `frag`, a shader body that samples it with `plate(p)`.
+- `artworks.json`: the picked artworks in gallery order. `id` is the wire id, `lab` the Lab id or `art` the module in `art/`, `option` the picked colour option, `anchor` the point of the image that stays on screen when it is cropped, `still_time` the shader time of a live still (the live view starts its clock there, see `shaders/README.md`).
 - `aliases` in `artworks.json`: retired ids. Never remove one, since chats keep the id they were given. A retired artwork with no close match gets no alias, and those chats show its `fallback_preset`.
 - `fallback_preset` is pinned once shipped. A new artwork without one gets the original-ten preset whose light fill is nearest in OKLab hue to the light image's mean colour, or graphite when that colour is too grey to have a hue (chroma under 0.005). Full OKLab distance would always pick the palest preset, since the presets share one lightness and most artworks are much paler. The bake prints a note if a pinned one is no longer the nearest.
 

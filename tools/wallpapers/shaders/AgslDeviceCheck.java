@@ -13,12 +13,15 @@
 // each drawing is written to <work dir>/gpu/<id>-<name>.png.
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
 import android.graphics.ColorSpace;
 import android.graphics.HardwareBufferRenderer;
 import android.graphics.Paint;
 import android.graphics.RecordingCanvas;
 import android.graphics.RenderNode;
 import android.graphics.RuntimeShader;
+import android.graphics.Shader;
 import android.hardware.HardwareBuffer;
 import android.os.Build;
 
@@ -60,6 +63,12 @@ public final class AgslDeviceCheck {
                     shader.setFloatUniform("u_dark", Float.parseFloat(c[3]));
                     shader.setFloatUniform("u_tilt", 0f, 0f);
                     shader.setFloatUniform("u_origin", 0f, 0f);
+                    File plate = new File(dir, id + "-plate-" + c[3] + ".png");
+                    if (plate.exists()) {
+                        BitmapShader picture = new BitmapShader(BitmapFactory.decodeFile(plate.getPath()), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        picture.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        shader.setInputShader("u_plate", picture);
+                    }
                     Paint paint = new Paint();
                     paint.setShader(shader);
                     if (draw) write(drawGpu(paint, width, height), new File(dir, "gpu/" + id + "-" + c[0] + ".png"));

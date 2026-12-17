@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
+import { PLATE_GLSL, artShader, artSource, withLabExports } from './art.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -185,9 +186,14 @@ function describeNearest(n) {
   return `${n.id}, ${n.hueDelta === null ? 'grey' : `hue ${n.hueDelta.toFixed(1)} deg away`}, chroma ${n.chroma.toFixed(3)}`;
 }
 
-// Runs inside the page after the Lab modules have registered window.GUA_WALLPAPERS.
-function installPageHelpers(vert, designWidth) {
+// Runs inside the page after the Lab modules have registered window.GUA_WALLPAPERS and the art modules window.GUA_ART.
+function installPageHelpers(vert, designWidth, plateGlsl) {
   const byId = new Map(window.GUA_WALLPAPERS.map((w) => [w.id, w]));
+  for (const a of window.GUA_ART || []) {
+    if (!a.frag) byId.set(`art:${a.id}`, { kind: 'canvas', ...a });
+    else byId.set(`art:${a.id}`, { id: a.id, kind: 'webgl', frag: window.GUA_BAKE_ART_SHADER(a, window.GUA_LIVE_HEAD, window.GUA_LIVE_HEX, plateGlsl) });
+    if (a.plate) byId.set(`plate:${a.id}`, { id: `plate:${a.id}`, kind: 'canvas', render: a.plate });
+  }
   const glCanvas = document.createElement('canvas');
   const gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
   const programs = new Map();
@@ -238,6 +244,15 @@ function installPageHelpers(vert, designWidth) {
     return pattern;
   };
 
+  function uploadPlate(image) {
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR);
+    for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE);
+  }
+
   function draw(wp, w, h, opts) {
     if (wp.kind === 'webgl') {
       if (!gl) throw new Error('WebGL is not available');
@@ -254,6 +269,7 @@ function installPageHelpers(vert, designWidth) {
       gl.uniform1f(pr.pulse, 0);
       gl.uniform2f(pr.tilt, 0, 0);
       if (pr.origin) gl.uniform2f(pr.origin, 0, 0);
+      if (opts.plateImage) uploadPlate(opts.plateImage);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return glCanvas;
     }
@@ -275,10 +291,16 @@ function installPageHelpers(vert, designWidth) {
     return c;
   }
 
-  // opts as from bakeOptions(); renderSize draws at that size first and scales up to w x h.
-  window.GUA_BAKE = function (labId, w, h, opts) {
+  // opts as from bakeOptions(); renderSize draws at that size first and scales up to w x h, and plate is the
+  // shipped WebP of the picture a live artwork samples, so the still matches the live view.
+  window.GUA_BAKE = async function (labId, w, h, opts) {
     const wp = byId.get(labId);
-    if (!wp) throw new Error(`No Lab wallpaper ${labId}`);
+    if (!wp) throw new Error(`No wallpaper ${labId}`);
+    if (opts.plate) {
+      opts.plateImage = new Image();
+      opts.plateImage.src = `data:image/webp;base64,${opts.plate}`;
+      await opts.plateImage.decode();
+    }
     let out = draw(wp, opts.renderSize ? opts.renderSize[0] : w, opts.renderSize ? opts.renderSize[1] : h, opts);
     if (opts.renderSize || opts.stats) {
       const c = document.createElement('canvas');
@@ -306,7 +328,7 @@ function patchedLabSource(file) {
     if (parts.length - 1 !== want) throw new Error(`${file}: expected "${p.find}" ${want} times, found ${parts.length - 1}. Update LAB_PATCHES for the new Lab code.`);
     src = parts.join(p.replace);
   }
-  return src;
+  return withLabExports(file, src);
 }
 
 function loadPlaywright(dir) {
@@ -316,15 +338,16 @@ function loadPlaywright(dir) {
 }
 
 // SwiftShader keeps WebGL output independent of the GPU.
-export async function openLab({ playwrightCore } = {}) {
+export async function openLab({ playwrightCore, art = [] } = {}) {
   const { chromium } = loadPlaywright(playwrightCore);
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.route('**/*', (route) => route.abort());
   await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
   for (const file of LAB_FILES) await page.addScriptTag({ content: patchedLabSource(file) });
-  await page.addScriptTag({ content: `window.GUA_BAKE_OKLAB = ${oklab.toString()};` });
-  await page.evaluate(`(${installPageHelpers.toString()})(${JSON.stringify(VERT)}, ${DESIGN_WIDTH})`);
+  for (const id of art) await page.addScriptTag({ content: artSource(id) });
+  await page.addScriptTag({ content: `window.GUA_BAKE_OKLAB = ${oklab.toString()}; window.GUA_BAKE_ART_SHADER = ${artShader.toString()};` });
+  await page.evaluate(`(${installPageHelpers.toString()})(${JSON.stringify(VERT)}, ${DESIGN_WIDTH}, ${JSON.stringify(PLATE_GLSL)})`);
   const render = async (labId, w, h, opts) => {
     const r = await page.evaluate(([id, ww, hh, o]) => window.GUA_BAKE(id, ww, hh, o), [labId, w, h, opts]);
     return { png: Buffer.from(r.png.slice(r.png.indexOf(',') + 1), 'base64'), oklab: r.oklab, transparent: r.transparent };
@@ -811,7 +834,7 @@ async function main() {
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gua-wallpapers-'));
   if (args.png) fs.mkdirSync(args.png, { recursive: true });
-  const lab = await openLab({ playwrightCore: args.playwrightCore });
+  const lab = await openLab({ playwrightCore: args.playwrightCore, art: artworks.filter((a) => a.art).map((a) => a.art) });
   if (lab.chromiumVersion !== PINNED.chromium) console.warn(`warning: Chromium ${lab.chromiumVersion}, pinned is ${PINNED.chromium}; outputs may differ`);
 
   // File name to bytes. Shader ports go only to their own platform.
@@ -820,6 +843,7 @@ async function main() {
   try {
     for (const art of artworks) {
       const entry = { id: art.id, section: art.section, live: art.live, files: {}, sha256: {} };
+      const plates = [];
       const add = (role, name, buf, target) => {
         target.set(name, buf);
         entry.files[role] = name;
@@ -829,7 +853,18 @@ async function main() {
       for (const variant of ['light', 'dark']) {
         const name = `${art.id}-${variant}.webp`;
         const started = Date.now();
-        const r = await lab.render(art.lab, WIDTH, HEIGHT, bakeOptions(art, variant));
+        const options = bakeOptions(art, variant);
+        if (art.art && art.live) {
+          const plate = await lab.render(`plate:${art.art}`, WIDTH, HEIGHT, { ...options, stats: false });
+          if (plate.transparent) throw new Error(`${art.id}: ${plate.transparent} pixels of the ${variant} plate are not opaque`);
+          const plateName = `${art.id}-plate-${variant}.webp`;
+          const platePng = path.join(work, `${plateName}.png`);
+          fs.writeFileSync(platePng, plate.png);
+          const webp = cwebp(args.cwebp, WEBP_ARGS, platePng, path.join(work, plateName));
+          plates.push([`plate_${variant}`, plateName, webp]);
+          options.plate = webp.toString('base64');
+        }
+        const r = await lab.render(art.art ? `art:${art.art}` : art.lab, WIDTH, HEIGHT, options);
         if (r.transparent) throw new Error(`${name}: ${r.transparent} pixels are not opaque`);
         if (variant === 'light') lightMean = r.oklab;
         const pngPath = path.join(args.png || work, `${art.id}-${variant}.png`);
@@ -840,6 +875,7 @@ async function main() {
         }
         process.stderr.write(`${name} ${Date.now() - started} ms\n`);
       }
+      if (!args.only) for (const [role, name, webp] of plates) add(role, name, webp, shared);
       if (art.live && ports) {
         const port = ports(art);
         add('msl', `${art.id}.msl`, Buffer.from(port.msl), ios);
@@ -891,10 +927,10 @@ async function main() {
   const size = (name) => (shared.get(name) || ios.get(name) || android.get(name)).length;
   const total = (p) => [...p.files.values()].reduce((s, b) => s + b.length, 0);
 
-  console.log(`\n${'artwork'.padEnd(18)} ${'light KB'.padStart(9)} ${'dark KB'.padStart(9)} ${'msl KB'.padStart(8)} ${'agsl KB'.padStart(8)}  ${'fallback'.padEnd(9)} nearest by hue`);
+  console.log(`\n${'artwork'.padEnd(18)} ${'light KB'.padStart(9)} ${'dark KB'.padStart(9)} ${'msl KB'.padStart(8)} ${'agsl KB'.padStart(8)} ${'plates KB'.padStart(9)}  ${'fallback'.padEnd(9)} nearest by hue`);
   for (const e of entries) {
     const opt = (role) => (e.files[role] ? kb(size(e.files[role])) : '      -');
-    console.log(`${e.id.padEnd(18)} ${opt('light')}   ${opt('dark')}  ${opt('msl')}  ${opt('agsl')}    ${e.fallback_preset.padEnd(9)} ${describeNearest(e.nearest)}`);
+    console.log(`${e.id.padEnd(18)} ${opt('light')}   ${opt('dark')}  ${opt('msl')}  ${opt('agsl')}   ${e.files.plate_light ? kb(size(e.files.plate_light) + size(e.files.plate_dark)) : '      -'}  ${e.fallback_preset.padEnd(9)} ${describeNearest(e.nearest)}`);
   }
   console.log(`${'noise.webp'.padEnd(18)} ${kb(noise.length)}`);
   console.log(`${'manifest.json'.padEnd(18)} ${kb(shared.get('manifest.json').length)}`);
