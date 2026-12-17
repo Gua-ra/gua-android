@@ -43,7 +43,7 @@ The shaders work in GL coordinates: origin bottom-left, y up.
 Some shaders move a painted picture, the plate, instead of drawing everything. They declare `uniform sampler2D u_plate` and read it only through `vec3 plate(vec2 p)`, `p` in 0..1 with y up, framed like the still. The app decodes the plate at the render target's size, never larger, and samples it linearly with clamped edges and no colour conversion.
 
 - iOS: `gua_wallpaper_fragment` takes `texture2d<float>` at texture index 0, loaded with the picture's top row first and without sRGB decoding.
-- Android: `u_plate` is a child shader in the pixel space of `u_res`: a `BitmapShader` (clamp, linear) with a local matrix that scales the bitmap to `u_res`, set with `setInputShader`.
+- Android: `u_plate` is a child shader in the pixel space of `u_res`: a `BitmapShader` (clamp, linear) with a local matrix that scales the bitmap to `u_res`, set with `setInputBuffer`, which hands over the stored values; `setInputShader` may convert their colours.
 - Web: texture unit 0, uploaded with `UNPACK_FLIP_Y_WEBGL` and no colour conversion.
 
 The goldens folder keeps each plate at 180x390, `<id>-<light|dark>-plate.png`, so every port is checked with the same texels.

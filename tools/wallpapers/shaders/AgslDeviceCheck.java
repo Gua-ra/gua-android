@@ -67,7 +67,7 @@ public final class AgslDeviceCheck {
                     if (plate.exists()) {
                         BitmapShader picture = new BitmapShader(BitmapFactory.decodeFile(plate.getPath()), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                         picture.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
-                        shader.setInputShader("u_plate", picture);
+                        shader.setInputBuffer("u_plate", picture);
                     }
                     Paint paint = new Paint();
                     paint.setShader(shader);
