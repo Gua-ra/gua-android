@@ -5,7 +5,6 @@
   ~ Please see LICENSE files in the repository root for full details.
   -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-  <string name="gua_chat_background_photo_note">As fotos de fundo não são criptografadas de ponta a ponta.</string>
   <string name="gua_chat_background_dim">Escurecer no modo escuro</string>
   <string name="gua_chat_background_preview_light">Claro</string>
   <string name="gua_chat_background_preview_dark">Escuro</string>
@@ -21,7 +20,8 @@
   <string name="gua_chat_background_a11y_move_up">Mover a foto para cima</string>
   <string name="gua_chat_background_a11y_move_down">Mover a foto para baixo</string>
   <string name="gua_chat_theme_screen_title">Tema da conversa</string>
-  <string name="gua_chat_theme_chat_bubble">Balão da conversa</string>
+  <string name="gua_chat_theme_settings_title">Temas de conversa</string>
+  <string name="gua_chat_theme_chat_bubble">Balões de conversa</string>
   <string name="gua_chat_theme_wallpaper">Papel de parede</string>
   <string name="gua_chat_theme_section_featured">Destaques</string>
   <string name="gua_chat_theme_section_live">Animados</string>
@@ -30,7 +30,7 @@
   <string name="gua_chat_theme_section_minimal">Minimalistas</string>
   <string name="gua_chat_theme_section_gradients">Degradês</string>
   <string name="gua_chat_theme_classic">Clássico</string>
-  <string name="gua_chat_theme_default_note">Vale para todas as conversas que não têm um tema próprio.</string>
+  <string name="gua_chat_theme_default_note">Defina a aparência padrão das suas conversas. Você pode personalizar cada conversa separadamente.</string>
   <string name="gua_chat_theme_chat_note">Todos na conversa veem este tema.</string>
   <string name="gua_chat_theme_no_permission">Somente administradores e moderadores podem alterá-lo</string>
   <string name="gua_chat_theme_action_set_theme">Definir tema</string>
@@ -38,18 +38,26 @@
   <string name="gua_chat_theme_action_set">Definir</string>
   <string name="gua_chat_theme_progress">Definindo tema…</string>
   <string name="gua_chat_theme_choose_photo">Escolher uma foto</string>
+  <string name="gua_chat_theme_photo_caption_default">Sua foto fica só neste dispositivo.</string>
+  <string name="gua_chat_theme_photo_caption_chat">Compartilhe um papel de parede com todos nesta conversa.</string>
   <string name="gua_chat_theme_no_wallpaper">Sem papel de parede</string>
   <string name="gua_chat_theme_bubble_standard">Padrão</string>
   <string name="gua_chat_theme_bubble_a11y">Balão: %1$s</string>
   <string name="gua_chat_theme_live_badge">Animado</string>
   <string name="gua_chat_theme_preview_send_a11y">Ver o efeito de envio</string>
-  <string name="gua_chat_theme_section_photos">Fotos</string>
+  <string name="gua_chat_theme_section_photos">Fotografia</string>
   <string name="gua_chat_theme_photo_credit">Foto: %1$s</string>
   <string name="gua_chat_theme_photo_credit_licence">Foto: %1$s · %2$s</string>
   <string name="gua_chat_theme_photo_credits">Créditos das fotos</string>
   <string name="gua_chat_theme_photo_source">Fonte</string>
-  <string name="gua_chat_theme_photo_changes">Recortada e redimensionada para celulares.</string>
-  <string name="gua_chat_background_photo_privacy_note">As fotos do tema de uma conversa são enviadas ao seu servidor sem criptografia de ponta a ponta, mesmo em conversas criptografadas. Qualquer pessoa conectada ao seu servidor que tenha o link pode abri-las, assim como os administradores do servidor. Elas continuam no servidor depois que o tema muda, e você não pode apagá-las. Quem entrar na conversa depois também pode vê-las.</string>
-  <string name="gua_chat_theme_default_photo_local_note">Esta foto fica só neste dispositivo. Ela não é enviada nem sincronizada com seus outros dispositivos.</string>
+  <string name="gua_chat_theme_photo_changes">Recortadas e redimensionadas para celulares.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">Uma versão anterior enviou esta foto ao seu servidor. Mudar o seu padrão não a remove do servidor.</string>
+  <string name="gua_chat_theme_photo_share_title">Compartilhar este papel de parede?</string>
+  <string name="gua_chat_theme_photo_share_message">Esta foto será compartilhada com a conversa sem criptografia de ponta a ponta. Mudar o papel de parede não apaga a foto enviada.</string>
+  <string name="gua_chat_theme_photo_share_about">Sobre a privacidade das fotos</string>
+  <string name="gua_chat_theme_photo_share_link">Qualquer pessoa conectada ao Gua que tenha o link da foto pode abri-la.</string>
+  <string name="gua_chat_theme_photo_share_admins">Os administradores do servidor podem vê-la.</string>
+  <string name="gua_chat_theme_photo_share_members">Quem entrar nesta conversa depois poderá vê-la.</string>
+  <string name="gua_chat_theme_photo_share_retention">Ela fica no servidor até que um administrador a apague. Você não pode apagá-la.</string>
+  <string name="gua_chat_theme_photo_share_confirm">Compartilhar papel de parede</string>
 </resources>
