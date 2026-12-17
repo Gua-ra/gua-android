@@ -2,7 +2,7 @@
   "photos": [
     {
       "id": "photo-lencois-lagoon",
-      "names": { "en": "Lençóis Lagoon", "pt-BR": "Lagoa dos Lençóis", "es": "Laguna de los Lençóis", "fr": "Lagune des Lençóis" },
+      "names": { "en": "Lençóis Maranhenses", "pt-BR": "Lençóis Maranhenses", "es": "Lençóis Maranhenses", "fr": "Lençóis Maranhenses" },
       "author": "Gerda Arendt",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
@@ -10,23 +10,19 @@
       "original_url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Lagoon_in_curved_sanddunes%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
       "original": { "sha256": "f8dd2dd3bcb992fc3a855b3d4535fc182073f20a5e51bea77c0e626f6eb8f395", "width": 4000, "height": 3000 },
       "crop": { "x": 700, "y": 0, "w": 1384, "h": 3000 },
+      "dark": {
+        "original_id": "photo-lencois-dunes",
+        "author": "Gerda Arendt",
+        "licence": "CC0 1.0",
+        "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
+        "original": { "sha256": "dcf0927d2b4013e0e3d4658d92d2d38bd4381c1e5592c824e8b64e80438a7dfd", "width": 4000, "height": 3000 },
+        "crop": { "x": 0, "y": 0, "w": 1384, "h": 3000 }
+      },
       "anchor": { "x": 0.5, "y": 0.52 },
       "bubble": { "light": "teal", "dark": "purple" },
       "fallback_preset": "sky"
-    },
-    {
-      "id": "photo-lencois-dunes",
-      "names": { "en": "Lençóis Dusk", "pt-BR": "Entardecer nos Lençóis", "es": "Atardecer en los Lençóis", "fr": "Crépuscule sur les Lençóis" },
-      "author": "Gerda Arendt",
-      "licence": "CC0 1.0",
-      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "source_url": "https://commons.wikimedia.org/wiki/File:Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
-      "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
-      "original": { "sha256": "dcf0927d2b4013e0e3d4658d92d2d38bd4381c1e5592c824e8b64e80438a7dfd", "width": 4000, "height": 3000 },
-      "crop": { "x": 0, "y": 0, "w": 1384, "h": 3000 },
-      "anchor": { "x": 0.35, "y": 0.46 },
-      "bubble": { "light": "blue", "dark": "purple" },
-      "fallback_preset": "graphite"
     },
     {
       "id": "photo-gruta-azul",
@@ -126,62 +122,6 @@
       "crop": { "x": 1164, "y": 0, "w": 3720, "h": 8064 },
       "anchor": { "x": 0.45, "y": 0.55 },
       "bubble": { "light": "blue", "dark": "teal" },
-      "fallback_preset": "sky"
-    },
-    {
-      "id": "photo-yukon-sun",
-      "names": { "en": "Yukon Sun", "pt-BR": "Sol do Yukon", "es": "Sol del Yukón", "fr": "Soleil du Yukon" },
-      "author": "Sarah Lacerda",
-      "licence": "CC BY 4.0",
-      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
-      "source_url": null,
-      "original_url": null,
-      "original": { "sha256": "c355339e5153ce6fa79265ea99173843ab1209c007419c3f907d3761d9568d17", "width": 6048, "height": 8064 },
-      "crop": { "x": 1164, "y": 0, "w": 3720, "h": 8064 },
-      "anchor": { "x": 0.5, "y": 0.72 },
-      "bubble": { "light": "orange", "dark": "blue" },
-      "fallback_preset": "sky"
-    },
-    {
-      "id": "photo-yukon-forest",
-      "names": { "en": "Boreal Trail", "pt-BR": "Trilha boreal", "es": "Sendero boreal", "fr": "Piste boréale" },
-      "author": "Sarah Lacerda",
-      "licence": "CC BY 4.0",
-      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
-      "source_url": null,
-      "original_url": null,
-      "original": { "sha256": "16583e6ddc9a0d1c66a9e8dd09a13657bf81622b6af69ec83d38feabc60b7b1b", "width": 6048, "height": 8064 },
-      "crop": { "x": 1000, "y": 0, "w": 3720, "h": 8064 },
-      "anchor": { "x": 0.53, "y": 0.68 },
-      "bubble": { "light": "green", "dark": "teal" },
-      "fallback_preset": "sky"
-    },
-    {
-      "id": "photo-yukon-sled",
-      "names": { "en": "Yukon Sled", "pt-BR": "Trenó no Yukon", "es": "Trineo en el Yukón", "fr": "Traîneau au Yukon" },
-      "author": "Sarah Lacerda",
-      "licence": "CC BY 4.0",
-      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
-      "source_url": null,
-      "original_url": null,
-      "original": { "sha256": "d7864f2ca5fc03c2d35bb8a525c24c77db7c9b08a2728586adf805fabebcab20", "width": 6048, "height": 8064 },
-      "crop": { "x": 912, "y": 0, "w": 3720, "h": 8064 },
-      "anchor": { "x": 0.5, "y": 0.62 },
-      "bubble": { "light": "purple", "dark": "blue" },
-      "fallback_preset": "sky"
-    },
-    {
-      "id": "photo-yukon-sled-2",
-      "names": { "en": "Sled Dogs", "pt-BR": "Cães de trenó", "es": "Perros de trineo", "fr": "Chiens de traîneau" },
-      "author": "Sarah Lacerda",
-      "licence": "CC BY 4.0",
-      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
-      "source_url": null,
-      "original_url": null,
-      "original": { "sha256": "b6bfad5b857cb20b91a026ca449a8d022ac91b9a63f4ddff031127f9f187fbb1", "width": 6048, "height": 8064 },
-      "crop": { "x": 1164, "y": 0, "w": 3720, "h": 8064 },
-      "anchor": { "x": 0.5, "y": 0.7 },
-      "bubble": { "light": "teal", "dark": "purple" },
       "fallback_preset": "sky"
     },
     {

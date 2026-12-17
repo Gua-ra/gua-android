@@ -1,4 +1,11 @@
 {
+  "aliases": {
+    "photo-lencois-dunes": "photo-lencois-lagoon",
+    "photo-yukon-sun": "photo-yukon-trail",
+    "photo-yukon-forest": "photo-yukon-trail",
+    "photo-yukon-sled": "photo-yukon-trail",
+    "photo-yukon-sled-2": "photo-yukon-trail"
+  },
   "artworks": [
     {
       "id": "glass-drops",
@@ -140,15 +147,6 @@
       "bubble": { "light": "orange", "dark": "blue" },
       "anchor": { "x": 0.5, "y": 0.2 },
       "fallback_preset": "ocean"
-    },
-    {
-      "id": "river-bends",
-      "lab": "nature.river",
-      "section": "nature",
-      "live": false,
-      "bubble": { "light": "teal", "dark": "teal" },
-      "anchor": { "x": 0.5, "y": 0.5 },
-      "fallback_preset": "mint"
     },
     {
       "id": "highland-mist",

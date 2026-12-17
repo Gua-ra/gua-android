@@ -575,16 +575,16 @@ export function convertToSrgb(rgb, { matrix: m, linear: [lr, lg, lb] }) {
 }
 
 // The WebP keeps no metadata from the original (EXIF, GPS, ICC), only the rights XMP.
-export function bakePhoto(photo, originalsDir, tools, work) {
-  const dir = path.join(originalsDir, photo.id);
+export function bakePhoto(photo, originalId, originalsDir, tools, work) {
+  const dir = path.join(originalsDir, originalId);
   const found = fs.readdirSync(dir).filter((f) => !f.startsWith('.'));
-  if (found.length !== 1) throw new Error(`${dir} must hold exactly one file, the original of ${photo.id}`);
+  if (found.length !== 1) throw new Error(`${dir} must hold exactly one file, the original of ${originalId}`);
   const original = path.join(dir, found[0]);
   const bytes = fs.readFileSync(original);
   if (sha256(bytes) !== photo.original.sha256) throw new Error(`${original}: sha256 ${sha256(bytes)}, photos.json pins ${photo.original.sha256}`);
   const orientation = jpegOrientation(bytes);
   if (!orientationMap(orientation, 1, 1)) throw new Error(`${original}: EXIF orientation ${orientation}`);
-  const f = (name) => path.join(work, `${photo.id}.${name}`);
+  const f = (name) => path.join(work, `${originalId}.${name}`);
 
   run(tools.cwebp, ['-lossless', '-z', '0', '-metadata', 'icc', '-quiet', original, '-o', f('full.webp')]);
   const icc = webpChunk(fs.readFileSync(f('full.webp')), 'ICCP');
@@ -611,27 +611,54 @@ export function bakePhoto(photo, originalsDir, tools, work) {
   return { webp: fs.readFileSync(f('webp')), mean };
 }
 
-export function photoEntry(photo, webp, fallback) {
-  const file = `${photo.id}.webp`;
+// A photo with a `dark` part ships two files, each baked from its own original and carrying its own credit.
+export function photoVariants(photo) {
+  if (!photo.dark) return [{ file: `${photo.id}.webp`, source: photo, originalId: photo.id }];
+  const { original_id: originalId, ...dark } = photo.dark;
+  return [
+    { file: `${photo.id}-light.webp`, source: photo, originalId: photo.id },
+    { file: `${photo.id}-dark.webp`, source: { id: photo.id, ...dark }, originalId },
+  ];
+}
+
+function photoCredit(photo) {
+  return {
+    author: photo.author,
+    ...(photo.credit_text ? { text: photo.credit_text } : {}),
+    licence: photo.licence,
+    licence_url: photo.licence_url,
+    source_url: photo.source_url,
+    modified: PHOTO_MODIFIED,
+  };
+}
+
+// webps: file name to bytes, for every variant.
+export function photoEntry(photo, webps, fallback) {
+  const variants = photoVariants(photo);
+  const [light, dark = light] = variants;
   return {
     id: photo.id,
     section: PHOTOS_SECTION,
     live: false,
-    files: { light: file, dark: file },
-    sha256: { [file]: sha256(webp) },
+    files: { light: light.file, dark: dark.file },
+    sha256: Object.fromEntries(variants.map((v) => [v.file, sha256(webps.get(v.file))])),
     anchor: photo.anchor,
     fallback_preset: fallback,
     bubble: photo.bubble,
-    credit: {
-      author: photo.author,
-      ...(photo.credit_text ? { text: photo.credit_text } : {}),
-      licence: photo.licence,
-      licence_url: photo.licence_url,
-      source_url: photo.source_url,
-      modified: PHOTO_MODIFIED,
-    },
+    credit: photoCredit(light.source),
+    ...(dark === light ? {} : { credit_dark: photoCredit(dark.source) }),
     ...(photo.restricted ? { restricted: true } : {}),
   };
+}
+
+// Retired ids and the artwork shown in their place, so a theme chosen before still shows a close match.
+function checkedAliases(aliases, artworks) {
+  const ids = new Set(artworks.map((e) => e.id));
+  for (const [from, to] of Object.entries(aliases)) {
+    if (ids.has(from)) throw new Error(`alias ${from} is still an artwork`);
+    if (!ids.has(to)) throw new Error(`alias ${from} points at ${to}, which is not an artwork`);
+  }
+  return aliases;
 }
 
 // A restricted file lives only in the private store, so finding one in an app folder means it is about to be published.
@@ -645,7 +672,7 @@ function unlistedFiles(dir, isListed) {
   return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile() && !isListed(d.name)).map((d) => d.name);
 }
 
-// Rewrites only the photo entries; the rest of manifest.json stays byte-identical.
+// Rewrites only the photo entries and the aliases; every art entry stays byte-identical.
 function bakePhotos(args) {
   const { photos } = JSON.parse(fs.readFileSync(path.join(HERE, 'photos.json'), 'utf8'));
   const sibling = (name) => (args.cwebp.includes('/') ? path.join(path.dirname(args.cwebp), name) : name);
@@ -657,9 +684,9 @@ function bakePhotos(args) {
   const dirs = [path.join(args.ios, IOS_DIR), path.join(args.android, ANDROID_DIR)];
   const [iosText, androidText] = dirs.map((d) => fs.readFileSync(path.join(d, 'manifest.json'), 'utf8'));
   if (iosText !== androidText) throw new Error('manifest.json differs between the platforms');
-  const manifest = JSON.parse(androidText);
+  let manifest = JSON.parse(androidText);
   if (serializeManifest(manifest) !== androidText) throw new Error('manifest.json is not in the format the bake writes');
-  const restricted = photos.filter((p) => p.restricted).map((p) => `${p.id}.webp`);
+  const restricted = photos.filter((p) => p.restricted).flatMap((p) => photoVariants(p).map((v) => v.file));
   if (restricted.length && !args.licensed) {
     throw new Error(`photos.json marks ${restricted.join(', ')} restricted; pass --licensed <store> or set ${LICENSED_ENV}. Nothing written.`);
   }
@@ -672,24 +699,31 @@ function bakePhotos(args) {
   try {
     for (const photo of photos) {
       const started = Date.now();
-      const { webp, mean } = bakePhoto(photo, args.photos, tools, work);
+      const target = photo.restricted ? licensedFiles : files;
+      const [mean] = photoVariants(photo).map(({ file, source, originalId }) => {
+        const b = bakePhoto(source, originalId, args.photos, tools, work);
+        target.set(file, b.webp);
+        return b.mean;
+      });
       const nearest = nearestPreset(mean);
       const fallback = photo.fallback_preset || nearest.id;
       if (fallback !== nearest.id) console.warn(`note: ${photo.id} keeps fallback ${fallback}; the nearest preset now is ${nearest.id}`);
-      (photo.restricted ? licensedFiles : files).set(`${photo.id}.webp`, webp);
-      baked.push({ entry: photoEntry(photo, webp, fallback), nearest });
-      process.stderr.write(`${photo.id}.webp ${Date.now() - started} ms\n`);
+      baked.push({ entry: photoEntry(photo, target, fallback), nearest });
+      process.stderr.write(`${photo.id} ${Date.now() - started} ms\n`);
     }
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
-  manifest.artworks = withPhotos(manifest.artworks, baked.map((b) => b.entry));
+  const { aliases } = JSON.parse(fs.readFileSync(path.join(HERE, 'artworks.json'), 'utf8'));
+  const { generator, noise } = manifest;
+  const artworks = withPhotos(manifest.artworks, baked.map((b) => b.entry));
+  manifest = { generator, noise, aliases: checkedAliases(aliases, artworks), artworks };
   const manifestBytes = Buffer.from(serializeManifest(manifest));
 
   console.log(`\n${'photo'.padEnd(26)} ${'KB'.padStart(7)}  ${'fallback'.padEnd(9)} nearest by hue`);
   for (const { entry, nearest } of baked) {
-    const webp = files.get(entry.files.light) || licensedFiles.get(entry.files.light);
-    console.log(`${entry.id.padEnd(26)} ${kb(webp.length)}  ${entry.fallback_preset.padEnd(9)} ${describeNearest(nearest)}`);
+    const size = Object.keys(entry.sha256).reduce((s, name) => s + (files.get(name) || licensedFiles.get(name)).length, 0);
+    console.log(`${entry.id.padEnd(26)} ${kb(size)}  ${entry.fallback_preset.padEnd(9)} ${describeNearest(nearest)}`);
   }
   const total = [...files.values(), ...licensedFiles.values()].reduce((s, b) => s + b.length, 0);
   console.log(`\nPhotos ${(total / 1e6).toFixed(2)} MB (${total} bytes) per platform, limit ${PHOTO_BUDGET_LIMIT / 1e6} MB`);
@@ -841,10 +875,12 @@ async function main() {
   const photoEntries = fs.existsSync(previous) ? JSON.parse(fs.readFileSync(previous, 'utf8')).artworks.filter((e) => e.section === PHOTOS_SECTION) : [];
   const photoFiles = new Set(photoEntries.flatMap((e) => Object.values(e.files)));
   const restrictedFiles = [...new Set(photoEntries.filter((e) => e.restricted).flatMap((e) => Object.values(e.files)))];
+  const catalog = withPhotos(entries.map(({ nearest, ...e }) => e), photoEntries);
   const manifest = {
     generator: { script: 'gua-android tools/wallpapers/bake.mjs', version: GENERATOR_VERSION, chromium: lab.chromiumVersion, cwebp: cwebpVer },
     noise: { file: 'noise.webp', sha256: sha256(noise), width: NOISE_SIZE, height: NOISE_SIZE },
-    artworks: withPhotos(entries.map(({ nearest, ...e }) => e), photoEntries),
+    aliases: checkedAliases(config.aliases, catalog),
+    artworks: catalog,
   };
   shared.set('manifest.json', Buffer.from(serializeManifest(manifest)));
 
