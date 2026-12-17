@@ -17,6 +17,8 @@ sealed interface ExpressionPanelEvent {
 
     data class ShowTimelineSticker(val image: StickerImage) : ExpressionPanelEvent
 
+    data class SaveTimelineSticker(val image: StickerImage) : ExpressionPanelEvent
+
     /** [fallback] sends the content as it was sent before stickers and GIFs existed. */
     data class ReceiveKeyboardContent(val content: KeyboardContent, val fallback: () -> Unit) : ExpressionPanelEvent
 }

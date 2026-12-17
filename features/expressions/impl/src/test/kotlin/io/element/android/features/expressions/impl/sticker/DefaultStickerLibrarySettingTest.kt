@@ -12,6 +12,7 @@ import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.api.sticker.StickerLibraryCodec
 import io.element.android.features.expressions.api.sticker.StickerLimitReachedException
+import io.element.android.features.expressions.impl.ACCOUNT_DATA_ECHO_TIMEOUT
 import io.element.android.features.expressions.impl.ACCOUNT_DATA_REFRESH_INTERVAL
 import io.element.android.features.expressions.impl.InMemoryAccountDataCache
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
@@ -205,6 +206,75 @@ class DefaultStickerLibrarySettingTest {
         settle()
 
         assertThat(setting.library.value.favourites).containsExactly(cat)
+    }
+
+    @Test
+    fun `another device's library is accepted when this device's write never shows in the store`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = null
+        val setting = createSetting(roomListService = roomListService, stored = { stored })
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        setting.favourite(cat)
+
+        stored = dogFavourite
+        advanceTimeBy(ACCOUNT_DATA_REFRESH_INTERVAL)
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.library.value.favourites).containsExactly(cat)
+
+        advanceTimeBy(ACCOUNT_DATA_ECHO_TIMEOUT)
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.library.value.favourites).containsExactly(dog)
+    }
+
+    @Test
+    fun `an edit without a sync since the last write builds on that write`() = runTest {
+        val setting = createSetting(stored = { """{"v":1}""" })
+        setting.preload()
+        runCurrent()
+        setting.favourite(cat)
+        advanceTimeBy(ACCOUNT_DATA_ECHO_TIMEOUT * 2)
+
+        setting.favourite(dog)
+
+        assertThat(setting.library.value.favourites).containsExactly(dog, cat).inOrder()
+    }
+
+    @Test
+    fun `an edit keeps what another device stored since the last refresh`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        var stored: String? = null
+        val setting = createSetting(stored = { stored }, writes = writes)
+        setting.preload()
+        runCurrent()
+
+        stored = dogFavourite
+        setting.favourite(cat)
+
+        assertThat(StickerLibraryCodec.decode(parseJsonObject(writes.single().second)).favourites).containsExactly(cat, dog).inOrder()
+    }
+
+    @Test
+    fun `an edit before the library is loaded keeps the stored one`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(stored = { dogFavourite }, writes = writes)
+
+        setting.favourite(cat)
+
+        assertThat(StickerLibraryCodec.decode(parseJsonObject(writes.single().second)).favourites).containsExactly(cat, dog).inOrder()
+    }
+
+    @Test
+    fun `an edit is refused when the stored library cannot be read`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(readResult = { Result.failure(Exception("store")) }, writes = writes)
+
+        assertThat(setting.favourite(cat).isFailure).isTrue()
+        assertThat(setting.library.value.favourites).isEmpty()
+        assertThat(writes).isEmpty()
     }
 
     @Test

@@ -7,4 +7,5 @@
   -->
 <resources>
     <string name="gua_a11y_sticker">Figurinha, %1$s</string>
+    <string name="gua_stickers_save">Salvar nas minhas figurinhas</string>
 </resources>

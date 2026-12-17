@@ -20,8 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
+import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.matrix.api.media.MediaSource
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -38,17 +41,25 @@ internal fun rememberLastKeyboardHeight(): Dp {
     return if (lastHeight > 0) with(density) { lastHeight.toDp() } else DEFAULT_PANEL_HEIGHT
 }
 
-/** A sticker's image object, when it is plain media that can be saved and sent again. */
+/**
+ * A sticker's image object, or null when its media is encrypted: a saved sticker is only a URL, with no key to decrypt the file.
+ * Values the sender left out stay out, so the timeline's placeholders are not saved as facts about the file.
+ */
 internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
-    val url = mediaSource.safeUrl.takeIf { mediaSource.json == null && it.startsWith("mxc://") } ?: return null
+    val url = mediaSource.safeUrl.takeIf { mediaSource.isPlain() && it.startsWith("mxc://") } ?: return null
     return StickerImage(
         url = url,
-        body = caption,
+        body = bestDescription.takeIf { it.isNotBlank() },
         info = buildJsonObject {
-            height?.let { put("h", it) }
-            put("mimetype", mimeType)
-            fileSize?.let { put("size", it) }
-            width?.let { put("w", it) }
+            height?.takeIf { it > 0 }?.let { put("h", it) }
+            if (isAnimated) put("is_animated", true)
+            // The factory's placeholder for a sticker without a mimetype.
+            mimeType.takeUnless { it == MimeTypes.Images }?.let { put("mimetype", it) }
+            fileSize?.takeIf { it > 0 }?.let { put("size", it) }
+            width?.takeIf { it > 0 }?.let { put("w", it) }
         },
     )
 }
+
+// The SDK gives every source its JSON, `{"url":..}` for plain media and `{"file":{..}}` for encrypted media.
+private fun MediaSource.isPlain(): Boolean = json == null || "url" in parseJsonObject(json)

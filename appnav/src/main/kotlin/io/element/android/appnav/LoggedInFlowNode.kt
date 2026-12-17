@@ -230,10 +230,10 @@ class LoggedInFlowNode(
                 chatBackgroundService.preload()
                 chatThemeSetting.preload()
                 sessionCoroutineScope.launch {
-                    if (featureFlagService.isFeatureEnabled(FeatureFlags.StickersAndGifs)) {
-                        stickerLibrarySetting.preload()
-                        gifLibrarySetting.preload()
-                    }
+                    // The flag can be turned on while the session runs.
+                    featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }
+                    stickerLibrarySetting.preload()
+                    gifLibrarySetting.preload()
                 }
                 sessionCoroutineScope.launch {
                     // Wait for the network to be connected before pre-fetching the max file upload size

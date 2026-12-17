@@ -22,7 +22,6 @@
     <string name="gua_stickers_add_favourite">Ajouter aux favoris</string>
     <string name="gua_stickers_remove_favourite">Retirer des favoris</string>
     <string name="gua_stickers_remove_recent">Retirer des récents</string>
-    <string name="gua_stickers_save">Ajouter à mes autocollants</string>
     <string name="gua_stickers_saved">Ajouté à mes autocollants</string>
     <string name="gua_stickers_delete_title">Supprimer cet autocollant ?</string>
     <string name="gua_stickers_delete_message">Il sera retiré de Mes autocollants sur tous vos appareils.</string>

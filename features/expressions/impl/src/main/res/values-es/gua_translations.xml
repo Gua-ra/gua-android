@@ -22,7 +22,6 @@
     <string name="gua_stickers_add_favourite">Añadir a favoritos</string>
     <string name="gua_stickers_remove_favourite">Quitar de favoritos</string>
     <string name="gua_stickers_remove_recent">Quitar de recientes</string>
-    <string name="gua_stickers_save">Guardar en mis stickers</string>
     <string name="gua_stickers_saved">Guardado en mis stickers</string>
     <string name="gua_stickers_delete_title">¿Eliminar este sticker?</string>
     <string name="gua_stickers_delete_message">Se quitará de Mis stickers en todos tus dispositivos.</string>

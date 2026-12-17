@@ -7,4 +7,5 @@
   -->
 <resources>
     <string name="gua_a11y_sticker">Sticker, %1$s</string>
+    <string name="gua_stickers_save">Guardar en mis stickers</string>
 </resources>

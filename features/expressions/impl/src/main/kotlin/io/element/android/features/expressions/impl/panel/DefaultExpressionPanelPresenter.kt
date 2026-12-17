@@ -278,6 +278,15 @@ class DefaultExpressionPanelPresenter(
             }
         }
 
+        fun saveSticker(image: StickerImage) {
+            overlay = null
+            coroutineScope.launch {
+                stickerLibrarySetting.add(image)
+                    .onSuccess { snackbarDispatcher.post(SnackbarMessage(R.string.gua_stickers_saved)) }
+                    .onFailure { showError(it) }
+            }
+        }
+
         fun handlePanelEvent(event: PanelEvent) {
             if (!showsGifs && event.needsGifs()) return
             when (event) {
@@ -312,14 +321,7 @@ class DefaultExpressionPanelPresenter(
                     overlay = null
                     coroutineScope.launch { stickerLibrarySetting.delete(shortcode).onFailure { showError(it) } }
                 }
-                is PanelEvent.SaveSticker -> {
-                    overlay = null
-                    coroutineScope.launch {
-                        stickerLibrarySetting.add(event.image)
-                            .onSuccess { snackbarDispatcher.post(SnackbarMessage(R.string.gua_stickers_saved)) }
-                            .onFailure { showError(it) }
-                    }
-                }
+                is PanelEvent.SaveSticker -> saveSticker(event.image)
                 is PanelEvent.BrowseGifs -> {
                     gifQuery = ""
                     gifBrowse = event.browse
@@ -380,6 +382,7 @@ class DefaultExpressionPanelPresenter(
                         }
                     }
                 }
+                is ExpressionPanelEvent.SaveTimelineSticker -> saveSticker(event.image)
                 is ExpressionPanelEvent.ReceiveKeyboardContent -> receiveKeyboardContent(event.content, event.fallback)
             }
         }

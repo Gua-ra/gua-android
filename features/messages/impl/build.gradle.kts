@@ -87,6 +87,7 @@ dependencies {
     testImplementation(projects.libraries.dateformatter.test)
     testImplementation(projects.libraries.push.test)
     testImplementation(projects.features.call.test)
+    testImplementation(projects.features.expressions.test)
     testImplementation(projects.features.forward.test)
     testImplementation(projects.features.knockrequests.test)
     testImplementation(projects.features.location.test)

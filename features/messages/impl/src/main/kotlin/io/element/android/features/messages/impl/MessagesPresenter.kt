@@ -27,7 +27,9 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.PinUnpinAction
 import io.element.android.appconfig.MessageComposerConfig
+import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.api.panel.ExpressionPanelPresenter
+import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.features.location.api.live.ActiveLiveLocationShareManager
 import io.element.android.features.location.api.live.isCurrentlySharing
 import io.element.android.features.messages.api.timeline.HtmlConverterProvider
@@ -55,6 +57,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemPollContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
 import io.element.android.features.messages.impl.timeline.model.event.htmlCaptionOrNull
@@ -283,6 +286,7 @@ class MessagesPresenter(
                         timelineState = timelineState,
                         timelineProtectionState = timelineProtectionState,
                         redactEventAction = redactEventAction,
+                        expressionPanelState = expressionPanelState,
                     )
                 }
                 is MessagesEvent.ConfirmSelectionAction -> {
@@ -428,6 +432,7 @@ class MessagesPresenter(
         enableTextFormatting: Boolean,
         timelineState: TimelineState,
         redactEventAction: MutableState<AsyncAction<Unit>>,
+        expressionPanelState: ExpressionPanelState,
     ) = launch {
         when (action) {
             TimelineItemAction.CopyText -> handleCopyContents(targetEvent)
@@ -466,6 +471,10 @@ class MessagesPresenter(
             TimelineItemAction.EndPoll -> handleEndPollAction(targetEvent, timelineState)
             TimelineItemAction.Pin -> handlePinAction(targetEvent)
             TimelineItemAction.Unpin -> handleUnpinAction(targetEvent)
+            TimelineItemAction.SaveSticker -> {
+                val image = (targetEvent.content as? TimelineItemStickerContent)?.toStickerImage() ?: return@launch
+                expressionPanelState.eventSink(ExpressionPanelEvent.SaveTimelineSticker(image))
+            }
             TimelineItemAction.ViewInTimeline -> Unit
             TimelineItemAction.RetrySending -> handleRetrySending(targetEvent)
             TimelineItemAction.AbortSending -> handleActionAbortSend(targetEvent)

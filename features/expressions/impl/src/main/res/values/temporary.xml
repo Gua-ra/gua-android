@@ -25,7 +25,6 @@
     <string name="gua_stickers_add_favourite">Add to favourites</string>
     <string name="gua_stickers_remove_favourite">Remove from favourites</string>
     <string name="gua_stickers_remove_recent">Remove from recents</string>
-    <string name="gua_stickers_save">Save to my stickers</string>
     <string name="gua_stickers_saved">Saved to my stickers</string>
     <string name="gua_stickers_delete_title">Delete this sticker?</string>
     <string name="gua_stickers_delete_message">It will be removed from My stickers on all your devices.</string>

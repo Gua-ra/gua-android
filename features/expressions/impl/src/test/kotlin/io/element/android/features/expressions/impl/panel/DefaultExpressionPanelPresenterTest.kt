@@ -356,6 +356,24 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `saving a sticker from the message menu confirms it without opening the sheet`() = runTest {
+        val added = mutableListOf<StickerImage>()
+        val snackbarDispatcher = SnackbarDispatcher()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            stickerLibrarySetting = FakeStickerLibrarySetting(addResult = {
+                added += it
+                Result.success(Unit)
+            }),
+        ).test {
+            awaitEnabled().eventSink(ExpressionPanelEvent.SaveTimelineSticker(wave))
+            assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.gua_stickers_saved)
+            assertThat(consumeItemsUntilTimeout().mapNotNull { it.asDefault().overlay }).isEmpty()
+            assertThat(added).containsExactly(wave)
+        }
+    }
+
+    @Test
     fun `deleting one of my stickers asks first`() = runTest {
         val deleted = mutableListOf<String>()
         createPresenter(stickerLibrarySetting = FakeStickerLibrarySetting(deleteResult = {

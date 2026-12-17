@@ -9,6 +9,7 @@ package io.element.android.features.messages.impl.messagemenu
 
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.test.FakeStickerLibrarySetting
 import io.element.android.features.messages.impl.aUserEventPermissions
 import io.element.android.features.messages.impl.actionlist.ActionListPresenter
 import io.element.android.features.messages.impl.actionlist.DefaultActionListPresenter
@@ -16,6 +17,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailureFactory
 import io.element.android.features.messages.impl.fixtures.aMessageEvent
+import io.element.android.features.messages.impl.fixtures.aReceivedStickerContent
 import io.element.android.features.messages.impl.timeline.model.AggregatedReaction
 import io.element.android.features.messages.impl.timeline.model.AggregatedReactionSender
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -27,6 +29,7 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
+import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.BaseRoom
@@ -123,6 +126,37 @@ class MessageMenuPresenterTest {
             val target = awaitShown()
             assertThat(target.sections.primary).doesNotContain(MessageMenuAction.Select)
             assertThat(target.sections.primary).contains(MessageMenuAction.Timeline(TimelineItemAction.CopyCaption))
+        }
+    }
+
+    @Test
+    fun `present - a long press on a received sticker offers to save it in the main list`() = runTest {
+        val featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to true))
+        createMessageMenuPresenter(featureFlagService = featureFlagService).test {
+            val initialState = awaitItem()
+            // The flag is read from a flow.
+            testScheduler.advanceUntilIdle()
+            val event = aMessageEvent(isMine = false, isEditable = false, content = aReceivedStickerContent())
+            initialState.eventSink(MessageMenuEvent.Show(event, MessageMenuGesture.LongPress, permissions))
+
+            assertThat(awaitShown().sections.primary).containsExactly(
+                MessageMenuAction.Timeline(TimelineItemAction.Reply),
+                MessageMenuAction.Timeline(TimelineItemAction.SaveSticker),
+            ).inOrder()
+        }
+    }
+
+    @Test
+    fun `present - a long press on a hidden sticker does not offer to save it`() = runTest {
+        val featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to true))
+        createMessageMenuPresenter(featureFlagService = featureFlagService).test {
+            val initialState = awaitItem()
+            // The flag is read from a flow.
+            testScheduler.advanceUntilIdle()
+            val event = aMessageEvent(isMine = false, isEditable = false, content = aReceivedStickerContent())
+            initialState.eventSink(MessageMenuEvent.Show(event, MessageMenuGesture.LongPress, permissions, isContentHidden = true))
+
+            assertThat(awaitShown().sections.primary).containsExactly(MessageMenuAction.Timeline(TimelineItemAction.Reply))
         }
     }
 
@@ -264,6 +298,7 @@ class MessageMenuPresenterTest {
     private fun createMessageMenuPresenter(
         room: BaseRoom = FakeBaseRoom(),
         recentEmojis: List<String> = emptyList(),
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
     ): MessageMenuPresenter {
         val actionListPresenterFactory = object : ActionListPresenter.Factory {
             override fun create(postProcessor: TimelineItemActionPostProcessor, timelineMode: Timeline.Mode) =
@@ -274,8 +309,9 @@ class MessageMenuPresenterTest {
                     room = room,
                     userSendFailureFactory = VerifiedUserSendFailureFactory(room),
                     dateFormatter = FakeDateFormatter(),
-                    featureFlagService = FakeFeatureFlagService(),
+                    featureFlagService = featureFlagService,
                     getRecentEmojis = GetRecentEmojis { Result.success(recentEmojis.toImmutableList()) },
+                    stickerLibrarySetting = FakeStickerLibrarySetting(),
                 )
         }
         return DefaultMessageMenuPresenter(

@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 
 internal val ACCOUNT_DATA_REFRESH_INTERVAL = 5.seconds
+internal val ACCOUNT_DATA_ECHO_TIMEOUT = 30.seconds
 
 /**
  * One global account data event, kept as its raw JSON so edits keep what this version does not know.
@@ -57,6 +58,7 @@ internal class AccountDataDocument(
     private var writesInFlight = 0
     private var unechoedWrite: JsonObject? = null
     private var restartedSinceWrite = false
+    private var isEchoOverdue = false
     private var lastStored = EMPTY
     private var isKnown = false
 
@@ -92,8 +94,12 @@ internal class AccountDataDocument(
         }
     }
 
-    /** Shows the edit at once; a failed write puts the stored content back. [edit] may throw to refuse. */
+    /**
+     * Shows the edit at once; a failed write puts the stored content back. [edit] may throw to refuse.
+     * A write replaces the whole event, so the edit starts from the store and not from the last refresh.
+     */
     suspend fun update(edit: (JsonObject) -> JsonObject): Result<Unit> {
+        refresh(isAfterSync = false).onFailure { return Result.failure(it) }
         val (content, request) = synchronized(lock) {
             val content = runCatchingExceptions { edit(state.value) }.getOrElse { return Result.failure(it) }
             requestCount++
@@ -115,6 +121,7 @@ internal class AccountDataDocument(
                 .onSuccess {
                     unechoedWrite = content
                     restartedSinceWrite = false
+                    isEchoOverdue = false
                     lastStored = content
                 }
                 .onFailure {
@@ -122,23 +129,34 @@ internal class AccountDataDocument(
                     if (request == requestCount) state.value = lastStored
                 }
         }
-        if (result.isSuccess) cache.save(eventType, json)
+        if (result.isSuccess) {
+            cache.save(eventType, json)
+            sessionCoroutineScope.launch {
+                delay(ACCOUNT_DATA_ECHO_TIMEOUT)
+                synchronized(lock) { if (unechoedWrite === content) isEchoOverdue = true }
+            }
+        }
         result
     }
 
-    private suspend fun refresh(isAfterSync: Boolean) {
-        val json = matrixClient.getAccountData(eventType).getOrElse { return }
+    private suspend fun refresh(isAfterSync: Boolean): Result<Unit> {
+        val json = matrixClient.getAccountData(eventType).getOrElse { return Result.failure(it) }
         // Before a sync the store may have been cleared, so only a stored value replaces the cached one.
-        if (json == null && !isAfterSync) return
+        if (json == null && !isAfterSync) return Result.success(Unit)
         val stored = parseJsonObject(json)
-        if (applyStored(stored)) cache.save(eventType, stored.toString())
+        if (applyStored(stored, isAfterSync)) cache.save(eventType, stored.toString())
+        return Result.success(Unit)
     }
 
-    /** Reads can be stale until this device's write is echoed back or the room list restarts. */
-    private fun applyStored(value: JsonObject): Boolean = synchronized(lock) {
+    /**
+     * Reads can be stale until this device's write is echoed back or the room list restarts.
+     * The echo never shows when another device writes before the next read, so a sync settles it after a while.
+     */
+    private fun applyStored(value: JsonObject, isAfterSync: Boolean): Boolean = synchronized(lock) {
         if (writesInFlight > 0) return false
         val expected = unechoedWrite
-        val echoMayHaveArrived = restartedSinceWrite && matrixClient.roomListService.state.value == RoomListService.State.Running
+        val echoMayHaveArrived = isAfterSync && isEchoOverdue ||
+            restartedSinceWrite && matrixClient.roomListService.state.value == RoomListService.State.Running
         if (expected != null && value != expected && !echoMayHaveArrived) return false
         unechoedWrite = null
         isKnown = true

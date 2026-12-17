@@ -8,4 +8,5 @@
 <resources>
     <string name="gua_a11y_sticker">Sticker, %1$s</string>
     <string name="gua_a11y_gif" translatable="false">GIF, %1$s</string>
+    <string name="gua_stickers_save">Save to my stickers</string>
 </resources>

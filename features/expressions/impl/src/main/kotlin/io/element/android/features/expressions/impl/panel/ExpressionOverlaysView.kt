@@ -159,7 +159,7 @@ internal fun TimelineStickerSheetContent(
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Plus())),
                 onClick = { eventSink(PanelEvent.SaveSticker(image)) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.gua_stickers_save)) }
+            ) { Text(stringResource(ApiR.string.gua_stickers_save)) }
         }
         ListItem(
             leadingContent = ListItemContent.Icon(

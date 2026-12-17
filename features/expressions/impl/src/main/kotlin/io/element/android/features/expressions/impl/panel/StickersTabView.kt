@@ -240,7 +240,7 @@ internal fun stickerActions(
         StickerSectionKind.Mine -> tile.shortcode?.let { shortcode ->
             add(stringResource(CommonStrings.action_delete) to { eventSink(PanelEvent.RequestDeleteSticker(shortcode)) })
         }
-        is StickerSectionKind.Pack -> add(stringResource(R.string.gua_stickers_save) to { eventSink(PanelEvent.SaveSticker(tile.image)) })
+        is StickerSectionKind.Pack -> add(stringResource(ApiR.string.gua_stickers_save) to { eventSink(PanelEvent.SaveSticker(tile.image)) })
         StickerSectionKind.Favourites -> Unit
     }
 }.toImmutableList()

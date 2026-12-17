@@ -124,6 +124,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemGrou
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStateEventContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
 import io.element.android.features.messages.impl.timeline.selectedCount
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogView
 import io.element.android.features.messages.impl.topbars.MessagesViewTopBar
@@ -282,6 +283,12 @@ fun MessagesView(
         val eventId = event.eventId
         if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
 
+        // With TalkBack on, the row takes the click and not the Show button that covers a hidden sticker.
+        if (event.content is TimelineItemStickerContent && state.timelineProtectionState.hideMediaContent(eventId, event.isMine)) {
+            state.timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(eventId))
+            return
+        }
+
         val sticker = (event.content as? TimelineItemStickerContent)?.toStickerImage()
         if (expressionPanelState.isEnabled && sticker != null) {
             localView.hideKeyboard()
@@ -300,13 +307,15 @@ fun MessagesView(
             ActionListEvent.ComputeForMessage(
                 event = event,
                 userEventPermissions = state.userEventPermissions,
+                isContentHidden = state.timelineProtectionState.hideMediaContent(event.eventId, event.isMine),
             )
         )
     }
 
     fun showMessageMenu(event: TimelineItem.Event, gesture: MessageMenuGesture) {
         focusManager.clearFocus(force = true)
-        state.messageMenuState.eventSink(MessageMenuEvent.Show(event, gesture, state.userEventPermissions))
+        val isContentHidden = state.timelineProtectionState.hideMediaContent(event.eventId, event.isMine)
+        state.messageMenuState.eventSink(MessageMenuEvent.Show(event, gesture, state.userEventPermissions, isContentHidden))
     }
 
     fun onMessageLongClick(event: TimelineItem.Event) {
