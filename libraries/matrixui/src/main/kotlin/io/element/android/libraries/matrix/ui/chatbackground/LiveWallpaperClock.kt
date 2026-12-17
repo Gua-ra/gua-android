@@ -59,8 +59,8 @@ internal fun sendPulseRiseSeconds(value: Double): Double {
     return PULSE_RISE_SECONDS * (0.5 - sin(asin(1 - 2 * value) / 3))
 }
 
-internal fun liveWallpaperWakeDelayMillis(frameTimeNanos: Long, nowNanos: Long): Long {
-    return max(0L, frameTimeNanos + LIVE_WALLPAPER_FRAME_NANOS - FRAME_WAKE_MARGIN_NANOS - nowNanos) / NANOS_PER_MILLI
+internal fun liveWallpaperWakeDelayMillis(frameTimeNanos: Long, nowNanos: Long, frameNanos: Long = LIVE_WALLPAPER_FRAME_NANOS): Long {
+    return max(0L, frameTimeNanos + frameNanos - FRAME_WAKE_MARGIN_NANOS - nowNanos) / NANOS_PER_MILLI
 }
 
 /**
