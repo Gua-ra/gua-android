@@ -582,6 +582,28 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `a retired id opens as what replaced it, in a chat and in the default, and a bubble change keeps the id`() = runTest {
+        val shown = ChatArtwork.aliases.mapValues { ChatBackground.Art(it.value) } + ("river-bends" to ChatBackground.Preset(ChatBackgroundPreset.Mint))
+        shown.forEach { (id, background) ->
+            fun content(bubble: String) = """{"art":"$id","bubble":"$bubble","fallback_preset":"mint","kind":"art","v":1}"""
+            val service = FakeChatBackgroundService(initialContent = content("teal"))
+            val setting = FakeChatThemeSetting(initialContent = content("teal"))
+            listOf(createChatPresenter(service = service), createDefaultPresenter(setting = setting)).forEach { presenter ->
+                presenter.test {
+                    val loaded = consumeItemsUntilPredicate { it.canChange && it.current.background != ChatBackground.None }.last()
+                    assertWithMessage(id).that(loaded.current).isEqualTo(ChatTheme(background, ChatBubbleColor.Teal))
+                    loaded.eventSink(ChatThemeEvent.OpenBubblePicker)
+                    consumeItemsUntilPredicate { it.page is ChatThemePage.BubblePicker }.last().eventSink(ChatThemeEvent.SelectBubble(ChatBubbleColor.Pink))
+                    consumeItemsUntilPredicate { it.page == ChatThemePage.BubblePicker(selection = ChatBubbleColor.Pink) }.last()
+                        .eventSink(ChatThemeEvent.Save)
+                    consumeItemsUntilPredicate { it.page == ChatThemePage.Gallery && it.current == ChatTheme(background, ChatBubbleColor.Pink) }
+                }
+            }
+            assertWithMessage(id).that(service.sentContents + setting.sentContents).containsExactly(content("pink"), content("pink"))
+        }
+    }
+
+    @Test
     fun `on a chat with a retired photo, choosing the photo that replaced it with the same bubbles sends nothing`() = runTest {
         val content = """{"art":"photo-lencois-dunes","bubble":"teal","bubble_dark":"purple","fallback_preset":"graphite","kind":"art","v":1}"""
         val service = FakeChatBackgroundService(initialContent = content)

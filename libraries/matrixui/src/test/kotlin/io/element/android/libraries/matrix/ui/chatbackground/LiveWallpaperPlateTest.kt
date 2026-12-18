@@ -8,12 +8,15 @@
 package io.element.android.libraries.matrix.ui.chatbackground
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -23,6 +26,7 @@ import io.mockk.every
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LiveWallpaperPlateTest : RobolectricTest() {
@@ -86,10 +90,45 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 
     @Test
+    fun `every artwork with a plate starts on its still, in both appearances`() = runTest {
+        val size = IntSize(645, 1398)
+        ChatArtwork.entries.filter { it.hasPlate }.forEach { artwork ->
+            val shader = LiveWallpaperShaders.get(context, artwork)!!
+            listOf(true, false).forEach { isLight ->
+                val plate = loadLiveWallpaperPlate(context, artwork, isLight, frame = size.toSize())!!
+                val drawn = shader.drawn(plate, size, time = artwork.stillTime, isDark = !isLight)
+                val differences = drawn.differencesFrom(still(artwork, isLight, size))
+                assertWithMessage("${artwork.id}, light: $isLight").that(differences.max()).isLessThan(3.0)
+            }
+        }
+    }
+
+    @Test
     fun `a plate that cannot be decoded makes the artwork unavailable`() = withPlateArtwork { artwork ->
         every { artwork.plateFile(isLight = true) } returns "missing.webp"
         assertThat(LiveWallpaperSession.isAvailable(artwork)).isTrue()
         assertThat(loadLiveWallpaperPlate(context, artwork, isLight = true, frame = Size(40f, 80f))).isNull()
         assertThat(LiveWallpaperSession.isAvailable(artwork)).isFalse()
+    }
+
+    private fun still(artwork: ChatArtwork, isLight: Boolean, size: IntSize): Bitmap {
+        val source = ImageDecoder.createSource(context.assets, wallpaperAssetPath(artwork.file(isLight)))
+        return ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+            decoder.setTargetSize(size.width, size.height)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+}
+
+/** How far each block of the picture is from the same block of [other], in 8-bit steps of its mean colour. */
+private fun Bitmap.differencesFrom(other: Bitmap, block: Int = 43): List<Double> {
+    fun Bitmap.meanColour(x: Int, y: Int): List<Double> {
+        val pixels = IntArray(block * block).also { getPixels(it, 0, block, x, y, block, block) }
+        return listOf(Color::red, Color::green, Color::blue).map { channel -> pixels.sumOf { channel(it) } / pixels.size.toDouble() }
+    }
+    return (0..height - block step block).flatMap { y ->
+        (0..width - block step block).map { x ->
+            meanColour(x, y).zip(other.meanColour(x, y)).maxOf { (one, two) -> abs(one - two) }
+        }
     }
 }

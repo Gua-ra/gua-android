@@ -12,10 +12,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toSize
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.mockk.every
 import io.mockk.mockkObject
@@ -36,8 +37,8 @@ internal val LIGHT_BOTTOM_RIGHT = Color.rgb(200, 200, 40)
 internal val DARK = Color.rgb(90, 0, 90)
 
 /**
- * No artwork has a plate yet, so a static one stands in, with the test shader and its pictures. Its shader stays compiled for the other
- * tests of the session, so none of them may expect this artwork to have none.
+ * A static artwork stands in, with a test shader and pictures of known colours. Its shader stays compiled for the other tests of the
+ * session, so none of them may expect this artwork to have none.
  */
 internal fun mockPlateArtwork(): ChatArtwork = ChatArtwork.Knit.also { artwork ->
     mockkObject(artwork)
@@ -62,11 +63,17 @@ internal fun withPlateArtwork(block: suspend TestScope.(ChatArtwork) -> Unit) = 
     }
 }
 
-/** What the shader draws over [frame] on a canvas of 40 by 80 pixels. */
-internal fun LiveWallpaperShader.drawn(plate: LiveWallpaperPlate?, frame: Rect = Rect(0f, 0f, 40f, 80f), time: Float = 0f): Bitmap {
-    val bitmap = Bitmap.createBitmap(40, 80, Bitmap.Config.ARGB_8888)
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(Canvas(bitmap).allowingShaders()), Size(40f, 80f)) {
-        drawLiveWallpaper(this@drawn, plate, frame, origin = Offset.Zero, time = time, pulse = 0f, tilt = Offset.Zero, isDark = false)
+/** What the shader draws over [frame] on a canvas of [size]. */
+internal fun LiveWallpaperShader.drawn(
+    plate: LiveWallpaperPlate?,
+    size: IntSize = IntSize(40, 80),
+    frame: Rect = Rect(Offset.Zero, size.toSize()),
+    time: Float = 0f,
+    isDark: Boolean = false,
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(Canvas(bitmap).allowingShaders()), size.toSize()) {
+        drawLiveWallpaper(this@drawn, plate, frame, origin = Offset.Zero, time = time, pulse = 0f, tilt = Offset.Zero, isDark = isDark)
     }
     return bitmap
 }
