@@ -14,8 +14,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -61,28 +63,30 @@ import io.element.android.libraries.designsystem.chatbackground.incomingBubbleSt
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.LiveThumbnails
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColor
 
 private val TILE_WIDTH = 88.dp
 private val TILE_SHAPE = RoundedCornerShape(10.dp)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatThemeSectionTitle(
     @StringRes titleRes: Int,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Row(
+    // Under large text the action wraps below the title.
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(titleRes),
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
             style = ElementTheme.typography.fontBodyLgMedium,
             color = ElementTheme.colors.textPrimary,
         )
@@ -94,6 +98,7 @@ internal fun ChatThemeSectionTitle(
 
 @Composable
 internal fun ChatThemeTileRow(
+    state: LazyListState,
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
@@ -109,12 +114,14 @@ internal fun ChatThemeTileRow(
                 if (height > minHeight) minHeight = height
             }
             .selectableGroup(),
+        state = state,
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
 
+/** [photoName] names the photo of a tile whose [label] says something else. */
 @Composable
 internal fun ChatThemeTile(
     theme: ChatTheme,
@@ -122,10 +129,11 @@ internal fun ChatThemeTile(
     isSelected: Boolean,
     enabled: Boolean,
     showsBubbles: Boolean,
+    thumbnails: LiveThumbnails?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showsLabel: Boolean = true,
-    credit: String? = null,
+    photoName: String? = null,
 ) {
     val bubbleDescription = if (showsBubbles) {
         val bubble = theme.outgoingBubble(ElementTheme.isLightTheme)
@@ -135,7 +143,7 @@ internal fun ChatThemeTile(
     }
     val isLive = (theme.background as? ChatBackground.Art)?.artwork?.isLive == true
     val liveDescription = if (isLive) stringResource(R.string.gua_chat_theme_live_badge) else null
-    val description = listOfNotNull(label, credit, liveDescription, bubbleDescription).joinToString(", ")
+    val description = listOfNotNull(label, photoName, liveDescription, bubbleDescription).joinToString(", ")
     Column(
         modifier = modifier
             .width(TILE_WIDTH)
@@ -157,7 +165,7 @@ internal fun ChatThemeTile(
                 )
                 .clearAndSetSemantics { contentDescription = description },
         ) {
-            ChatBackgroundCanvas(background = theme.background, modifier = Modifier.fillMaxSize())
+            ChatBackgroundCanvas(background = theme.background, modifier = Modifier.fillMaxSize(), thumbnails = thumbnails)
             // The badge stays off the top edge, where a long translation would run into the selection check.
             if (showsBubbles) {
                 TileBubbles(theme = theme, isLive = isLive)
@@ -168,26 +176,16 @@ internal fun ChatThemeTile(
                 SelectedBadge(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
-        if (showsLabel) {
+        listOfNotNull(label.takeIf { showsLabel }, photoName).forEach { name ->
             Text(
-                text = label,
-                // The tile's description already reads the label.
+                text = name,
+                // The tile's description already reads the name.
                 modifier = Modifier.clearAndSetSemantics {},
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = if (enabled) ElementTheme.colors.textPrimary else ElementTheme.colors.textDisabled,
                 textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (credit != null) {
-            // No line limit, so the author's name always shows in full.
-            Text(
-                text = credit,
-                modifier = Modifier.clearAndSetSemantics {},
-                style = ElementTheme.typography.fontBodyXsRegular,
-                color = ElementTheme.colors.textSecondary,
-                textAlign = TextAlign.Center,
             )
         }
     }
@@ -281,6 +279,7 @@ internal fun RoundOptionButton(
             text = label,
             style = ElementTheme.typography.fontBodyMdMedium,
             color = if (enabled) ElementTheme.colors.textPrimary else ElementTheme.colors.textDisabled,
+            textAlign = TextAlign.Center,
         )
     }
 }

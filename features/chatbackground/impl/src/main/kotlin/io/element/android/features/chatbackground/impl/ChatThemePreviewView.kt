@@ -58,6 +58,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
 @Composable
 internal fun ChatThemePreviewView(
     preview: ChatThemePreview,
+    title: String,
     saveLabel: String,
     canChange: Boolean,
     eventSink: (ChatThemeEvent) -> Unit,
@@ -76,13 +77,13 @@ internal fun ChatThemePreviewView(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                titleStr = stringResource(R.string.gua_chat_theme_screen_title),
+                titleStr = title,
                 navigationIcon = { BackButton(onClick = { eventSink(ChatThemeEvent.Cancel) }) },
             )
         },
         bottomBar = {
             PreviewControls(
-                credit = preview.shown.background.resolved(rememberUnavailableArtworks()).photoCredit,
+                credit = preview.shown.background.resolved(rememberUnavailableArtworks()).photoCredit(isLight = !isDarkPreview),
                 isDarkPreview = isDarkPreview,
                 saveLabel = saveLabel,
                 canChange = canChange,
@@ -112,6 +113,7 @@ internal fun ChatThemePreviewView(
                         modifier = Modifier.fillMaxSize(),
                         live = LiveWallpaperCues(sendCount = previewSends),
                         visibleArea = chatArea,
+                        loadsBothAppearances = true,
                     )
                     ChatBackgroundSampleMessages(
                         isOnBackground = preview.shown.background != ChatBackground.None,

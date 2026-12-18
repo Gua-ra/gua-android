@@ -12,33 +12,39 @@ package io.element.android.features.chatbackground.impl
 import android.content.Context
 import android.os.PowerManager
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,9 +54,20 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import coil3.EventListener
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.decode.DataSource
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.theme.ElementTheme
@@ -58,9 +75,14 @@ import io.element.android.compound.theme.Theme
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
+import io.element.android.libraries.chatbackground.api.ChatBackgroundCodec
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
+import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
+import io.element.android.libraries.chatbackground.api.ChatPhotoLicence
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.matrix.ui.chatbackground.LiveThumbnails
+import io.element.android.libraries.matrix.ui.chatbackground.LiveThumbnailsKey
 import io.element.android.libraries.matrix.ui.chatbackground.LiveWallpaperCues
 import io.element.android.libraries.matrix.ui.chatbackground.LiveWallpaperCuesKey
 import io.element.android.libraries.matrix.ui.chatbackground.LiveWallpaperSession
@@ -75,10 +97,15 @@ import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+import java.util.concurrent.CopyOnWriteArrayList
 import io.element.android.libraries.chatbackground.api.R as ChatBackgroundR
 
 @Config(qualifiers = "w411dp-h1500dp")
@@ -90,6 +117,47 @@ class ChatThemeViewTest : RobolectricTest() {
         ensureCalledOnce {
             setChatThemeView(aChatThemeState(eventSink = EventsRecorder(expectEvents = false)), onBackClick = it)
             pressBack()
+        }
+    }
+
+    @Test
+    fun `the default's screen and preview are titled Chat themes, a chat's Chat theme`() = runAndroidComposeUiTest<ComponentActivity> {
+        var state by mutableStateOf(aChatThemeState())
+        setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+        mapOf(ChatThemeMode.Chat to "Chat theme", ChatThemeMode.Default to "Chat themes").forEach { (mode, title) ->
+            listOf(null, ChatThemePreview(oceanTeal, oceanTeal)).forEach { preview ->
+                state = aChatThemeState(mode = mode, preview = preview)
+                onNodeWithText(title).assertExists()
+            }
+        }
+    }
+
+    @Test
+    fun `Choose a photo sits under the round buttons, with the notes between it and the gallery`() = runAndroidComposeUiTest<ComponentActivity> {
+        val eventsRecorder = EventsRecorder<ChatThemeEvent>()
+        setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, current = ChatTheme(aChatBackgroundPhoto()), eventSink = eventsRecorder))
+        val tops = listOf(
+            R.string.gua_chat_theme_wallpaper,
+            R.string.gua_chat_theme_choose_photo,
+            R.string.gua_chat_theme_default_note,
+            R.string.gua_chat_theme_default_photo_uploaded_note,
+            R.string.gua_chat_theme_section_featured,
+        ).map { onNodeWithText(activity!!.getString(it)).fetchSemanticsNode().boundsInRoot.top }
+        assertThat(tops).isInStrictOrder()
+        clickOn(R.string.gua_chat_theme_choose_photo)
+        eventsRecorder.assertSingle(ChatThemeEvent.ChoosePhoto)
+    }
+
+    @Test
+    fun `Choose a photo says who gets the photo, on the screen and in the wallpaper picker`() = runAndroidComposeUiTest<ComponentActivity> {
+        var state by mutableStateOf(aChatThemeState())
+        setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+        val choosePhoto = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_choose_photo))
+        listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach { page ->
+            state = aChatThemeState(mode = ChatThemeMode.Chat, page = page)
+            choosePhoto.assertTextEquals("Choose a photo", "Share a wallpaper with everyone in this chat.")
+            state = aChatThemeState(mode = ChatThemeMode.Default, page = page)
+            choosePhoto.assertTextEquals("Choose a photo", "Your photo stays on this device.")
         }
     }
 
@@ -162,6 +230,62 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `the gallery animates its live tiles in view, a live default's included, and not the wallpaper button`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setChatThemeView(aChatThemeState(current = ChatArtwork.Ipe.theme, defaultTheme = ChatArtwork.MoltenPearl.theme))
+            // The first four tiles of a row are in view; the first one of Featured is the default.
+            val inView = listOf(ChatArtwork.MoltenPearl.theme) + ChatThemeSection.Featured.themes.take(3) + ChatThemeSection.Live.themes.take(4)
+            assertThat(liveThumbnails().artworksToAnimate).containsExactlyElementsIn(inView.liveArtworks())
+        }
+
+    @Test
+    fun `the wallpaper picker animates its live tiles in view`() = runAndroidComposeUiTest<ComponentActivity> {
+        setChatThemeView(aChatThemeState(page = ChatThemePage.WallpaperPicker))
+        assertThat(liveThumbnails().artworksToAnimate).containsExactlyElementsIn(ChatThemeSection.Live.themes.take(4).liveArtworks())
+    }
+
+    @Config(qualifiers = "w411dp-h640dp")
+    @Test
+    fun `on a short screen only the rows that show under the top bar count`() = runAndroidComposeUiTest<ComponentActivity> {
+        setChatThemeView(aChatThemeState())
+        val titleBottom = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_screen_title)).fetchSemanticsNode().boundsInRoot.bottom
+        assertThat(onNode(hasLiveThumbnails).fetchSemanticsNode().boundsInRoot.top).isAtLeast(titleBottom)
+        val featured = ChatThemeSection.Featured.themes.take(3).liveArtworks()
+        assertThat(liveThumbnails().artworksToAnimate).containsExactlyElementsIn(featured)
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_section_photos)).performScrollTo()
+        assertThat(liveThumbnails().artworksToAnimate).containsAtLeastElementsIn(ChatThemeSection.Live.themes.take(4).liveArtworks())
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_section_gradients)).performScrollTo()
+        assertThat(liveThumbnails().artworksToAnimate).isEmpty()
+    }
+
+    @Test
+    fun `no tile starts while the screen or one of its rows scrolls, or under a dialog`() = runAndroidComposeUiTest<ComponentActivity> {
+        var state by mutableStateOf(aChatThemeState())
+        setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+        listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach { page ->
+            state = aChatThemeState(page = page)
+            assertThat(liveThumbnails().canStart).isTrue()
+            // The last row has no live tile.
+            assertStartsNothingWhileDragging(onAllNodes(hasScrollToIndexAction()).onLast().performScrollTo(), Offset(-1f, 0f))
+            assertStartsNothingWhileDragging(onNode(hasLiveThumbnails), Offset(0f, 1f))
+            state = aChatThemeState(page = page, action = AsyncAction.Loading)
+            assertThat(liveThumbnails().canStart).isFalse()
+        }
+    }
+
+    @Test
+    fun `the bubble picker, the preview and the photo credits have no thumbnail that animates`() = runAndroidComposeUiTest<ComponentActivity> {
+        val glassDrops = ChatArtwork.GlassDrops.theme
+        var state by mutableStateOf(aChatThemeState(current = glassDrops, page = ChatThemePage.BubblePicker(selection = null)))
+        setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+        onNode(hasLiveThumbnails).assertDoesNotExist()
+        state = aChatThemeState(preview = ChatThemePreview(glassDrops, glassDrops))
+        onNode(hasLiveThumbnails).assertDoesNotExist()
+        state = aChatThemeState(showsPhotoCredits = true)
+        onNode(hasLiveThumbnails).assertDoesNotExist()
+    }
+
+    @Test
     fun `a row shows the tiles on screen and scrolls to the others`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(eventSink = eventsRecorder))
@@ -209,11 +333,28 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `the Default tile names the photo of the default, if this build has it`() = runAndroidComposeUiTest<ComponentActivity> {
+        var defaultTheme by mutableStateOf(ChatArtwork.PalmCoast.theme)
+        setContent {
+            ChatThemeView(state = aChatThemeState(defaultTheme = defaultTheme), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+        }
+        val context: Context = activity!!
+        fun height(tile: String, theme: ChatTheme): Dp {
+            defaultTheme = theme
+            val bubble = context.getString(theme.bubble!!.nameRes)
+            return onNodeWithContentDescription("$tile, ${context.getString(R.string.gua_chat_theme_bubble_a11y, bubble)}").getUnclippedBoundsInRoot().height
+        }
+        val unnamed = height("Default", ChatArtwork.PalmCoast.theme)
+        assertThat(height("Default, Peyto Lake", ChatArtwork.PhotoPeytoLake.theme)).isGreaterThan(unnamed)
+        assertThat(height("Default", ChatArtwork.PhotoManedWolfSmiling.theme)).isEqualTo(unnamed)
+    }
+
+    @Test
     fun `for the default the first tile is Classic, and the note says where it applies`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, current = ChatArtwork.Silk.theme))
         onNodeWithContentDescription("${activity!!.getString(R.string.gua_chat_theme_classic)},", substring = true).assertIsNotSelected()
         onAllNodesWithContentDescription(activity!!.getString(ChatArtwork.Silk.nameRes), substring = true)[0].assertIsSelected()
-        onNode(hasText(activity!!.getString(R.string.gua_chat_theme_default_note))).performScrollTo()
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_default_note)).assertExists()
     }
 
     @Test
@@ -221,8 +362,10 @@ class ChatThemeViewTest : RobolectricTest() {
         setChatThemeView(aChatThemeState(current = oceanTeal, hasPermission = false, eventSink = EventsRecorder(expectEvents = false)))
         clickOn(R.string.gua_chat_theme_chat_bubble)
         clickOn(R.string.gua_chat_theme_wallpaper)
+        clickOn(R.string.gua_chat_theme_choose_photo)
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_choose_photo)).assertIsNotEnabled()
         onAllNodesWithContentDescription(activity!!.getString(ChatArtwork.Silk.nameRes), substring = true)[0].performClick()
-        onNode(hasText(activity!!.getString(R.string.gua_chat_theme_no_permission))).performScrollTo()
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_no_permission)).assertExists()
     }
 
     @Test
@@ -230,6 +373,7 @@ class ChatThemeViewTest : RobolectricTest() {
         setChatThemeView(aChatThemeState(current = oceanTeal, hasPermission = null, eventSink = EventsRecorder(expectEvents = false)))
         clickOn(R.string.gua_chat_theme_chat_bubble)
         clickOn(R.string.gua_chat_theme_wallpaper)
+        clickOn(R.string.gua_chat_theme_choose_photo)
         onNodeWithText(activity!!.getString(R.string.gua_chat_theme_no_permission)).assertDoesNotExist()
     }
 
@@ -406,55 +550,135 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo privacy note shows under Choose a photo for a chat only`() = runAndroidComposeUiTest<ComponentActivity> {
-        var mode by mutableStateOf(ChatThemeMode.Chat)
+    fun `the photo editor says that the default's photo stays on this device, and nothing for a chat`() = runAndroidComposeUiTest<ComponentActivity> {
+        var mode by mutableStateOf(ChatThemeMode.Default)
         setContent {
             ChatThemeView(
-                state = aChatThemeState(mode = mode, page = ChatThemePage.WallpaperPicker),
+                state = aChatThemeState(mode = mode, photoDraft = aChatBackgroundPhotoDraft()),
                 onBackClick = EnsureNeverCalled(),
                 onOpenUrl = EnsureNeverCalledWithParam(),
             )
         }
-        val note = activity!!.getString(R.string.gua_chat_background_photo_privacy_note)
-        onNodeWithText(note).assertExists()
-        mode = ChatThemeMode.Default
-        onNodeWithText(note).assertDoesNotExist()
+        val defaultCaption = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_caption_default))
+        defaultCaption.assertExists()
+        mode = ChatThemeMode.Chat
+        defaultCaption.assertDoesNotExist()
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_caption_chat)).assertDoesNotExist()
     }
 
     @Test
-    fun `the photo preview of a chat says the photo is not encrypted, and of the default that it stays on this device`() =
+    fun `a default photo on the server is pointed out in place of the screen's caption, and one kept on this device is not`() =
         runAndroidComposeUiTest<ComponentActivity> {
-            var mode by mutableStateOf(ChatThemeMode.Chat)
+            val uploaded = ChatTheme(aChatBackgroundPhoto())
+            var state by mutableStateOf(aChatThemeState(mode = ChatThemeMode.Default, current = uploaded))
+            setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+            val note = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_default_photo_uploaded_note))
+            val caption = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_caption_default))
+            note.assertExists()
+            caption.assertDoesNotExist()
+            state = aChatThemeState(mode = ChatThemeMode.Default, current = uploaded, page = ChatThemePage.WallpaperPicker)
+            caption.assertExists()
+            val local = ChatTheme(aChatBackgroundPhoto().copy(url = "file:///data/chat-theme-default-photo/photo.jpg"))
+            state = aChatThemeState(mode = ChatThemeMode.Default, current = local)
+            note.assertDoesNotExist()
+            caption.assertExists()
+        }
+
+    @Test
+    fun `the confirmation shares the photo, or cancels from its button and from back`() = runAndroidComposeUiTest<ComponentActivity> {
+        val eventsRecorder = EventsRecorder<ChatThemeEvent>()
+        setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), action = AsyncAction.ConfirmingNoParams, eventSink = eventsRecorder))
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_share_title)).assertIsDisplayed()
+        onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_share_message)).assertIsDisplayed()
+        clickOn(R.string.gua_chat_theme_photo_share_confirm, inDialog = true)
+        clickOn(CommonStrings.action_cancel, inDialog = true)
+        runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        eventsRecorder.assertList(listOf(ChatThemeEvent.SharePhoto, ChatThemeEvent.Cancel, ChatThemeEvent.Cancel))
+    }
+
+    @Test
+    fun `About photo privacy opens and closes, tells which, and is closed whenever the confirmation opens`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var action: AsyncAction<Unit> by mutableStateOf(AsyncAction.ConfirmingNoParams)
             setContent {
                 ChatThemeView(
-                    state = aChatThemeState(mode = mode, photoDraft = aChatBackgroundPhotoDraft()),
+                    state = aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), action = action),
                     onBackClick = EnsureNeverCalled(),
                     onOpenUrl = EnsureNeverCalledWithParam(),
                 )
             }
-            val chatNote = activity!!.getString(R.string.gua_chat_background_photo_note)
-            val localNote = activity!!.getString(R.string.gua_chat_theme_default_photo_local_note)
-            onNodeWithText(chatNote).assertExists()
-            onNodeWithText(localNote).assertDoesNotExist()
-            mode = ChatThemeMode.Default
-            onNodeWithText(chatNote).assertDoesNotExist()
-            onNodeWithText(localNote).assertExists()
+            val about = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_share_about))
+            val points = listOf(
+                R.string.gua_chat_theme_photo_share_link,
+                R.string.gua_chat_theme_photo_share_admins,
+                R.string.gua_chat_theme_photo_share_members,
+                R.string.gua_chat_theme_photo_share_retention,
+            ).map { onNodeWithText(activity!!.getString(it)) }
+            val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+            about.assert(isButton).assert(hasStateDescription("Collapsed"))
+            points.forEach { it.assertDoesNotExist() }
+            about.performClick().assert(hasStateDescription("Expanded"))
+            points.forEach { it.assertExists() }
+            about.performClick().assert(hasStateDescription("Collapsed"))
+            points.forEach { it.assertDoesNotExist() }
+            about.performClick()
+            action = AsyncAction.Uninitialized
+            about.assertDoesNotExist()
+            action = AsyncAction.ConfirmingNoParams
+            about.assert(hasStateDescription("Collapsed"))
         }
 
     @Test
-    fun `a default photo on the server is pointed out, and one kept on this device is not`() = runAndroidComposeUiTest<ComponentActivity> {
-        var current by mutableStateOf(ChatTheme(aChatBackgroundPhoto()))
-        setContent {
-            ChatThemeView(
-                state = aChatThemeState(mode = ChatThemeMode.Default, current = current),
-                onBackClick = EnsureNeverCalled(),
-                onOpenUrl = EnsureNeverCalledWithParam(),
-            )
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "fr-w360dp-h640dp", fontScale = 2f)
+    fun `with the largest text the confirmation scrolls to its last point between its title and its buttons`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), action = AsyncAction.ConfirmingNoParams))
+            val context: Context = activity!!
+            // Scrolling to a node never ends in a list without height.
+            val list = onNode(hasScrollToIndexAction()).assertHeightIsAtLeast(100.dp)
+            list.performScrollToNode(hasText(context.getString(R.string.gua_chat_theme_photo_share_about)))
+            clickOn(R.string.gua_chat_theme_photo_share_about, inDialog = true)
+            val lastPoint = hasText(context.getString(R.string.gua_chat_theme_photo_share_retention))
+            list.performScrollToNode(lastPoint)
+            onNode(lastPoint).assertIsDisplayed()
+            onNodeWithText(context.getString(R.string.gua_chat_theme_photo_share_title)).assertIsDisplayed()
+            onNodeWithText(context.getString(CommonStrings.action_cancel)).assertIsDisplayed()
+            onNodeWithText(context.getString(R.string.gua_chat_theme_photo_share_confirm)).assertIsDisplayed()
         }
-        val note = activity!!.getString(R.string.gua_chat_theme_default_photo_uploaded_note)
-        onNode(hasText(note)).performScrollTo()
-        current = ChatTheme(aChatBackgroundPhoto().copy(url = "file:///data/chat-theme-default-photo/photo.jpg"))
-        onNodeWithText(note).assertDoesNotExist()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "fr-w360dp-h1500dp", fontScale = 2f)
+    fun `with the largest text the round buttons wrap instead of squeezing each other`() = runAndroidComposeUiTest<ComponentActivity> {
+        setChatThemeView(aChatThemeState())
+        val bubbles = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_chat_bubble)).fetchSemanticsNode().boundsInRoot
+        val wallpaper = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_wallpaper)).fetchSemanticsNode().boundsInRoot
+        assertThat(wallpaper.top).isAtLeast(bubbles.bottom)
+        assertThat(wallpaper.center.x).isWithin(1f).of(bubbles.center.x)
+    }
+
+    @Test
+    fun `at the default text size the Photography title and its button share a line`() = runAndroidComposeUiTest<ComponentActivity> {
+        setChatThemeView(aChatThemeState())
+        val (title, button) = photographyHeader()
+        assertThat(button.center.y).isIn(Range.closed(title.top, title.bottom))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "es-w360dp-h1500dp", fontScale = 2f)
+    fun `with the largest text the Photography title stays whole and its button wraps below it`() = runAndroidComposeUiTest<ComponentActivity> {
+        var page: ChatThemePage by mutableStateOf(ChatThemePage.Gallery)
+        setContent { ChatThemeView(state = aChatThemeState(page = page), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+        listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
+            page = it
+            val (title, button) = photographyHeader()
+            assertThat(button.top).isAtLeast(title.bottom)
+            val layouts = mutableListOf<TextLayoutResult>()
+            onNodeWithText("Fotografía").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout -> getLayout(layouts) }
+            assertThat(layouts.single().lineCount).isEqualTo(1)
+        }
     }
 
     @Test
@@ -505,29 +729,53 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo tile shows its name and credit, and reads them before its bubble`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a photo tile shows its name, which the other tiles only read, and no credit`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
-        setChatThemeView(aChatThemeState(eventSink = eventsRecorder))
-        val context: Context = activity!!
-        val name = context.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)
-        val bubble = context.getString(R.string.gua_chat_theme_bubble_a11y, context.getString(ChatBubbleColor.Teal.nameRes))
-        onNodeWithContentDescription("$name, Photo: Gerda Arendt, $bubble").performScrollTo().performClick()
+        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoLencoisLagoon.theme, eventSink = eventsRecorder))
+        fun tileOf(artwork: ChatArtwork): SemanticsNodeInteraction {
+            val context: Context = activity!!
+            val bubble = context.getString(R.string.gua_chat_theme_bubble_a11y, context.getString(artwork.bubble.nameRes))
+            return onNodeWithContentDescription("${context.getString(artwork.nameRes)}, $bubble")
+        }
+        val photo = tileOf(ChatArtwork.PhotoLencoisLagoon)
+        photo.performScrollTo().performClick()
+        assertThat(photo.getUnclippedBoundsInRoot().height).isGreaterThan(tileOf(ChatArtwork.DuneLagoons).getUnclippedBoundsInRoot().height)
+        onNode(hasText("Gerda Arendt", substring = true) or hasContentDescription("Gerda Arendt", substring = true)).assertDoesNotExist()
         eventsRecorder.assertSingle(ChatThemeEvent.SelectTheme(ChatArtwork.PhotoLencoisLagoon.theme))
     }
 
     @Test
-    fun `a photo in the wallpaper picker is read by its name, then its credit`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a photo in the wallpaper picker is read by its name alone`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoLencoisLagoon.theme, page = ChatThemePage.WallpaperPicker, eventSink = eventsRecorder))
-        val name = activity!!.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)
-        onNodeWithContentDescription("$name, Photo: Gerda Arendt").assertIsSelected()
-        val dunes = activity!!.getString(ChatArtwork.PhotoLencoisDunes.nameRes)
-        onNodeWithContentDescription("$dunes, Photo: Gerda Arendt").performScrollTo().performClick()
-        eventsRecorder.assertSingle(ChatThemeEvent.SelectWallpaper(ChatBackground.Art(ChatArtwork.PhotoLencoisDunes)))
+        onNodeWithContentDescription(activity!!.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)).assertIsSelected()
+        scrollToAndClickTile(ChatArtwork.PhotoGrutaAzul.nameRes)
+        eventsRecorder.assertSingle(ChatThemeEvent.SelectWallpaper(ChatBackground.Art(ChatArtwork.PhotoGrutaAzul)))
+        onNode(hasText("Gerda Arendt", substring = true)).assertDoesNotExist()
     }
 
     @Test
-    fun `the Photos header opens the photo credits from the gallery and the wallpaper picker`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a chat that stores a retired photo shows the photo that replaced it`() = runAndroidComposeUiTest<ComponentActivity> {
+        fun retired(bubble: String) = ChatBackgroundCodec.decode(
+            """{"art":"photo-lencois-dunes","bubble":"$bubble","bubble_dark":"purple","fallback_preset":"graphite","kind":"art","v":1}"""
+        )
+        var state by mutableStateOf(aChatThemeState(current = retired(bubble = "blue")))
+        setContent {
+            ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+        }
+        val context: Context = activity!!
+        val name = context.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)
+        val tile = onNodeWithContentDescription(name, substring = true)
+        onNodeWithText(context.getString(R.string.gua_chat_theme_wallpaper)).assert(hasStateDescription(name))
+        tile.assertIsNotSelected()
+        state = aChatThemeState(current = retired(bubble = "teal"))
+        tile.assertIsSelected()
+        state = aChatThemeState(current = retired(bubble = "blue"), page = ChatThemePage.WallpaperPicker)
+        tile.assertIsSelected()
+    }
+
+    @Test
+    fun `the Photography header opens the photo credits from the gallery and the wallpaper picker`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         var page: ChatThemePage by mutableStateOf(ChatThemePage.Gallery)
         setContent {
@@ -569,46 +817,118 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a member who cannot change a photo theme still reaches its credit`() = runAndroidComposeUiTest<ComponentActivity> {
-        val eventsRecorder = EventsRecorder<ChatThemeEvent>()
-        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoYukonSled.theme, hasPermission = false, eventSink = eventsRecorder))
-        val credit = requireNotNull(ChatArtwork.PhotoYukonSled.credit)
-        onNode(hasText("Photo: ${credit.author} · ${credit.licence.manifestName}") and hasClickAction()).assertIsEnabled().performClick()
-        onNode(hasText(activity!!.getString(R.string.gua_chat_theme_photo_credits)) and hasClickAction()).performScrollTo().performClick()
-        eventsRecorder.assertList(listOf(ChatThemeEvent.OpenPhotoCredits, ChatThemeEvent.OpenPhotoCredits))
+    fun `the credit follows the photo shown, by the toggle in the preview and by the app's appearance in the bubble picker`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val lencois = ChatArtwork.PhotoLencoisLagoon
+            mockkObject(lencois)
+            try {
+                // The credits of its two files read the same, so the dark one stands in for another author's.
+                every { lencois.credit(isLight = false) } returns ChatPhotoCredit("Dark Author", ChatPhotoLicence.CcBy4, sourceUrl = null)
+                var isDark by mutableStateOf(false)
+                var state by mutableStateOf(aChatThemeState(preview = ChatThemePreview(lencois.theme, lencois.theme)))
+                setContent {
+                    ElementTheme(theme = if (isDark) Theme.Dark else Theme.Light, applySystemBarsUpdate = false) {
+                        ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+                    }
+                }
+                val light = onNodeWithText("Photo: Gerda Arendt · CC0 1.0")
+                val dark = onNodeWithText("Photo: Dark Author · CC BY 4.0")
+                light.assertExists()
+                state = aChatThemeState(preview = ChatThemePreview(lencois.theme, lencois.theme, isDarkPreview = true))
+                dark.assertExists()
+                isDark = true
+                state = aChatThemeState(preview = ChatThemePreview(lencois.theme, lencois.theme, isDarkPreview = false))
+                light.assertExists()
+                state = aChatThemeState(current = lencois.theme, page = ChatThemePage.BubblePicker(selection = ChatBubbleColor.Blue))
+                dark.assertExists()
+                isDark = false
+                light.assertExists()
+            } finally {
+                unmockkObject(lencois)
+            }
+        }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the preview of a photo with two files loads both, so its toggle finds the other one in memory`() = runAndroidComposeUiTest<ComponentActivity> {
+        val lencois = ChatArtwork.PhotoLencoisLagoon
+        recordingLoadedFiles { loaded ->
+            var preview by mutableStateOf(ChatThemePreview(lencois.theme, lencois.theme, isDarkPreview = false))
+            setContent {
+                ChatThemeView(state = aChatThemeState(preview = preview), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+            }
+            waitUntil(timeoutMillis = 10_000) { loaded.size == 2 }
+            assertThat(loaded.map { it.first }).containsExactly(lencois.lightFile, lencois.darkFile)
+            loaded.clear()
+            preview = preview.copy(isDarkPreview = true)
+            waitForIdle()
+            assertThat(loaded).containsExactly(lencois.lightFile to DataSource.MEMORY_CACHE, lencois.darkFile to DataSource.MEMORY_CACHE)
+        }
     }
 
     @Test
-    fun `no credit line shows while the theme is not a photo`() = runAndroidComposeUiTest<ComponentActivity> {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `in light appearance the photo credits show both files of a photo with two`() = assertCreditsShowBothFiles(isDark = false)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `in dark appearance the photo credits show both files of a photo with two`() = assertCreditsShowBothFiles(isDark = true)
+
+    private fun assertCreditsShowBothFiles(isDark: Boolean) = runAndroidComposeUiTest<ComponentActivity> {
+        val lencois = ChatArtwork.PhotoLencoisLagoon
+        recordingLoadedFiles { loaded ->
+            setChatThemeView(aChatThemeState(showsPhotoCredits = true), isDark = isDark)
+            waitUntil(timeoutMillis = 10_000) { loaded.map { it.first }.containsAll(listOf(lencois.lightFile, lencois.darkFile)) }
+        }
+    }
+
+    @Test
+    fun `a member who cannot change a photo theme still reaches the photo credits`() = runAndroidComposeUiTest<ComponentActivity> {
+        val eventsRecorder = EventsRecorder<ChatThemeEvent>()
+        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoYukonTrail.theme, hasPermission = false, eventSink = eventsRecorder))
+        onNode(hasText(activity!!.getString(R.string.gua_chat_theme_photo_credits)) and hasClickAction()).assertIsEnabled().performScrollTo().performClick()
+        eventsRecorder.assertSingle(ChatThemeEvent.OpenPhotoCredits)
+    }
+
+    @Test
+    fun `no credit shows on the screen of a photo theme, nor in the preview of another wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
         var preview: ChatThemePreview? by mutableStateOf(null)
         setContent {
             ChatThemeView(
-                state = aChatThemeState(current = ChatArtwork.Silk.theme, preview = preview),
+                state = aChatThemeState(current = ChatArtwork.PhotoIpe.theme, preview = preview),
                 onBackClick = EnsureNeverCalled(),
                 onOpenUrl = EnsureNeverCalledWithParam(),
             )
         }
-        onNode(hasText("Photo:", substring = true)).assertDoesNotExist()
+        val credit = hasText("Photo:", substring = true) or hasContentDescription("Photo:", substring = true)
+        onNode(credit).assertDoesNotExist()
         preview = ChatThemePreview(oceanTeal, oceanTeal)
-        onNode(hasText("Photo:", substring = true)).assertDoesNotExist()
+        onNode(credit).assertDoesNotExist()
     }
 
     @Test
-    fun `the photo credits list every photo with its author, licence, source and changes`() = runAndroidComposeUiTest<ComponentActivity> {
-        setChatThemeView(aChatThemeState(showsPhotoCredits = true))
-        val context: Context = activity!!
-        val list = onNode(hasScrollToIndexAction())
-        ChatArtwork.photos.filterNot { it.isRestricted }.forEachIndexed { index, photo ->
-            val credit = requireNotNull(photo.credit)
-            list.performScrollToIndex(index)
-            val inRow = hasParent(hasAnyChild(hasText(context.getString(photo.nameRes))))
-            onNode(hasText("Photo: ${credit.author}") and inRow).assertExists()
-            onNode(hasText(credit.licence.nameRes?.let { context.getString(it) } ?: credit.licence.manifestName) and inRow).assertExists()
-            onNode(hasText(context.getString(R.string.gua_chat_theme_photo_changes)) and inRow).assertExists()
-            val source = onNode(hasText(context.getString(R.string.gua_chat_theme_photo_source)) and inRow)
-            if (credit.sourceUrl == null) source.assertDoesNotExist() else source.assertExists()
+    fun `the photo credits say once that the photos were changed, then list each photo with its author, licence and source`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setChatThemeView(aChatThemeState(showsPhotoCredits = true))
+            val context: Context = activity!!
+            val list = onNode(hasScrollToIndexAction())
+            val source = context.getString(R.string.gua_chat_theme_photo_source)
+            onNodeWithText("Cropped and resized for phones.").assertIsDisplayed()
+            ChatArtwork.photos.filterNot { it.isRestricted }.forEachIndexed { index, photo ->
+                val name = context.getString(photo.nameRes)
+                list.performScrollToIndex(index + 1)
+                val marks = if (photo.isPhotoPair) mapOf(true to "Light", false to "Dark") else mapOf(true to null)
+                marks.forEach { (isLight, mark) ->
+                    val credit = requireNotNull(photo.credit(isLight))
+                    val author = "Photo: ${credit.author}"
+                    val texts = listOfNotNull(name.takeIf { isLight }, mark, author)
+                    onNode(hasText(texts.first()) and hasText(author)).assertTextEquals(*texts.toTypedArray())
+                    val file = listOfNotNull(name, mark).joinToString(", ")
+                    onNode(hasContentDescription("$file, ${credit.licence.manifestName}") and hasClickAction()).assertExists()
+                    onAllNodes(hasContentDescription("$file, $source") and hasClickAction()).assertCountEquals(if (credit.sourceUrl == null) 0 else 1)
+                }
+            }
         }
-    }
 
     @Test
     fun `a restricted photo this build lacks has no tile, no picker entry and no credit`() = runAndroidComposeUiTest<ComponentActivity> {
@@ -624,20 +944,18 @@ class ChatThemeViewTest : RobolectricTest() {
         }
         val context: Context = activity!!
         val wolfName = context.getString(wolf.nameRes)
-        val photosRow = hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription("Photo: ", substring = true))
         val offered = ChatArtwork.photos.count { !it.isRestricted }
         val offersUnrestricted = SemanticsMatcher("$offered tiles") { it.config[SemanticsProperties.CollectionInfo].columnCount == offered }
         // The tile after the wolf's place, so the wolf would be composed beside it if it were offered.
         val nextPhoto = hasContentDescription(context.getString(ChatArtwork.PhotoYukonTrail.nameRes), substring = true)
         listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
             page = it
-            onNode(photosRow).assert(offersUnrestricted)
-            onNode(photosRow).performScrollTo().performScrollToNode(nextPhoto)
+            photosRow().assert(offersUnrestricted)
+            photosRow().performScrollTo().performScrollToNode(nextPhoto)
             onNode(hasContentDescription(wolfName, substring = true)).assertDoesNotExist()
         }
         showsPhotoCredits = true
-        onNode(hasScrollToIndexAction()).performScrollToIndex(ChatArtwork.photos.indexOf(wolf))
-        onNodeWithText(context.getString(ChatArtwork.PhotoYukonTrail.nameRes)).assertExists()
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(ChatArtwork.PhotoYukonTrail.nameRes)))
         onNodeWithText(wolfName).assertDoesNotExist()
         onNode(hasText("Gabriel Bonfa", substring = true)).assertDoesNotExist()
     }
@@ -655,7 +973,7 @@ class ChatThemeViewTest : RobolectricTest() {
             aChatThemeState(current = oceanTeal, preview = ChatThemePreview(wolf, wolf)),
         ).forEach {
             state = it
-            onNode(hasText("Photo:", substring = true)).assertDoesNotExist()
+            onNode(hasText("Gabriel Bonfa", substring = true)).assertDoesNotExist()
         }
     }
 
@@ -689,36 +1007,37 @@ class ChatThemeViewTest : RobolectricTest() {
         val context: Context = activity!!
         val wolfName = context.getString(wolf.nameRes)
         val creditLine = hasText("Foto: Gabriel Bonfa · All rights reserved") and hasClickAction()
-        val wolfTile = hasContentDescription("$wolfName, Foto: Gabriel Bonfa", substring = true)
-        val photosRow = hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription("Photo: ", substring = true))
+        val wolfTile = hasContentDescription(wolfName, substring = true)
         onNodeWithText(context.getString(R.string.gua_chat_theme_wallpaper)).assert(hasStateDescription(wolfName))
-        onNode(creditLine).assertExists()
-        onNode(photosRow).performScrollTo().performScrollToNode(wolfTile)
+        photosRow().performScrollTo().performScrollToNode(wolfTile)
         onNode(wolfTile).assertIsSelected()
         state = aChatThemeState(current = wolf.theme, page = ChatThemePage.WallpaperPicker)
-        onNode(photosRow).performScrollTo().performScrollToNode(wolfTile)
-        onNode(hasContentDescription("$wolfName, Foto: Gabriel Bonfa")).assertIsSelected()
+        photosRow().performScrollTo().performScrollToNode(wolfTile)
+        onNodeWithContentDescription(wolfName).assertIsSelected()
         state = aChatThemeState(current = wolf.theme, page = ChatThemePage.BubblePicker(selection = ChatBubbleColor.Green))
         onNode(creditLine).assertExists()
         state = aChatThemeState(current = oceanTeal, preview = ChatThemePreview(wolf.theme, wolf.theme))
         onNode(creditLine).assertExists()
         state = aChatThemeState(showsPhotoCredits = true)
-        onNode(hasScrollToIndexAction()).performScrollToIndex(ChatArtwork.photos.indexOf(wolf))
-        onNode(hasText("Foto: Gabriel Bonfa") and hasParent(hasAnyChild(hasText(wolfName)))).assertExists()
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(wolfName))
+        onNodeWithText(wolfName).assertTextEquals(wolfName, "Foto: Gabriel Bonfa")
+        onNodeWithContentDescription("$wolfName, All rights reserved").assertExists()
         onNode(hasText("Gabriel Bonfa", substring = true) and hasText("Photo", substring = true)).assertDoesNotExist()
     }
 
     @Test
-    fun `the photo credits open the licence and the source, and back cancels`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the photo credits open the licence and the source of each file, and back cancels`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         val openedUrls = mutableListOf<String>()
         setChatThemeView(aChatThemeState(showsPhotoCredits = true, eventSink = eventsRecorder), onOpenUrl = { openedUrls += it })
-        onAllNodesWithText("CC0 1.0").onFirst().performClick()
-        onAllNodesWithText(activity!!.getString(R.string.gua_chat_theme_photo_source)).onFirst().performClick()
+        onNodeWithContentDescription("Lençóis Maranhenses, Light, CC0 1.0").performClick()
+        onNodeWithContentDescription("Lençóis Maranhenses, Light, Source").performClick()
+        onNodeWithContentDescription("Lençóis Maranhenses, Dark, Source").performClick()
         pressBack()
         assertThat(openedUrls).containsExactly(
             "https://creativecommons.org/publicdomain/zero/1.0/",
             "https://commons.wikimedia.org/wiki/File:Lagoon_in_curved_sanddunes%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
+            "https://commons.wikimedia.org/wiki/File:Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
         ).inOrder()
         eventsRecorder.assertSingle(ChatThemeEvent.Cancel)
     }
@@ -836,6 +1155,56 @@ class ChatThemeViewTest : RobolectricTest() {
             LiveWallpaperSession.reset()
         }
     }
+}
+
+/** Hands [block] every wallpaper file as Coil loads it, with where it came from. */
+@OptIn(DelicateCoilApi::class)
+private fun AndroidComposeUiTest<ComponentActivity>.recordingLoadedFiles(block: (MutableList<Pair<String, DataSource>>) -> Unit) {
+    val loaded = CopyOnWriteArrayList<Pair<String, DataSource>>()
+    SingletonImageLoader.setUnsafe(
+        ImageLoader.Builder(activity!!)
+            .eventListener(object : EventListener() {
+                override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+                    loaded += request.data.toString().substringAfterLast('/') to result.dataSource
+                }
+            })
+            .build()
+    )
+    try {
+        block(loaded)
+    } finally {
+        SingletonImageLoader.reset()
+    }
+}
+
+private val hasLiveThumbnails = SemanticsMatcher.keyIsDefined(LiveThumbnailsKey)
+
+private fun AndroidComposeUiTest<ComponentActivity>.liveThumbnails(): LiveThumbnails =
+    onNode(hasLiveThumbnails).fetchSemanticsNode().config[LiveThumbnailsKey]
+
+private fun List<ChatTheme>.liveArtworks() = map { (it.background as ChatBackground.Art).artwork }.filter { it.isLive }
+
+private fun AndroidComposeUiTest<ComponentActivity>.assertStartsNothingWhileDragging(node: SemanticsNodeInteraction, direction: Offset) {
+    node.performTouchInput {
+        down(center)
+        moveBy(direction * (viewConfiguration.touchSlop + 10f))
+    }
+    assertThat(liveThumbnails().canStart).isFalse()
+    node.performTouchInput { up() }
+    waitForIdle()
+    assertThat(liveThumbnails().canStart).isTrue()
+}
+
+/** The row of the photos, whichever of them it shows. */
+private fun AndroidComposeUiTest<ComponentActivity>.photosRow(): SemanticsNodeInteraction {
+    val names = ChatArtwork.photos.map { hasContentDescription(activity!!.getString(it.nameRes), substring = true) }
+    return onNode(hasScrollToIndexAction() and hasAnyDescendant(names.reduce { any, name -> any or name }))
+}
+
+/** The bounds of the title and of its button. */
+private fun AndroidComposeUiTest<ComponentActivity>.photographyHeader(): Pair<Rect, Rect> {
+    fun bounds(@StringRes res: Int) = onNodeWithText(activity!!.getString(res)).fetchSemanticsNode().boundsInRoot
+    return bounds(R.string.gua_chat_theme_section_photos) to bounds(R.string.gua_chat_theme_photo_credits)
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.scrollToAndClickTile(@StringRes res: Int) {

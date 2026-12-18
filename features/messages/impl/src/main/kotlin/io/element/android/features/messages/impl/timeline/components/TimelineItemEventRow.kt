@@ -170,6 +170,9 @@ val SENDER_AVATAR_BORDER_WIDTH = 3.dp
 
 private val BUBBLE_INCOMING_OFFSET = 16.dp
 
+// GUA FORK: keeps the bubble, which the negative margin moves up, clear of the sender name or its capsule.
+private val SENDER_NAME_BOTTOM_PADDING = 3.dp - NEGATIVE_MARGIN_FOR_BUBBLE
+
 /** Shared instance so that rows which never slide keep comparing equal, and keep skipping. */
 internal val NoSelectionOffset: Density.() -> IntOffset = { IntOffset.Zero }
 
@@ -754,6 +757,8 @@ private fun MessageSenderInformation(
     ) {
         Avatar(
             modifier = Modifier
+                // GUA FORK: a name taller than the avatar grows upwards, so the avatar stays in the corner cut out of the bubble.
+                .align(Alignment.Bottom)
                 .testTag(TestTags.timelineItemSenderAvatar)
                 .clip(CircleShape)
                 .clickable(onClick = onClick),
@@ -762,6 +767,7 @@ private fun MessageSenderInformation(
         )
         SenderName(
             modifier = Modifier
+                .padding(bottom = SENDER_NAME_BOTTOM_PADDING)
                 .testTag(TestTags.timelineItemSenderName)
                 .clip(RoundedCornerShape(6.dp))
                 .clickable(onClick = onClick)

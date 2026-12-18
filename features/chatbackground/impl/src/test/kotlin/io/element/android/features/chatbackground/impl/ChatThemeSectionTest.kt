@@ -7,15 +7,23 @@
 
 package io.element.android.features.chatbackground.impl
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.tests.testutils.robolectric.RobolectricTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
-class ChatThemeSectionTest {
+class ChatThemeSectionTest : RobolectricTest() {
     @Test
     fun `the gallery sections are the shared ones, in order`() {
         assertThat(ChatThemeSection.entries.map { it.titleRes }).containsExactly(
@@ -53,69 +61,24 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `Live, Nature and Patterns hold their artworks in catalog order`() {
-        assertThat(ChatThemeSection.Live.themes.map { it.artworkId() }).containsExactly(
-            "glass-drops",
-            "glass-drops-blue",
-            "molten-pearl",
-            "silk",
-            "ipe",
-            "rain-on-glass",
-            "pantanal",
-            "currents-live",
-            "boreal",
-            "lagoon",
-            "sea-sparks",
-            "tropic-dusk",
-        ).inOrder()
-        assertThat(ChatThemeSection.Nature.themes.map { it.artworkId() }).containsExactly(
-            "dune-lagoons",
-            "palm-coast",
-            "river-bends",
-            "highland-mist",
-            "glacier-lake",
-            "canola-sky",
-            "harbour-fog",
-            "canyon-glow",
-            "polar-ice",
-            "moon-tide",
-            "guara",
-        ).inOrder()
-        assertThat(ChatThemeSection.Patterns.themes.map { it.artworkId() }).containsExactly(
-            "currents",
-            "azulejo",
-            "calcadao",
-            "knit",
-            "doodles-brasil",
-            "doodles-canada",
-        ).inOrder()
+    fun `Live, Nature, Photos and Patterns hold the manifest's artworks of their section in its order`() {
+        val manifest = ApplicationProvider.getApplicationContext<Context>().assets.open("${ChatArtwork.ASSETS_FOLDER}/manifest.json")
+            .use { Json.parseToJsonElement(it.readBytes().decodeToString()).jsonObject }
+        val idsBySection = manifest.getValue("artworks").jsonArray.map { it.jsonObject }
+            .groupBy({ it.getValue("section").jsonPrimitive.content }, { it.getValue("id").jsonPrimitive.content })
+        mapOf(
+            ChatThemeSection.Live to "live",
+            ChatThemeSection.Nature to "nature",
+            ChatThemeSection.Photos to "photos",
+            ChatThemeSection.Patterns to "patterns",
+        ).forEach { (section, id) ->
+            assertWithMessage(id).that(section.themes.map { it.artworkId() }).isEqualTo(idsBySection.getValue(id))
+        }
         assertThat(ChatThemeSection.Live.themes.all { (it.background as ChatBackground.Art).artwork.isLive }).isTrue()
     }
 
     @Test
-    fun `Photos holds the photos in catalog order with their paired bubbles`() {
-        assertThat(ChatThemeSection.Photos.themes.map { it.artworkId() }).containsExactly(
-            "photo-lencois-lagoon",
-            "photo-lencois-dunes",
-            "photo-gruta-azul",
-            "photo-ipe",
-            "photo-araucaria",
-            "photo-maned-wolf",
-            "photo-maned-wolf-standing",
-            "photo-maned-wolf-smiling",
-            "photo-yukon-trail",
-            "photo-yukon-sun",
-            "photo-yukon-forest",
-            "photo-yukon-sled",
-            "photo-yukon-sled-2",
-            "photo-peyto-lake",
-            "photo-lone-canoe",
-            "photo-jasper-aurora",
-            "photo-nunavik-aurora",
-            "photo-lac-delage",
-            "photo-quebec-ice",
-            "photo-quebec-leaves",
-        ).inOrder()
+    fun `Photos offers the photos with their paired bubbles`() {
         assertThat(ChatThemeSection.Photos.themes).isEqualTo(ChatArtwork.photos.map { it.theme })
         assertThat(ChatThemeSection.Photos.themes).contains(
             ChatTheme(ChatBackground.Art(ChatArtwork.PhotoLencoisLagoon), ChatBubbleColor.Teal, ChatBubbleColor.Purple)

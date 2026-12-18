@@ -26,8 +26,13 @@ enum class ChatArtwork(
     val fallbackPreset: ChatBackgroundPreset,
     /** The shader time the stills show, where a live artwork's animation starts. */
     val stillTime: Float = 0f,
-    /** Non-null exactly for photos, which must show it wherever they are offered. */
-    val credit: ChatPhotoCredit? = null,
+    /** A live artwork whose shader samples a painted picture, with one for each appearance. */
+    val hasPlate: Boolean = false,
+    /** Non-null exactly for photos. Without a [creditDark] it covers the dark file too. */
+    private val credit: ChatPhotoCredit? = null,
+    /** A photo with a file for each appearance, as drawn artworks have. */
+    val isPhotoPair: Boolean = false,
+    private val creditDark: ChatPhotoCredit? = null,
     /** Its file comes from the private licensed-asset store, so only official builds have it. */
     val isRestricted: Boolean = false,
 ) {
@@ -183,16 +188,6 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.5f, 0.2f),
         fallbackPreset = ChatBackgroundPreset.Ocean,
     ),
-    RiverBends(
-        id = "river-bends",
-        section = ChatArtworkSection.Nature,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_river_bends,
-        bubble = ChatBubbleColor.Teal,
-        bubbleDark = ChatBubbleColor.Teal,
-        anchor = UnitPoint(0.5f, 0.5f),
-        fallbackPreset = ChatBackgroundPreset.Mint,
-    ),
     HighlandMist(
         id = "highland-mist",
         section = ChatArtworkSection.Nature,
@@ -287,17 +282,8 @@ enum class ChatArtwork(
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Lagoon_in_curved_sanddunes%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
         ),
-    ),
-    PhotoLencoisDunes(
-        id = "photo-lencois-dunes",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_lencois_dunes,
-        bubble = ChatBubbleColor.Blue,
-        bubbleDark = ChatBubbleColor.Purple,
-        anchor = UnitPoint(0.35f, 0.46f),
-        fallbackPreset = ChatBackgroundPreset.Graphite,
-        credit = ChatPhotoCredit(
+        isPhotoPair = true,
+        creditDark = ChatPhotoCredit(
             author = "Gerda Arendt",
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
@@ -403,66 +389,6 @@ enum class ChatArtwork(
         bubble = ChatBubbleColor.Blue,
         bubbleDark = ChatBubbleColor.Teal,
         anchor = UnitPoint(0.45f, 0.55f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Sarah Lacerda",
-            licence = ChatPhotoLicence.CcBy4,
-            sourceUrl = null,
-        ),
-    ),
-    PhotoYukonSun(
-        id = "photo-yukon-sun",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_yukon_sun,
-        bubble = ChatBubbleColor.Orange,
-        bubbleDark = ChatBubbleColor.Blue,
-        anchor = UnitPoint(0.5f, 0.72f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Sarah Lacerda",
-            licence = ChatPhotoLicence.CcBy4,
-            sourceUrl = null,
-        ),
-    ),
-    PhotoYukonForest(
-        id = "photo-yukon-forest",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_yukon_forest,
-        bubble = ChatBubbleColor.Green,
-        bubbleDark = ChatBubbleColor.Teal,
-        anchor = UnitPoint(0.53f, 0.68f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Sarah Lacerda",
-            licence = ChatPhotoLicence.CcBy4,
-            sourceUrl = null,
-        ),
-    ),
-    PhotoYukonSled(
-        id = "photo-yukon-sled",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_yukon_sled,
-        bubble = ChatBubbleColor.Purple,
-        bubbleDark = ChatBubbleColor.Blue,
-        anchor = UnitPoint(0.5f, 0.62f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Sarah Lacerda",
-            licence = ChatPhotoLicence.CcBy4,
-            sourceUrl = null,
-        ),
-    ),
-    PhotoYukonSled2(
-        id = "photo-yukon-sled-2",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_yukon_sled_2,
-        bubble = ChatBubbleColor.Teal,
-        bubbleDark = ChatBubbleColor.Purple,
-        anchor = UnitPoint(0.5f, 0.7f),
         fallbackPreset = ChatBackgroundPreset.Sky,
         credit = ChatPhotoCredit(
             author = "Sarah Lacerda",
@@ -658,12 +584,19 @@ enum class ChatArtwork(
 
     val isPhoto: Boolean get() = credit != null
 
-    val lightFile: String get() = if (isPhoto) "$id.webp" else "$id-light.webp"
-    val darkFile: String get() = if (isPhoto) "$id.webp" else "$id-dark.webp"
+    private val hasOneFile: Boolean get() = isPhoto && !isPhotoPair
+
+    val lightFile: String get() = if (hasOneFile) "$id.webp" else "$id-light.webp"
+    val darkFile: String get() = if (hasOneFile) "$id.webp" else "$id-dark.webp"
 
     fun file(isLight: Boolean): String = if (isLight) lightFile else darkFile
 
+    /** The credit of the [file] shown in the same appearance. */
+    fun credit(isLight: Boolean): ChatPhotoCredit? = if (isLight) credit else creditDark ?: credit
+
     val shaderFile: String? get() = if (isLive) "$id.agsl" else null
+
+    fun plateFile(isLight: Boolean): String? = if (hasPlate) "$id-plate-${if (isLight) "light" else "dark"}.webp" else null
 
     val theme: ChatTheme
         get() = ChatTheme(ChatBackground.Art(this), bubble, bubbleDark).normalized()
@@ -672,7 +605,17 @@ enum class ChatArtwork(
         const val ASSETS_FOLDER = "wallpapers"
         const val NOISE_FILE = "noise.webp"
 
-        fun fromId(id: String?): ChatArtwork? = entries.firstOrNull { it.id == id }
+        /** Retired ids that stored themes still hold, each with the artwork that replaced it. They must match the manifest's. */
+        val aliases: Map<String, ChatArtwork> = mapOf(
+            "photo-lencois-dunes" to PhotoLencoisLagoon,
+            "photo-yukon-sun" to PhotoYukonTrail,
+            "photo-yukon-forest" to PhotoYukonTrail,
+            "photo-yukon-sled" to PhotoYukonTrail,
+            "photo-yukon-sled-2" to PhotoYukonTrail,
+        )
+
+        /** Also finds the artwork of a retired id. */
+        fun fromId(id: String?): ChatArtwork? = entries.firstOrNull { it.id == id } ?: aliases[id]
 
         val photos: List<ChatArtwork> = entries.filter { it.isPhoto }
     }
