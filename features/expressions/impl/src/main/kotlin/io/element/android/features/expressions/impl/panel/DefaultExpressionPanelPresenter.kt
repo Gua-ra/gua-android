@@ -280,7 +280,13 @@ class DefaultExpressionPanelPresenter(
 
         // Not tied to the screen: an edit can wait for a sync, and its result still matters after leaving the room.
         fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
-            sessionCoroutineScope.launch { edit().onFailure { showError(it) } }
+            sessionCoroutineScope.launch {
+                edit().onFailure {
+                    // This sheet stays open after an edit and would cover the message.
+                    if (overlay is ExpressionOverlay.TimelineSticker) overlay = null
+                    showError(it)
+                }
+            }
         }
 
         fun saveSticker(image: StickerImage) {

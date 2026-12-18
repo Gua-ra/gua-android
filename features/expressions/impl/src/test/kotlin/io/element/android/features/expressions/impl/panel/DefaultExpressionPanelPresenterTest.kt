@@ -379,6 +379,23 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `a favourite that fails closes the sticker sheet, which would cover the message`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            stickerLibrarySetting = FakeStickerLibrarySetting(favouriteResult = { Result.failure(Exception("offline")) }),
+        ).test {
+            awaitEnabled().eventSink(ExpressionPanelEvent.ShowTimelineSticker(wave))
+            val sheet = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.TimelineSticker }.last().asDefault()
+
+            sheet.panelSink(PanelEvent.ToggleStickerFavourite(wave))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(CommonStrings.error_unknown)
+        }
+    }
+
+    @Test
     fun `a save that fails after leaving the room is still reported`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val save = CompletableDeferred<Result<Unit>>()
