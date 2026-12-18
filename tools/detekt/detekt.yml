@@ -246,6 +246,7 @@ Compose:
       - LocalChatBackgroundActive
       - LocalOutgoingBubbleColor
       - LocalLiveWallpaperHidden
+      - LocalPlayGifsAutomatically
       - LocalUnavailableArtworks
       - LocalIsInIncomingBubble
   CompositionLocalNaming:

@@ -73,7 +73,7 @@ class DefaultMessageMenuPresenter(
             when (event) {
                 is MessageMenuEvent.Show -> {
                     request = Request(event.event.id, event.gesture)
-                    actionListState.eventSink(ActionListEvent.ComputeForMessage(event.event, event.userEventPermissions))
+                    actionListState.eventSink(ActionListEvent.ComputeForMessage(event.event, event.userEventPermissions, event.isContentHidden))
                 }
                 MessageMenuEvent.Dismiss -> {
                     request = null

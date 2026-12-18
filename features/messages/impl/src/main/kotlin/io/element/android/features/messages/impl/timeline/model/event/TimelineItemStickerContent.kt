@@ -25,7 +25,8 @@ data class TimelineItemStickerContent(
     val blurhash: String?,
     val width: Int?,
     val height: Int?,
-    val aspectRatio: Float?
+    val aspectRatio: Float?,
+    val isAnimated: Boolean = false,
 ) : TimelineItemEventContentWithAttachment {
     override val type: String = "TimelineItemStickerContent"
 

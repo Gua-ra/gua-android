@@ -15,6 +15,7 @@ sealed interface MessageMenuEvent {
         val event: TimelineItem.Event,
         val gesture: MessageMenuGesture,
         val userEventPermissions: UserEventPermissions,
+        val isContentHidden: Boolean = false,
     ) : MessageMenuEvent
 
     data object Dismiss : MessageMenuEvent

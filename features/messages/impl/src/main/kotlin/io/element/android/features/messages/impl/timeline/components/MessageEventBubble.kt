@@ -41,6 +41,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemGrou
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleState
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleStatePreviewParam
 import io.element.android.libraries.core.extensions.to01
+import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleStyle
 import io.element.android.libraries.designsystem.chatbackground.LocalOutgoingBubbleColor
 import io.element.android.libraries.designsystem.chatbackground.incomingBubbleShadowDrawing
 import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
@@ -90,13 +91,14 @@ fun MessageEventBubble(
     }
 
     // Ignore state.isHighlighted for now, we need a design decision on it.
-    val backgroundBubbleColor by rememberUpdatedState(customBackgroundColor ?: MessageEventBubbleDefaults.backgroundBubbleColor(state.isMine))
+    val defaultBackgroundColor = if (state.displayBackground) MessageEventBubbleDefaults.backgroundBubbleColor(state.isMine) else Color.Transparent
+    val backgroundBubbleColor by rememberUpdatedState(customBackgroundColor ?: defaultBackgroundColor)
     val radiusPx = (avatarRadius + SENDER_AVATAR_BORDER_WIDTH).toPx()
     val yOffsetPx = -(NEGATIVE_MARGIN_FOR_BUBBLE + avatarRadius).toPx()
 
     val updatedBorderColor by rememberUpdatedState(borderColor)
     // GUA FORK: the shadow is drawn outside the clipped layer, which would cut it off.
-    val shadowContext = LocalGraphicsContext.current.shadowContext.takeIf { !state.isMine && incomingBubbleStyle().hasShadow }
+    val shadowContext = LocalGraphicsContext.current.shadowContext.takeIf { state.castsIncomingShadow(incomingBubbleStyle()) }
     BoxWithConstraints(
         modifier = modifier
             .drawWithCache {
@@ -233,3 +235,6 @@ internal fun MessageEventBubblePreview(@PreviewParameter(BubbleStatePreviewParam
         }
     }
 }
+
+// GUA FORK: a bubble without a background (a sticker) casts no shadow, as the whole shadow would show through it.
+internal fun BubbleState.castsIncomingShadow(style: IncomingBubbleStyle): Boolean = !isMine && displayBackground && style.hasShadow

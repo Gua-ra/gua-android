@@ -85,6 +85,7 @@ internal val MessageMenuAction.placement: Placement?
             TimelineItemAction.AddCaption,
             TimelineItemAction.EditPoll -> Placement(Section.Primary, 4)
             TimelineItemAction.Forward -> Placement(Section.Primary, 5)
+            TimelineItemAction.SaveSticker -> Placement(Section.Primary, 6)
             TimelineItemAction.ReplyInThread -> Placement(Section.More, 0)
             TimelineItemAction.Pin,
             TimelineItemAction.Unpin -> Placement(Section.More, 1)
