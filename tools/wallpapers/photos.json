@@ -170,20 +170,6 @@
       "fallback_preset": "sky"
     },
     {
-      "id": "photo-nunavik-aurora",
-      "names": { "en": "Nunavik Aurora", "pt-BR": "Aurora em Nunavik", "es": "Aurora en Nunavik", "fr": "Aurore au Nunavik" },
-      "author": "Nicolas M. Perrault",
-      "licence": "CC0 1.0",
-      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "source_url": "https://commons.wikimedia.org/wiki/File:Aurora_Borealis_in_Kangiqsualujjaq.tif",
-      "original_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Aurora_Borealis_in_Kangiqsualujjaq.tif",
-      "original": { "sha256": "c0b7e0aa33c162d58c22c4af112e5497b5bb6b0cf65cd12b44d40145b2a89ce2", "width": 5399, "height": 3562 },
-      "crop": { "x": 1400, "y": 0, "w": 1643, "h": 3562 },
-      "anchor": { "x": 0.5, "y": 0.4 },
-      "bubble": { "light": "purple", "dark": "pink" },
-      "fallback_preset": "mint"
-    },
-    {
       "id": "photo-lac-delage",
       "names": { "en": "Moonlit Lake", "pt-BR": "Lago ao luar", "es": "Lago bajo la luna", "fr": "Lac sous la lune" },
       "author": "Wilfredo Rodriguez (Wilfredor)",

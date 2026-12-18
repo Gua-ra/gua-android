@@ -1,6 +1,6 @@
 # Live wallpaper shaders
 
-The live artworks in `../artworks.json` are GLSL ES 1.00 shaders in the Lab modules (`../lab/`). This folder ports them to the apps and checks the ports.
+The live artworks in `../artworks.json` are GLSL ES 1.00 shaders in the Lab modules (`../lab/`) or the artwork modules (`../art/`). This folder ports them to the apps and checks the ports.
 
 `generate.mjs` changes some Lab shaders before porting them (`LAB_SHADER_PATCHES`), and the goldens and the web copies use the changed shaders. Boreal's snowflakes and stars and Sea Sparks' daytime glints are sized in device pixels. On frames under 1200 pixels tall, such as gallery tiles, they shrink toward the size the still shows, and one smaller than 1.2 pixels is drawn at that size and dimmed by the area it lost. Snowflakes shrink to half their size at most, so a tile's snow still shows. Taller frames draw them as the Lab does.
 
@@ -86,7 +86,7 @@ How the port works: every Lab function becomes a member of one struct, together 
 ## Android (AGSL)
 
 - `RuntimeShader(source)` on API 33 and up, source read from `assets/wallpapers/<id>.agsl`.
-- Uniforms, set with `setFloatUniform`: `u_res` (float2), `u_time` (float), `u_dark` (float), `u_pulse` (float), `u_tilt` (float2), `u_origin` (float2). No child shaders. `RuntimeShader` accepts all six even in a shader that never reads one, such as `u_tilt` in Rain on Glass.
+- Uniforms, set with `setFloatUniform`: `u_res` (float2), `u_time` (float), `u_dark` (float), `u_pulse` (float), `u_tilt` (float2), `u_origin` (float2). `u_plate` is the only child shader, in artworks that list a plate. `RuntimeShader` accepts all six even in a shader that never reads one, such as `u_tilt` in Rain on Glass.
 - `half4 main(float2 fragCoord)`: `fragCoord` must be in the same pixel space as `u_res`, origin top-left, so set `u_res` to the size of the area the shader brush is drawn over. `main` flips y itself.
 
 How the port works: type names become `float2`/`float3`/`float4`/`float2x2`, `smoothstep` becomes `gua_smoothstep` (explicit formula, so reversed edges behave the same on every GPU), helpers that read `gl_FragCoord` take it as their first parameter, and the Lab `main` body is inlined into `main(fragCoord)`.

@@ -4,7 +4,9 @@
     "photo-yukon-sun": "photo-yukon-trail",
     "photo-yukon-forest": "photo-yukon-trail",
     "photo-yukon-sled": "photo-yukon-trail",
-    "photo-yukon-sled-2": "photo-yukon-trail"
+    "photo-yukon-sled-2": "photo-yukon-trail",
+    "photo-nunavik-aurora": "photo-jasper-aurora",
+    "currents-live": "currents"
   },
   "artworks": [
     {
@@ -69,24 +71,23 @@
     },
     {
       "id": "pantanal",
-      "lab": "live-pantanal",
+      "art": "pantanal",
       "section": "live",
       "live": true,
       "bubble": { "light": "green", "dark": "green" },
       "anchor": { "x": 0.5, "y": 0.38 },
       "still_time": 24,
-      "fallback_preset": "mint",
-      "lab_size": true
+      "fallback_preset": "mint"
     },
     {
-      "id": "currents-live",
-      "lab": "pattern-currents-live",
+      "id": "glacier-lake",
+      "art": "glacier-lake",
       "section": "live",
       "live": true,
-      "bubble": { "light": "purple", "dark": "purple" },
-      "anchor": { "x": 0.5, "y": 0.5 },
+      "bubble": { "light": "teal", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.35 },
       "still_time": 24,
-      "fallback_preset": "lavender"
+      "fallback_preset": "ocean"
     },
     {
       "id": "boreal",
@@ -121,6 +122,16 @@
       "lab_size": true
     },
     {
+      "id": "moon-tide",
+      "art": "moon-tide",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "blue", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.72 },
+      "still_time": 31,
+      "fallback_preset": "ocean"
+    },
+    {
       "id": "tropic-dusk",
       "lab": "live-tropic-dusk",
       "section": "live",
@@ -150,7 +161,7 @@
     },
     {
       "id": "highland-mist",
-      "lab": "nature.highlands",
+      "art": "highland-mist",
       "section": "nature",
       "live": false,
       "bubble": { "light": "blue", "dark": "green" },
@@ -158,17 +169,8 @@
       "fallback_preset": "mint"
     },
     {
-      "id": "glacier-lake",
-      "lab": "nature.lake",
-      "section": "nature",
-      "live": false,
-      "bubble": { "light": "teal", "dark": "teal" },
-      "anchor": { "x": 0.5, "y": 0.35 },
-      "fallback_preset": "ocean"
-    },
-    {
       "id": "canola-sky",
-      "lab": "nature.canola",
+      "art": "canola-sky",
       "section": "nature",
       "live": false,
       "bubble": { "light": "green", "dark": "orange" },
@@ -195,21 +197,12 @@
     },
     {
       "id": "polar-ice",
-      "lab": "nature.polar",
+      "art": "polar-ice",
       "section": "nature",
       "live": false,
       "bubble": { "light": "blue", "dark": "purple" },
       "anchor": { "x": 0.5, "y": 0.3 },
       "fallback_preset": "night"
-    },
-    {
-      "id": "moon-tide",
-      "lab": "nature.tide",
-      "section": "nature",
-      "live": false,
-      "bubble": { "light": "blue", "dark": "blue" },
-      "anchor": { "x": 0.5, "y": 0.72 },
-      "fallback_preset": "ocean"
     },
     {
       "id": "guara",
