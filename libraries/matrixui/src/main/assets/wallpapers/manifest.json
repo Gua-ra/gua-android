@@ -241,8 +241,8 @@
       "sha256": {
         "boreal-light.webp": "45f99d0304a0016b164e724341decb630d3862e2a052705af75d0a8071b57da6",
         "boreal-dark.webp": "20f7eddb1cf5a745dfa65feedcaa3bbce32b6a31c96221ddd256dc1d1076ef34",
-        "boreal.msl": "c9aa012965947c0dd6d267f6a7830742d7fa7ce105286c207a096c0a26138c45",
-        "boreal.agsl": "556f8e61fcd837e8860700f172812ada8fe6399a551d4b756a611638d11a8604"
+        "boreal.msl": "18f15c3f33785356d98e80f938651736cf2bc2fc8f8a87ccf00482a048137c48",
+        "boreal.agsl": "f4bda25d4b3b944590f5d9fb9002543d348d1a37a6880efb4407725eca3c605b"
       },
       "anchor": {
         "x": 0.5,
@@ -295,8 +295,8 @@
       "sha256": {
         "sea-sparks-light.webp": "f582874a307d03a5e986f31481b7d1cfd2d1b10a6d1763f8f8280e87bd5498c9",
         "sea-sparks-dark.webp": "5d3049cd27de9b1ec713782f4e3e2dc00066a4b2b8130f53612426ba47606915",
-        "sea-sparks.msl": "6e34d8857f513ebbb0362371c0b87783ec28eeac1e57d5620e10a6c1a4960b02",
-        "sea-sparks.agsl": "d146e8f11c3d546b6a74ed10a52052b0415eff7ec25109bc215972b16f775c0b"
+        "sea-sparks.msl": "9dbc6661b9c068116b4ad9a0485468dc6ef0db677533ea25e3f08088927d64a0",
+        "sea-sparks.agsl": "ab889b8052708dcb18c5860a45eebefcfdba06436cd7c3502ded6e525fafd1bc"
       },
       "anchor": {
         "x": 0.5,

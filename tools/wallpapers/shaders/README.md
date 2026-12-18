@@ -2,6 +2,8 @@
 
 The live artworks in `../artworks.json` are GLSL ES 1.00 shaders in the Lab modules (`../lab/`). This folder ports them to the apps and checks the ports.
 
+`generate.mjs` changes some Lab shaders before porting them (`LAB_SHADER_PATCHES`), and the goldens and the web copies use the changed shaders. Boreal's snowflakes and stars and Sea Sparks' daytime glints are sized in device pixels. On frames under 1200 pixels tall, such as gallery tiles, they shrink toward the size the still shows, and one smaller than 1.2 pixels is drawn at that size and dimmed by the area it lost. Snowflakes shrink to half their size at most, so a tile's snow still shows. Taller frames draw them as the Lab does.
+
 | File | Does |
 |---|---|
 | `generate.mjs` | Writes `<id>.msl` into gua-ios `ElementX/Resources/Wallpapers/` and `<id>.agsl` into gua-android `libraries/matrixui/src/main/assets/wallpapers/`. |

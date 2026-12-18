@@ -55,6 +55,49 @@ const HOSKINS_MIT = [
 const HASH_FUNCTIONS = new Set(['hash12', 'hash22']);
 const HOSKINS_BLOCK = `/*\n${HOSKINS_MIT.map((l) => (l ? ` * ${l}` : ' *')).join('\n')}\n */`;
 
+// Metal leaves mix() undefined outside 0..1, so the ramp is written out.
+const DOT_SIZE_GLSL = `// Sizes in device pixels are the Lab preview's, 1720 pixels tall. Frames 1200 pixels or taller draw them unchanged.
+// Shorter frames, such as gallery tiles, scale them down, reaching the still's scale at 600 pixels and below.
+float dotScale(){return min(1.0,max(u_res.y/1720.0,(u_res.y-600.0)/600.0*(1.0-600.0/1720.0)+600.0/1720.0));}
+// A dot scaled below the floor is drawn at the floor and dimmed by the area it lost. smin keeps a dot from shrinking
+// past that scale. x: radius, y: gain.
+vec2 dotSize(float r,float smin){float s=max(dotScale(),smin);float rs=r*s;float re=max(rs,1.2*clamp(2.0-2.0*s,0.0,1.0));return vec2(re,re>rs?rs*rs/(re*re):1.0);}
+`;
+
+// Changes to Lab shaders, by Lab id, applied to the shader the Lab builds. Each find must occur exactly once.
+// Boreal's snowflakes and stars and Sea Sparks' glints are sized in device pixels, so without these a gallery tile
+// drew them about ten times the size its still shows.
+const LAB_SHADER_PATCHES = {
+  'live-boreal': [
+    { find: 'float flakes(vec2 q,vec2 o,float t,float asp){', replace: `${DOT_SIZE_GLSL}float flakes(vec2 q,vec2 o,float t,float asp){` },
+    // Snowflakes shrink to half their size at most: at the still's scale a light tile's snow disappears and the tile looks still.
+    { find: 'float rpx=mix(3.4,1.4,fi*0.5)*(0.7+0.6*h);', replace: 'vec2 dsz=dotSize(mix(3.4,1.4,fi*0.5)*(0.7+0.6*h),0.5);\n    float rpx=dsz.x;' },
+    { find: 'acc+=on*smoothstep(rpx,rpx*0.2,r)*(1.0-fi*0.22);', replace: 'acc+=on*smoothstep(rpx,rpx*0.2,r)*(1.0-fi*0.22)*dsz.y;' },
+    {
+      find: 'float st=step(0.925,h)*smoothstep(1.1+1.3*sb,0.3,sr)*tw*(0.45+0.55*sb);',
+      replace: 'vec2 ssz=dotSize(1.1+1.3*sb,0.0);\n    float st=step(0.925,h)*smoothstep(ssz.x,0.3,sr)*tw*(0.45+0.55*sb)*ssz.y;',
+    },
+  ],
+  'live-sea-sparks': [
+    { find: 'void main(){', replace: `${DOT_SIZE_GLSL}void main(){` },
+    {
+      find: 'float sz=mix(1.2,2.8,fract(h*7.3))*(1.0-fi*0.25)*(1.0+0.6*boost);',
+      replace: 'vec2 gsz=dotSize(mix(1.2,2.8,fract(h*7.3))*(1.0-fi*0.25)*(1.0+0.6*boost),0.0);\n      float sz=gsz.x;',
+    },
+    { find: 'gl+=star*tw*on;', replace: 'gl+=star*tw*on*gsz.y;' },
+  ],
+};
+
+export function patchLabShader(labId, frag) {
+  let out = frag;
+  for (const p of LAB_SHADER_PATCHES[labId] || []) {
+    const parts = out.split(p.find);
+    if (parts.length !== 2) throw new Error(`${labId}: expected "${p.find}" once, found ${parts.length - 1}. Update LAB_SHADER_PATCHES for the new Lab code.`);
+    out = parts.join(p.replace);
+  }
+  return out;
+}
+
 function labScripts(labPath) {
   const stat = fs.statSync(labPath);
   if (stat.isDirectory()) {
@@ -93,7 +136,7 @@ export function loadLabShaders(labPath) {
     if (!wp || typeof wp.frag !== 'string') {
       throw new Error(`Lab shader ${art.lab} not found in ${labPath}${failures.length ? ` (module errors: ${failures.join('; ')})` : ''}`);
     }
-    out.set(art.id, wp.frag);
+    out.set(art.id, patchLabShader(art.lab, wp.frag));
   }
   return out;
 }
