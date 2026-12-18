@@ -10,17 +10,21 @@ package io.element.android.features.chatbackground.impl
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +38,6 @@ import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.chatbackground.api.nameRes
-import io.element.android.libraries.chatbackground.api.photoCredit
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
 import io.element.android.libraries.designsystem.components.async.AsyncActionViewDefaults
 import io.element.android.libraries.designsystem.components.button.BackButton
@@ -42,11 +45,15 @@ import io.element.android.libraries.designsystem.preview.DAY_MODE_NAME
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.NIGHT_MODE_NAME
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Scaffold
+import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.liveThumbnailViewport
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColor
+import io.element.android.libraries.matrix.ui.chatbackground.rememberLiveThumbnails
 import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
 import io.element.android.libraries.matrix.ui.chatbackground.resolved
 import io.element.android.libraries.chatbackground.api.R as ChatBackgroundR
@@ -82,6 +89,7 @@ fun ChatThemeView(
             BackHandler(onBack = cancel)
             ChatThemePreviewView(
                 preview = preview,
+                title = screenTitle(state.mode),
                 saveLabel = if (page == ChatThemePage.WallpaperPicker) stringResource(R.string.gua_chat_theme_action_set) else saveLabel(state.mode),
                 canChange = state.canSaveChoice(preview.saved, isPickerChoice = page == ChatThemePage.WallpaperPicker),
                 eventSink = state.eventSink,
@@ -102,6 +110,12 @@ fun ChatThemeView(
         async = state.action,
         onSuccess = {},
         onErrorDismiss = { state.eventSink(ChatThemeEvent.ClearError) },
+        confirmationDialog = {
+            ChatPhotoShareDialog(
+                onShare = { state.eventSink(ChatThemeEvent.SharePhoto) },
+                onDismiss = cancel,
+            )
+        },
         progressDialog = {
             AsyncActionViewDefaults.ProgressDialog(
                 progressText = when (state.operation) {
@@ -127,17 +141,29 @@ internal fun saveLabel(mode: ChatThemeMode): String = when (mode) {
 }
 
 @Composable
+private fun screenTitle(mode: ChatThemeMode): String = when (mode) {
+    ChatThemeMode.Chat -> stringResource(R.string.gua_chat_theme_screen_title)
+    ChatThemeMode.Default -> stringResource(R.string.gua_chat_theme_settings_title)
+}
+
+@Composable
 private fun ChatThemeGalleryView(
     state: ChatThemeState,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val unavailable = rememberUnavailableArtworks()
+    val scrollState = rememberScrollState()
+    val rowStates = ChatThemeSection.entries.associateWith { rememberLazyListState() }
+    val thumbnails = rememberLiveThumbnails(
+        isCovered = state.isCovered,
+        isScrolling = { scrollState.isScrollInProgress || rowStates.values.any { it.isScrollInProgress } },
+    )
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                titleStr = stringResource(R.string.gua_chat_theme_screen_title),
+                titleStr = screenTitle(state.mode),
                 navigationIcon = { BackButton(onClick = onBackClick) },
             )
         },
@@ -146,13 +172,81 @@ private fun ChatThemeGalleryView(
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .verticalScroll(rememberScrollState())
+                .liveThumbnailViewport(thumbnails)
+                .verticalScroll(scrollState)
                 .padding(bottom = 16.dp),
         ) {
-            Row(
+            ChatThemeOptionsCard(state)
+            ChatThemeNote(
+                text = stringResource(
+                    when (state.mode) {
+                        ChatThemeMode.Chat -> R.string.gua_chat_theme_chat_note
+                        ChatThemeMode.Default -> R.string.gua_chat_theme_default_note
+                    }
+                ),
+            )
+            if (state.showsUploadedDefaultPhoto) {
+                ChatThemeNote(text = stringResource(R.string.gua_chat_theme_default_photo_uploaded_note))
+            }
+            if (state.hasPermission == false) {
+                ChatThemeNote(text = stringResource(R.string.gua_chat_theme_no_permission))
+            }
+            ChatThemeSection.entries.forEach { section ->
+                ChatThemeSectionTitle(section.titleRes, action = photoCreditsAction(section, state.eventSink))
+                ChatThemeTileRow(state = rowStates.getValue(section)) {
+                    if (section == ChatThemeSection.Featured) {
+                        item {
+                            val photo = (state.defaultTile.background.resolved(unavailable) as? ChatBackground.Art)?.artwork?.takeIf { it.isPhoto }
+                            ChatThemeTile(
+                                theme = state.defaultTile,
+                                label = stringResource(
+                                    when (state.mode) {
+                                        ChatThemeMode.Chat -> ChatBackgroundR.string.gua_chat_background_value_default
+                                        ChatThemeMode.Default -> R.string.gua_chat_theme_classic
+                                    }
+                                ),
+                                isSelected = state.current == ChatTheme.STOCK,
+                                enabled = state.canChange,
+                                showsBubbles = true,
+                                thumbnails = thumbnails,
+                                photoName = photo?.let { stringResource(it.nameRes) },
+                                onClick = { state.eventSink(ChatThemeEvent.SelectDefault) },
+                            )
+                        }
+                    }
+                    items(section.themes.filter { (it.background as? ChatBackground.Art)?.artwork !in unavailable }) { theme ->
+                        ChatThemeTile(
+                            theme = theme,
+                            label = stringResource(theme.nameRes(ElementTheme.isLightTheme)),
+                            isSelected = theme == state.current,
+                            enabled = state.canChange,
+                            showsBubbles = true,
+                            thumbnails = thumbnails,
+                            showsLabel = (theme.background as? ChatBackground.Art)?.artwork?.isPhoto == true,
+                            onClick = { state.eventSink(ChatThemeEvent.SelectTheme(theme)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChatThemeOptionsCard(state: ChatThemeState) {
+    val unavailable = rememberUnavailableArtworks()
+    Surface(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        border = BorderStroke(1.dp, ElementTheme.colors.borderInteractiveSecondary),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Column {
+            // Under large text the second button wraps below the first.
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
             ) {
                 val bubble = state.baseTheme.outgoingBubble(ElementTheme.isLightTheme)
@@ -173,62 +267,13 @@ private fun ChatThemeGalleryView(
                     ChatBackgroundCanvas(background = state.shownBase.background, modifier = Modifier.fillMaxSize())
                 }
             }
-            state.shownBase.background.resolved(unavailable).photoCredit?.let { credit ->
-                PhotoCreditLine(
-                    credit = credit,
-                    onClick = { state.eventSink(ChatThemeEvent.OpenPhotoCredits) },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-            }
-            ChatThemeSection.entries.forEach { section ->
-                ChatThemeSectionTitle(section.titleRes, action = photoCreditsAction(section, state.eventSink))
-                ChatThemeTileRow {
-                    if (section == ChatThemeSection.Featured) {
-                        item {
-                            ChatThemeTile(
-                                theme = state.defaultTile,
-                                label = stringResource(
-                                    when (state.mode) {
-                                        ChatThemeMode.Chat -> ChatBackgroundR.string.gua_chat_background_value_default
-                                        ChatThemeMode.Default -> R.string.gua_chat_theme_classic
-                                    }
-                                ),
-                                isSelected = state.current == ChatTheme.STOCK,
-                                enabled = state.canChange,
-                                showsBubbles = true,
-                                onClick = { state.eventSink(ChatThemeEvent.SelectDefault) },
-                            )
-                        }
-                    }
-                    items(section.themes.filter { (it.background as? ChatBackground.Art)?.artwork !in unavailable }) { theme ->
-                        val credit = theme.background.photoCredit
-                        ChatThemeTile(
-                            theme = theme,
-                            label = stringResource(theme.nameRes(ElementTheme.isLightTheme)),
-                            isSelected = theme == state.current,
-                            enabled = state.canChange,
-                            showsBubbles = true,
-                            showsLabel = credit != null,
-                            credit = credit?.let { photoCreditText(it, withLicence = false) },
-                            onClick = { state.eventSink(ChatThemeEvent.SelectTheme(theme)) },
-                        )
-                    }
-                }
-            }
-            ChatThemeNote(
-                text = stringResource(
-                    when (state.mode) {
-                        ChatThemeMode.Chat -> R.string.gua_chat_theme_chat_note
-                        ChatThemeMode.Default -> R.string.gua_chat_theme_default_note
-                    }
-                ),
+            HorizontalDivider()
+            ChoosePhotoRow(
+                // The default's caption would contradict the note that its photo was uploaded.
+                caption = if (state.showsUploadedDefaultPhoto) null else photoCaption(state.mode),
+                enabled = state.canChange,
+                onClick = { state.eventSink(ChatThemeEvent.ChoosePhoto) },
             )
-            if (state.showsUploadedDefaultPhoto) {
-                ChatThemeNote(text = stringResource(R.string.gua_chat_theme_default_photo_uploaded_note))
-            }
-            if (state.hasPermission == false) {
-                ChatThemeNote(text = stringResource(R.string.gua_chat_theme_no_permission))
-            }
         }
     }
 }

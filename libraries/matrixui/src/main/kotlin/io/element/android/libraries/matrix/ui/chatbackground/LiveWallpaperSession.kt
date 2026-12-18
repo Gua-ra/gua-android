@@ -19,7 +19,10 @@ object LiveWallpaperSession {
     /** Once a live wallpaper has been too slow, every live wallpaper shows its still. */
     internal var isOverFrameBudget by mutableStateOf(false)
 
-    // Written from the thread that compiles the shader, read in composition.
+    /** Once the thumbnails have been too slow, every thumbnail shows its still. The chat and the preview keep animating. */
+    internal var areThumbnailsOverFrameBudget by mutableStateOf(false)
+
+    // Written from the thread that compiles the shader or decodes the plate, read in composition.
     private val unavailableArtworks = mutableStateSetOf<ChatArtwork>()
 
     internal fun isAvailable(artwork: ChatArtwork): Boolean = artwork !in unavailableArtworks
@@ -31,6 +34,7 @@ object LiveWallpaperSession {
     @VisibleForTesting
     fun reset() {
         isOverFrameBudget = false
+        areThumbnailsOverFrameBudget = false
         unavailableArtworks.clear()
     }
 }

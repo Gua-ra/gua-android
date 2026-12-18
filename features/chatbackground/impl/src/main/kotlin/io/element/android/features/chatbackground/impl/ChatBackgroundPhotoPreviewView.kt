@@ -161,16 +161,14 @@ private fun PreviewControls(
                 stateDescription = dimValue
             },
         )
-        Text(
-            text = stringResource(
-                when (mode) {
-                    ChatThemeMode.Chat -> R.string.gua_chat_background_photo_note
-                    ChatThemeMode.Default -> R.string.gua_chat_theme_default_photo_local_note
-                }
-            ),
-            style = ElementTheme.typography.fontBodySmRegular,
-            color = ElementTheme.colors.textSecondary,
-        )
+        // A chat's photo is explained in the confirmation that Set opens.
+        if (mode == ChatThemeMode.Default) {
+            Text(
+                text = photoCaption(mode),
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+            )
+        }
         Button(
             text = stringResource(R.string.gua_chat_theme_action_set),
             onClick = { eventSink(ChatThemeEvent.Save) },

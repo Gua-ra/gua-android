@@ -80,7 +80,11 @@ fun rememberChatBackgroundTransition(background: ChatBackground): Transition<Cha
 val Transition<ChatBackground>.isShowingBackground: Boolean
     get() = currentState != ChatBackground.None || targetState != ChatBackground.None
 
-/** Without [live] cues, as on tiles and pickers, a live artwork shows its still. Its send pulse starts in [visibleArea]. */
+/**
+ * A live artwork animates with [live] cues, its send pulse starting in [visibleArea], or as one of a screen's [thumbnails].
+ * Without either it shows its still.
+ * With [loadsBothAppearances] a photo pair's other file loads too, so a light and dark toggle shows it at once.
+ */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun ChatBackgroundCanvas(
@@ -88,6 +92,8 @@ fun ChatBackgroundCanvas(
     modifier: Modifier = Modifier,
     live: LiveWallpaperCues? = null,
     visibleArea: LiveWallpaperVisibleArea? = null,
+    loadsBothAppearances: Boolean = false,
+    thumbnails: LiveThumbnails? = null,
 ) {
     val context = LocalContext.current
     val animationsEnabled = remember(context) { context.areAnimationsEnabled() }
@@ -110,7 +116,13 @@ fun ChatBackgroundCanvas(
                     Box(Modifier.fillMaxSize().drawChatBackgroundFill(fill).wallpaperGrain(grain))
                     ChatBackgroundScrim(photoDim = null)
                 }
-                is ChatBackground.Art -> ArtBackground(shown.artwork, live = live, visibleArea = visibleArea)
+                is ChatBackground.Art -> ArtBackground(
+                    artwork = shown.artwork,
+                    live = live,
+                    visibleArea = visibleArea,
+                    loadsBothAppearances = loadsBothAppearances,
+                    thumbnails = thumbnails,
+                )
                 is ChatBackground.Photo -> PhotoBackground(shown)
             }
         }
@@ -123,8 +135,17 @@ fun ChatBackgroundCanvas(
     modifier: Modifier = Modifier,
     live: LiveWallpaperCues? = null,
     visibleArea: LiveWallpaperVisibleArea? = null,
+    loadsBothAppearances: Boolean = false,
+    thumbnails: LiveThumbnails? = null,
 ) {
-    ChatBackgroundCanvas(transition = rememberChatBackgroundTransition(background), modifier = modifier, live = live, visibleArea = visibleArea)
+    ChatBackgroundCanvas(
+        transition = rememberChatBackgroundTransition(background),
+        modifier = modifier,
+        live = live,
+        visibleArea = visibleArea,
+        loadsBothAppearances = loadsBothAppearances,
+        thumbnails = thumbnails,
+    )
 }
 
 fun Modifier.drawChatBackgroundFill(fill: ChatBackgroundFill): Modifier = drawBehind { drawFill(fill) }

@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.api.media.isPreviewEnabled
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.canChangeChatBackground
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
+import io.element.android.libraries.matrix.api.room.powerlevels.use
 import io.element.android.libraries.matrix.ui.chatbackground.collectThemeAsState
 
 enum class ChatThemeMode {
@@ -54,7 +55,7 @@ interface ChatThemeTarget {
 
     suspend fun set(edit: ChatThemeEdit): Result<Unit>
 
-    suspend fun setPhoto(draft: ChatBackgroundPhotoDraft): Result<Unit>
+    suspend fun setPhoto(draft: ChatBackgroundPhotoDraft, onUploaded: (url: String) -> Unit): Result<Unit>
 }
 
 @Inject
@@ -92,9 +93,14 @@ class RoomChatThemeTarget(
 
     override suspend fun set(edit: ChatThemeEdit): Result<Unit> = chatBackgroundService.set(room, edit, chatThemeSetting.currentContent())
 
-    override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft): Result<Unit> {
-        return matrixClient.uploadMedia(draft.upload.mimetype, draft.upload.data)
-            .flatMap { url -> set(ChatThemeEdit.Wallpaper(draft.toPhoto(url))) }
+    override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft, onUploaded: (url: String) -> Unit): Result<Unit> {
+        // The permission can go while the confirmation is open, and an upload cannot be taken back.
+        if (!room.roomPermissions().use(false) { it.canChangeChatBackground() }) {
+            return Result.failure(IllegalStateException("No permission to set the chat theme"))
+        }
+        val url = draft.uploadedUrl?.let { Result.success(it) }
+            ?: matrixClient.uploadMedia(draft.upload.mimetype, draft.upload.data).onSuccess(onUploaded)
+        return url.flatMap { set(ChatThemeEdit.Wallpaper(draft.toPhoto(it))) }
     }
 }
 
@@ -122,7 +128,7 @@ class PersonalDefaultChatThemeTarget(
 
     override suspend fun set(edit: ChatThemeEdit): Result<Unit> = chatThemeSetting.set(edit)
 
-    override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft): Result<Unit> =
+    override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft, onUploaded: (url: String) -> Unit): Result<Unit> =
         chatThemeSetting.setLocalPhoto(draft.upload, draft.dim, draft.alignX, draft.alignY)
 }
 

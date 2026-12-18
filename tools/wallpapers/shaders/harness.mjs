@@ -35,6 +35,20 @@ for (const t of [0, 30]) {
   }
 }
 
+// The picture a live artwork samples, at the goldens' render size, so every port is checked with the same texels.
+export function plateName(id, dark) {
+  return `${id}-${dark ? 'dark' : 'light'}-plate.png`;
+}
+
+export function readPlates(dir, id) {
+  const read = (dark) => {
+    const { w, h, rgba } = decodePng(fs.readFileSync(path.join(dir, plateName(id, dark))));
+    if (w !== WIDTH || h !== HEIGHT) throw new Error(`${plateName(id, dark)} is ${w}x${h}, not ${WIDTH}x${HEIGHT}`);
+    return rgba.toString('base64');
+  };
+  return { light: read(false), dark: read(true) };
+}
+
 export function goldenName(id, c) {
   return `${id}-${c.dark ? 'dark' : 'light'}-t${c.t}-p${Math.round(c.pulse * 100)}.png`;
 }
@@ -85,10 +99,17 @@ export async function openRenderer({ playwright, backend = 'swiftshader' }) {
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   }, [WIDTH, HEIGHT]);
 
-  // Returns one RGBA buffer per case, rows top to bottom.
-  async function render(frag, cases) {
-    const result = await page.evaluate(([src, list, w, h]) => {
+  // Returns one RGBA buffer per case, rows top to bottom. plates: { light, dark } as base64 RGBA rows top to bottom, WIDTH x HEIGHT.
+  async function render(frag, cases, plates) {
+    const result = await page.evaluate(([src, list, w, h, pictures]) => {
       const gl = window.__gl;
+      const upload = (b64) => {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+        for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR);
+        for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE);
+      };
       const sh = (type, s) => {
         const o = gl.createShader(type);
         gl.shaderSource(o, s);
@@ -109,6 +130,7 @@ export async function openRenderer({ playwright, backend = 'swiftshader' }) {
       const loc = (n) => gl.getUniformLocation(p, n);
       const out = [];
       for (const c of list) {
+        if (pictures) upload(c.dark ? pictures.dark : pictures.light);
         gl.uniform2f(loc('u_res'), w, h);
         gl.uniform1f(loc('u_time'), c.t);
         gl.uniform1f(loc('u_dark'), c.dark ? 1 : 0);
@@ -124,7 +146,7 @@ export async function openRenderer({ playwright, backend = 'swiftshader' }) {
       }
       gl.deleteProgram(p);
       return out;
-    }, [frag, cases, WIDTH, HEIGHT]);
+    }, [frag, cases, WIDTH, HEIGHT, plates]);
     return result.map((b64) => {
       const bottomUp = Buffer.from(b64, 'base64');
       const rgba = Buffer.alloc(bottomUp.length);
@@ -134,7 +156,7 @@ export async function openRenderer({ playwright, backend = 'swiftshader' }) {
     });
   }
 
-  return { renderer, render, close: () => browser.close() };
+  return { renderer, page, render, close: () => browser.close() };
 }
 
 function chunk(type, data) {

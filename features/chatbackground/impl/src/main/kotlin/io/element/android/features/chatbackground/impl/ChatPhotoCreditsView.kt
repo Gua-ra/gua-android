@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -30,17 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.theme.Theme
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
@@ -70,7 +69,6 @@ internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): Str
     }
 }
 
-/** Never disabled, so members who cannot change the theme still reach the credits. */
 @Composable
 internal fun PhotoCreditLine(
     credit: ChatPhotoCredit,
@@ -94,6 +92,7 @@ internal fun PhotoCreditLine(
     }
 }
 
+/** Never disabled, so members who cannot change the theme still reach the credits. */
 @Composable
 internal fun PhotoCreditsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     TextButton(
@@ -126,19 +125,59 @@ internal fun ChatPhotoCreditsView(
                 .consumeWindowInsets(padding),
             contentPadding = PaddingValues(vertical = 8.dp),
         ) {
+            item {
+                Text(
+                    text = stringResource(R.string.gua_chat_theme_photo_changes),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            }
             items(ChatArtwork.photos.filterNot { it in unavailable }) { photo ->
-                PhotoCreditRow(photo = photo, credit = requireNotNull(photo.credit), onOpenUrl = onOpenUrl)
+                PhotoCredits(photo = photo, onOpenUrl = onOpenUrl)
             }
         }
     }
 }
 
 @Composable
-private fun PhotoCreditRow(
+private fun PhotoCredits(
     photo: ChatArtwork,
-    credit: ChatPhotoCredit,
     onOpenUrl: (String) -> Unit,
 ) {
+    if (photo.isPhotoPair) {
+        Column {
+            PhotoFileCredit(
+                photo = photo,
+                isLight = true,
+                showsName = true,
+                mark = stringResource(R.string.gua_chat_background_preview_light),
+                onOpenUrl = onOpenUrl,
+            )
+            PhotoFileCredit(
+                photo = photo,
+                isLight = false,
+                showsName = false,
+                mark = stringResource(R.string.gua_chat_background_preview_dark),
+                onOpenUrl = onOpenUrl,
+            )
+        }
+    } else {
+        PhotoFileCredit(photo = photo, isLight = ElementTheme.isLightTheme, showsName = true, mark = null, onOpenUrl = onOpenUrl)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotoFileCredit(
+    photo: ChatArtwork,
+    isLight: Boolean,
+    showsName: Boolean,
+    mark: String?,
+    onOpenUrl: (String) -> Unit,
+) {
+    val credit = requireNotNull(photo.credit(isLight))
+    val name = stringResource(photo.nameRes)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -148,52 +187,63 @@ private fun PhotoCreditRow(
     ) {
         Box(
             modifier = Modifier
-                .width(56.dp)
+                .width(40.dp)
                 .aspectRatio(9f / 16f)
                 .clip(THUMBNAIL_SHAPE)
                 .border(1.dp, ElementTheme.colors.borderInteractiveSecondary, THUMBNAIL_SHAPE),
         ) {
-            ChatBackgroundCanvas(background = ChatBackground.Art(photo), modifier = Modifier.fillMaxSize())
+            ElementTheme(theme = if (isLight) Theme.Light else Theme.Dark, applySystemBarsUpdate = false) {
+                ChatBackgroundCanvas(background = ChatBackground.Art(photo), modifier = Modifier.fillMaxSize())
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(photo.nameRes),
-                style = ElementTheme.typography.fontBodyLgMedium,
-                color = ElementTheme.colors.textPrimary,
-            )
-            Text(
-                text = photoCreditText(credit, withLicence = false),
-                style = ElementTheme.typography.fontBodyMdRegular,
-                color = ElementTheme.colors.textSecondary,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LinkText(text = credit.licence.displayName(), url = credit.licence.deedUrl, onOpenUrl = onOpenUrl)
+        Column {
+            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                if (showsName) {
+                    Text(
+                        text = name,
+                        style = ElementTheme.typography.fontBodyLgMedium,
+                        color = ElementTheme.colors.textPrimary,
+                    )
+                }
+                if (mark != null) {
+                    Text(
+                        text = mark,
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                        color = ElementTheme.colors.textPrimary,
+                    )
+                }
+                Text(
+                    text = photoCreditText(credit, withLicence = false),
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val file = listOfNotNull(name, mark).joinToString(", ")
+                CreditLink(text = credit.licence.displayName(), file = file, url = credit.licence.deedUrl, onOpenUrl = onOpenUrl)
                 credit.sourceUrl?.let { url ->
-                    LinkText(text = stringResource(R.string.gua_chat_theme_photo_source), url = url, onOpenUrl = onOpenUrl)
+                    CreditLink(text = stringResource(R.string.gua_chat_theme_photo_source), file = file, url = url, onOpenUrl = onOpenUrl)
                 }
             }
-            Text(
-                text = stringResource(R.string.gua_chat_theme_photo_changes),
-                style = ElementTheme.typography.fontBodySmRegular,
-                color = ElementTheme.colors.textSecondary,
-            )
         }
     }
 }
 
 @Composable
-private fun LinkText(
+private fun CreditLink(
     text: String,
+    file: String,
     url: String,
     onOpenUrl: (String) -> Unit,
 ) {
-    val styles = TextLinkStyles(SpanStyle(color = ElementTheme.colors.textLinkExternal, textDecoration = TextDecoration.Underline))
     Text(
-        text = buildAnnotatedString {
-            withLink(LinkAnnotation.Url(url = url, styles = styles, linkInteractionListener = { onOpenUrl(url) })) {
-                append(text)
-            }
-        },
+        text = text,
+        modifier = Modifier
+            .clickable(role = Role.Button) { onOpenUrl(url) }
+            .semantics { contentDescription = "$file, $text" }
+            .padding(vertical = 4.dp),
         style = ElementTheme.typography.fontBodyMdRegular,
+        color = ElementTheme.colors.textLinkExternal,
+        textDecoration = TextDecoration.Underline,
     )
 }
