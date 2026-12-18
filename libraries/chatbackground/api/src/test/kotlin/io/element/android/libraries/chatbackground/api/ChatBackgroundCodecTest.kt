@@ -118,11 +118,19 @@ class ChatBackgroundCodecTest {
     fun `artwork ids are unique, valid and never a reserved word`() {
         val ids = ChatArtwork.entries.map { it.id }
 
-        assertThat(ids).hasSize(51)
         assertThat(ids).containsNoDuplicates()
         assertThat(ids).containsNoneOf("rainbow", "pattern", "video", "Blue")
         ids.forEach { assertThat(ChatArtwork.fromId(it)?.id).isEqualTo(it) }
         assertThat(ChatArtwork.fromId("Silk")).isNull()
+    }
+
+    @Test
+    fun `a retired id finds the artwork that replaced it by an exact match, and a removed one finds none`() {
+        ChatArtwork.aliases.forEach { (id, artwork) -> assertWithMessage(id).that(ChatArtwork.fromId(id)).isEqualTo(artwork) }
+        assertThat(ChatArtwork.fromId("photo-lencois-dunes")).isEqualTo(ChatArtwork.PhotoLencoisLagoon)
+        assertThat(ChatArtwork.fromId("Photo-Lencois-Dunes")).isNull()
+        assertThat(ChatArtwork.fromId("river-bends")).isNull()
+        assertThat(ChatArtwork.fromId(null)).isNull()
     }
 
     @Test
@@ -132,23 +140,39 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `exactly the Photos section holds the photos, each with a credit and one image for both appearances`() {
+    fun `exactly the Photos section holds the photos, each with a credit and, unless it is a pair, one image for both appearances`() {
         ChatArtwork.entries.forEach { artwork ->
             val message = assertWithMessage(artwork.id)
             message.that(artwork.isPhoto).isEqualTo(artwork.section == ChatArtworkSection.Photos)
             message.that(artwork.isPhoto).isEqualTo(artwork.id.startsWith("photo-"))
             if (artwork.isPhoto) {
                 message.that(artwork.isLive).isFalse()
+            }
+            if (artwork.isPhoto && !artwork.isPhotoPair) {
                 message.that(artwork.lightFile).isEqualTo("${artwork.id}.webp")
                 message.that(artwork.darkFile).isEqualTo("${artwork.id}.webp")
             } else {
                 message.that(artwork.lightFile).isEqualTo("${artwork.id}-light.webp")
+                message.that(artwork.darkFile).isEqualTo("${artwork.id}-dark.webp")
             }
         }
         assertThat(ChatArtwork.photos).isEqualTo(ChatArtwork.entries.filter { it.section == ChatArtworkSection.Photos })
-        assertThat(ChatBackground.Art(ChatArtwork.PhotoIpe).photoCredit).isEqualTo(ChatArtwork.PhotoIpe.credit)
-        assertThat(ChatBackground.Art(ChatArtwork.Ipe).photoCredit).isNull()
-        assertThat(ChatBackground.Preset(ChatBackgroundPreset.Sky).photoCredit).isNull()
+    }
+
+    @Test
+    fun `a photo pair is credited for the file each appearance shows, and any other photo the same in both`() {
+        val lencois = ChatBackground.Art(ChatArtwork.PhotoLencoisLagoon)
+        assertThat(lencois.photoCredit(isLight = true)?.sourceUrl).contains("Lagoon_in_curved_sanddunes")
+        assertThat(lencois.photoCredit(isLight = false)?.sourceUrl).contains("Sand_dunes_before_sunset")
+        ChatArtwork.photos.filterNot { it.isPhotoPair }.forEach { photo ->
+            val background = ChatBackground.Art(photo)
+            assertWithMessage(photo.id).that(background.photoCredit(isLight = true)).isNotNull()
+            assertWithMessage(photo.id).that(background.photoCredit(isLight = false)).isEqualTo(background.photoCredit(isLight = true))
+        }
+        listOf(true, false).forEach { isLight ->
+            assertThat(ChatBackground.Art(ChatArtwork.Ipe).photoCredit(isLight)).isNull()
+            assertThat(ChatBackground.Preset(ChatBackgroundPreset.Sky).photoCredit(isLight)).isNull()
+        }
     }
 
     @Test
@@ -163,8 +187,10 @@ class ChatBackgroundCodecTest {
 
     @Test
     fun `only the smiling maned wolf has a credit worded by its licence`() {
-        assertThat(ChatArtwork.photos.filter { it.credit?.text != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
-        assertThat(ChatArtwork.PhotoManedWolfSmiling.credit?.text).isEqualTo("Foto: Gabriel Bonfa")
+        listOf(true, false).forEach { isLight ->
+            assertThat(ChatArtwork.photos.filter { it.credit(isLight)?.text != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
+            assertThat(ChatArtwork.PhotoManedWolfSmiling.credit(isLight)?.text).isEqualTo("Foto: Gabriel Bonfa")
+        }
     }
 
     @Test

@@ -5,7 +5,6 @@
   ~ Please see LICENSE files in the repository root for full details.
   -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-  <string name="gua_chat_background_photo_note">Background photos are not end-to-end encrypted.</string>
   <string name="gua_chat_background_dim">Dim in dark mode</string>
   <string name="gua_chat_background_preview_light">Light</string>
   <string name="gua_chat_background_preview_dark">Dark</string>
@@ -21,7 +20,8 @@
   <string name="gua_chat_background_a11y_move_up">Move the photo up</string>
   <string name="gua_chat_background_a11y_move_down">Move the photo down</string>
   <string name="gua_chat_theme_screen_title">Chat theme</string>
-  <string name="gua_chat_theme_chat_bubble">Chat bubble</string>
+  <string name="gua_chat_theme_settings_title">Chat themes</string>
+  <string name="gua_chat_theme_chat_bubble">Chat bubbles</string>
   <string name="gua_chat_theme_wallpaper">Wallpaper</string>
   <string name="gua_chat_theme_section_featured">Featured</string>
   <string name="gua_chat_theme_section_live">Live</string>
@@ -30,7 +30,7 @@
   <string name="gua_chat_theme_section_minimal">Minimal</string>
   <string name="gua_chat_theme_section_gradients">Gradients</string>
   <string name="gua_chat_theme_classic">Classic</string>
-  <string name="gua_chat_theme_default_note">Applies to every chat that doesn’t have its own theme.</string>
+  <string name="gua_chat_theme_default_note">Set the default look for your chats. You can customize individual chats separately.</string>
   <string name="gua_chat_theme_chat_note">Everyone in the chat sees this theme.</string>
   <string name="gua_chat_theme_no_permission">Only admins and moderators can change it</string>
   <string name="gua_chat_theme_action_set_theme">Set theme</string>
@@ -38,18 +38,26 @@
   <string name="gua_chat_theme_action_set">Set</string>
   <string name="gua_chat_theme_progress">Setting theme…</string>
   <string name="gua_chat_theme_choose_photo">Choose a photo</string>
+  <string name="gua_chat_theme_photo_caption_default">Your photo stays on this device.</string>
+  <string name="gua_chat_theme_photo_caption_chat">Share a wallpaper with everyone in this chat.</string>
   <string name="gua_chat_theme_no_wallpaper">No wallpaper</string>
   <string name="gua_chat_theme_bubble_standard">Standard</string>
   <string name="gua_chat_theme_bubble_a11y">%1$s bubble</string>
   <string name="gua_chat_theme_live_badge">Live</string>
   <string name="gua_chat_theme_preview_send_a11y">Preview the send effect</string>
-  <string name="gua_chat_theme_section_photos">Photos</string>
+  <string name="gua_chat_theme_section_photos">Photography</string>
   <string name="gua_chat_theme_photo_credit">Photo: %1$s</string>
   <string name="gua_chat_theme_photo_credit_licence">Photo: %1$s · %2$s</string>
   <string name="gua_chat_theme_photo_credits">Photo credits</string>
   <string name="gua_chat_theme_photo_source">Source</string>
   <string name="gua_chat_theme_photo_changes">Cropped and resized for phones.</string>
-  <string name="gua_chat_background_photo_privacy_note">Photos for a chat’s theme are uploaded to your server without end-to-end encryption, even in encrypted chats. Anyone signed in to your server who has the link can open them, and so can the server’s admins. They stay on the server after the theme changes, and you can’t delete them. People who join the chat later can see them.</string>
-  <string name="gua_chat_theme_default_photo_local_note">This photo stays on this device. It isn’t uploaded or synced to your other devices.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">An earlier version uploaded this photo to your server. Changing your default doesn’t remove it from the server.</string>
+  <string name="gua_chat_theme_photo_share_title">Share this wallpaper?</string>
+  <string name="gua_chat_theme_photo_share_message">This photo will be shared with the chat without end-to-end encryption. Changing the wallpaper won’t delete the uploaded photo.</string>
+  <string name="gua_chat_theme_photo_share_about">About photo privacy</string>
+  <string name="gua_chat_theme_photo_share_link">Anyone signed in to Gua who has the photo’s link can open it.</string>
+  <string name="gua_chat_theme_photo_share_admins">Server administrators can see it.</string>
+  <string name="gua_chat_theme_photo_share_members">People who join this chat later can see it.</string>
+  <string name="gua_chat_theme_photo_share_retention">It stays on the server until an administrator deletes it. You can’t delete it yourself.</string>
+  <string name="gua_chat_theme_photo_share_confirm">Share wallpaper</string>
 </resources>

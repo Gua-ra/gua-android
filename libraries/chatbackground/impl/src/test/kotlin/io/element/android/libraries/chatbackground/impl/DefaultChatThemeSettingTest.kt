@@ -8,6 +8,7 @@
 package io.element.android.libraries.chatbackground.impl
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundCodec
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoUpload
@@ -53,6 +54,20 @@ class DefaultChatThemeSettingTest {
         runCurrent()
 
         assertThat(setting.theme.value).isEqualTo(oceanTeal)
+    }
+
+    @Test
+    fun `a cached default with a retired artwork shows the one that replaced it before the store is read`() = runTest {
+        val retired = """{"art":"currents-live","bubble":"purple","fallback_preset":"lavender","kind":"art","v":1}"""
+        val cache = InMemoryChatBackgroundCache(defaultTheme = retired)
+        val setting = createSetting(cache = cache, readResult = { Result.failure(Exception("store")) })
+
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.theme.value).isEqualTo(ChatArtwork.Currents.theme)
+        assertThat(setting.isContentUnderstood.value).isTrue()
+        assertThat(cache.defaultTheme).isEqualTo(retired)
     }
 
     @Test

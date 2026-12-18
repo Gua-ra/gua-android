@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ANDROID_DIR, LIVE_ARTWORKS } from './generate.mjs';
-import { CASES, compare, goldenName, limitsFor, openRenderer, readGolden } from './harness.mjs';
+import { CASES, compare, goldenName, limitsFor, openRenderer, readGolden, readPlates } from './harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +27,7 @@ const TYPES = new Set([
   'float2', 'float3', 'float4', 'half2', 'half3', 'half4',
   'float2x2', 'float3x3', 'float4x4', 'half2x2', 'half3x3', 'half4x4',
 ]);
+const CHILD_SHADER = 'u_plate';
 const UNIFORM_TYPES = new Set(['float', 'float2', 'float3', 'float4', 'half', 'half2', 'half3', 'half4', 'float2x2', 'float3x3', 'float4x4']);
 const KEYWORDS = new Set(['if', 'else', 'for', 'return', 'break', 'continue', 'const', 'in', 'out', 'inout', 'uniform', 'true', 'false']);
 // Built-ins available to runtime effects (ES2 level; ES3-only ones such as round or trunc are not).
@@ -75,10 +76,11 @@ export function lintAgsl(src) {
   let i = 0;
   const peek = (k = 0) => toks[i + k];
 
-  for (const tok of toks) {
+  for (const [at, tok] of toks.entries()) {
     if (tok.t === 'bad') err(tok, `unexpected character ${tok.v}`);
     if (tok.t === 'op' && ['#', '%', '<<', '>>', '&', '|', '^', '~', '[', ']'].includes(tok.v)) err(tok, `${tok.v} is not allowed in AGSL runtime effects`);
-    if (tok.t === 'id' && RESERVED.has(tok.v)) err(tok, `${tok.v} is reserved or not available in AGSL`);
+    const declaresChild = tok.v === 'shader' && toks[at - 1]?.v === 'uniform' && toks[at + 1]?.v === CHILD_SHADER;
+    if (tok.t === 'id' && RESERVED.has(tok.v) && !declaresChild) err(tok, `${tok.v} is reserved or not available in AGSL`);
     if (tok.t === 'id' && (/^(gl|sk)_/.test(tok.v) || tok.v.includes('__'))) err(tok, `identifier ${tok.v} uses a reserved prefix`);
   }
 
@@ -86,7 +88,7 @@ export function lintAgsl(src) {
     const t0 = peek();
     if (t0.v === 'uniform') {
       const [type, name, semi] = [peek(1), peek(2), peek(3)];
-      if (!UNIFORM_TYPES.has(type.v) || name.t !== 'id' || semi.v !== ';') err(t0, 'malformed uniform');
+      if (!UNIFORM_TYPES.has(type.v) && !(type.v === 'shader' && name.v === CHILD_SHADER) || name.t !== 'id' || semi.v !== ';') err(t0, 'malformed uniform');
       uniforms.add(name.v);
       i += 4;
       continue;
@@ -173,6 +175,7 @@ function lintBody(fn, params, body, uniforms, functions, err) {
     if (tok.popLoop) scopes.pop();
     if (tok.t !== 'id') continue;
     if (prev && prev.v === '.') {
+      if (tok.v === 'eval' && body[k - 2]?.v === CHILD_SHADER) continue;
       checkSwizzle(tok);
       continue;
     }
@@ -223,7 +226,11 @@ function lintBody(fn, params, body, uniforms, functions, err) {
 
 // AGSL types spelled as GLSL ES 1.00, and AGSL's main(fragCoord) driven from gl_FragCoord the way
 // Android passes it (pixel centres, origin top-left).
-export function agslAsGlsl(src) {
+export function agslAsGlsl(source) {
+  const src = source
+    .replace('uniform shader u_plate;', 'uniform sampler2D u_plate;')
+    .replace(/u_plate\.eval\((.*)\)\.rgb/, 'gua_eval($1).rgb')
+    .replace('float3 plate(', 'float4 gua_eval(float2 c) { return texture2D(u_plate, float2(c.x, u_res.y - c.y) / u_res); }\nfloat3 plate(');
   return `precision highp float;
 #define float2 vec2
 #define float3 vec3
@@ -266,7 +273,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
       for (const art of LIVE_ARTWORKS) {
         let images;
         try {
-          images = await r.render(agslAsGlsl(sources.get(art.id)), CASES);
+          const src = sources.get(art.id);
+          images = await r.render(agslAsGlsl(src), CASES, /\bu_plate\b/.test(src) ? readPlates(goldenDir, art.id) : null);
         } catch (e) {
           console.log(`${art.id}: does not compile as GLSL ES 1.00: ${e.message}`);
           failed = true;

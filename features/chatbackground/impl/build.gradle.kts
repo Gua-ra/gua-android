@@ -36,6 +36,7 @@ dependencies {
     implementation(projects.libraries.uiStrings)
 
     testCommonDependencies(libs, true)
+    testImplementation(libs.coil.compose)
     testImplementation(projects.libraries.chatbackground.test)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.mediapickers.test)

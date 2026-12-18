@@ -23,6 +23,7 @@ es:gua_chat_theme_art_doodles_brasil
 es:gua_chat_theme_art_guara
 es:gua_chat_theme_art_ipe
 es:gua_chat_theme_art_pantanal
+es:gua_chat_theme_art_photo_lencois_lagoon
 es:gua_expressions_tab_stickers
 es:notification_ticker_text_dm
 es:notification_ticker_text_group
@@ -64,12 +65,12 @@ fr:gua_chat_theme_art_doodles_canada
 fr:gua_chat_theme_art_guara
 fr:gua_chat_theme_art_ipe
 fr:gua_chat_theme_art_pantanal
+fr:gua_chat_theme_art_photo_lencois_lagoon
 fr:gua_chat_theme_bubble_graphite
 fr:gua_chat_theme_bubble_orange
 fr:gua_chat_theme_bubble_standard
 fr:gua_chat_theme_photo_source
 fr:gua_chat_theme_section_nature
-fr:gua_chat_theme_section_photos
 fr:gua_duration_minutes
 fr:gua_retry_wait_minutes
 fr:notification_compat_summary_title
@@ -106,6 +107,7 @@ pt-rBR:gua_chat_theme_art_doodles_brasil
 pt-rBR:gua_chat_theme_art_guara
 pt-rBR:gua_chat_theme_art_ipe
 pt-rBR:gua_chat_theme_art_pantanal
+pt-rBR:gua_chat_theme_art_photo_lencois_lagoon
 pt-rBR:notification_ticker_text_dm
 pt-rBR:notification_ticker_text_group
 pt-rBR:rich_text_editor_url_placeholder

@@ -1,6 +1,8 @@
 # Live wallpaper shaders
 
-The live artworks in `../artworks.json` are GLSL ES 1.00 shaders in the Lab modules (`../lab/`). This folder ports them to the apps and checks the ports.
+The live artworks in `../artworks.json` are GLSL ES 1.00 shaders in the Lab modules (`../lab/`) or the artwork modules (`../art/`). This folder ports them to the apps and checks the ports.
+
+`generate.mjs` changes some Lab shaders before porting them (`LAB_SHADER_PATCHES`), and the goldens and the web copies use the changed shaders. Boreal's snowflakes and stars and Sea Sparks' daytime glints are sized in device pixels. On frames under 1200 pixels tall, such as gallery tiles, they shrink toward the size the still shows, and one smaller than 1.2 pixels is drawn at that size and dimmed by the area it lost. Snowflakes shrink to half their size at most, so a tile's snow still shows. Taller frames draw them as the Lab does.
 
 | File | Does |
 |---|---|
@@ -38,6 +40,16 @@ The shaders work in GL coordinates: origin bottom-left, y up.
 | `u_tilt` | float2 | Device tilt in the interface's frame, each component in -1..1: (1,0) is the viewer to the right of the screen, (0,1) above it. (0,0) wherever tilt does not run. |
 | `u_origin` | float2 | Centre of the sent bubble in render-target pixels: the same space as `u_res` and `gl_FragCoord`/`fragCoord` (on iOS the half-size drawable, not points or view pixels), with y measured from the bottom, so `y = height - y_top_left`. (0,0) means each shader's default spot near the newest outgoing bubble. |
 
+## Plates
+
+Some shaders move a painted picture, the plate, instead of drawing everything. They declare `uniform sampler2D u_plate` and read it only through `vec3 plate(vec2 p)`, `p` in 0..1 with y up, framed like the still. The app decodes the plate at the render target's size, never larger, and samples it linearly with clamped edges and no colour conversion.
+
+- iOS: `gua_wallpaper_fragment` takes `texture2d<float>` at texture index 0, loaded with the picture's top row first and without sRGB decoding.
+- Android: `u_plate` is a child shader in the pixel space of `u_res`: a `BitmapShader` (clamp, linear) with a local matrix that scales the bitmap to `u_res`, set with `setInputBuffer`, which hands over the stored values; `setInputShader` may convert their colours.
+- Web: texture unit 0, uploaded with `UNPACK_FLIP_Y_WEBGL` and no colour conversion.
+
+The goldens folder keeps each plate at 180x390, `<id>-<light|dark>-plate.png`, so every port is checked with the same texels.
+
 ## iOS (MSL)
 
 - Compile `<id>.msl` with `MTLDevice.makeLibrary(source:options:)` where `options.mathMode = .safe` and `options.mathFloatingPointFunctions = .precise`. Fast math changes the result by up to about 13 levels (see Goldens).
@@ -74,7 +86,7 @@ How the port works: every Lab function becomes a member of one struct, together 
 ## Android (AGSL)
 
 - `RuntimeShader(source)` on API 33 and up, source read from `assets/wallpapers/<id>.agsl`.
-- Uniforms, set with `setFloatUniform`: `u_res` (float2), `u_time` (float), `u_dark` (float), `u_pulse` (float), `u_tilt` (float2), `u_origin` (float2). No child shaders. `RuntimeShader` accepts all six even in a shader that never reads one, such as `u_tilt` in Rain on Glass.
+- Uniforms, set with `setFloatUniform`: `u_res` (float2), `u_time` (float), `u_dark` (float), `u_pulse` (float), `u_tilt` (float2), `u_origin` (float2). `u_plate` is the only child shader, in artworks that list a plate. `RuntimeShader` accepts all six even in a shader that never reads one, such as `u_tilt` in Rain on Glass.
 - `half4 main(float2 fragCoord)`: `fragCoord` must be in the same pixel space as `u_res`, origin top-left, so set `u_res` to the size of the area the shader brush is drawn over. `main` flips y itself.
 
 How the port works: type names become `float2`/`float3`/`float4`/`float2x2`, `smoothstep` becomes `gua_smoothstep` (explicit formula, so reversed edges behave the same on every GPU), helpers that read `gl_FragCoord` take it as their first parameter, and the Lab `main` body is inlined into `main(fragCoord)`.

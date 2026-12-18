@@ -8,6 +8,7 @@
 package io.element.android.libraries.matrix.ui.chatbackground
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 private const val MS = 1_000_000L
@@ -50,6 +51,30 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
+    fun `one long stall among good frames does not trip it with too few frames for the percentile`() {
+        listOf(1_500 * MS, 1_900 * MS).forEach { stall ->
+            val watchdog = WallpaperFrameWatchdog(fps = 15)
+            assertThat(watchdog.drawFrames(List(60) { 67 * MS } + stall + List(60) { 67 * MS })).isFalse()
+        }
+    }
+
+    @Test
+    fun `steady frames too slow to reach 10 in the window trip it once they fill 2 seconds`() {
+        listOf(250 * MS to 8, 500 * MS to 4, 666 * MS to 4).forEach { (duration, framesToFill) ->
+            listOf(LIVE_WALLPAPER_FPS, LIVE_THUMBNAIL_FPS).forEach { fps ->
+                // The interval before the window does not count.
+                assertWithMessage("$duration").that(WallpaperFrameWatchdog(fps).drawFrames(List(framesToFill) { duration })).isFalse()
+                assertWithMessage("$duration").that(WallpaperFrameWatchdog(fps).drawFrames(List(framesToFill + 1) { duration })).isTrue()
+            }
+        }
+    }
+
+    @Test
+    fun `two frames in 2 seconds are too few to judge`() {
+        assertThat(WallpaperFrameWatchdog().drawFrames(List(10) { 1_000 * MS })).isFalse()
+    }
+
+    @Test
     fun `frames older than 2 seconds leave the window`() {
         val frames = List(WATCHDOG_MINIMUM_FRAMES) { 60 * MS } + 2_500 * MS + List(WATCHDOG_MINIMUM_FRAMES - 1) { 33 * MS }
         assertThat(WallpaperFrameWatchdog().drawFrames(frames)).isFalse()
@@ -82,6 +107,13 @@ class WallpaperFrameWatchdogTest {
         assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { 54_000_000L })).isFalse()
         assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { 54_000_001L })).isTrue()
         assertThat(WallpaperFrameWatchdog().drawFrames(List(WATCHDOG_MINIMUM_FRAMES + 1) { 54_000_001L })).isTrue()
+    }
+
+    @Test
+    fun `at 15 fps frames of 104 ms do not trip it and frames over 104 ms do`() {
+        assertThat(WallpaperFrameWatchdog(fps = 15).drawFrames(List(150) { VSYNC_60_HZ * 4 })).isFalse()
+        assertThat(WallpaperFrameWatchdog(fps = 15).drawFrames(List(150) { 104_000_000L })).isFalse()
+        assertThat(WallpaperFrameWatchdog(fps = 15).drawFrames(List(WATCHDOG_MINIMUM_FRAMES + 1) { 104_000_001L })).isTrue()
     }
 
     @Test

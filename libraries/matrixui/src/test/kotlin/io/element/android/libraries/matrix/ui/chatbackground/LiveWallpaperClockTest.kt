@@ -219,5 +219,6 @@ class LiveWallpaperClockTest {
         assertThat(liveWallpaperWakeDelayMillis(frameTimeNanos = 0, nowNanos = 2 * MS)).isEqualTo(21)
         assertThat(liveWallpaperWakeDelayMillis(frameTimeNanos = 1_000 * MS, nowNanos = 1_000 * MS)).isEqualTo(23)
         assertThat(liveWallpaperWakeDelayMillis(frameTimeNanos = 0, nowNanos = 30 * MS)).isEqualTo(0)
+        assertThat(liveWallpaperWakeDelayMillis(frameTimeNanos = 0, nowNanos = 2 * MS, frameNanos = 2 * FRAME)).isEqualTo(54)
     }
 }
