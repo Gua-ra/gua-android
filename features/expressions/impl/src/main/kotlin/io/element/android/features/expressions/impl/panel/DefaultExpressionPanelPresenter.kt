@@ -278,12 +278,16 @@ class DefaultExpressionPanelPresenter(
             }
         }
 
+        // Not tied to the screen: an edit can wait for a sync, and its result still matters after leaving the room.
+        fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
+            sessionCoroutineScope.launch { edit().onFailure { showError(it) } }
+        }
+
         fun saveSticker(image: StickerImage) {
             overlay = null
-            coroutineScope.launch {
+            launchLibraryEdit {
                 stickerLibrarySetting.add(image)
                     .onSuccess { snackbarDispatcher.post(SnackbarMessage(R.string.gua_stickers_saved)) }
-                    .onFailure { showError(it) }
             }
         }
 
@@ -303,12 +307,13 @@ class DefaultExpressionPanelPresenter(
                 is PanelEvent.ShowStickerActions -> overlay = ExpressionOverlay.StickerActions(event.tile, event.section)
                 is PanelEvent.ToggleStickerFavourite -> {
                     if (overlay is ExpressionOverlay.StickerActions) overlay = null
-                    coroutineScope.launch {
-                        if (library.isFavourite(event.image.url)) {
+                    val isFavourite = library.isFavourite(event.image.url)
+                    launchLibraryEdit {
+                        if (isFavourite) {
                             stickerLibrarySetting.unfavourite(event.image.url)
                         } else {
                             stickerLibrarySetting.favourite(event.image)
-                        }.onFailure { showError(it) }
+                        }
                     }
                 }
                 is PanelEvent.RemoveRecentSticker -> {
@@ -319,7 +324,7 @@ class DefaultExpressionPanelPresenter(
                 PanelEvent.ConfirmDeleteSticker -> {
                     val shortcode = (overlay as? ExpressionOverlay.ConfirmDelete)?.shortcode ?: return
                     overlay = null
-                    coroutineScope.launch { stickerLibrarySetting.delete(shortcode).onFailure { showError(it) } }
+                    launchLibraryEdit { stickerLibrarySetting.delete(shortcode) }
                 }
                 is PanelEvent.SaveSticker -> saveSticker(event.image)
                 is PanelEvent.BrowseGifs -> {
@@ -329,17 +334,20 @@ class DefaultExpressionPanelPresenter(
                 PanelEvent.LoadMoreGifs -> loadMoreGifs()
                 PanelEvent.RetryGifs -> gifReload++
                 is PanelEvent.OpenGif -> overlay = ExpressionOverlay.GifPreview(event.item, isSending = false)
-                is PanelEvent.ToggleGifFavourite -> coroutineScope.launch {
-                    if (event.item.id in favouriteGifIds) {
-                        gifLibrarySetting.unfavourite(event.item.id)
-                    } else {
-                        gifLibrarySetting.favourite(event.item.id)
-                    }.onFailure { showError(it) }
+                is PanelEvent.ToggleGifFavourite -> {
+                    val isFavourite = event.item.id in favouriteGifIds
+                    launchLibraryEdit {
+                        if (isFavourite) {
+                            gifLibrarySetting.unfavourite(event.item.id)
+                        } else {
+                            gifLibrarySetting.favourite(event.item.id)
+                        }
+                    }
                 }
                 is PanelEvent.SendGif -> sendGif(event.item, event.caption)
                 PanelEvent.CreateSticker -> imagePicker.launch()
                 is PanelEvent.SetCutOut -> updateEditor { it.copy(isCutOutOn = event.isOn && it.cutOut != null) }
-                is PanelEvent.UpdateStickerText -> updateEditor { it.copy(text = event.text.take(EditorGeometry.MAX_TEXT_LENGTH)) }
+                is PanelEvent.UpdateStickerText -> updateEditor { it.copy(text = EditorGeometry.limitText(event.text)) }
                 is PanelEvent.SaveCreatedSticker -> saveCreatedSticker(event.frame, event.send)
                 PanelEvent.DismissOverlay -> {
                     if (overlay is ExpressionOverlay.Editor) coroutineScope.launch { panelStore.setEditorNoteShown() }

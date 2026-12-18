@@ -35,8 +35,11 @@ object StickerLibraryCodec {
         stickers = content.validImages().sortedWith(newestFirst),
     )
 
+    /** Returns [content] itself when it already holds a sticker with the same file. */
     fun add(content: JsonObject, image: StickerImage, now: Long): JsonObject {
-        if (content.validImages().size >= MAX_STICKERS) throw StickerLimitReachedException()
+        val stickers = content.validImages()
+        if (stickers.any { it.image.url == image.url }) return content
+        if (stickers.size >= MAX_STICKERS) throw StickerLimitReachedException()
         val images = content.obj("images") ?: JsonObject(emptyMap())
         val shortcode = shortcode(now, images.keys)
         val stored = image.toJson().with(ADDED_KEY, JsonPrimitive(now))

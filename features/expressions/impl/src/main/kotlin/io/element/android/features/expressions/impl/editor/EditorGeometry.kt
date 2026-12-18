@@ -7,6 +7,7 @@
 
 package io.element.android.features.expressions.impl.editor
 
+import java.text.BreakIterator
 import kotlin.math.max
 
 /** How the picture is framed: zoomed about the canvas centre, then moved by a fraction of the canvas side. */
@@ -54,6 +55,13 @@ object EditorGeometry {
 
     /** The outline thickness in the picture's own pixels, so it is [OUTLINE_WIDTH] once fitted to the canvas. */
     fun outlineWidth(sourceWidth: Int, sourceHeight: Int): Float = OUTLINE_WIDTH * max(sourceWidth, sourceHeight).toFloat() / CANVAS_SIZE
+
+    /** Ends at a whole character: half an emoji cannot be encoded, so the sticker would fail to save. */
+    fun limitText(text: String): String {
+        if (text.length <= MAX_TEXT_LENGTH) return text
+        val characters = BreakIterator.getCharacterInstance().apply { setText(text) }
+        return text.take(characters.preceding(MAX_TEXT_LENGTH + 1))
+    }
 
     fun textSize(measuredWidthAtFullSize: Float, canvasSide: Float = CANVAS_SIZE.toFloat()): Float {
         val available = canvasSide - 2 * TEXT_MARGIN * canvasSide / CANVAS_SIZE

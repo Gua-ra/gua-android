@@ -55,4 +55,16 @@ class EditorGeometryTest {
         assertThat(EditorGeometry.textSize(measuredWidthAtFullSize = 200f)).isEqualTo(EditorGeometry.TEXT_SIZE)
         assertThat(EditorGeometry.textSize(measuredWidthAtFullSize = 928f)).isEqualTo(EditorGeometry.TEXT_SIZE / 2)
     }
+
+    @Test
+    fun `text past the limit ends at a whole character`() {
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
+        val flag = "\uD83C\uDDE7\uD83C\uDDF7"
+
+        assertThat(EditorGeometry.limitText("a".repeat(41))).isEqualTo("a".repeat(40))
+        assertThat(EditorGeometry.limitText("a".repeat(38) + "\uD83D\uDE00")).isEqualTo("a".repeat(38) + "\uD83D\uDE00")
+        assertThat(EditorGeometry.limitText("a".repeat(39) + "\uD83D\uDE00")).isEqualTo("a".repeat(39))
+        assertThat(EditorGeometry.limitText("a".repeat(35) + family)).isEqualTo("a".repeat(35))
+        assertThat(EditorGeometry.limitText("a".repeat(37) + flag)).isEqualTo("a".repeat(37))
+    }
 }

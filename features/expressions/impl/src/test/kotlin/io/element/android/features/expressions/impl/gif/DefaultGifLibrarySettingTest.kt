@@ -13,7 +13,9 @@ import io.element.android.features.expressions.api.gif.GifLibraryCodec
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.impl.InMemoryAccountDataCache
 import io.element.android.features.expressions.test.FakeGifProvider
+import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -59,7 +61,7 @@ class DefaultGifLibrarySettingTest {
         assertThat(setting.library.value.isFavourite("a")).isTrue()
     }
 
-    private fun TestScope.createSetting(
+    private suspend fun TestScope.createSetting(
         cache: InMemoryAccountDataCache = InMemoryAccountDataCache(),
         stored: () -> String? = { null },
         readResult: () -> Result<String?> = { Result.success(stored()) },
@@ -67,6 +69,7 @@ class DefaultGifLibrarySettingTest {
         writeResult: () -> Result<Unit> = { Result.success(Unit) },
     ) = DefaultGifLibrarySetting(
         matrixClient = FakeMatrixClient(
+            roomListService = FakeRoomListService().apply { postState(RoomListService.State.Running) },
             getAccountDataLambda = { type ->
                 assertThat(type).isEqualTo(GifLibraryCodec.EVENT_TYPE)
                 readResult()

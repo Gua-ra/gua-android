@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeStickerLibrarySetting(
     override val library: MutableStateFlow<StickerLibrary> = MutableStateFlow(StickerLibrary.EMPTY),
-    private val addResult: (StickerImage) -> Result<Unit> = { lambdaError() },
+    private val addResult: suspend (StickerImage) -> Result<Unit> = { lambdaError() },
     private val favouriteResult: (StickerImage) -> Result<Unit> = { lambdaError() },
     private val unfavouriteResult: (String) -> Result<Unit> = { lambdaError() },
     private val deleteResult: (String) -> Result<Unit> = { lambdaError() },

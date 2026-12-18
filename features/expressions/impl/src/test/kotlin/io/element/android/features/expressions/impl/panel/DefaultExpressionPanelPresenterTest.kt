@@ -53,9 +53,13 @@ import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.consumeItemsUntilTimeout
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +67,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class DefaultExpressionPanelPresenterTest {
     private val cat = StickerImage(url = "mxc://gua.global/cat", body = "Cat", info = null)
     private val dog = StickerImage(url = "mxc://gua.global/dog", body = "Dog", info = null)
@@ -367,10 +372,28 @@ class DefaultExpressionPanelPresenterTest {
             }),
         ).test {
             awaitEnabled().eventSink(ExpressionPanelEvent.SaveTimelineSticker(wave))
-            assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.gua_stickers_saved)
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(R.string.gua_stickers_saved)
             assertThat(consumeItemsUntilTimeout().mapNotNull { it.asDefault().overlay }).isEmpty()
             assertThat(added).containsExactly(wave)
         }
+    }
+
+    @Test
+    fun `a save that fails after leaving the room is still reported`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val save = CompletableDeferred<Result<Unit>>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            stickerLibrarySetting = FakeStickerLibrarySetting(addResult = { save.await() }),
+        ).test {
+            awaitEnabled().eventSink(ExpressionPanelEvent.SaveTimelineSticker(wave))
+            consumeItemsUntilTimeout()
+        }
+
+        save.complete(Result.failure(Exception("offline")))
+        runCurrent()
+
+        assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(CommonStrings.error_unknown)
     }
 
     @Test
@@ -461,6 +484,32 @@ class DefaultExpressionPanelPresenterTest {
             assertThat(pulsesAtUpload).containsExactly(0)
             assertThat(pulsesAtSend).containsExactly(1)
             assertThat(composer.stickerSentCount).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `a sticker whose text has an emoji across the limit is saved with text that can be encoded`() = runTest {
+        val bodies = mutableListOf<String>()
+        createPresenter(
+            pickerProvider = FakePickerProvider().apply { givenResult(Uri.parse("content://gallery/1")) },
+            editorEngine = FakeStickerEditorEngine(
+                loadResult = { Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888) },
+                encodeResult = { _, body ->
+                    bodies += body
+                    StickerFile(byteArrayOf(1), "image/webp", 4, 4, body, isAnimated = false)
+                },
+            ),
+            stickerLibrarySetting = FakeStickerLibrarySetting(addResult = { Result.success(Unit) }),
+            stickerSender = FakeStickerSender(uploadResult = { Result.success(StickerImage(url = "mxc://gua.global/made", body = it.body, info = null)) }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.CreateSticker)
+            val editing = consumeItemsUntilPredicate { (it.asDefault().overlay as? ExpressionOverlay.Editor)?.editor?.picture != null }.last()
+            editing.panelSinkOf().invoke(PanelEvent.UpdateStickerText("a".repeat(39) + "\uD83D\uDE00"))
+            val typed = consumeItemsUntilPredicate { (it.asDefault().overlay as? ExpressionOverlay.Editor)?.editor?.text?.isNotEmpty() == true }.last()
+            typed.panelSinkOf().invoke(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = false))
+            consumeItemsUntilPredicate { it.asDefault().overlay == null }
+            assertThat(bodies).containsExactly("a".repeat(39))
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
