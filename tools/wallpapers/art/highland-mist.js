@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details. */
 
   const DAY = {
     sky: [[0, '#97C2D6'], [0.3, '#B4D6DF'], [0.6, '#D3E6E3'], [0.82, '#E6F0E6'], [1, '#EFF4E9']],
-    mist: '#F2F6EC', mistLow: '#DDEADF', warm: '#FFF7DF',
+    mist: '#F2F6EC', fog: '#E5EEDE', mistLow: '#B0CCC4', warm: '#FFF7DF',
     far: ['#D0E2DC', '#BFD7CD'], ridge: ['#A9C8B6', '#8CB199', '#7CA287'],
     tone: [
       { back: '#B0CCBC', dark: '#98BAA6', mid: '#A5C4B0', lit: '#B9D2BB', needle: '#B9D2BB', wood: '#9DBDAA' },
@@ -680,20 +680,23 @@ Please see LICENSE files in the repository root for full details. */
     });
 
     // the sea of fog: broad drifts, and the crests of three lost hills that rise out of it and sink back in
-    const m0 = hx(P.mist), m1 = hx(P.mistLow), swing = dark ? 0.72 : 1;
+    // by day the drifts under the messages carry the scene's green, not the near-white of the mist between the trees
+    const m0 = hx(dark ? P.mist : P.fog), m1 = hx(P.mistLow), swing = dark ? 0.72 : 1;
     const crests = [
       { y: (u) => 0.612 - 0.034 * bell(u, 0.78, 0.36) + 0.016 * bell(u, 0.2, 0.3), from: 0.16, to: 1.2, deep: 0.075, sd: 71, a: 0.85 },
       { y: (u) => 0.728 - 0.05 * bell(u, 0.23, 0.33) + 0.02 * u, from: -0.3, to: 0.86, deep: 0.1, sd: 72, a: 1 },
       { y: (u) => 0.876 - 0.036 * bell(u, 0.58, 0.27) - 0.02 * bell(u, 1.1, 0.2), from: -0.06, to: 1.22, deep: 0.12, sd: 74, a: 0.85 },
     ];
-    const step = dark ? 0.26 : 0.62;
+    const step = dark ? 0.26 : 1.1;
     const fog = field(w, h, 240, (u, v, out) => {
       const y = v * 2.17, q = f2(u * 1.1 + 3, y * 1.4, 501, 3), k = f2(u * 0.9 + 0.9 * q, y * 1.7 + 0.7 * q, 503, 3);
-      let t = 0.36 + swing * 0.2 * k + (dark ? 0.4 : 0.2) * sstep(0.55, 1, v);
+      let t = (dark ? 0.36 : 0) + swing * 0.2 * k + (dark ? 0.4 : 0.2) * sstep(0.55, 1, v);
       for (const c of crests) {
         const e = v - c.y(u) - 0.006 * f1(u * 3.2 + c.sd, c.sd, 3), on = c.a * sstep(c.from, c.from + 0.34, u) * sstep(c.to, c.to - 0.34, u);
         // mist gathers above the crest, the slope darkens at once below it and fades into the next layer
-        t += step * on * (e < 0 ? -0.3 * Math.exp(e / 0.05) : 0) + step * on * sstep(-0.003, 0.006, e) * (0.7 * Math.exp(-Math.max(0, e) / c.deep));
+        if (dark) t += step * on * (e < 0 ? -0.3 * Math.exp(e / 0.05) : 0) + step * on * sstep(-0.003, 0.006, e) * (0.7 * Math.exp(-Math.max(0, e) / c.deep));
+        // By day the crests are deeper, so rim and shade blend across the crest: a switch at the crest would show the field's coarse cells as steps.
+        else { const s = sstep(-0.012, 0.012, e); t += step * on * ((1 - s) * -0.3 * Math.exp(Math.min(0, e) / 0.05) + s * 0.7 * Math.exp(-Math.max(0, e) / c.deep)); }
       }
       t = clamp(t, 0, 1);
       for (let i = 0; i < 3; i++) out[i] = lerp(m0[i], m1[i], t);

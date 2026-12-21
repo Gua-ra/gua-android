@@ -35,7 +35,7 @@ Pinned tools, so a re-bake is byte-identical: Node 22, playwright-core 1.54.2 wi
 
 ## Sources
 
-- `lab/`: the Lab page's wallpaper modules, copied verbatim. To update, copy the whole script again.
+- `lab/`: the Lab page's wallpaper modules, refined since they were copied. This is the source now: copying a script from the page again would undo the refinements.
 - `art/`: artworks drawn after the Lab, one module each, loaded by `art.mjs`. A still has `render(ctx, w, h, { dark })`. A live one has `plate(ctx, w, h, { dark })`, the picture, and `frag`, a shader body that samples it with `plate(p)`.
 - `artworks.json`: the picked artworks in gallery order. `id` is the wire id, `lab` the Lab id or `art` the module in `art/`, `option` the picked colour option, `anchor` the point of the image that stays on screen when it is cropped, `still_time` the shader time of a live still (the live view starts its clock there, see `shaders/README.md`).
 - `aliases` in `artworks.json`: retired ids. Never remove one, since chats keep the id they were given. A retired artwork with no close match gets no alias, and those chats show its `fallback_preset`.
@@ -43,7 +43,7 @@ Pinned tools, so a re-bake is byte-identical: Node 22, playwright-core 1.54.2 wi
 
 ## Where the bake differs from the Lab
 
-`bake.mjs` patches the Lab modules as they load. With its flags off, a render at the Lab's preview size (794x1720) matches the Lab page's own preview pixel for pixel.
+`bake.mjs` patches the Lab modules as they load. With its flags off, a render at the Lab's preview size (794x1720) is what the modules draw on the Lab page.
 
 - Grain: the Lab's film grain is left out, since lossy WebP smears it and the apps draw `noise.webp` at runtime. Nature scenes keep the slight lift their grain gives dark skies. Paper keeps its tooth (`lab_texture`), which is part of the paper and survives q80.
 - Stars: Nature counts stars by the canvas's pixel area, so the bake counts them as the Lab's preview does.

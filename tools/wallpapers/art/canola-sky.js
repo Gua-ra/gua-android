@@ -15,9 +15,9 @@ Please see LICENSE files in the repository root for full details. */
     sky: [[0, '#79B0E6'], [0.28, '#98C5EE'], [0.58, '#BBDAF3'], [0.84, '#D7E9F3'], [1, '#ECF2EA']],
     cloud: ['#A9BEDA', '#C6D5E8', '#E6EEF6', '#FBFCFC', '#FFFEF8'], under: '#AABFDA', cloudHaze: '#DDEAF2', sunAt: [0.55, -0.72, 0.42], tone: [0.1, 0.34, 0.42, 0.3], lit: 0.75, sink: -0.16,
     far: '#AFCBC3', farTree: '#86A9A2', mid: '#BBD09D', mid2: '#A3C08C', midTree: '#759A7C',
-    canolaFar: '#F5EBA2', canola: '#F7EA94', canolaNear: '#F1E084', shade: '#CEC371', green: '#CDD17D', track: '#B2B662', warm: '#FBF0AE', foot: 0.3,
+    canolaFar: '#EEE194', canola: '#EAD97A', canolaNear: '#E3CD69', shade: '#C5B861', green: '#C4C671', track: '#A9AA55', warm: '#F4E596', foot: 0.3,
     wood: '#BA6A56', woodShade: '#94564F', roof: '#A79E9C', roofShade: '#857F84', door: '#6E3F3C', trim: '#E9DCCB', window: '#5B4A50',
-    tree: ['#3F6750', '#588460', '#7FA770'], trunk: '#6E6253', edge: '#FBE3C4', pole: '#8A8480', wire: '#6E7680', gap: '#BFB964', petal: ['#FBF2B5', '#F0DA74'],
+    tree: ['#3F6750', '#588460', '#7FA770'], trunk: '#6E6253', edge: '#FBE3C4', pole: '#8A8480', wire: '#6E7680', gap: '#B6AE57', petal: ['#F3E7A1', '#E7CF67'],
   };
   const DARK = {
     sky: [[0, '#11122E'], [0.25, '#1D1B45'], [0.48, '#33285D'], [0.68, '#53366B'], [0.84, '#7F476E'], [0.94, '#A95C66'], [1, '#C57660']],

@@ -9,12 +9,12 @@
   const { rng, h1, h2, n1, f1, n2, f2, worley, mk, mix, css, hx, vlin, glow, eglow, fillAll, stars, sun, moonFace, guaraBlur, field, blit, clamp, lerp, sstep } = window.NAT;
 
   const DAY = {
-    sky: [[0, '#A4BBE6'], [0.3, '#B9C7EB'], [0.55, '#D0D1EE'], [0.75, '#E6D8EB'], [0.9, '#F4DFE5'], [1, '#FAE8E1']],
-    water: [[0, '#EBDAE6'], [0.06, '#D3D0E8'], [0.2, '#B3BFE2'], [0.55, '#A8B8DE'], [1, '#A1B2DB']],
+    sky: [[0, '#A1B8E3'], [0.3, '#B6C4E8'], [0.55, '#CDCEEB'], [0.75, '#E3D5E8'], [0.9, '#F1DCE2'], [1, '#F7E5DE']],
+    water: [[0, '#E8D7E3'], [0.06, '#D0CDE5'], [0.2, '#B0BCDF'], [0.55, '#A5B5DB'], [1, '#9EAFD8']],
     // shade to light; every iceberg tone is picked along this ramp
-    ramp: [[0, '#7F9BCB'], [0.22, '#9DB3DC'], [0.42, '#BFCBE9'], [0.62, '#DFE1F3'], [0.82, '#F6F1F6'], [1, '#FFFBF5']],
-    ice: '#8CCBD6', deep: '#5C9FBE', haze: '#F0DFE7',
-    snow: '#E3E6F3', snowHi: '#FBF8FA', snowLo: '#B4C0E3', wall: '#A3C3DF', wallHi: '#CBD8EE', wallLo: '#7FB4CF', shelf: '#8CC6D8', dark: '#7F97CB',
+    ramp: [[0, '#7C98C8'], [0.22, '#9AB0D9'], [0.42, '#BCC8E6'], [0.62, '#DCDEF0'], [0.82, '#F3EEF3'], [1, '#FCF8F2']],
+    ice: '#89C8D3', deep: '#599CBB', haze: '#EDDCE4',
+    snow: '#D9DFF3', snowHi: '#F6F0F6', snowLo: '#B1BDE0', wall: '#A0C0DC', wallHi: '#C8D5EB', wallLo: '#7CB1CC', shelf: '#89C3D5', dark: '#7C94C8',
   };
   const NIGHT = {
     sky: [[0, '#0D1233'], [0.3, '#191F50'], [0.55, '#2E316B'], [0.75, '#4F4781'], [0.9, '#795D92'], [1, '#9A739B']],
@@ -526,10 +526,10 @@
       glow(ctx, mx, my, 3 * mr, '#C8C0F0', 0.1);
       moonFace(ctx, mx, my, mr, '#F6F2E4', 0.24, 112, 0.05, 0.2);
     } else {
-      glow(ctx, sx, 0.315 * h, S, '#FFF4EA', 0.55);
-      sun(ctx, sx, 0.315 * h, 0.027 * S, '#FFFDF8', '#FFE6D8', 0.2 * S, 0.5);
+      glow(ctx, sx, 0.315 * h, S, '#FCF1E7', 0.55);
+      sun(ctx, sx, 0.315 * h, 0.027 * S, '#FCFAF5', '#FCE3D5', 0.2 * S, 0.5);
     }
-    const cc = hx(dark ? '#B58BB0' : '#FFF3EE');
+    const cc = hx(dark ? '#B58BB0' : '#FCF0EB');
     blit(ctx, field(w, 0.36 * h, 220, (u, v, out) => {
       const x = u * 1.5 + 0.3 * v, n = f2(x * 1.1 + 4, v * 9 - u * 1.3 + 0.5 * n2(x * 2.2, v * 5, 641), 642, 3, 0.55);
       out[0] = cc[0]; out[1] = cc[1]; out[2] = cc[2];
@@ -537,7 +537,7 @@
     }), 0, 0, w, 0.36 * h);
     ctx.fillStyle = vlin(ctx, hz * h, h, P.water);
     ctx.fillRect(0, hz * h, w, h - hz * h);
-    eglow(ctx, sx, (hz + 0.002) * h, 0.5 * w, 0.05 * h, dark ? '#E8A6BC' : '#FFF6EE', dark ? 0.35 : 0.6);
+    eglow(ctx, sx, (hz + 0.002) * h, 0.5 * w, 0.05 * h, dark ? '#E8A6BC' : '#FCF3EB', dark ? 0.35 : 0.6);
 
     // less contrast under the messages, where the only water is in the cracks
     const calm = { ...P }, lift = dark ? 0.45 : 0.3;
