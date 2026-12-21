@@ -166,7 +166,7 @@ private fun PreviewControls(
             Text(
                 text = photoCaption(mode),
                 style = ElementTheme.typography.fontBodySmRegular,
-                color = ElementTheme.colors.textSecondary,
+                color = ElementTheme.colors.guaThemeSecondaryText,
             )
         }
         Button(

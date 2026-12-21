@@ -251,8 +251,8 @@
   // 3. Paper: cotton paper with visible fibres and tooth, lit by window light from the left.
   (function () {
     var OPTS = [
-      { id: 'cream', name: 'Cream', swatch: { light: '#F4EFE6', dark: '#1C1A17' }, bubble: { light: 'green', dark: 'green' },
-        light: { base: hex('#F4EFE6'), lit: hex('#FAF7F1'), shade: hex('#E6DED1'), fl: '#FFFDF8', fd: '#D9CFBE', tooth: 6.5 },
+      { id: 'cream', name: 'Cream', swatch: { light: '#F5E6D1', dark: '#1C1A17' }, bubble: { light: 'green', dark: 'green' },
+        light: { base: hex('#F5E6D1'), lit: hex('#FCF5E7'), shade: hex('#E9D2BB'), fl: '#FFFDF8', fd: '#D5C1A7', tooth: 6.5 },
         dark: { base: hex('#1C1A17'), lit: hex('#24211D'), shade: hex('#141210'), fl: '#3A352E', fd: '#0F0E0C', tooth: 3.6 } },
       { id: 'sage', name: 'Sage', swatch: { light: '#E8EDE3', dark: '#171B16' }, bubble: { light: 'pink', dark: 'pink' },
         light: { base: hex('#E8EDE3'), lit: hex('#F1F4ED'), shade: hex('#DAE1D4'), fl: '#FAFCF7', fd: '#C7D0C0', tooth: 6.5 },
@@ -369,7 +369,7 @@
     var L = [[0.80, -0.30, 0.50], [0.76, -0.33, 0.73], [0.82, -0.36, 0.95], [0.74, -0.40, 1.15], [0.79, -0.42, 1.33]];
     var OPTS = [
       { id: 'apricot', name: 'Apricot', swatch: { light: '#E9A27C', dark: '#6A3322' }, bubble: { light: 'teal', dark: 'orange' },
-        light: { layers: ['#E39A74', '#ECB394', '#F2C8AF', '#F6DAC8', '#F9E7DB'].map(hex), base: hex('#FBF4EE'), sh: hex('#8A4B2E'), edge: hex('#FFF6EE') },
+        light: { layers: ['#E39671', '#ECAE8D', '#F2C2A7', '#F6D3BC', '#FADFCE'].map(hex), base: hex('#FCECDE'), base2: hex('#FDE5D5'), sh: hex('#8A4B2E'), edge: hex('#FFF6EE') },
         dark: { layers: ['#7A3C26', '#5E2F1F', '#472419', '#341B14', '#251410'].map(hex), base: hex('#140D0B'), sh: hex('#000000'), edge: hex('#C77954') } },
       { id: 'tide', name: 'Tide', swatch: { light: '#7FAFC2', dark: '#1F4A5E' }, bubble: { light: 'orange', dark: 'teal' },
         light: { layers: ['#7FAFC2', '#9DC3D1', '#BAD5DF', '#D3E5EB', '#E6F0F3'].map(hex), base: hex('#F3F7F8'), sh: hex('#1F4A5E'), edge: hex('#F4FBFD') },
@@ -396,6 +396,8 @@
             dPrev = e;
           }
           setTo(c, j < L.length ? p.layers[j] : p.base);
+          // The bare sheet warms towards the bottom, away from the cards.
+          if (p.base2 && j === L.length) mixInto(c, p.base2, smooth(0, h / w, y));
           if (j > 0) {
             var s = dPrev - off;
             var sh = s < 0 ? 1 : 0.65 * Math.exp(-s / sig) + 0.35 * Math.exp(-s / sigWide);
@@ -715,86 +717,132 @@
   }
 
   // --- Brazil ---
-  function frond(c, x0, y0, cx, cy, x1, y1, n, len) {
-    c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1);
-    for (var i = 1; i <= n; i++) {
-      var t = 0.12 + 0.8 * i / n, it = 1 - t;
-      var px = it * it * x0 + 2 * it * t * cx + t * t * x1, py = it * it * y0 + 2 * it * t * cy + t * t * y1;
-      var tx = 2 * it * (cx - x0) + 2 * t * (x1 - cx), ty = 2 * it * (cy - y0) + 2 * t * (y1 - cy);
-      var tl = Math.sqrt(tx * tx + ty * ty); tx /= tl; ty /= tl;
-      var L = len * (0.45 + 0.55 * Math.sin(Math.PI * (t * 0.9 + 0.05)));
-      for (var s = -1; s <= 1; s += 2) {
-        var nx = -ty * s, ny = tx * s;
-        var ex = px + (nx * 0.8 + tx * 0.6) * L, ey = py + (ny * 0.8 + ty * 0.6) * L;
-        c.moveTo(px, py); c.quadraticCurveTo(px + nx * L * 0.55 + tx * L * 0.05, py + ny * L * 0.55 + ty * L * 0.05, ex, ey);
-      }
-    }
+  // An elliptical arc from a0 to a1 as its own stroke.
+  function ell(c, x, y, rx, ry, a0, a1) {
+    c.moveTo(x + Math.cos(a0) * rx, y + Math.sin(a0) * ry);
+    c.ellipse(x, y, rx, ry, 0, a0, a1, a1 < a0);
   }
-  // One ipê trumpet: a flared, frilled bell opening away from the twig at angle a.
+  // A narrow curved leaf from (x0, y0) to its tip (x1, y1), bulging w either side of the spine.
+  function leaf(c, x0, y0, cx, cy, x1, y1, w) {
+    var dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy), nx = -dy / l * w, ny = dx / l * w;
+    c.moveTo(x0, y0); c.quadraticCurveTo(cx + nx, cy + ny, x1, y1); c.quadraticCurveTo(cx - nx, cy - ny, x0, y0);
+  }
+  // One ipê flower: a narrow tube flaring into a frilled mouth of three rounded lobes, opening away from the twig at angle a.
   function trumpet(c, x, y, a, s) {
     var ca = Math.cos(a), sa = Math.sin(a);
     function P(u, v) { return [x + (u * ca - v * sa) * s, y + (u * sa + v * ca) * s]; }
-    var q = [P(0, -1), P(5, -1.6), P(8.5, -4.2), P(9.6, -2.2), P(10.6, 0), P(9.6, 2.2), P(8.5, 4.2), P(5, 1.6), P(0, 1)];
+    var q = [P(0, -0.7), P(5.8, -0.9), P(9.2, -3.6), P(11.4, -3.2), P(10.3, -1.3), P(12, 0), P(10.3, 1.3), P(11.4, 3.2), P(9.2, 3.6), P(5.8, 0.9), P(0, 0.7)];
     c.moveTo(q[0][0], q[0][1]);
-    c.quadraticCurveTo(q[1][0], q[1][1], q[2][0], q[2][1]);
-    c.quadraticCurveTo(q[3][0], q[3][1], q[4][0], q[4][1]);
-    c.quadraticCurveTo(q[5][0], q[5][1], q[6][0], q[6][1]);
-    c.quadraticCurveTo(q[7][0], q[7][1], q[8][0], q[8][1]);
-    var m = P(6, 0), e = P(9.4, 0); c.moveTo(m[0], m[1]); c.lineTo(e[0], e[1]);
+    for (var i = 1; i < q.length; i += 2) c.quadraticCurveTo(q[i][0], q[i][1], q[i + 1][0], q[i + 1][1]);
   }
+  // A closed kidney s times 11.6 wide, its notch towards the top before it is turned by r.
+  function bean(c, x, y, s, r) {
+    var cr = Math.cos(r) * s, sr = Math.sin(r) * s, q = [[-5.8, 0.4], [-6.2, -4.4], [-2.6, -5], [-1.6, -2.4], [-1, -0.6], [1, -0.6], [1.6, -2.4], [2.6, -5], [6.2, -4.4], [5.8, 0.4], [5.2, 5.2], [-5.2, 5.2], [-5.8, 0.4]];
+    q = q.map(function (p) { return [x + p[0] * cr - p[1] * sr, y + p[0] * sr + p[1] * cr]; });
+    c.moveTo(q[0][0], q[0][1]);
+    for (var i = 1; i < q.length; i += 3) c.bezierCurveTo(q[i][0], q[i][1], q[i + 1][0], q[i + 1][1], q[i + 2][0], q[i + 2][1]);
+    c.closePath();
+  }
+  // Chimarrão: a porongo cuia (a flared lip, a narrow neck, a round belly), the erva-mate heaped on the left
+  // from inside the rim so the cova stays open on the right, and the metal bomba standing in the cova: a small
+  // bead on the shaft, a bend above it and a mouthpiece that flattens out, which a drinking straw does not have.
+  function chimarrao(c) {
+    var ax = -2.6, ry = -0.4, rr = 7.9, rh = 1.9;
+    c.moveTo(ax - rr, ry);
+    c.bezierCurveTo(ax - rr + 4.6, ry + 4.4, ax - 6.7, ry + 6, ax - 6.7, ry + 10);
+    c.bezierCurveTo(ax - 6.7, ry + 13.6, ax - 3, ry + 15.6, ax, ry + 15.6);
+    c.bezierCurveTo(ax + 3, ry + 15.6, ax + 6.7, ry + 13.6, ax + 6.7, ry + 10);
+    c.bezierCurveTo(ax + 6.7, ry + 6, ax + rr - 4.6, ry + 4.4, ax + rr, ry);
+    ell(c, ax, ry, rr, rh, 0, Math.PI);
+    // The back of the rim, the heap of erva rising out of it, and the rest of the rim right of the bomba.
+    ell(c, ax, ry, rr, rh, Math.PI, Math.PI + 0.55);
+    c.bezierCurveTo(ax - 4.6, ry - 4.4, ax - 1.6, ry - 5, ax + 0.4, ry - 2.4); c.quadraticCurveTo(ax + 1.5, ry - 0.7, ax + 2.9, ry + 0.3);
+    ell(c, ax, ry, rr, rh, 5.55, 2 * Math.PI);
+    var s1 = Math.sin(0.33), c1 = Math.cos(0.33), s2 = Math.sin(0.95), c2 = Math.cos(0.95);
+    var bx = ax + 3.3, by = ry + 0.3, kx = bx + s1 * 10.4, ky = by - c1 * 10.4, mx = kx + s2 * 4, my = ky - c2 * 4;
+    c.moveTo(bx, by); c.lineTo(kx - s1 * 1.6, ky + c1 * 1.6);
+    c.quadraticCurveTo(kx, ky, kx + s2 * 1.6, ky - c2 * 1.6); c.lineTo(kx + s2 * 7, ky - c2 * 7);
+    circle(c, bx + s1 * 4.2, by - c1 * 4.2, 0.75);
+    c.moveTo(mx, my); c.lineTo(mx + s2 * 3 + c2 * 0.7, my - c2 * 3 + s2 * 0.7); c.lineTo(mx + s2 * 3 - c2 * 0.7, my - c2 * 3 - s2 * 0.7); c.closePath();
+  }
+  // The coconut as it first shipped: an open half shell with a bent straw.
+  function coconut(c) {
+    c.moveTo(-9, -2); c.bezierCurveTo(-11, 7, -5, 12, 0, 12); c.bezierCurveTo(5, 12, 11, 7, 9, -2);
+    c.moveTo(-9, -2); c.bezierCurveTo(-4, -4.5, 4, -4.5, 9, -2); c.bezierCurveTo(4, 0.5, -4, 0.5, -9, -2);
+    c.moveTo(1, -2.5); c.lineTo(5, -13); c.lineTo(9, -13);
+  }
+  // Slot 10 of the Brasil pattern. 'chimarrao': the chimarrão takes the coconut's place. 'both': the slot's
+  // places alternate between the chimarrão and the coconut in placement order. Either way every motif keeps its
+  // place, turn and size, because the scatter does not depend on what is drawn.
+  var BRASIL_CUP = 'both';
   var BRAZIL = [
-    function palm(c) { frond(c, -12, 13, -6, -6, 13, -11, 7, 8.5); },
+    function palm(c) {
+      // Coqueiro: a slender leaning trunk under a crown of arching fronds.
+      c.moveTo(-5.5, 14.5); c.quadraticCurveTo(-3.6, 4, 2, -4.5);
+      leaf(c, 2, -4.5, -5, -11.6, -13, -4, 3.1);
+      leaf(c, 2, -4.5, 9, -11.6, 14.4, -3, 3.1);
+      leaf(c, 2, -4.5, -3.4, -4.6, -7, 4, 2.9);
+      leaf(c, 2, -4.5, 7.4, -4.6, 10, 4.4, 2.9);
+      leaf(c, 2, -4.5, 1.6, -11.5, 5.6, -15, 2.7);
+    },
     function toucan(c) {
-      // Perched, facing right, with the big banana beak.
+      // Perched, facing right, with the big banana beak, about as long as the body.
       c.moveTo(1.5, -8); c.bezierCurveTo(-3.5, -12, -9, -9, -8.5, -3); c.bezierCurveTo(-8, 3, -6.5, 7, -8.5, 13.5);
       c.moveTo(-8.5, 13.5); c.lineTo(-4.5, 10); c.bezierCurveTo(-1, 8, 2, 4, 2, -1);
-      c.moveTo(1.5, -8); c.bezierCurveTo(7, -10.5, 12, -8, 14, -3); c.bezierCurveTo(10, -4.5, 6, -4.2, 2, -2.5);
-      c.moveTo(2.2, -5.3); c.bezierCurveTo(6, -6.6, 10, -6, 13.2, -4.3);
+      c.moveTo(1.5, -8); c.bezierCurveTo(7.5, -12, 13.5, -10, 15.5, -2.5); c.bezierCurveTo(12, -3.2, 6.5, -2.2, 2, -1.5);
+      c.moveTo(2, -4.6); c.bezierCurveTo(6.5, -6.4, 11.5, -6.2, 15.2, -3);
       circle(c, -2.5, -5.5, 1.3);
       c.moveTo(-9, 9); c.lineTo(3, 9);
       c.moveTo(-5.5, -1); c.bezierCurveTo(-5.5, 3, -4, 6, -2, 7.5);
     },
     function caju(c) {
-      // Cashew apple (bell) with the kidney-shaped nut hanging below it.
-      c.moveTo(-4, -10.5); c.bezierCurveTo(-6.5, -6.5, -9.5, -2.5, -8.5, 1.5); c.quadraticCurveTo(-8, 3.5, -5.5, 3.5); c.lineTo(5.5, 3.5);
-      c.quadraticCurveTo(8, 3.5, 8.5, 1.5); c.bezierCurveTo(9.5, -2.5, 6.5, -6.5, 4, -10.5); c.quadraticCurveTo(0, -12.5, -4, -10.5); c.closePath();
-      c.moveTo(-2.5, 3.8); c.bezierCurveTo(-7.5, 5.5, -7.5, 13.5, -1.5, 13.5); c.bezierCurveTo(4, 13.5, 8, 10, 6.5, 6.5);
-      c.bezierCurveTo(5.5, 4.5, 3, 5, 2, 7); c.bezierCurveTo(1.2, 8.5, -0.5, 8, -0.8, 6.5); c.lineTo(-0.8, 3.8);
-      c.moveTo(0, -11.5); c.quadraticCurveTo(0.8, -13.8, 3.2, -14.4);
-      c.moveTo(-4.5, -5); c.quadraticCurveTo(-5.4, -2, -4.6, 0.5);
+      // Cashew apple with a stalk and a leaf, and the kidney-shaped nut hanging upright from its base, notch to the
+      // left. The leaf and the deep notch keep it from reading as a mushroom at chat scale.
+      c.moveTo(-1.6, -10.6); c.bezierCurveTo(1.8, -11, 3.8, -9.2, 4.6, -6.6); c.bezierCurveTo(5.4, -3.8, 7, -1.6, 6.4, 1);
+      c.bezierCurveTo(5.6, 4, 2, 4.4, -1.4, 4.4); c.bezierCurveTo(-5, 4.4, -8.6, 4, -9.4, 1);
+      c.bezierCurveTo(-10, -1.6, -8.4, -3.8, -7.6, -6.6); c.bezierCurveTo(-6.8, -9.2, -5, -11, -1.6, -10.6);
+      c.moveTo(-1.6, -10.6); c.quadraticCurveTo(-1.2, -13, -2.4, -14.6);
+      c.moveTo(-1.6, -11.2); c.bezierCurveTo(0.8, -15.2, 4.8, -15.6, 8, -14); c.bezierCurveTo(5.8, -11, 2.2, -9.8, -1.6, -11.2);
+      bean(c, 1.6, 10, 0.98, -1.35);
     },
     function ipe(c) {
-      // A twig with a cluster of three trumpet flowers, the way ipê blooms before its leaves.
-      c.moveTo(-13, 13); c.quadraticCurveTo(-6, 6, -3, 1);
-      c.moveTo(-6.5, 6.5); c.quadraticCurveTo(-10, 3, -11, -1);
-      trumpet(c, -3, 1, -1.15, 1.05); trumpet(c, -3, 1, -0.2, 1.0); trumpet(c, -3, 1, 0.75, 0.9);
-      dot(c, -11.5, -2.5);
+      // A bare twig tipped with three separate trumpet flowers, the way ipê blooms before its leaves.
+      c.moveTo(-13, 13); c.quadraticCurveTo(-7, 8, -4.5, 3.5);
+      c.moveTo(-4.5, 3.5); c.quadraticCurveTo(-5.5, 1.5, -6.5, -0.5);
+      c.moveTo(-4.5, 3.5); c.quadraticCurveTo(-2.5, 1, -0.5, -1.5);
+      c.moveTo(-6.5, 7.2); c.quadraticCurveTo(-2, 6.5, 1, 5);
+      trumpet(c, -6.5, -0.5, -1.95, 0.9);
+      trumpet(c, -0.5, -1.5, -0.85, 0.9);
+      trumpet(c, 1, 5, 0.05, 0.9);
     },
     function jangada(c) {
-      // Jangada raft: low deck, tall mast and the big triangular sail curving in the wind.
-      c.moveTo(-12, 8); c.lineTo(12, 8); c.lineTo(9.5, 11); c.lineTo(-10, 11); c.closePath();
-      c.moveTo(-3, 8); c.lineTo(-3, -14);
-      c.moveTo(-3, -13); c.quadraticCurveTo(9, -4, 10, 6); c.lineTo(-2, 6);
-      c.moveTo(-3, -6); c.lineTo(5.5, -2.5);
-      c.moveTo(-14, 14); c.quadraticCurveTo(-10.5, 12.5, -7, 14); c.moveTo(4, 14); c.quadraticCurveTo(7.5, 12.5, 11, 14);
+      // Jangada: a flat log raft, the tall bowed mast with its big triangular sail on a long boom, and the steering oar.
+      c.moveTo(-10.5, 7); c.lineTo(11, 7); c.arc(11, 8.6, 1.6, -Math.PI / 2, Math.PI / 2); c.lineTo(-10.5, 10.2); c.arc(-10.5, 8.6, 1.6, Math.PI / 2, Math.PI * 1.5); c.closePath();
+      c.moveTo(3, 7); c.quadraticCurveTo(6.5, -4, 2.8, -14.5);
+      c.moveTo(3.8, 4); c.lineTo(-12.5, 2);
+      c.moveTo(2.8, -14.5); c.quadraticCurveTo(-6, -7, -12.5, 2);
+      c.moveTo(-7.5, 4.5); c.lineTo(-13.8, 12.8);
+      c.moveTo(-6, 13.6); c.quadraticCurveTo(-3, 12.2, 0, 13.6); c.moveTo(4, 13.6); c.quadraticCurveTo(7, 12.2, 10, 13.6);
     },
     function calcadao(c) {
-      // A square of Copacabana pavement: two bold wave bands.
-      c.moveTo(-12, -12); c.lineTo(12, -12); c.lineTo(12, 12); c.lineTo(-12, 12); c.closePath();
-      for (var b = 0; b < 2; b++) {
-        var y0 = -5 + b * 10;
-        c.moveTo(-12, y0);
-        c.bezierCurveTo(-7, y0 - 7, -5, y0 + 4, 0, y0 - 1);
-        c.bezierCurveTo(5, y0 - 6, 7, y0 + 4, 12, y0);
+      // A square of Copacabana pavement: identical waves at equal spacing, so the stones form even bands.
+      c.moveTo(-11, -11); c.lineTo(11, -11); c.lineTo(11, 11); c.lineTo(-11, 11); c.closePath();
+      for (var b = -1; b <= 1; b++) {
+        var y0 = b * 5.8;
+        c.moveTo(-11, y0);
+        for (var i = 1; i <= 48; i++) c.lineTo(-11 + 22 * i / 48, y0 - Math.sin(i / 48 * Math.PI * 4) * 1.9);
       }
     },
     function sugarloaf(c) {
-      // Pão de Açúcar and its neighbour, with the cable car line between them.
-      c.moveTo(-14, 11); c.bezierCurveTo(-12, 0, -9, -4, -6, -4); c.bezierCurveTo(-3, -4, -2, 2, 0, 11);
-      c.moveTo(-1, 11); c.bezierCurveTo(1, -6, 4, -12, 7.5, -12); c.bezierCurveTo(11, -12, 12.5, -4, 14, 11);
-      c.moveTo(-14, 11); c.lineTo(14, 11);
-      c.moveTo(-6, -4); c.quadraticCurveTo(0, -5, 7.5, -12);
-      c.moveTo(1.2, -8.2); c.lineTo(1.2, -6.4); c.moveTo(-0.2, -6.4); c.lineTo(2.6, -6.4); c.lineTo(2.6, -4.4); c.lineTo(-0.2, -4.4); c.closePath();
+      // Pão de Açúcar from the bay: one open skyline of the tall dome falling to the low Morro da Urca, above the
+      // water, and a cable car hanging in the sky beside the dome. The cable stops short of the rock, so the outline
+      // never closes into a tent.
+      c.moveTo(-15.6, 9); c.bezierCurveTo(-12.8, 7, -13.8, -12.8, -7, -13.4); c.bezierCurveTo(-0.8, -13.6, -2.6, 2.6, 1.6, 5.4);
+      c.bezierCurveTo(4.4, 6.6, 5.4, 2.2, 9, 2.2); c.bezierCurveTo(12, 2.2, 13, 7, 15.6, 9);
+      c.moveTo(0.4, -11.6); c.quadraticCurveTo(7.4, -9.6, 15, -6.4);
+      c.moveTo(7.6, -9.3); c.lineTo(7.6, -7);
+      c.moveTo(4.6, -7); c.lineTo(10.6, -7); c.lineTo(10.6, -3.4); c.quadraticCurveTo(10.6, -2.4, 9.6, -2.4); c.lineTo(5.6, -2.4); c.quadraticCurveTo(4.6, -2.4, 4.6, -3.4); c.closePath();
+      wave(c, -12.4, 12.4, 12.8, 1.1, 3);
     },
     function hammock(c) {
       // Striped rede hanging from fans of cords gathered at two hooks.
@@ -810,17 +858,16 @@
       }
     },
     function pandeiro(c) {
-      circle(c, 0, 0, 12); circle(c, 0, 0, 8.5);
-      for (var i = 0; i < 5; i++) {
-        var a = -Math.PI / 2 + i * Math.PI * 2 / 5;
-        c.moveTo(Math.cos(a) * 10.25 + 1.6, Math.sin(a) * 10.25); c.arc(Math.cos(a) * 10.25, Math.sin(a) * 10.25, 1.6, 0, Math.PI * 2);
+      // Seen at an angle: the drumhead, the depth of the frame, and pairs of platinelas in its slots.
+      ell(c, 0, -3.5, 12.5, 6, 0, 2 * Math.PI);
+      c.moveTo(12.5, -3.5); c.lineTo(12.5, 1.5); c.ellipse(0, 1.5, 12.5, 6, 0, 0, Math.PI, false); c.lineTo(-12.5, -3.5);
+      for (var j = -1; j <= 1; j++) {
+        var a = Math.PI / 2 + j * 0.8, px = Math.cos(a) * 12.5, py = Math.sin(a) * 6 - 1;
+        var tx = -Math.sin(a) * 12.5, ty = Math.cos(a) * 6, tl = Math.sqrt(tx * tx + ty * ty); tx /= tl; ty /= tl;
+        circle(c, px - tx * 1.5, py - ty * 1.5, 1.35); circle(c, px + tx * 1.5, py + ty * 1.5, 1.35);
       }
     },
-    function coconut(c) {
-      c.moveTo(-9, -2); c.bezierCurveTo(-11, 7, -5, 12, 0, 12); c.bezierCurveTo(5, 12, 11, 7, 9, -2);
-      c.moveTo(-9, -2); c.bezierCurveTo(-4, -4.5, 4, -4.5, 9, -2); c.bezierCurveTo(4, 0.5, -4, 0.5, -9, -2);
-      c.moveTo(1, -2.5); c.lineTo(5, -13); c.lineTo(9, -13);
-    }
+    chimarrao
   ];
   var FILL_BRAZIL = [
     function (c) { circle(c, 0, 0, 2.2); },
@@ -842,22 +889,35 @@
       c.moveTo(-1, 13); c.lineTo(1, 13);
     },
     function canoe(c) {
-      c.moveTo(-14, 2); c.quadraticCurveTo(0, 16, 14, 2); c.quadraticCurveTo(0, 7.5, -14, 2);
-      c.moveTo(-14, 2); c.lineTo(-12.6, -0.2); c.moveTo(14, 2); c.lineTo(12.6, -0.2);
-      c.moveTo(-11, -9); c.lineTo(3, -4.2);
-      c.moveTo(3, -4.2); c.bezierCurveTo(5.5, -6.6, 10.5, -6.2, 12, -3.6); c.bezierCurveTo(10, -1.2, 5, -1.6, 3, -4.2);
+      // A long, shallow canoe with recurved stems on the water. The beavertail paddle rests inside it, so its shaft
+      // ends at the gunwale and never crosses the hull.
+      c.moveTo(-12, 0.4); c.quadraticCurveTo(0, 5, 12, 0.4);
+      c.moveTo(-11.5, 4.4); c.quadraticCurveTo(0, 10.4, 11.5, 4.4);
+      for (var s = -1; s <= 1; s += 2) {
+        c.moveTo(s * 11.5, 4.4); c.bezierCurveTo(s * 13.8, 3.8, s * 15, 0.8, s * 14.2, -1.8); c.quadraticCurveTo(s * 13.2, -2.2, s * 12, 0.4);
+      }
+      c.moveTo(-3.4, 2.4); c.lineTo(3.6, -5.6);
+      c.moveTo(3.4, -5.4); c.bezierCurveTo(2.4, -8.6, 5.6, -13.4, 8.6, -12.8); c.bezierCurveTo(11.2, -11.6, 7, -5, 3.4, -5.4);
+      c.moveTo(-10, 12); c.quadraticCurveTo(-7, 10.6, -4, 12); c.moveTo(3, 12); c.quadraticCurveTo(6, 10.6, 9, 12);
     },
     function pine(c) {
       poly(c, [0, -14, -5.5, -5.5, -2.8, -5.5, -8.5, 2, -5, 2, -11, 9.5, 11, 9.5, 5, 2, 8.5, 2, 2.8, -5.5, 5.5, -5.5], true);
       c.moveTo(0, 9.5); c.lineTo(0, 13.5);
     },
     function loon(c) {
-      c.moveTo(-13, 1.5); c.bezierCurveTo(-11, 7.5, 4, 8.5, 9.5, 4); c.bezierCurveTo(11.5, 2, 11.5, -0.5, 10.6, -2);
-      c.moveTo(-13, 1.5); c.bezierCurveTo(-9, -1.5, -1, -2.5, 4, -1.5); c.bezierCurveTo(5, -4, 5, -7, 8, -7.6);
-      c.bezierCurveTo(9.6, -7.9, 10.8, -7.2, 11.4, -6.2); c.lineTo(15, -5.2); c.lineTo(11.2, -4.4); c.lineTo(10.6, -2);
-      c.moveTo(-6, 2.6); c.lineTo(-2, 2.6); c.moveTo(-3.5, 4.6); c.lineTo(0.5, 4.6);
-      dot(c, 8.4, -5.6);
-      c.moveTo(-14, 11); c.quadraticCurveTo(-11, 9.8, -8, 11); c.moveTo(3, 11); c.quadraticCurveTo(6, 9.8, 9, 11);
+      // Common loon swimming low: a long body with a rounded rear at the waterline, thick neck, dagger bill,
+      // a necklace across the neck and a checkered back.
+      c.moveTo(4.6, -0.8); c.bezierCurveTo(0, -2.4, -8, -2.8, -12, -0.4); c.quadraticCurveTo(-14.6, 1.2, -13.6, 3.2);
+      c.quadraticCurveTo(-2, 5.4, 9.6, 4.4);
+      c.moveTo(4.6, -0.8); c.bezierCurveTo(5.6, -1.6, 5, -4.6, 6.2, -6.8);
+      c.bezierCurveTo(7, -8.8, 10, -9.4, 11.4, -6.8);
+      c.lineTo(16, -5.6); c.lineTo(11.3, -5.1);
+      c.bezierCurveTo(10.2, -3.2, 12.2, 0.6, 9.6, 4.4);
+      c.moveTo(5.6, -3.6); c.quadraticCurveTo(8, -2.8, 10.6, -3.6); c.moveTo(5.4, -1.2); c.quadraticCurveTo(8, -0.4, 11, -1.1);
+      dot(c, 9.3, -6.9);
+      for (var i = 0; i < 4; i++) { c.moveTo(-9.6 + i * 3.4, 0.6); c.lineTo(-8.6 + i * 3.4, 0.6); }
+      for (var j = 0; j < 3; j++) { c.moveTo(-7.9 + j * 3.4, 3); c.lineTo(-6.9 + j * 3.4, 3); }
+      c.moveTo(-16, 7.6); c.quadraticCurveTo(-13.5, 6.4, -11, 7.6); c.moveTo(11.4, 7.2); c.quadraticCurveTo(13.7, 6, 16, 7.2);
     },
     function snowflake(c) {
       for (var i = 0; i < 6; i++) {
@@ -880,16 +940,20 @@
       steam(c, -4.5, -7, 6); steam(c, 1.5, -7, 7);
     },
     function moon(c) {
-      c.moveTo(4, -11.5); c.arc(-1, 0, 12.5, -1.16, 1.16, true); c.arc(5, 0, 9, 1.5, -1.5, false);
+      // A crescent whose outer and inner arcs meet exactly at both horns, and a sparkle.
+      var t = 1.16, hx = -1 + 12.5 * Math.cos(t), hy = 12.5 * Math.sin(t);
+      var cx = (hx * hx + hy * hy - 16) / (2 * hx + 8), a = Math.atan2(hy, hx - cx);
+      c.moveTo(hx, -hy); c.arc(-1, 0, 12.5, -t, t, true); c.arc(cx, 0, cx + 4, a, -a, false); c.closePath();
       sparkle(c, 9, -4, 2.4);
     },
     function inukshuk(c) {
-      // Stacked-stone figure: legs, a long lintel for arms, a body block and a head stone.
-      poly(c, [-7, 13, -7, 5, -3, 5, -3, 13], true); poly(c, [3, 13, 3, 5, 7, 5, 7, 13], true);
-      poly(c, [-8, 5, 8, 5, 8, 1, -8, 1], true);
-      poly(c, [-14, 1, 14, 1, 13, -3, -13, -3], true);
-      poly(c, [-4, -3, 4, -3, 3.5, -8, -3.5, -8], true);
-      poly(c, [-2.5, -8, 2.5, -8, 2, -12.5, -2, -12.5], true);
+      // Inuksuk of rough stones: two leg stones, a hip slab, a body stone, a long arm stone and a head stone.
+      poly(c, [-7.6, 6.2, -8.2, 13, -3.6, 13.2, -3.2, 6.4]);
+      poly(c, [3.0, 6.4, 3.4, 13.2, 7.8, 12.8, 7.2, 6.0]);
+      poly(c, [-9.2, 6.4, 9.0, 6.0, 8.2, 2.6, -8.6, 3.2], true);
+      c.moveTo(-3.8, 3.0); c.lineTo(-4.2, -0.8); c.moveTo(4.0, 2.7); c.lineTo(4.4, -1.0);
+      poly(c, [-13.4, -0.6, 13.6, -1.2, 12.6, -3.8, -12.2, -4.6], true);
+      poly(c, [-2.8, -4.5, -3.2, -9.0, -0.6, -10.6, 2.8, -9.4, 2.6, -4.0]);
     }
   ];
   var FILL_CANADA = [
@@ -930,6 +994,14 @@
     return pts;
   }
 
+  // Marks every other big place of each slot named in tw, from the second in placement order, to draw that slot's twin.
+  // In the Brasil pattern the first and third places are the two in the open right half of a chat, so the chimarrão keeps those.
+  function twins(pts, tw) {
+    var seen = {};
+    if (tw) pts.forEach(function (q) { if (q.big && tw[q.icon]) q.twin = (seen[q.icon] = (seen[q.icon] || 0) + 1) % 2 === 0; });
+    return pts;
+  }
+
   var scatterCache = {};
 
   function patternWallpaper(def) {
@@ -939,7 +1011,7 @@
         var p = o && o.dark ? def.dark : def.light, H = h / w, k = unitScale(w, o);
         shade(ctx, w, h, function (x, y, c) { setTo(c, p.top); mixInto(c, p.bot, y / H); });
         var T = def.tile;
-        var pts = scatterCache[def.id] || (scatterCache[def.id] = scatter(def.seed, T, def.nBig, def.dBig, def.dSmall, def.icons.length, def.fills.length));
+        var pts = scatterCache[def.id] || (scatterCache[def.id] = twins(scatter(def.seed, T, def.nBig, def.dBig, def.dSmall, def.icons.length, def.fills.length), def.twins));
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.strokeStyle = p.ink;
@@ -951,10 +1023,11 @@
             for (var i = 0; i < pts.length; i++) {
               var q = pts[i], X = bx + q.x * k, Y = by + q.y * k, sc = q.s * k * (q.big ? def.iconScale : def.fillScale);
               if (X < -40 * k || X > w + 40 * k || Y < -40 * k || Y > h + 40 * k) continue;
-              ctx.setTransform(Math.cos(q.rot) * sc, Math.sin(q.rot) * sc, -Math.sin(q.rot) * sc, Math.cos(q.rot) * sc, X, Y);
+              var r = q.big && def.level && def.level[q.icon] !== undefined ? q.rot * def.level[q.icon] : q.rot;
+              ctx.setTransform(Math.cos(r) * sc, Math.sin(r) * sc, -Math.sin(r) * sc, Math.cos(r) * sc, X, Y);
               ctx.lineWidth = def.stroke * k / sc;
               ctx.beginPath();
-              (q.big ? def.icons : def.fills)[q.icon](ctx);
+              (q.twin ? def.twins[q.icon] : (q.big ? def.icons : def.fills)[q.icon])(ctx);
               ctx.stroke();
             }
           }
@@ -967,9 +1040,12 @@
   patternWallpaper({
     id: 'doodle-brasil', name: 'Brasil', blurb: 'Ipê blossom, caju, jangadas, Sugarloaf and the waves of the calçadão.',
     bubble: { light: 'green', dark: 'green' },
-    icons: BRAZIL, fills: FILL_BRAZIL, seed: 5521, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 17,
+    icons: BRAZIL, fills: FILL_BRAZIL, twins: BRASIL_CUP === 'both' ? { 9: coconut } : null,
+    // Pão de Açúcar tilts less than the other motifs, because a skyline only reads near level.
+    level: { 6: 0.3 },
+    seed: 5521, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 17,
     iconScale: 1.1, fillScale: 0.95, stroke: 1.5,
-    light: { top: hex('#EEF3E6'), bot: hex('#EAF0E1'), ink: '#C9D6BC' },
+    light: { top: hex('#EDF2E2'), bot: hex('#E5EFDC'), ink: '#C5D5BA' },
     dark: { top: hex('#0F1A14'), bot: hex('#0D1712'), ink: '#2B4033' }
   });
 
@@ -978,14 +1054,14 @@
     bubble: { light: 'blue', dark: 'blue' },
     icons: CANADA, fills: FILL_CANADA, seed: 3137, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 31,
     iconScale: 1.1, fillScale: 0.95, stroke: 1.5,
-    light: { top: hex('#F5F2EC'), bot: hex('#F2EEE7'), ink: '#D3C6B8' },
+    light: { top: hex('#F6EFE2'), bot: hex('#F6E9D8'), ink: '#DFC4B7' },
     dark: { top: hex('#10141F'), bot: hex('#0E121C'), ink: '#2A3346' }
   });
 
   // Currents: quarter-arc truchet tiles that join into calm, endless curves.
   (function () {
     var P = {
-      light: { top: hex('#F2EFF5'), bot: hex('#ECE8F1'), ink: 'rgba(95, 75, 140, 0.12)' },
+      light: { top: hex('#F4EFFD'), bot: hex('#ECEFFF'), ink: 'rgba(95, 75, 140, 0.12)' },
       dark: { top: hex('#131118'), bot: hex('#121017'), ink: '#282536' }
     };
     REG.push({
@@ -1028,7 +1104,7 @@
   // Azulejo: an original blue-and-white tile with eightfold symmetry, glazed by hand, at whisper contrast.
   (function () {
     var P = {
-      light: { base: hex('#F3F5F9'), glazeHi: hex('#F9FAFC'), glazeLo: hex('#EDF0F5'), grout: '#E4E9F0', ink: '#D2DCEC', wash: '#E6EBF3' },
+      light: { base: hex('#ECF7FD'), glazeHi: hex('#F8FCFE'), glazeLo: hex('#E3F2FA'), grout: '#DDEBF5', ink: '#C5DAF0', wash: '#E1F0F9' },
       dark: { base: hex('#0D1322'), glazeHi: hex('#101829'), glazeLo: hex('#0B101D'), grout: '#080C16', ink: '#21304D', wash: '#141E33' }
     };
     var TILE = 100; // points
@@ -1119,7 +1195,7 @@
   // Calçadão: wave bands laid in small stones, the way Rio paves its beachfront, as a quiet repeat.
   (function () {
     var P = {
-      light: { a: hex('#EFECE6'), b: hex('#E2DED6'), grout: hex('#E5E1DA'), j: 0.03 },
+      light: { a: hex('#F1ECE2'), b: hex('#E6DED0'), grout: hex('#E8E2D6'), j: 0.03 },
       dark: { a: hex('#1A1C21'), b: hex('#121418'), grout: hex('#0D0E11'), j: 0.06 }
     };
     REG.push({

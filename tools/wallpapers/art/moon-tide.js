@@ -71,7 +71,7 @@ Please see LICENSE files in the repository root for full details. */
     const mx = MX * w, my = MY * h, hy = HZ * h;
     fillAll(ctx, w, h, vlin(ctx, 0, hy, d
       ? [[0, '#050A1C'], [0.25, '#081028'], [0.5, '#0D1738'], [0.72, '#151F48'], [0.88, '#1E2958'], [1, '#2C3566']]
-      : [[0, '#7DB3DF'], [0.25, '#9AC5E6'], [0.5, '#B9D7EC'], [0.72, '#D5E6EF'], [0.87, '#E8EEEE'], [1, '#F6EFE4']]));
+      : [[0, '#7DB3DF'], [0.25, '#9AC5E6'], [0.5, '#B9D7EC'], [0.72, '#CCE1EF'], [0.87, '#DCE8EF'], [0.95, '#EAEBE8'], [1, '#F5E5D2']]));
     if (d) {
       const r = rng(1907), u = w / 390;
       for (let i = 0; i < 520; i++) {
@@ -99,7 +99,7 @@ Please see LICENSE files in the repository root for full details. */
       ctx.drawImage(c, mx - 32 * k, my - 32 * k, 64 * k, 64 * k);
       ctx.restore();
     } else {
-      glow(ctx, mx, my, 1.0 * w, '#FFFFFF', 0.42);
+      glow(ctx, mx, my, 1.0 * w, '#FFF9EE', 0.42);
       glow(ctx, mx, my, 0.34 * w, '#FFF3D6', 0.6);
       glow(ctx, mx, my, 0.11 * w, '#FFFDF4', 0.6);
       ctx.fillStyle = '#FFFEF8';

@@ -123,8 +123,8 @@ internal fun LiveArt(
     }
 }
 
-internal fun liveArtShowsStill(motion: WallpaperMotion, hasDrawn: Boolean): Boolean {
-    return motion == WallpaperMotion.Still || !hasDrawn
+internal fun liveArtShowsStill(motion: WallpaperMotion, hasDrawn: Boolean, isNearRestart: Boolean = false): Boolean {
+    return motion == WallpaperMotion.Still || !hasDrawn || isNearRestart
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -147,7 +147,9 @@ private fun RunningLiveArt(
     }
     val showsShader = motion != WallpaperMotion.Still && (plate != null || !artwork.hasPlate)
     var hasDrawn by remember(showsShader) { mutableStateOf(false) }
-    val showsStill = liveArtShowsStill(motion, hasDrawn)
+    // A new clock each time the shader replaces the still, so its first frame is the still again.
+    val clock = remember(showsShader) { LiveWallpaperClock(artwork.stillTime) }
+    val showsStill = liveArtShowsStill(motion, hasDrawn, clock.isNearRestart)
     Box(modifier = Modifier.fillMaxSize()) {
         // Kept under a plate, so a new appearance shows its still at once while its plate loads.
         if (artwork.hasPlate || showsStill) {
@@ -158,7 +160,7 @@ private fun RunningLiveArt(
             LiveArtLayer(
                 shader = shader,
                 plate = plate,
-                stillTime = artwork.stillTime,
+                clock = clock,
                 anchor = artwork.anchor,
                 animates = motion == WallpaperMotion.Animating,
                 sends = sends,
@@ -203,7 +205,7 @@ internal fun ReleasePlateEffect(shader: LiveWallpaperShader) {
 private fun LiveArtLayer(
     shader: LiveWallpaperShader,
     plate: LiveWallpaperPlate?,
-    stillTime: Float,
+    clock: LiveWallpaperClock,
     anchor: UnitPoint,
     animates: Boolean,
     sends: LiveWallpaperSendPulse,
@@ -211,8 +213,6 @@ private fun LiveArtLayer(
     parallax: WallpaperParallax?,
     onDraw: () -> Unit,
 ) {
-    // A new clock each time the shader replaces the still, so its first frame is the still again.
-    val clock = remember { LiveWallpaperClock(stillTime) }
     val isDark = !ElementTheme.isLightTheme
     val sensor = parallax?.sensor
     LaunchedEffect(clock, animates, sensor) {
@@ -251,6 +251,7 @@ private fun LiveArtLayer(
             .wallpaperGrain(rememberWallpaperGrain())
             // An offscreen layer caches the frame, so the shader runs once per wallpaper frame, not on every redraw while the timeline scrolls.
             .graphicsLayer {
+                alpha = clock.opacity
                 clip = true
                 compositingStrategy = CompositingStrategy.Offscreen
             }

@@ -37,6 +37,13 @@ private const val NANOS_PER_SECOND = 1_000_000_000.0
 private const val NO_TIME = Long.MIN_VALUE
 
 private const val TIME_PERIOD_SECONDS = 1800.0
+
+/** How long a wallpaper takes to fade out before its time wraps, and to fade back in after it. */
+private const val RESTART_FADE_SECONDS = 1.0
+
+/** The still is composed this long before the fade, so its picture has loaded by then. */
+private const val RESTART_LEAD_SECONDS = 5.0
+
 private const val PULSE_RISE_SECONDS = 0.25
 private const val PULSE_DECAY_SECONDS = 0.9
 private const val PULSE_END_SECONDS = 4.2
@@ -44,6 +51,18 @@ private const val PULSE_END_SECONDS = 4.2
 /** The shader's `u_time`. It starts at the still's time, so the first frame is the still, and wraps every 30 minutes to keep precision. */
 internal fun liveWallpaperTime(stillTime: Float, elapsedSeconds: Double): Float {
     return ((stillTime + elapsedSeconds) % TIME_PERIOD_SECONDS).toFloat()
+}
+
+/** The time to or from the nearest wrap. The start is not one. */
+private fun secondsFromRestart(stillTime: Float, elapsedSeconds: Double): Double {
+    val total = stillTime + elapsedSeconds
+    val sinceWrap = total % TIME_PERIOD_SECONDS
+    return if (total < TIME_PERIOD_SECONDS) TIME_PERIOD_SECONDS - total else min(sinceWrap, TIME_PERIOD_SECONDS - sinceWrap)
+}
+
+/** The live view's opacity over its still: 0 where the time wraps, which would be a jump in most artworks. */
+internal fun liveWallpaperRestartOpacity(stillTime: Float, elapsedSeconds: Double): Float {
+    return min(1.0, secondsFromRestart(stillTime, elapsedSeconds) / RESTART_FADE_SECONDS).toFloat()
 }
 
 /** The shader's `u_pulse`, [secondsSinceStart] after a pulse started: the Lab's send envelope. */
@@ -103,6 +122,10 @@ internal class LiveWallpaperClock(private val stillTime: Float) {
         private set
     var tilt by mutableStateOf(Offset.Zero)
         private set
+    var opacity by mutableFloatStateOf(1f)
+        private set
+    var isNearRestart by mutableStateOf(false)
+        private set
 
     private var elapsedNanos = 0L
     private var lastFrameNanos = NO_TIME
@@ -125,7 +148,10 @@ internal class LiveWallpaperClock(private val stillTime: Float) {
             elapsedNanos += delta
         }
         lastFrameNanos = frameTimeNanos
-        time = liveWallpaperTime(stillTime, elapsedNanos / NANOS_PER_SECOND)
+        val elapsedSeconds = elapsedNanos / NANOS_PER_SECOND
+        time = liveWallpaperTime(stillTime, elapsedSeconds)
+        opacity = liveWallpaperRestartOpacity(stillTime, elapsedSeconds)
+        isNearRestart = secondsFromRestart(stillTime, elapsedSeconds) < RESTART_LEAD_SECONDS
         pulse = sends.at(frameTimeNanos)
         this.tilt = tilt
         return true

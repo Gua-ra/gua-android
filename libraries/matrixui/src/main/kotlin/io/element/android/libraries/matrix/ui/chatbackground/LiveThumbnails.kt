@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.InfiniteAnimationPolicy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
@@ -92,6 +93,11 @@ class LiveThumbnails internal constructor(
 
     @get:VisibleForTesting
     val canStart: Boolean get() = motion() == WallpaperMotion.Animating && !isScrolling()
+
+    /** The frames the loop has drawn the tiles on. */
+    @get:VisibleForTesting
+    var drawnFrames = 0
+        private set
 
     internal fun add(tile: LiveThumbnailTile) {
         tiles.add(tile)
@@ -159,6 +165,7 @@ class LiveThumbnails internal constructor(
     }
 
     private fun onFrame(frameTimeNanos: Long) {
+        drawnFrames++
         val moving = movingTiles()
         tiles.forEach { tile ->
             val clock = tile.run?.clock
@@ -199,7 +206,7 @@ private fun IntRect.doubledDistanceSquared(other: IntRect): Long {
  * For a screen's [ChatBackgroundCanvas] tiles and its [liveThumbnailViewport]. Null where tiles only show stills: below Android 13, in
  * previews and in UI tests.
  *
- * @param isCovered a dialog covers the screen.
+ * @param isCovered a dialog covers the screen. The tiles also pause while the window has lost its focus.
  * @param isScrolling reads whether the screen or one of its rows scrolls.
  */
 @Composable
@@ -208,7 +215,8 @@ fun rememberLiveThumbnails(isCovered: Boolean, isScrolling: () -> Boolean): Live
     val context = LocalContext.current
     val motion by rememberUpdatedState(
         rememberWallpaperMotion(
-            isCovered = isCovered,
+            // The notification shade, Quick Settings and the window of another app take the focus but leave the activity resumed.
+            isCovered = isCovered || !LocalWindowInfo.current.isWindowFocused,
             isOverFrameBudget = LiveWallpaperSession.isOverFrameBudget || LiveWallpaperSession.areThumbnailsOverFrameBudget,
         )
     )
@@ -223,8 +231,9 @@ fun rememberLiveThumbnails(isCovered: Boolean, isScrolling: () -> Boolean): Live
         )
     }
     LaunchedEffect(thumbnails) {
-        // Test harnesses that stop infinite animations never run it, so tests see the stills.
-        if (coroutineContext[InfiniteAnimationPolicy] == null) thumbnails.run()
+        // A test harness that stops infinite animations cancels it, so tests see the stills; one that drives the clock runs it.
+        val policy = coroutineContext[InfiniteAnimationPolicy]
+        if (policy == null) thumbnails.run() else policy.onInfiniteOperation { thumbnails.run() }
     }
     return thumbnails
 }
@@ -249,7 +258,7 @@ internal suspend fun loadLiveThumbnailRun(context: Context, tile: LiveThumbnailT
     val shader = LiveWallpaperShaders.get(context, artwork) ?: return null
     if (!artwork.hasPlate) return LiveThumbnailRun(shader, plate = null, stillTime = artwork.stillTime)
     val size = tile.bounds?.size ?: return null
-    val frame = liveWallpaperFrame(size.halfResolution().toSize(), artwork.anchor)
+    val frame = liveWallpaperFrame(size.toSize(), artwork.anchor)
     val plate = loadLiveWallpaperPlate(context, artwork, tile.isLight, frame.size) ?: return null
     return LiveThumbnailRun(shader, plate, stillTime = artwork.stillTime)
 }

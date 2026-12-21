@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -203,7 +204,7 @@ internal fun ChatWallpaperPickerView(
                 .padding(bottom = 16.dp),
         ) {
             ChoosePhotoRow(
-                caption = photoCaption(state.mode),
+                caption = choosePhotoCaption(state),
                 enabled = state.canChange,
                 onClick = { state.eventSink(ChatThemeEvent.ChoosePhoto) },
             )
@@ -243,6 +244,10 @@ internal fun photoCaption(mode: ChatThemeMode): String = when (mode) {
     ChatThemeMode.Default -> stringResource(R.string.gua_chat_theme_photo_caption_default)
 }
 
+/** Null while the default is an uploaded photo, which the default's caption would contradict. */
+@Composable
+internal fun choosePhotoCaption(state: ChatThemeState): String? = if (state.showsUploadedDefaultPhoto) null else photoCaption(state.mode)
+
 @Composable
 internal fun ChoosePhotoRow(
     caption: String?,
@@ -251,7 +256,8 @@ internal fun ChoosePhotoRow(
 ) {
     ListItem(
         content = { Text(stringResource(R.string.gua_chat_theme_choose_photo)) },
-        supportingContent = caption?.let { { Text(it) } },
+        // Unspecified keeps the list item's disabled colour.
+        supportingContent = caption?.let { { Text(it, color = if (enabled) ElementTheme.colors.guaThemeSecondaryText else Color.Unspecified) } },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
         trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChevronRight())),
         enabled = enabled,

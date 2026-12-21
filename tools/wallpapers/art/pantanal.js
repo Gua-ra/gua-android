@@ -20,8 +20,8 @@ Please see LICENSE files in the repository root for full details. */
     bloom: { dark: '#BC858A', mid: '#D3A09F', light: '#E6BDB2' },
     ground: ['#8A9F85', '#768D75', '#889B7C'], reed: '#68846D', reedLight: '#9DAC7E', umbel: '#A6AC7C',
     mist: '#F9ECD9', mistA: 0.62,
-    water: [[0, '#F3E2CB'], [0.12, '#EDE8DC'], [0.4, '#E6ECE8'], [0.75, '#DEE9E8'], [1, '#D3E2DF']],
-    deep: '#E6ECE8', tint: [0.3, 0.5, 0.86], line: '#FFF6E6',
+    water: [[0, '#F3E2CB'], [0.12, '#EEE7D9'], [0.4, '#C7DEE4'], [0.75, '#B9D7E0'], [1, '#A6CAD6']],
+    sunrise: '#FCE2BE', shallow: '#E7E9DE', deep: '#D6E3E2', tint: [0.3, 0.5, 0.86], line: '#FFF6E6',
     pad: ['#B7CDB8', '#C6D8C2', '#A6C0A8'], petal: '#B7A3CC', leafy: ['#6E8D70', '#7F9C7C', '#93AC88'],
     bird: ['#F7F3EA', '#4D5F57', '#C0705E', '#5B6B60']
   };
@@ -585,10 +585,17 @@ Please see LICENSE files in the repository root for full details. */
       }
       g.globalAlpha = 1;
     }
-    g.fillStyle = vlin(g, WL, 2 * WL, [[0, P.deep, P.tint[0]], [0.18, P.deep, P.tint[1]], [0.5, P.deep, P.tint[2]], [0.8, P.deep, 1], [1, P.deep, 1]]);
+    g.fillStyle = vlin(g, WL, 2 * WL, [[0, P.shallow || P.deep, P.tint[0]], [0.18, P.shallow || P.deep, P.tint[1]], [0.5, P.deep, P.tint[2]], [0.8, P.deep, 1], [1, P.deep, 1]]);
     g.fillRect(0, WL, W, H);
     g.fillStyle = vlin(g, WL, H, P.water.map((s, i) => [s[0], s[1], [0.25, 0.3, 0.5, 0.95, 1][i]]));
     g.fillRect(0, WL, W, H - WL);
+    if (P.sunrise) {
+      // Only between the banks, so the reflected trees on either side stay green.
+      g.save();
+      g.beginPath(); g.rect(0, WL, W, H - WL); g.clip();
+      eglow(g, SUN[0], 2 * WL - SUN[1], 640, 420, P.sunrise, 0.55);
+      g.restore();
+    }
     // Painted again because the water covered the shore that reaches below the waterline.
     shade(g, P);
     bank(g, P);

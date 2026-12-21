@@ -91,7 +91,8 @@ class LiveArtRenderingTest : RobolectricTest() {
             darkPlates.acquire()
             DARK_PLATE
         }
-        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        // Tiles pause without the window's focus, which setup() alone does not give.
+        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().windowFocusChanged(true).get()
         val context = handler.asCoroutineDispatcher() + display
         recomposer = Recomposer(context)
         CoroutineScope(context).launch { recomposer.runRecomposeAndApplyChanges() }
@@ -115,6 +116,18 @@ class LiveArtRenderingTest : RobolectricTest() {
         awaitColour(LIGHT_TOP_LEFT)
         pass(seconds = 1f)
         assertColour(LIGHT_TOP_RIGHT)
+    }
+
+    @Test
+    fun `the wallpaper fades through its still where its time wraps`() {
+        every { artwork.stillTime } returns 1_798f
+        setContent { Wallpaper(width = 100.dp) }
+        lightPlates.release()
+        awaitColour(LIGHT_TOP_RIGHT)
+        pass(seconds = 1.98f)
+        assertThat(showsPlate()).isFalse()
+        pass(seconds = 1.1f)
+        assertThat(showsPlate()).isTrue()
     }
 
     @Test
