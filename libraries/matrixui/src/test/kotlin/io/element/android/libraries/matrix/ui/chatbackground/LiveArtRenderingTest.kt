@@ -37,6 +37,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
+import io.element.android.libraries.chatbackground.api.ChatBackgroundFill
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.mockk.every
 import kotlinx.coroutines.CoroutineScope
@@ -119,16 +120,10 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `the wallpaper fades through its still where its time wraps`() {
-        every { artwork.stillTime } returns 1_798f
-        setContent { Wallpaper(width = 100.dp) }
-        lightPlates.release()
-        awaitColour(LIGHT_TOP_RIGHT)
-        pass(seconds = 1.98f)
-        assertThat(showsPlate()).isFalse()
-        pass(seconds = 1.1f)
-        assertThat(showsPlate()).isTrue()
-    }
+    fun `the wallpaper fades through its still where its time wraps`() = assertFadesThroughStill { Wallpaper(width = 100.dp) }
+
+    @Test
+    fun `a tile fades through its still where its time wraps`() = assertFadesThroughStill { Tile() }
 
     @Test
     fun `a new appearance shows its still until its own plate has loaded, then starts again from the still's time`() {
@@ -255,6 +250,24 @@ class LiveArtRenderingTest : RobolectricTest() {
         assertThat(showsPlate()).isFalse()
         darkPlates.release()
         awaitColour(DARK)
+    }
+
+    /** Starts 2 s before the wrap. At the wrap only the still shows, not the window under it. */
+    private fun assertFadesThroughStill(content: @Composable () -> Unit) {
+        every { artwork.stillTime } returns 1_798f
+        val empty = colour()
+        val fallback = (artwork.fallbackPreset.fill(isLight = true) as ChatBackgroundFill.Solid).color.toInt()
+        setContent(content)
+        // The still decodes in real time, which one test frame does not wait for.
+        awaitUntil { !isClose(colour(), fallback) }
+        val still = colour()
+        assertThat(isClose(still, empty)).isFalse()
+        lightPlates.release()
+        awaitColour(LIGHT_TOP_RIGHT)
+        pass(seconds = 1.98f)
+        assertColour(still)
+        pass(seconds = 1.1f)
+        assertThat(showsPlate()).isTrue()
     }
 
     private fun setContent(content: @Composable () -> Unit) {
