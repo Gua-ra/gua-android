@@ -29,11 +29,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import io.element.android.compound.annotations.CoreColorToken
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.SemanticColors
+import io.element.android.compound.tokens.generated.internal.DarkColorTokens
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatTheme
@@ -295,9 +299,14 @@ internal fun ChatThemeNote(text: String, modifier: Modifier = Modifier) {
         text = text,
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
         style = ElementTheme.typography.fontBodySmRegular,
-        color = ElementTheme.colors.textSecondary,
+        color = ElementTheme.colors.guaThemeSecondaryText,
     )
 }
+
+/** The notes and captions of the chat theme screens, a step lighter than textSecondary in dark mode only. */
+@OptIn(CoreColorToken::class)
+internal val SemanticColors.guaThemeSecondaryText: Color
+    get() = if (isLight) textSecondary else DarkColorTokens.colorGray1000
 
 @PreviewsDayNight
 @Composable

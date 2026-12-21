@@ -20,14 +20,9 @@ enum class ChatThemeSection(@StringRes val titleRes: Int, val themes: List<ChatT
     Featured(
         titleRes = R.string.gua_chat_theme_section_featured,
         themes = listOf(
-            ChatArtwork.Silk,
             ChatArtwork.GlacierLake,
-            ChatArtwork.GlassDrops,
-            ChatArtwork.Currents,
-            ChatArtwork.PalmCoast,
-            ChatArtwork.Ipe,
-            ChatArtwork.Azulejo,
-            ChatArtwork.Paper,
+            ChatArtwork.HighlandMist,
+            ChatArtwork.Guara,
         ).map { it.theme },
     ),
     Live(

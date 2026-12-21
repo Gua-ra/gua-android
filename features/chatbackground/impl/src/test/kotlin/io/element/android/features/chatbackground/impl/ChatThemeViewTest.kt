@@ -44,6 +44,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -157,7 +158,7 @@ class ChatThemeViewTest : RobolectricTest() {
             state = aChatThemeState(mode = ChatThemeMode.Chat, page = page)
             choosePhoto.assertTextEquals("Choose a photo", "Share a wallpaper with everyone in this chat.")
             state = aChatThemeState(mode = ChatThemeMode.Default, page = page)
-            choosePhoto.assertTextEquals("Choose a photo", "Your photo stays on this device.")
+            choosePhoto.assertTextEquals("Choose a photo", "This wallpaper is only visible on this device.")
         }
     }
 
@@ -211,13 +212,10 @@ class ChatThemeViewTest : RobolectricTest() {
         var current by mutableStateOf(ChatArtwork.GlassDrops.theme)
         setContent { ChatThemeView(state = aChatThemeState(current = current), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
         val glassDrops = activity!!.getString(ChatArtwork.GlassDrops.nameRes)
-        val tiles = onAllNodesWithContentDescription("$glassDrops,", substring = true)
-        tiles.assertCountEquals(2)
-        tiles[0].assertIsSelected()
-        tiles[1].assertIsSelected()
+        val tile = onNodeWithContentDescription("$glassDrops,", substring = true)
+        tile.assertIsSelected()
         current = ChatTheme(ChatBackground.Art(ChatArtwork.GlassDrops), ChatBubbleColor.Purple)
-        tiles[0].assertIsNotSelected()
-        tiles[1].assertIsNotSelected()
+        tile.assertIsNotSelected()
     }
 
     @Test
@@ -225,7 +223,7 @@ class ChatThemeViewTest : RobolectricTest() {
         setChatThemeView(aChatThemeState())
         val context: Context = activity!!
         val live = context.getString(R.string.gua_chat_theme_live_badge)
-        onAllNodesWithContentDescription("${context.getString(ChatArtwork.GlassDrops.nameRes)}, $live", substring = true).assertCountEquals(2)
+        onAllNodesWithContentDescription("${context.getString(ChatArtwork.GlassDrops.nameRes)}, $live", substring = true).assertCountEquals(1)
         onAllNodesWithContentDescription("${context.getString(ChatArtwork.PalmCoast.nameRes)}, $live", substring = true).assertCountEquals(0)
     }
 
@@ -300,6 +298,8 @@ class ChatThemeViewTest : RobolectricTest() {
         eventsRecorder.assertSingle(ChatThemeEvent.SelectTheme(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Citrus), ChatBubbleColor.Green)))
     }
 
+    // Featured is the only row that mixes a labelled tile with unlabelled ones; on a wider screen its four tiles keep the first one in view.
+    @Config(qualifiers = "w300dp-h1500dp")
     @Test
     fun `a row keeps its height when its labelled tile scrolls out of view`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState())
@@ -399,7 +399,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview of the default says Set default`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of the default says Set as default`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, preview = ChatThemePreview(oceanTeal, oceanTeal), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_theme_action_set_default)
@@ -550,7 +550,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo editor says that the default's photo stays on this device, and nothing for a chat`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the photo editor says the default's wallpaper is only visible on this device, and nothing for a chat`() = runAndroidComposeUiTest<ComponentActivity> {
         var mode by mutableStateOf(ChatThemeMode.Default)
         setContent {
             ChatThemeView(
@@ -1066,6 +1066,28 @@ class ChatThemeViewTest : RobolectricTest() {
             wallpaper.assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(sendCount = 2)))
             clickOn(R.string.gua_chat_theme_action_set_theme)
             eventsRecorder.assertSingle(ChatThemeEvent.Save)
+        }
+
+    @Test
+    fun `the play button of a live preview shows its hint from TalkBack or on a long press, and plays nothing then`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val glassDrops = ChatArtwork.GlassDrops.theme
+            setChatThemeView(aChatThemeState(preview = ChatThemePreview(glassDrops, glassDrops), eventSink = EventsRecorder(expectEvents = false)))
+            val hint = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_preview_send_hint))
+            val playButton = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y))
+            hint.assertDoesNotExist()
+            mainClock.autoAdvance = false
+            playButton.performSemanticsAction(SemanticsActions.OnLongClick)
+            mainClock.advanceTimeBy(500)
+            hint.assertExists()
+            // The hint goes away by itself.
+            mainClock.advanceTimeBy(3_000)
+            hint.assertDoesNotExist()
+            playButton.performTouchInput { longClick() }
+            mainClock.advanceTimeBy(500)
+            hint.assertExists()
+            onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperCuesKey))
+                .assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(sendCount = 0)))
         }
 
     @Test

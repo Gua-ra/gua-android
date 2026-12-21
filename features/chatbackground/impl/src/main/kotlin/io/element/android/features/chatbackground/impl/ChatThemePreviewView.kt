@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,11 +40,15 @@ import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
 import io.element.android.libraries.chatbackground.api.photoCredit
 import io.element.android.libraries.designsystem.components.button.BackButton
+import io.element.android.libraries.designsystem.components.tooltip.ElementTooltipDefaults
+import io.element.android.libraries.designsystem.components.tooltip.PlainTooltip
+import io.element.android.libraries.designsystem.components.tooltip.TooltipBox
 import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.SegmentedButton
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
@@ -152,7 +157,7 @@ private fun PreviewControls(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
-        // Under large text the send button wraps below the toggle.
+        // Under large text the play button wraps below the toggle.
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -161,7 +166,7 @@ private fun PreviewControls(
         ) {
             LightDarkPreviewToggle(isDarkPreview = isDarkPreview, eventSink = eventSink, modifier = Modifier.weight(1f))
             if (onPreviewSend != null) {
-                PreviewSendButton(onClick = onPreviewSend)
+                PreviewPlayButton(onClick = onPreviewSend)
             }
         }
         Button(
@@ -178,23 +183,28 @@ private fun PreviewControls(
     }
 }
 
-/** Drawn like the composer's send button. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PreviewSendButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .background(ElementTheme.colors.bgAccentRest, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = CompoundIcons.SendSolid(),
-                contentDescription = stringResource(R.string.gua_chat_theme_preview_send_a11y),
-                // The composer's optical centring of the arrow.
-                modifier = Modifier.padding(start = 2.dp),
-                tint = ElementTheme.colors.iconOnSolidPrimary,
-            )
+private fun PreviewPlayButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TooltipBox(
+        positionProvider = ElementTooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(stringResource(R.string.gua_chat_theme_preview_send_hint)) } },
+        state = rememberTooltipState(),
+        modifier = modifier,
+    ) {
+        IconButton(onClick = onClick) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(ElementTheme.colors.bgSubtleSecondary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.PlaySolid(),
+                    contentDescription = stringResource(R.string.gua_chat_theme_preview_send_a11y),
+                    tint = ElementTheme.colors.iconPrimary,
+                )
+            }
         }
     }
 }

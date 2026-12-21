@@ -30,7 +30,7 @@
   <string name="gua_chat_theme_section_minimal">Minimalistes</string>
   <string name="gua_chat_theme_section_gradients">Dégradés</string>
   <string name="gua_chat_theme_classic">Classique</string>
-  <string name="gua_chat_theme_default_note">Définissez l’apparence par défaut de vos conversations. Vous pouvez personnaliser chaque conversation séparément.</string>
+  <string name="gua_chat_theme_default_note">Choisissez un thème par défaut pour vos conversations. Vous pouvez en choisir un autre pour n’importe quelle conversation.</string>
   <string name="gua_chat_theme_chat_note">Tous les participants de la conversation voient ce thème.</string>
   <string name="gua_chat_theme_no_permission">Seuls les administrateurs et les modérateurs peuvent le modifier</string>
   <string name="gua_chat_theme_action_set_theme">Définir le thème</string>
@@ -38,13 +38,14 @@
   <string name="gua_chat_theme_action_set">Définir</string>
   <string name="gua_chat_theme_progress">Définition du thème…</string>
   <string name="gua_chat_theme_choose_photo">Choisir une photo</string>
-  <string name="gua_chat_theme_photo_caption_default">Votre photo reste sur cet appareil.</string>
+  <string name="gua_chat_theme_photo_caption_default">Ce fond d’écran n’est visible que sur cet appareil.</string>
   <string name="gua_chat_theme_photo_caption_chat">Partagez un fond d’écran avec tous les participants de cette conversation.</string>
   <string name="gua_chat_theme_no_wallpaper">Aucun fond d’écran</string>
   <string name="gua_chat_theme_bubble_standard">Standard</string>
   <string name="gua_chat_theme_bubble_a11y">Bulle : %1$s</string>
   <string name="gua_chat_theme_live_badge">Animé</string>
-  <string name="gua_chat_theme_preview_send_a11y">Voir l’effet d’envoi</string>
+  <string name="gua_chat_theme_preview_send_a11y">Lire l’effet du fond d’écran</string>
+  <string name="gua_chat_theme_preview_send_hint">Montre comment le fond d’écran réagit quand vous envoyez un message.</string>
   <string name="gua_chat_theme_section_photos">Photographie</string>
   <string name="gua_chat_theme_photo_credit">Photo : %1$s</string>
   <string name="gua_chat_theme_photo_credit_licence">Photo : %1$s · %2$s</string>

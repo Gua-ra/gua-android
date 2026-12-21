@@ -40,19 +40,14 @@ class ChatThemeSectionTest : RobolectricTest() {
     @Test
     fun `Featured offers the picked artworks with their paired bubbles`() {
         assertThat(ChatThemeSection.Featured.themes.map { it.artworkId() }).containsExactly(
-            "silk",
             "glacier-lake",
-            "glass-drops",
-            "currents",
-            "palm-coast",
-            "ipe",
-            "azulejo",
-            "paper",
+            "highland-mist",
+            "guara",
         ).inOrder()
         assertThat(ChatThemeSection.Featured.themes).contains(
-            ChatTheme(ChatBackground.Art(ChatArtwork.GlassDrops), ChatBubbleColor.Purple, ChatBubbleColor.Pink)
+            ChatTheme(ChatBackground.Art(ChatArtwork.HighlandMist), ChatBubbleColor.Blue, ChatBubbleColor.Green)
         )
-        assertThat(ChatThemeSection.Featured.themes).contains(ChatTheme(ChatBackground.Art(ChatArtwork.Silk), ChatBubbleColor.Teal))
+        assertThat(ChatThemeSection.Featured.themes).contains(ChatTheme(ChatBackground.Art(ChatArtwork.GlacierLake), ChatBubbleColor.Teal))
     }
 
     @Test
