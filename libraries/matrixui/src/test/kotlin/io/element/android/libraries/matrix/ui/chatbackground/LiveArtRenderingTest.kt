@@ -91,7 +91,8 @@ class LiveArtRenderingTest : RobolectricTest() {
             darkPlates.acquire()
             DARK_PLATE
         }
-        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        // Tiles pause without the window's focus, which setup() alone does not give.
+        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().windowFocusChanged(true).get()
         val context = handler.asCoroutineDispatcher() + display
         recomposer = Recomposer(context)
         CoroutineScope(context).launch { recomposer.runRecomposeAndApplyChanges() }

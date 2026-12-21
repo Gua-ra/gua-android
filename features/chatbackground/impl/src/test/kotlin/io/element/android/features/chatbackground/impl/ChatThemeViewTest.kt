@@ -71,6 +71,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
 import io.element.android.libraries.architecture.AsyncAction
@@ -105,7 +106,9 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowViewRootImpl
 import java.util.concurrent.CopyOnWriteArrayList
 import io.element.android.libraries.chatbackground.api.R as ChatBackgroundR
 
@@ -270,6 +273,42 @@ class ChatThemeViewTest : RobolectricTest() {
             assertThat(liveThumbnails().canStart).isFalse()
         }
     }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w411dp-h900dp")
+    fun `the gallery draws its live tiles until a dialog, a lost window focus or a scroll past them stops it, and goes on after each`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            try {
+                // With a clock the test drives, the test harness runs the loop.
+                mainClock.autoAdvance = false
+                var state by mutableStateOf(aChatThemeState())
+                setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+                awaitDrawnFrame()
+                assertThat(drawnFramesIn(millis = 1_000)).isAtLeast(14)
+                val gallery = onNode(hasLiveThumbnails)
+                val scrollRange = gallery.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                // performScrollTo() waits for a scroll that a paused clock never ends.
+                val scrollBy = { delta: Float -> gallery.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) } }
+                listOf<Triple<String, () -> Unit, () -> Unit>>(
+                    Triple("a dialog", { state = aChatThemeState(action = AsyncAction.Loading) }, { state = aChatThemeState() }),
+                    Triple("a lost window focus", { setWindowFocused(false) }, { setWindowFocused(true) }),
+                    // The live rows are at the top.
+                    Triple("a scroll to the end", { scrollBy(scrollRange.maxValue()) }, { scrollBy(-scrollRange.value()) }),
+                ).forEach { (name, stop, goOn) ->
+                    stop()
+                    waitForIdle()
+                    // Lets a scroll finish and a frame on its way land.
+                    mainClock.advanceTimeBy(1_000)
+                    assertWithMessage(name).that(drawnFramesIn(millis = 2_000)).isEqualTo(0)
+                    goOn()
+                    awaitDrawnFrame()
+                    assertWithMessage(name).that(drawnFramesIn(millis = 1_000)).isAtLeast(14)
+                }
+            } finally {
+                LiveWallpaperSession.reset()
+            }
+        }
 
     @Test
     fun `the bubble picker, the preview and the photo credits have no thumbnail that animates`() = runAndroidComposeUiTest<ComponentActivity> {
@@ -1052,17 +1091,17 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview of a live artwork previews a send from its send button without saving, and Set still saves`() =
+    fun `the preview of a live artwork plays the wallpaper effect from its play button without saving, and Set still saves`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val eventsRecorder = EventsRecorder<ChatThemeEvent>()
             val glassDrops = ChatArtwork.GlassDrops.theme
             setChatThemeView(aChatThemeState(preview = ChatThemePreview(glassDrops, glassDrops), eventSink = eventsRecorder))
             val wallpaper = onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperCuesKey))
             wallpaper.assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(sendCount = 0)))
-            val sendButton = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y))
-            sendButton.assert(hasClickAction()).performClick()
+            val playButton = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y))
+            playButton.assert(hasClickAction()).performClick()
             wallpaper.assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(sendCount = 1)))
-            sendButton.performClick()
+            playButton.performClick()
             wallpaper.assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(sendCount = 2)))
             clickOn(R.string.gua_chat_theme_action_set_theme)
             eventsRecorder.assertSingle(ChatThemeEvent.Save)
@@ -1121,28 +1160,28 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "fr-w320dp-h1500dp")
-    fun `on a narrow screen the preview's send button sits beside the light and dark toggle`() = runAndroidComposeUiTest<ComponentActivity> {
-        val (toggle, send) = setLiveArtworkPreviewControls()
+    fun `on a narrow screen the preview's play button sits beside the light and dark toggle`() = runAndroidComposeUiTest<ComponentActivity> {
+        val (toggle, play) = setLiveArtworkPreviewControls()
         runOnIdle {
-            assertThat(send.left).isAtLeast(toggle.right)
-            assertThat(send.center.y).isIn(Range.closed(toggle.top, toggle.bottom))
+            assertThat(play.left).isAtLeast(toggle.right)
+            assertThat(play.center.y).isIn(Range.closed(toggle.top, toggle.bottom))
         }
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "fr-w320dp-h1500dp", fontScale = 2f)
-    fun `with the largest text on a narrow screen the preview's send button wraps below the toggle, which keeps the full width`() =
+    fun `with the largest text on a narrow screen the preview's play button wraps below the toggle, which keeps the full width`() =
         runAndroidComposeUiTest<ComponentActivity> {
-            val (toggle, send) = setLiveArtworkPreviewControls()
+            val (toggle, play) = setLiveArtworkPreviewControls()
             runOnIdle {
-                assertThat(send.top).isAtLeast(toggle.bottom)
+                assertThat(play.top).isAtLeast(toggle.bottom)
                 assertThat(toggle.width).isWithin(1f).of(with(density) { (320 - 2 * 16).dp.toPx() })
             }
         }
 
     @Test
-    fun `the preview of a still artwork offers no send preview`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of a still artwork offers no play button`() = runAndroidComposeUiTest<ComponentActivity> {
         val palmCoast = ChatArtwork.PalmCoast.theme
         setChatThemeView(aChatThemeState(preview = ChatThemePreview(palmCoast, palmCoast), eventSink = EventsRecorder(expectEvents = false)))
         onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y)).assertDoesNotExist()
@@ -1152,7 +1191,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview of a live artwork offers no send preview while Battery Saver shows its still`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of a live artwork offers no play button while Battery Saver shows its still`() = runAndroidComposeUiTest<ComponentActivity> {
         val powerManager = activity!!.getSystemService(PowerManager::class.java)
         shadowOf(powerManager).setIsPowerSaveMode(true)
         try {
@@ -1165,14 +1204,14 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview of a live artwork stops offering a send preview once its shader fails`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of a live artwork stops offering its play button once its shader fails`() = runAndroidComposeUiTest<ComponentActivity> {
         try {
             val glassDrops = ChatArtwork.GlassDrops.theme
             setChatThemeView(aChatThemeState(preview = ChatThemePreview(glassDrops, glassDrops), eventSink = EventsRecorder(expectEvents = false)))
-            val sendButton = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y))
-            sendButton.assertExists()
+            val playButton = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y))
+            playButton.assertExists()
             LiveWallpaperSession.reportUnavailable(ChatArtwork.GlassDrops)
-            sendButton.assertDoesNotExist()
+            playButton.assertDoesNotExist()
         } finally {
             LiveWallpaperSession.reset()
         }
@@ -1206,6 +1245,26 @@ private fun AndroidComposeUiTest<ComponentActivity>.liveThumbnails(): LiveThumbn
 
 private fun List<ChatTheme>.liveArtworks() = map { (it.background as ChatBackground.Art).artwork }.filter { it.isLive }
 
+/** Shaders compile on another thread, in real time. */
+private fun AndroidComposeUiTest<ComponentActivity>.awaitDrawnFrame() {
+    val before = liveThumbnails().drawnFrames
+    waitUntil(timeoutMillis = 10_000) {
+        mainClock.advanceTimeByFrame()
+        liveThumbnails().drawnFrames > before
+    }
+}
+
+private fun AndroidComposeUiTest<ComponentActivity>.drawnFramesIn(millis: Long): Int {
+    val before = liveThumbnails().drawnFrames
+    mainClock.advanceTimeBy(millis)
+    return liveThumbnails().drawnFrames - before
+}
+
+/** As the system does when the notification shade or another window takes the focus. */
+private fun AndroidComposeUiTest<ComponentActivity>.setWindowFocused(isFocused: Boolean) {
+    Shadow.extract<ShadowViewRootImpl>(activity!!.window.decorView.parent).callWindowFocusChanged(isFocused)
+}
+
 private fun AndroidComposeUiTest<ComponentActivity>.assertStartsNothingWhileDragging(node: SemanticsNodeInteraction, direction: Offset) {
     node.performTouchInput {
         down(center)
@@ -1233,15 +1292,15 @@ private fun AndroidComposeUiTest<ComponentActivity>.scrollToAndClickTile(@String
     onNode(hasContentDescription(activity!!.getString(res)) and hasClickAction()).performScrollTo().performClick()
 }
 
-/** Shows a live artwork's dark preview, whose selected label is the longer one; returns the toggle's and the send button's bounds. */
+/** Shows a live artwork's dark preview, whose selected label is the longer one; returns the toggle's and the play button's bounds. */
 private fun AndroidComposeUiTest<ComponentActivity>.setLiveArtworkPreviewControls(): Pair<Rect, Rect> {
     val glassDrops = ChatArtwork.GlassDrops.theme
     val preview = ChatThemePreview(glassDrops, glassDrops, isDarkPreview = true)
     setChatThemeView(aChatThemeState(preview = preview, eventSink = EventsRecorder(expectEvents = false)))
     val light = onNodeWithText(activity!!.getString(R.string.gua_chat_background_preview_light)).fetchSemanticsNode().boundsInRoot
     val dark = onNodeWithText(activity!!.getString(R.string.gua_chat_background_preview_dark)).fetchSemanticsNode().boundsInRoot
-    val send = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y)).fetchSemanticsNode().boundsInRoot
-    return Rect(light.left, minOf(light.top, dark.top), dark.right, maxOf(light.bottom, dark.bottom)) to send
+    val play = onNodeWithContentDescription(activity!!.getString(R.string.gua_chat_theme_preview_send_a11y)).fetchSemanticsNode().boundsInRoot
+    return Rect(light.left, minOf(light.top, dark.top), dark.right, maxOf(light.bottom, dark.bottom)) to play
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.setChatThemeView(

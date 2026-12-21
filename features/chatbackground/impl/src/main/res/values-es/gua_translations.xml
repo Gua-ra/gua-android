@@ -32,7 +32,7 @@
   <string name="gua_chat_theme_classic">Clásico</string>
   <string name="gua_chat_theme_default_note">Elige un tema predeterminado para tus chats. Puedes cambiarlo en cualquier chat.</string>
   <string name="gua_chat_theme_chat_note">Todos en el chat ven este tema.</string>
-  <string name="gua_chat_theme_no_permission">Solo los administradores y moderadores pueden cambiarlo</string>
+  <string name="gua_chat_theme_no_permission">Solo los administradores y moderadores pueden cambiarlo.</string>
   <string name="gua_chat_theme_action_set_theme">Establecer tema</string>
   <string name="gua_chat_theme_action_set_default">Establecer como predeterminado</string>
   <string name="gua_chat_theme_action_set">Establecer</string>
