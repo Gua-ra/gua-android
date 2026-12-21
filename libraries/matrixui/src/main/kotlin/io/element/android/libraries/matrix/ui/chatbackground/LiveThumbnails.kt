@@ -258,7 +258,7 @@ internal suspend fun loadLiveThumbnailRun(context: Context, tile: LiveThumbnailT
     val shader = LiveWallpaperShaders.get(context, artwork) ?: return null
     if (!artwork.hasPlate) return LiveThumbnailRun(shader, plate = null, stillTime = artwork.stillTime)
     val size = tile.bounds?.size ?: return null
-    val frame = liveWallpaperFrame(size.halfResolution().toSize(), artwork.anchor)
+    val frame = liveWallpaperFrame(size.toSize(), artwork.anchor)
     val plate = loadLiveWallpaperPlate(context, artwork, tile.isLight, frame.size) ?: return null
     return LiveThumbnailRun(shader, plate, stillTime = artwork.stillTime)
 }

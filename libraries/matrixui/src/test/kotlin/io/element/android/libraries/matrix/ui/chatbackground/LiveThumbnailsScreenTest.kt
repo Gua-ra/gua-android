@@ -14,9 +14,7 @@ import android.content.Context
 import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,18 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
@@ -218,22 +210,6 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         } finally {
             unmockkObject(LiveWallpaperShaders)
         }
-    }
-
-    @Test
-    fun `a tile draws at half its pixels, rounded up, and fills all of them`() = runAndroidComposeUiTest<ComponentActivity> {
-        var drawnSize: Size? = null
-        setContent {
-            Box(Modifier.size(101.dp, 60.dp).testTag("tile").background(Color.Red).halfResolution().drawBehind {
-                drawnSize = size
-                drawRect(Color.Blue, size = Size(size.width / 2, size.height))
-                drawRect(Color.Green, topLeft = Offset(size.width / 2, 0f))
-            })
-        }
-        val tile = onNodeWithTag("tile").captureToImage().asAndroidBitmap()
-        assertThat(drawnSize).isEqualTo(Size(51f, 30f))
-        listOf(1 to 1, 1 to 58, 48 to 30).forEach { (x, y) -> assertWithMessage("$x, $y").that(tile.getPixel(x, y)).isEqualTo(Color.Blue.toArgb()) }
-        listOf(52 to 30, 99 to 1, 99 to 58).forEach { (x, y) -> assertWithMessage("$x, $y").that(tile.getPixel(x, y)).isEqualTo(Color.Green.toArgb()) }
     }
 
     /** Two live tiles and a still one, of 200 dp, at the top of a viewport that scrolls under a bar. */

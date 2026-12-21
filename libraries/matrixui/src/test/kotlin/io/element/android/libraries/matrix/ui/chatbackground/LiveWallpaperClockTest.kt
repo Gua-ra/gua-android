@@ -30,6 +30,18 @@ class LiveWallpaperClockTest {
     }
 
     @Test
+    fun `the live view fades through the still where the time wraps, and not at the start`() {
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 0.0)).isEqualTo(1f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 1799.0)).isEqualTo(1f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 1799.75)).isEqualTo(0.25f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 1800.0)).isEqualTo(0f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 1800.5)).isEqualTo(0.5f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 1801.0)).isEqualTo(1f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 0f, elapsedSeconds = 3599.5)).isEqualTo(0.5f)
+        assertThat(liveWallpaperRestartOpacity(stillTime = 48f, elapsedSeconds = 1752.0)).isEqualTo(0f)
+    }
+
+    @Test
     fun `the send pulse follows the Lab envelope`() {
         assertThat(sendPulse(0.0)).isEqualTo(0.0)
         assertThat(sendPulse(0.125)).isWithin(1e-9).of(0.5)

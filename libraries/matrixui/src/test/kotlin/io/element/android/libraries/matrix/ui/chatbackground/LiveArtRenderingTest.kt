@@ -119,6 +119,18 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
+    fun `the wallpaper fades through its still where its time wraps`() {
+        every { artwork.stillTime } returns 1_798f
+        setContent { Wallpaper(width = 100.dp) }
+        lightPlates.release()
+        awaitColour(LIGHT_TOP_RIGHT)
+        pass(seconds = 1.98f)
+        assertThat(showsPlate()).isFalse()
+        pass(seconds = 1.1f)
+        assertThat(showsPlate()).isTrue()
+    }
+
+    @Test
     fun `a new appearance shows its still until its own plate has loaded, then starts again from the still's time`() {
         lightPlates.release()
         setWallpaper()

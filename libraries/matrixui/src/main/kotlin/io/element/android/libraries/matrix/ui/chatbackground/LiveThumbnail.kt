@@ -22,13 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.layout.onVisibilityChanged
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.UnitPoint
@@ -66,9 +63,12 @@ private fun LiveThumbnailLayer(run: LiveThumbnailRun, anchor: UnitPoint) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // At the tile's own resolution, as on its still.
             .wallpaperGrain(rememberWallpaperGrain())
-            .halfResolution()
+            // An offscreen layer caches the frame, so the shader runs once per tile frame, not on every redraw of the gallery.
+            .graphicsLayer {
+                clip = true
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
             .drawBehind {
                 val frame = liveWallpaperFrame(size, anchor)
                 val origin = liveWallpaperPulseOrigin(size, frame, visibleTop = null, visibleBottom = null, bottomInset = 0f)
@@ -76,22 +76,4 @@ private fun LiveThumbnailLayer(run: LiveThumbnailRun, anchor: UnitPoint) {
                 run.hasDrawn = true
             }
     )
-}
-
-internal fun IntSize.halfResolution() = IntSize(width = (width + 1) / 2, height = (height + 1) / 2)
-
-/** Draws what follows into a layer with half the pixels on each side, scaled back up. */
-internal fun Modifier.halfResolution(): Modifier = layout { measurable, constraints ->
-    val full = IntSize(constraints.maxWidth, constraints.maxHeight)
-    val half = full.halfResolution()
-    val placeable = measurable.measure(Constraints.fixed(half.width, half.height))
-    layout(full.width, full.height) {
-        placeable.placeWithLayer(x = 0, y = 0) {
-            transformOrigin = TransformOrigin(0f, 0f)
-            scaleX = full.width / half.width.toFloat()
-            scaleY = full.height / half.height.toFloat()
-            clip = true
-            compositingStrategy = CompositingStrategy.Offscreen
-        }
-    }
 }

@@ -78,5 +78,6 @@ class WallpaperMotionPolicyTest {
         assertThat(liveArtShowsStill(WallpaperMotion.Animating, hasDrawn = true)).isFalse()
         assertThat(liveArtShowsStill(WallpaperMotion.Paused, hasDrawn = true)).isFalse()
         assertThat(liveArtShowsStill(WallpaperMotion.Still, hasDrawn = true)).isTrue()
+        assertThat(liveArtShowsStill(WallpaperMotion.Animating, hasDrawn = true, isNearRestart = true)).isTrue()
     }
 }

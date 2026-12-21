@@ -606,7 +606,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a default photo on the server is pointed out in place of the screen's caption, and one kept on this device is not`() =
+    fun `a default photo on the server is pointed out in place of the caption, also missing from the picker, and one kept on this device is not`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val uploaded = ChatTheme(aChatBackgroundPhoto())
             var state by mutableStateOf(aChatThemeState(mode = ChatThemeMode.Default, current = uploaded))
@@ -616,7 +616,7 @@ class ChatThemeViewTest : RobolectricTest() {
             note.assertExists()
             caption.assertDoesNotExist()
             state = aChatThemeState(mode = ChatThemeMode.Default, current = uploaded, page = ChatThemePage.WallpaperPicker)
-            caption.assertExists()
+            caption.assertDoesNotExist()
             val local = ChatTheme(aChatBackgroundPhoto().copy(url = "file:///data/chat-theme-default-photo/photo.jpg"))
             state = aChatThemeState(mode = ChatThemeMode.Default, current = local)
             note.assertDoesNotExist()

@@ -204,7 +204,7 @@ internal fun ChatWallpaperPickerView(
                 .padding(bottom = 16.dp),
         ) {
             ChoosePhotoRow(
-                caption = photoCaption(state.mode),
+                caption = choosePhotoCaption(state),
                 enabled = state.canChange,
                 onClick = { state.eventSink(ChatThemeEvent.ChoosePhoto) },
             )
@@ -243,6 +243,10 @@ internal fun photoCaption(mode: ChatThemeMode): String = when (mode) {
     ChatThemeMode.Chat -> stringResource(R.string.gua_chat_theme_photo_caption_chat)
     ChatThemeMode.Default -> stringResource(R.string.gua_chat_theme_photo_caption_default)
 }
+
+/** Null while the default is an uploaded photo, which the default's caption would contradict. */
+@Composable
+internal fun choosePhotoCaption(state: ChatThemeState): String? = if (state.showsUploadedDefaultPhoto) null else photoCaption(state.mode)
 
 @Composable
 internal fun ChoosePhotoRow(

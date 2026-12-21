@@ -273,8 +273,7 @@ private fun ChatThemeOptionsCard(state: ChatThemeState) {
             }
             HorizontalDivider()
             ChoosePhotoRow(
-                // The default's caption would contradict the note that its photo was uploaded.
-                caption = if (state.showsUploadedDefaultPhoto) null else photoCaption(state.mode),
+                caption = choosePhotoCaption(state),
                 enabled = state.canChange,
                 onClick = { state.eventSink(ChatThemeEvent.ChoosePhoto) },
             )

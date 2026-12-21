@@ -40,11 +40,11 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 
     @Test
-    fun `a tile's plate is decoded for the frame over half of the tile's pixels, in the tile's appearance`() = withPlateArtwork { artwork ->
+    fun `a tile's plate is decoded for the frame over all of the tile's pixels, in the tile's appearance`() = withPlateArtwork { artwork ->
         val bounds = mutableStateOf<IntRect?>(IntRect(10, 2_000, 10 + 252, 2_000 + 448))
         listOf(true, false).forEach { isLight ->
             val bitmap = loadLiveThumbnailRun(context, LiveThumbnailTile(artwork, isLight, bounds))!!.plate!!.bitmap
-            assertThat(bitmap.width to bitmap.height).isEqualTo(126 to 273)
+            assertThat(bitmap.width to bitmap.height).isEqualTo(252 to 546)
             assertThat(bitmap.getPixel(0, 0) == DARK).isEqualTo(!isLight)
         }
     }
