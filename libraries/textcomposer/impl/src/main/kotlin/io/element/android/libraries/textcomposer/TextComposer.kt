@@ -171,7 +171,7 @@ fun TextComposer(
             remember(state.richTextEditorState, composerMode, onResetComposerMode, onError, expressionButton) {
                 @Composable {
                     TextInputBox(
-                        modifier = Modifier
+                        inputModifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -651,6 +651,8 @@ private fun TextInputBox(
     onResetComposerMode: () -> Unit,
     isTextEmpty: Boolean,
     modifier: Modifier = Modifier,
+    // Applies to the editor only: what it hides from accessibility must leave trailingContent reachable.
+    inputModifier: Modifier = Modifier,
     trailingContent: (@Composable () -> Unit)? = null,
     textInput: @Composable () -> Unit,
 ) {
@@ -681,6 +683,7 @@ private fun TextInputBox(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .then(inputModifier)
                     .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = if (trailingContent == null) 12.dp else 0.dp)
                     .then(Modifier.testTag(TestTags.textEditor)),
                 contentAlignment = Alignment.CenterStart,
