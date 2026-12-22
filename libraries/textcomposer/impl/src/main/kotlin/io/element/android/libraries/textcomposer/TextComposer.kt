@@ -12,7 +12,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -171,19 +172,15 @@ fun TextComposer(
             remember(state.richTextEditorState, composerMode, onResetComposerMode, onError, expressionButton) {
                 @Composable {
                     TextInputBox(
-                        inputModifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                coroutineScope.launch {
-                                    state.requestFocus()
-                                    view.showKeyboard()
-                                }
+                        onTapToFocus = {
+                            coroutineScope.launch {
+                                state.requestFocus()
+                                view.showKeyboard()
                             }
-                            .semantics {
-                                hideFromAccessibility()
-                            },
+                        },
+                        inputModifier = Modifier.semantics {
+                            hideFromAccessibility()
+                        },
                         composerMode = composerMode,
                         onResetComposerMode = onResetComposerMode,
                         isTextEmpty = state.richTextEditorState.messageHtml.isEmpty(),
@@ -646,16 +643,20 @@ private fun TextFormattingLayout(
 }
 
 @Composable
-private fun TextInputBox(
+internal fun TextInputBox(
     composerMode: MessageComposerMode,
     onResetComposerMode: () -> Unit,
     isTextEmpty: Boolean,
     modifier: Modifier = Modifier,
     // Applies to the editor only: what it hides from accessibility must leave trailingContent reachable.
     inputModifier: Modifier = Modifier,
+    // Covers the whole box, which grows well past the text while formatting is open. Unlike clickable it adds no semantics,
+    // so nothing in the box has to be hidden from TalkBack for it.
+    onTapToFocus: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     textInput: @Composable () -> Unit,
 ) {
+    val latestOnTapToFocus by rememberUpdatedState(onTapToFocus)
     val bgColor = ElementTheme.colors.bgSubtleSecondary
     val borderColor = ElementTheme.colors.borderDisabled
     val roundedCorners = textInputRoundedCornerShape(composerMode = composerMode)
@@ -667,7 +668,14 @@ private fun TextInputBox(
             .background(color = bgColor)
             .requiredHeightIn(min = 42.dp)
             .fillMaxSize()
-            .then(modifier),
+            .then(modifier)
+            .then(
+                if (onTapToFocus != null) {
+                    Modifier.pointerInput(Unit) { detectTapGestures { latestOnTapToFocus?.invoke() } }
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         if (composerMode is MessageComposerMode.Special) {
             ComposerModeView(
