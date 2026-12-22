@@ -247,14 +247,14 @@ private fun LiveArtLayer(
                 canvasTop = coordinates.positionInRoot().y
                 spaceBelowCanvas = coordinates.findRootCoordinates().size.height - canvasTop - coordinates.size.height
             }
-            // The live view's own grain, which stays put; the still's grain moves with the still.
-            .wallpaperGrain(rememberWallpaperGrain())
             // An offscreen layer caches the frame, so the shader runs once per wallpaper frame, not on every redraw while the timeline scrolls.
             .graphicsLayer {
                 alpha = clock.opacity
                 clip = true
                 compositingStrategy = CompositingStrategy.Offscreen
             }
+            // The live view's own grain, which stays put; the still's grain moves with the still. Inside the layer, so it fades with the frame.
+            .wallpaperGrain(rememberWallpaperGrain())
             .drawBehind {
                 // The frame depends only on the canvas; the composer and the keyboard move only the pulse's spot.
                 val frame = liveWallpaperFrame(size, anchor, shift)

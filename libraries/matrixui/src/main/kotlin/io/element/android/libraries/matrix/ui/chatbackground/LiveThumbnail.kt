@@ -63,12 +63,14 @@ private fun LiveThumbnailLayer(run: LiveThumbnailRun, anchor: UnitPoint) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .wallpaperGrain(rememberWallpaperGrain())
             // An offscreen layer caches the frame, so the shader runs once per tile frame, not on every redraw of the gallery.
             .graphicsLayer {
+                alpha = run.clock.opacity
                 clip = true
                 compositingStrategy = CompositingStrategy.Offscreen
             }
+            // Inside the layer, so it fades with the frame and the still under it keeps only its own grain.
+            .wallpaperGrain(rememberWallpaperGrain())
             .drawBehind {
                 val frame = liveWallpaperFrame(size, anchor)
                 val origin = liveWallpaperPulseOrigin(size, frame, visibleTop = null, visibleBottom = null, bottomInset = 0f)
