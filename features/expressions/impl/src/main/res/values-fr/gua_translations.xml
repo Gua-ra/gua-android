@@ -35,5 +35,6 @@
     <string name="gua_gifs_none_found">Aucun GIF trouvé</string>
     <string name="gua_gifs_caption">Ajouter une légende</string>
     <string name="gua_a11y_expressions_open">Autocollants et GIF</string>
+    <string name="gua_a11y_expressions_open_no_gifs">Émojis et autocollants</string>
     <string name="gua_a11y_expressions_keyboard">Clavier</string>
 </resources>

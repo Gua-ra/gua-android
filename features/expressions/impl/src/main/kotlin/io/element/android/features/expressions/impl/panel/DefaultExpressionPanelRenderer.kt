@@ -26,7 +26,7 @@ class DefaultExpressionPanelRenderer(
 ) : ExpressionPanelRenderer {
     @Composable
     override fun ToggleButton(state: ExpressionPanelState, onClick: () -> Unit) {
-        ExpressionToggleButton(isPanelOpen = state.isOpen, onClick = onClick)
+        ExpressionToggleButton(isPanelOpen = state.isOpen, showsGifs = (state as? DefaultExpressionPanelState)?.showsGifs == true, onClick = onClick)
     }
 
     @Composable

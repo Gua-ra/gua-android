@@ -16,11 +16,16 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
 
 @Composable
-internal fun ExpressionToggleButton(isPanelOpen: Boolean, onClick: () -> Unit) {
+internal fun ExpressionToggleButton(isPanelOpen: Boolean, showsGifs: Boolean, onClick: () -> Unit) {
+    val description = when {
+        isPanelOpen -> R.string.gua_a11y_expressions_keyboard
+        showsGifs -> R.string.gua_a11y_expressions_open
+        else -> R.string.gua_a11y_expressions_open_no_gifs
+    }
     IconButton(onClick = onClick) {
         Icon(
             imageVector = if (isPanelOpen) CompoundIcons.Keyboard() else CompoundIcons.Reaction(),
-            contentDescription = stringResource(if (isPanelOpen) R.string.gua_a11y_expressions_keyboard else R.string.gua_a11y_expressions_open),
+            contentDescription = stringResource(description),
             tint = ElementTheme.colors.iconSecondary,
         )
     }
