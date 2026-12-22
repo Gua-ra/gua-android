@@ -41,6 +41,16 @@ class ReceivedStickerImageTest {
     }
 
     @Test
+    fun `a GIF sent without the animated flag is saved without it`() {
+        val content = aReceivedStickerContent(info = aStickerInfo(mimetype = "image/gif"))
+        assertThat(content.showsAsAnimated).isTrue()
+        assertSaved(
+            content = content,
+            expected = """{"body":"Waving cat","info":{"h":120,"mimetype":"image/gif","size":900,"w":160},"url":"$A_STICKER_URL"}""",
+        )
+    }
+
+    @Test
     fun `details the sender left out are not made up`() {
         assertSaved(
             content = aReceivedStickerContent(

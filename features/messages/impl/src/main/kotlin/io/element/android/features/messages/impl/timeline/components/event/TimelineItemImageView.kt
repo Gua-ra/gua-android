@@ -150,7 +150,7 @@ fun TimelineItemImageView(
 }
 
 @Composable
-private fun GifBadge(modifier: Modifier = Modifier) {
+internal fun GifBadge(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.gua_gif_badge),
         modifier = modifier

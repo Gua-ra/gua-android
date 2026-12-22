@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline.model.event
 
+import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.media.MediaSource
 
 data class TimelineItemStickerContent(
@@ -33,4 +34,7 @@ data class TimelineItemStickerContent(
     /* Stickers are supposed to be small images so
        we allow using the mediaSource (unless the url is empty) */
     val preferredMediaSource = if (mediaSource.safeUrl.isEmpty()) thumbnailSource else mediaSource
+
+    // A GIF sent without the flag still moves. Only the badge reads this; saving a sticker keeps the sender's flag.
+    val showsAsAnimated = isAnimated || mimeType == MimeTypes.Gif
 }

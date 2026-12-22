@@ -25,6 +25,7 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.timeline.components.MessagesReactionButton
 import io.element.android.features.messages.impl.timeline.components.MessagesReactionsButtonContent
 import io.element.android.features.messages.impl.timeline.model.anAggregatedReaction
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStickerContent
 import io.element.android.libraries.core.mimetype.MimeTypes
@@ -54,6 +55,8 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
         mediaSource = MediaSource("mxc://gua.global/sticker"),
         mimeType = MimeTypes.WebP,
     )
+
+    private val anAnimatedSticker = aSticker.copy(isAnimated = true)
 
     @Before
     fun setUp() {
@@ -88,6 +91,35 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     fun `a sticker shows its first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { StickerView() }
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
+        onGifBadge().assertDoesNotExist()
+    }
+
+    @Test
+    fun `an animated sticker shows its first frame and the GIF badge when GIFs do not play automatically`() = runAndroidComposeUiTest {
+        setTimelineContent(playGifsAutomatically = false) { StickerView(anAnimatedSticker) }
+        assertThat(awaitRequest().isFirstFrameOnly).isTrue()
+        onGifBadge().assertExists()
+    }
+
+    @Test
+    fun `a GIF sticker sent without the animated flag shows the GIF badge when GIFs do not play automatically`() = runAndroidComposeUiTest {
+        setTimelineContent(playGifsAutomatically = false) { StickerView(aSticker.copy(mimeType = MimeTypes.Gif)) }
+        awaitRequest()
+        onGifBadge().assertExists()
+    }
+
+    @Test
+    fun `an animated sticker plays without the GIF badge when GIFs play automatically`() = runAndroidComposeUiTest {
+        setTimelineContent(playGifsAutomatically = true) { StickerView(anAnimatedSticker) }
+        assertThat(awaitRequest().isFirstFrameOnly).isFalse()
+        onGifBadge().assertDoesNotExist()
+    }
+
+    @Test
+    fun `a hidden animated sticker shows no GIF badge`() = runAndroidComposeUiTest {
+        setTimelineContent(playGifsAutomatically = false) { StickerView(anAnimatedSticker, hideMediaContent = true) }
+        waitForIdle()
+        onGifBadge().assertDoesNotExist()
     }
 
     @Test
@@ -158,10 +190,10 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     }
 
     @Composable
-    private fun StickerView() {
+    private fun StickerView(content: TimelineItemStickerContent = aSticker, hideMediaContent: Boolean = false) {
         TimelineItemStickerView(
-            content = aSticker,
-            hideMediaContent = false,
+            content = content,
+            hideMediaContent = hideMediaContent,
             onContentClick = null,
             onLongClick = null,
             onShowClick = {},
@@ -177,6 +209,8 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
             CompositionLocalProvider(LocalPlayGifsAutomatically provides playGifsAutomatically, content = content)
         }
     }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.onGifBadge() = onNodeWithText(activity!!.getString(R.string.gua_gif_badge), useUnmergedTree = true)
 
     private fun AndroidComposeUiTest<ComponentActivity>.awaitRequest(): ImageRequest {
         waitUntil(timeoutMillis = 5_000) { recorder.requests.isNotEmpty() }

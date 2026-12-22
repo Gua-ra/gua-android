@@ -12,6 +12,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.DpSize
@@ -74,6 +76,7 @@ fun TimelineItemStickerView(
 
     val eventContentValidation by contentValidationState.collectOverallState()
     val isContentBeingValidated = !eventContentValidation.isValidated()
+    val shouldAnimate = LocalPlayGifsAutomatically.current
     Column(
         modifier = modifier.semantics { contentDescription = description }.wrapContentWidth(Alignment.CenterHorizontally),
     ) {
@@ -88,7 +91,6 @@ fun TimelineItemStickerView(
                 onShowClick = onShowClick,
             ) {
                 val context = LocalContext.current
-                val shouldAnimate = LocalPlayGifsAutomatically.current
                 val model = remember(content.preferredMediaSource, content.filename, content.mimeType, shouldAnimate) {
                     val request = MediaRequestData(
                         source = content.preferredMediaSource,
@@ -134,6 +136,9 @@ fun TimelineItemStickerView(
 
             if (isContentBeingValidated) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else if (content.showsAsAnimated && !shouldAnimate && !hideMediaContent) {
+                // The sticker's description already names it, so TalkBack skips the badge.
+                GifBadge(modifier = Modifier.align(Alignment.TopStart).padding(4.dp).semantics { hideFromAccessibility() })
             }
         }
     }
