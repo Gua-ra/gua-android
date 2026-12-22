@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.chatbackground.LocalMessageBubbleIsMine
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.theme.messageFromMeBackground
 
@@ -22,10 +24,13 @@ import io.element.android.libraries.designsystem.theme.messageFromMeBackground
 internal fun ElementTimelineItemPreview(
     content: @Composable BoxScope.() -> Unit,
 ) = ElementPreview {
-    Box(
-        modifier = Modifier
-            .background(ElementTheme.colors.messageFromMeBackground)
-            .padding(4.dp),
-        content = content,
-    )
+    // GUA FORK: the content sits on an own bubble colour, so its secondary text takes the own-bubble colours.
+    CompositionLocalProvider(LocalMessageBubbleIsMine provides true) {
+        Box(
+            modifier = Modifier
+                .background(ElementTheme.colors.messageFromMeBackground)
+                .padding(4.dp),
+            content = content,
+        )
+    }
 }

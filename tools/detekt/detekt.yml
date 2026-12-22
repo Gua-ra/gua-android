@@ -249,6 +249,7 @@ Compose:
       - LocalPlayGifsAutomatically
       - LocalUnavailableArtworks
       - LocalIsInIncomingBubble
+      - LocalMessageBubbleIsMine
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

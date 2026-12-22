@@ -28,9 +28,15 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemImageContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLocationContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.isEdited
 import io.element.android.features.messages.impl.timeline.model.event.isRedacted
 import io.element.android.libraries.core.bool.orFalse
+import io.element.android.libraries.designsystem.chatbackground.bubbleCriticalText
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryText
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -38,6 +44,8 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.api.timeline.item.event.describesOwnSetup
 import io.element.android.libraries.matrix.api.timeline.item.event.isAlarming
+import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
+import io.element.android.libraries.matrix.ui.media.contentvalidation.rememberEventContentValidationState
 import io.element.android.libraries.ui.strings.CommonStrings
 
 @Composable
@@ -57,7 +65,13 @@ fun TimelineEventTimestampView(
     val hasEncryptionCritical = shield?.let { it.isCritical && it.shield.isAlarming }.orFalse()
     val isMessageEdited = event.content.isEdited()
     val isMessageRedacted = event.content.isRedacted()
-    val tint = if (hasError || hasEncryptionCritical && !isMessageRedacted) ElementTheme.colors.textCriticalPrimary else ElementTheme.colors.textSecondary
+    // GUA FORK: own and dark incoming bubbles need the stronger colours; the pill over media keeps the stock ones.
+    val bubbleIsMine = if (event.hasTimestampPill()) null else event.isMine
+    val tint = if (hasError || hasEncryptionCritical && !isMessageRedacted) {
+        ElementTheme.colors.bubbleCriticalText(bubbleIsMine)
+    } else {
+        ElementTheme.colors.bubbleSecondaryText(bubbleIsMine)
+    }
 
     val isVerifiedUserSendFailure = event.localSendState is LocalEventSendState.Failed.VerifiedUser
     val onClickLabel = when {
@@ -119,7 +133,8 @@ fun TimelineEventTimestampView(
             Icon(
                 imageVector = CompoundIcons.ErrorSolid(),
                 contentDescription = stringResource(id = CommonStrings.common_sending_failed),
-                tint = tint,
+                // GUA FORK: icons need only 3:1, so this keeps the stock red.
+                tint = ElementTheme.colors.textCriticalPrimary,
                 modifier = Modifier.size(15.dp, 18.dp),
             )
         }
@@ -137,6 +152,21 @@ fun TimelineEventTimestampView(
             }
         }
     }
+}
+
+/** GUA FORK: mirrors the Overlay timestamp position of TimelineItemEventRow, where the timestamp sits on its own pill instead of the bubble. */
+@Composable
+private fun TimelineItem.Event.hasTimestampPill(): Boolean {
+    val isOverlaid = when (val eventContent = content) {
+        is TimelineItemImageContent -> !eventContent.showCaption
+        is TimelineItemVideoContent -> !eventContent.showCaption
+        is TimelineItemStickerContent,
+        is TimelineItemLocationContent -> true
+        else -> false
+    }
+    if (!isOverlaid) return false
+    // Media that failed validation moves the timestamp onto the bubble.
+    return !rememberEventContentValidationState(eventId = eventId, needsValidation = content.isMedia).collectOverallState().value.hasError()
 }
 
 @PreviewsDayNight

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,6 +43,7 @@ import io.element.android.features.messages.impl.timeline.model.bubble.BubbleSta
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleStatePreviewParam
 import io.element.android.libraries.core.extensions.to01
 import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleStyle
+import io.element.android.libraries.designsystem.chatbackground.LocalMessageBubbleIsMine
 import io.element.android.libraries.designsystem.chatbackground.LocalOutgoingBubbleColor
 import io.element.android.libraries.designsystem.chatbackground.incomingBubbleShadowDrawing
 import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
@@ -157,8 +159,10 @@ fun MessageEventBubble(
                         .toDp()
                 )
                 .then(clickableModifier),
-            content = content,
-        )
+        ) {
+            // GUA FORK: secondary text inside reads this to keep 4.5:1 against this bubble.
+            CompositionLocalProvider(LocalMessageBubbleIsMine provides state.isMine) { content() }
+        }
     }
 }
 
