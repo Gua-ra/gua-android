@@ -17,12 +17,10 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
  *
  * @property isCovered a sheet, a dialog or the message menu covers the wallpaper, or the top bar and the composer leave the chat
  * no room, so it pauses.
- * @property sendCount each increase plays the send pulse.
  */
 @Immutable
 data class LiveWallpaperCues(
     val isCovered: Boolean = false,
-    val sendCount: Int = 0,
 )
 
 /** True while an overlay such as the media viewer hides the screen but leaves it resumed, so live wallpapers under it pause. */

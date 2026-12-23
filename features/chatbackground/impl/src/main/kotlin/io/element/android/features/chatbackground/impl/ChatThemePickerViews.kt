@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,7 +58,9 @@ import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.liveThumbnailViewport
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColor
+import io.element.android.libraries.matrix.ui.chatbackground.rememberLiveThumbnails
 import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
 import io.element.android.libraries.matrix.ui.chatbackground.resolved
 
@@ -99,7 +103,7 @@ internal fun ChatBubblePickerView(
         ) {
             val shownTheme = state.shownTheme(saving = chosen)
             ChatThemePreviewCard(theme = shownTheme, modifier = Modifier.padding(16.dp))
-            shownTheme.background.resolved(rememberUnavailableArtworks()).photoCredit?.let { credit ->
+            shownTheme.background.resolved(rememberUnavailableArtworks()).photoCredit(ElementTheme.isLightTheme)?.let { credit ->
                 PhotoCreditLine(
                     credit = credit,
                     onClick = { state.eventSink(ChatThemeEvent.OpenPhotoCredits) },
@@ -176,6 +180,12 @@ internal fun ChatWallpaperPickerView(
     state: ChatThemeState,
     modifier: Modifier = Modifier,
 ) {
+    val scrollState = rememberScrollState()
+    val rowStates = ChatThemeSection.wallpaperSections.associateWith { rememberLazyListState() }
+    val thumbnails = rememberLiveThumbnails(
+        isCovered = state.isCovered,
+        isScrolling = { scrollState.isScrollInProgress || rowStates.values.any { it.isScrollInProgress } },
+    )
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -189,17 +199,12 @@ internal fun ChatWallpaperPickerView(
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .verticalScroll(rememberScrollState())
+                .liveThumbnailViewport(thumbnails)
+                .verticalScroll(scrollState)
                 .padding(bottom = 16.dp),
         ) {
-            ListItem(
-                content = { Text(stringResource(R.string.gua_chat_theme_choose_photo)) },
-                supportingContent = if (state.mode == ChatThemeMode.Chat) {
-                    { Text(stringResource(R.string.gua_chat_background_photo_privacy_note)) }
-                } else {
-                    null
-                },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
+            ChoosePhotoRow(
+                caption = choosePhotoCaption(state),
                 enabled = state.canChange,
                 onClick = { state.eventSink(ChatThemeEvent.ChoosePhoto) },
             )
@@ -215,7 +220,7 @@ internal fun ChatWallpaperPickerView(
             val unavailable = rememberUnavailableArtworks()
             ChatThemeSection.wallpaperSections.forEach { section ->
                 ChatThemeSectionTitle(section.titleRes, action = photoCreditsAction(section, state.eventSink))
-                ChatThemeTileRow {
+                ChatThemeTileRow(state = rowStates.getValue(section)) {
                     items(section.themes.map { it.background }.filter { (it as? ChatBackground.Art)?.artwork !in unavailable }) { background ->
                         ChatThemeTile(
                             theme = ChatTheme(background),
@@ -223,7 +228,7 @@ internal fun ChatWallpaperPickerView(
                             isSelected = background == state.baseTheme.background,
                             enabled = state.canChange,
                             showsBubbles = false,
-                            credit = background.photoCredit?.let { photoCreditText(it, withLicence = false) },
+                            thumbnails = thumbnails,
                             onClick = { state.eventSink(ChatThemeEvent.SelectWallpaper(background)) },
                         )
                     }
@@ -231,6 +236,33 @@ internal fun ChatWallpaperPickerView(
             }
         }
     }
+}
+
+@Composable
+internal fun photoCaption(mode: ChatThemeMode): String = when (mode) {
+    ChatThemeMode.Chat -> stringResource(R.string.gua_chat_theme_photo_caption_chat)
+    ChatThemeMode.Default -> stringResource(R.string.gua_chat_theme_photo_caption_default)
+}
+
+/** Null while the default is an uploaded photo, which the default's caption would contradict. */
+@Composable
+internal fun choosePhotoCaption(state: ChatThemeState): String? = if (state.showsUploadedDefaultPhoto) null else photoCaption(state.mode)
+
+@Composable
+internal fun ChoosePhotoRow(
+    caption: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        content = { Text(stringResource(R.string.gua_chat_theme_choose_photo)) },
+        // Unspecified keeps the list item's disabled colour.
+        supportingContent = caption?.let { { Text(it, color = if (enabled) ElementTheme.colors.guaThemeSecondaryText else Color.Unspecified) } },
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
+        trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChevronRight())),
+        enabled = enabled,
+        onClick = onClick,
+    )
 }
 
 @Composable

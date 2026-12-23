@@ -343,7 +343,6 @@ fun MessagesView(
                     .systemBarsPadding()
                     .padding(top = topBarHeight),
                 live = state.liveWallpaperCues(isChatHidden = isChatHidden),
-                visibleArea = chatArea,
             )
         }
         ExpandableBottomSheetLayout(

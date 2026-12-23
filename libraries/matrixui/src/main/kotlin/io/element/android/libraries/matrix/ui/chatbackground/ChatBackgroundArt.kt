@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
+import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
 import io.element.android.compound.theme.ElementTheme
@@ -53,15 +55,16 @@ private val GRAIN_STYLE = wallpaperGrainStyle()
 /**
  * The fallback preset shows until the first still loads, and for good if it never does.
  * A new size or appearance keeps the previous still on screen until its own loads.
- * With [live] cues, on Android 13 and up, the artwork tilts with the device and a live one animates. Previews and UI tests always show
- * the still, unmoved.
+ * With [live] cues, on Android 13 and up, the artwork tilts with the device and a live one animates. As one of a screen's [thumbnails] a
+ * live one animates without the tilt. Previews and UI tests always show the still, unmoved.
  */
 @Composable
 internal fun ArtBackground(
     artwork: ChatArtwork,
     modifier: Modifier = Modifier,
     live: LiveWallpaperCues? = null,
-    visibleArea: LiveWallpaperVisibleArea? = null,
+    loadsBothAppearances: Boolean = false,
+    thumbnails: LiveThumbnails? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -69,9 +72,24 @@ internal fun ArtBackground(
         val viewHeightPx = with(density) { maxHeight.toPx() }.roundToInt()
         val moves = live != null && !LocalInspectionMode.current && !LocalUiTestMode.current
         if (moves && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            MovingArt(artwork = artwork, cues = live, visibleArea = visibleArea, viewWidthPx = viewWidthPx, viewHeightPx = viewHeightPx)
+            MovingArt(
+                artwork = artwork,
+                cues = live,
+                viewWidthPx = viewWidthPx,
+                viewHeightPx = viewHeightPx,
+                loadsBothAppearances = loadsBothAppearances,
+            )
         } else {
-            ArtStill(artwork = artwork, viewWidthPx = viewWidthPx, viewHeightPx = viewHeightPx, parallax = null)
+            ArtStill(
+                artwork = artwork,
+                viewWidthPx = viewWidthPx,
+                viewHeightPx = viewHeightPx,
+                parallax = null,
+                loadsBothAppearances = loadsBothAppearances,
+            )
+            if (thumbnails != null && artwork.isLive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                LiveThumbnail(artwork = artwork, thumbnails = thumbnails)
+            }
         }
         ChatBackgroundScrim(photoDim = artwork.darkDim)
     }
@@ -82,9 +100,9 @@ internal fun ArtBackground(
 private fun MovingArt(
     artwork: ChatArtwork,
     cues: LiveWallpaperCues,
-    visibleArea: LiveWallpaperVisibleArea?,
     viewWidthPx: Int,
     viewHeightPx: Int,
+    loadsBothAppearances: Boolean,
 ) {
     val sensor = rememberWallpaperTiltSensor()
     // Overscanned even while a still condition stops the tilt, so the framing never changes on screen.
@@ -95,9 +113,23 @@ private fun MovingArt(
     if (sensor != null) {
         WallpaperTiltEffect(sensor = sensor, motion = motion)
     }
-    val still = @Composable { ArtStill(artwork = artwork, viewWidthPx = viewWidthPx, viewHeightPx = viewHeightPx, parallax = parallax) }
+    val still = @Composable {
+        ArtStill(
+            artwork = artwork,
+            viewWidthPx = viewWidthPx,
+            viewHeightPx = viewHeightPx,
+            parallax = parallax,
+            loadsBothAppearances = loadsBothAppearances,
+        )
+    }
     if (artwork.isLive) {
-        LiveArt(artwork = artwork, cues = cues, motion = motion, visibleArea = visibleArea, parallax = parallax, still = still)
+        LiveArt(
+            artwork = artwork,
+            viewSize = Size(viewWidthPx.toFloat(), viewHeightPx.toFloat()),
+            motion = motion,
+            parallax = parallax,
+            still = still,
+        )
     } else {
         still()
     }
@@ -105,7 +137,13 @@ private fun MovingArt(
 
 /** With a [parallax] the still and its grain overscan the view and move with the tilt. */
 @Composable
-private fun ArtStill(artwork: ChatArtwork, viewWidthPx: Int, viewHeightPx: Int, parallax: WallpaperParallax?) {
+private fun ArtStill(
+    artwork: ChatArtwork,
+    viewWidthPx: Int,
+    viewHeightPx: Int,
+    parallax: WallpaperParallax?,
+    loadsBothAppearances: Boolean,
+) {
     val shift = parallax?.shift ?: 0
     val widthPx = (viewWidthPx + 2 * shift).coerceIn(1, MAX_DECODED_EDGE_PX)
     val heightPx = (viewHeightPx + 2 * shift).coerceIn(1, MAX_DECODED_EDGE_PX)
@@ -118,17 +156,17 @@ private fun ArtStill(artwork: ChatArtwork, viewWidthPx: Int, viewHeightPx: Int, 
         if (LocalInspectionMode.current) {
             InspectedArtStill(artwork = artwork, widthPx = widthPx, heightPx = heightPx)
         } else {
-            LoadedArtStill(artwork = artwork, widthPx = widthPx, heightPx = heightPx)
+            LoadedArtStill(artwork = artwork, widthPx = widthPx, heightPx = heightPx, loadsBothAppearances = loadsBothAppearances)
         }
     }
 }
 
-/** A photo has one image for both appearances, so dark mode dims it like a user's own photo. */
+/** Dark mode dims every photo like a user's own, also one with a dark file. */
 internal val ChatArtwork.darkDim: Int?
     get() = if (isPhoto) ChatBackground.Photo.DEFAULT_DIM else null
 
 @Composable
-private fun LoadedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int) {
+private fun LoadedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int, loadsBothAppearances: Boolean) {
     val isLight = ElementTheme.isLightTheme
     val file = artwork.file(isLight)
     var isLoaded by remember(file) { mutableStateOf(false) }
@@ -144,6 +182,14 @@ private fun LoadedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int) {
         alignment = chatBackgroundAlignment(artwork.anchor),
         onSuccess = { isLoaded = true },
     )
+    if (loadsBothAppearances && artwork.isPhotoPair) {
+        val other = artwork.file(!isLight)
+        // Never drawn: it keeps the other file in memory, decoded as the image above decodes it.
+        rememberAsyncImagePainter(
+            model = remember(other, widthPx, heightPx) { wallpaperStillRequest(context, other, widthPx, heightPx) },
+            contentScale = ContentScale.Crop,
+        )
+    }
 }
 
 /** In a preview Coil answers every request with the preview handler's sample image, so the still is decoded in place. */
@@ -191,7 +237,7 @@ internal fun wallpaperSampleSize(imageWidth: Int, imageHeight: Int, frameWidth: 
     return sampleSize
 }
 
-private fun wallpaperAssetPath(file: String) = "${ChatArtwork.ASSETS_FOLDER}/$file"
+internal fun wallpaperAssetPath(file: String) = "${ChatArtwork.ASSETS_FOLDER}/$file"
 
 /** Null until the tile has loaded off the main thread. */
 @Composable

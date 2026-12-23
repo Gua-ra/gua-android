@@ -16,7 +16,7 @@ enum class WallpaperMotion {
     /** The frame and the tilt hold, and the wallpaper's time stops. */
     Paused,
 
-    /** The still image at rest, with no pulse. */
+    /** The still image at rest. */
     Still,
 }
 

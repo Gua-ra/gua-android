@@ -52,5 +52,4 @@ val ChatBackground.nameRes: Int
         is ChatBackground.Photo -> R.string.gua_chat_background_value_photo
     }
 
-val ChatBackground.photoCredit: ChatPhotoCredit?
-    get() = (this as? ChatBackground.Art)?.artwork?.credit
+fun ChatBackground.photoCredit(isLight: Boolean): ChatPhotoCredit? = (this as? ChatBackground.Art)?.artwork?.credit(isLight)

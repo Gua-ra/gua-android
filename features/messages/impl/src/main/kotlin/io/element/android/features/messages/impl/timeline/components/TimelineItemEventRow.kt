@@ -103,6 +103,7 @@ import io.element.android.features.messages.impl.timeline.protection.mustBeProte
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleReplyColor
 import io.element.android.libraries.designsystem.chatbackground.LocalIsInIncomingBubble
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryText
 import io.element.android.libraries.designsystem.chatbackground.incomingBubbleShadow
 import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
 import io.element.android.libraries.designsystem.chatbackground.legibilityCapsule
@@ -169,6 +170,9 @@ val NEGATIVE_MARGIN_FOR_BUBBLE = (-8).dp
 val SENDER_AVATAR_BORDER_WIDTH = 3.dp
 
 private val BUBBLE_INCOMING_OFFSET = 16.dp
+
+// GUA FORK: keeps the bubble, which the negative margin moves up, clear of the sender name or its capsule.
+private val SENDER_NAME_BOTTOM_PADDING = 3.dp - NEGATIVE_MARGIN_FOR_BUBBLE
 
 /** Shared instance so that rows which never slide keep comparing equal, and keep skipping. */
 internal val NoSelectionOffset: Density.() -> IntOffset = { IntOffset.Zero }
@@ -464,7 +468,7 @@ private fun ThreadSummaryView(
             Text(
                 text = pluralStringResource(CommonPlurals.common_replies, threadSummary.numberOfReplies.toInt(), threadSummary.numberOfReplies),
                 style = ElementTheme.typography.fontBodySmMedium,
-                color = ElementTheme.colors.textSecondary,
+                color = ElementTheme.colors.bubbleSecondaryText(isOutgoing),
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -486,7 +490,7 @@ private fun ThreadSummaryView(
                 Text(
                     text = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
                     style = ElementTheme.typography.fontBodySmMedium,
-                    color = ElementTheme.colors.textSecondary,
+                    color = ElementTheme.colors.bubbleSecondaryText(isOutgoing),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -497,7 +501,7 @@ private fun ThreadSummaryView(
                     Text(
                         text = it,
                         style = ElementTheme.typography.fontBodySmRegular,
-                        color = ElementTheme.colors.textSecondary,
+                        color = ElementTheme.colors.bubbleSecondaryText(isOutgoing),
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
                     )
@@ -754,6 +758,8 @@ private fun MessageSenderInformation(
     ) {
         Avatar(
             modifier = Modifier
+                // GUA FORK: a name taller than the avatar grows upwards, so the avatar stays in the corner cut out of the bubble.
+                .align(Alignment.Bottom)
                 .testTag(TestTags.timelineItemSenderAvatar)
                 .clip(CircleShape)
                 .clickable(onClick = onClick),
@@ -762,6 +768,7 @@ private fun MessageSenderInformation(
         )
         SenderName(
             modifier = Modifier
+                .padding(bottom = SENDER_NAME_BOTTOM_PADDING)
                 .testTag(TestTags.timelineItemSenderName)
                 .clip(RoundedCornerShape(6.dp))
                 .clickable(onClick = onClick)

@@ -24,6 +24,7 @@ sealed interface ChatThemeEvent {
     data class SetDarkPreview(val isDark: Boolean) : ChatThemeEvent
     data object OpenPhotoCredits : ChatThemeEvent
     data object Save : ChatThemeEvent
+    data object SharePhoto : ChatThemeEvent
     data object Cancel : ChatThemeEvent
     data object ClearError : ChatThemeEvent
 }
