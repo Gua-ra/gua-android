@@ -43,19 +43,13 @@ class MessagesLiveWallpaperTest {
     private val event = aTimelineItemEvent()
 
     @Test
-    fun `the wallpaper gets the timeline's count of the user's sends`() {
-        val state = aMessagesState(timelineState = aTimelineState(ownNewEventCount = 3))
-        assertThat(state.liveWallpaperCues()).isEqualTo(LiveWallpaperCues(isCovered = false, sendCount = 3))
-    }
-
-    @Test
     fun `nothing over the timeline leaves it uncovered`() {
         assertThat(aMessagesState().isTimelineCovered()).isFalse()
     }
 
     @Test
     fun `a chat squeezed to nothing covers the wallpaper`() {
-        assertThat(aMessagesState().liveWallpaperCues(isChatHidden = true)).isEqualTo(LiveWallpaperCues(isCovered = true, sendCount = 0))
+        assertThat(aMessagesState().liveWallpaperCues(isChatHidden = true)).isEqualTo(LiveWallpaperCues(isCovered = true))
     }
 
     @Test

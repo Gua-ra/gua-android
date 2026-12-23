@@ -51,8 +51,6 @@ internal const val MAX_LIVE_THUMBNAILS = 16
 internal const val LIVE_THUMBNAIL_FPS = 15
 private const val LIVE_THUMBNAIL_FRAME_NANOS = 1_000_000_000L / LIVE_THUMBNAIL_FPS
 
-private val NO_SENDS = LiveWallpaperSendPulse(seenCount = 0)
-
 /** A live tile on screen. It shows its still unless it has a [run]. */
 internal class LiveThumbnailTile(val artwork: ChatArtwork, val isLight: Boolean, bounds: State<IntRect?>) {
     /** In root coordinates, not cut to the viewport. Null while none of the tile is in the window. */
@@ -170,7 +168,7 @@ class LiveThumbnails internal constructor(
         tiles.forEach { tile ->
             val clock = tile.run?.clock
             // The time a tile holds its frame does not count.
-            if (tile in moving) clock?.onFrame(frameTimeNanos, NO_SENDS) else clock?.resume()
+            if (tile in moving) clock?.onFrame(frameTimeNanos) else clock?.resume()
         }
         if (watchdog.onFrame(frameTimeNanos) && !LiveWallpaperSession.areThumbnailsOverFrameBudget) {
             Timber.w("The live thumbnails are too slow on this device; showing stills until the app restarts")

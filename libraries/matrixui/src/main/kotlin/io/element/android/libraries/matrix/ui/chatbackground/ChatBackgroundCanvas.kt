@@ -81,7 +81,7 @@ val Transition<ChatBackground>.isShowingBackground: Boolean
     get() = currentState != ChatBackground.None || targetState != ChatBackground.None
 
 /**
- * A live artwork animates with [live] cues, its send pulse starting in [visibleArea], or as one of a screen's [thumbnails].
+ * A live artwork animates with [live] cues, or as one of a screen's [thumbnails].
  * Without either it shows its still.
  * With [loadsBothAppearances] a photo pair's other file loads too, so a light and dark toggle shows it at once.
  */
@@ -91,7 +91,6 @@ fun ChatBackgroundCanvas(
     transition: Transition<ChatBackground>,
     modifier: Modifier = Modifier,
     live: LiveWallpaperCues? = null,
-    visibleArea: LiveWallpaperVisibleArea? = null,
     loadsBothAppearances: Boolean = false,
     thumbnails: LiveThumbnails? = null,
 ) {
@@ -103,7 +102,6 @@ fun ChatBackgroundCanvas(
             .fillMaxSize()
             .clearAndSetSemantics {
                 if (live != null) liveWallpaperCues = live
-                if (visibleArea != null) liveWallpaperVisibleArea = visibleArea
             },
         animationSpec = if (animationsEnabled) tween(CROSSFADE_DURATION_MS) else snap(),
     ) { background ->
@@ -119,7 +117,6 @@ fun ChatBackgroundCanvas(
                 is ChatBackground.Art -> ArtBackground(
                     artwork = shown.artwork,
                     live = live,
-                    visibleArea = visibleArea,
                     loadsBothAppearances = loadsBothAppearances,
                     thumbnails = thumbnails,
                 )
@@ -134,7 +131,6 @@ fun ChatBackgroundCanvas(
     background: ChatBackground,
     modifier: Modifier = Modifier,
     live: LiveWallpaperCues? = null,
-    visibleArea: LiveWallpaperVisibleArea? = null,
     loadsBothAppearances: Boolean = false,
     thumbnails: LiveThumbnails? = null,
 ) {
@@ -142,7 +138,6 @@ fun ChatBackgroundCanvas(
         transition = rememberChatBackgroundTransition(background),
         modifier = modifier,
         live = live,
-        visibleArea = visibleArea,
         loadsBothAppearances = loadsBothAppearances,
         thumbnails = thumbnails,
     )

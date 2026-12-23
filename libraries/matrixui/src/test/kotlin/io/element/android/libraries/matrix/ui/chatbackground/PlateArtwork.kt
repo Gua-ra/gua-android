@@ -73,7 +73,7 @@ internal fun LiveWallpaperShader.drawn(
 ): Bitmap {
     val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(Canvas(bitmap).allowingShaders()), size.toSize()) {
-        drawLiveWallpaper(this@drawn, plate, frame, origin = Offset.Zero, time = time, pulse = 0f, tilt = Offset.Zero, isDark = isDark)
+        drawLiveWallpaper(this@drawn, plate, frame, time = time, tilt = Offset.Zero, isDark = isDark)
     }
     return bitmap
 }
