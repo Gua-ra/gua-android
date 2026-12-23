@@ -9,6 +9,7 @@ package io.element.android.features.expressions.impl.panel
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
@@ -186,6 +187,7 @@ class DefaultExpressionPanelPresenterTest {
             val message = snackbarDispatcher.snackbarMessage.first()!!
             assertThat(message.messageResId).isEqualTo(R.string.gua_sticker_send_failed)
             assertThat(message.actionResId).isEqualTo(CommonStrings.action_retry)
+            assertThat(message.duration).isEqualTo(SnackbarDuration.Long)
             assertThat(composer.sentCount).isEqualTo(0)
 
             message.action()

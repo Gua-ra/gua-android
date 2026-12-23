@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -187,7 +188,7 @@ class DefaultExpressionPanelPresenter(
             val message = error.expressionErrorMessage() ?: fallback
             snackbarDispatcher.post(
                 if (retry != null) {
-                    SnackbarMessage(messageResId = message, actionResId = CommonStrings.action_retry, action = retry)
+                    SnackbarMessage(messageResId = message, duration = SnackbarDuration.Long, actionResId = CommonStrings.action_retry, action = retry)
                 } else {
                     SnackbarMessage(messageResId = message)
                 }

@@ -20,12 +20,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.panel.ExpressionPanelRenderer
 import io.element.android.features.expressions.api.panel.ExpressionPanelState
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
+import io.element.android.libraries.testtags.TestTags
+import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import org.junit.Test
@@ -38,6 +45,22 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState))
 
         onNodeWithTag(PANEL_TAG).assertHeightIsEqualTo(PANEL_HEIGHT)
+    }
+
+    @Test
+    @Config(qualifiers = "h1024dp")
+    fun `a message with an action shows above the composer while the expression panel is open`() = runAndroidComposeUiTest<ComponentActivity> {
+        var actionCount = 0
+        val message = SnackbarMessage(CommonStrings.common_error, actionResId = CommonStrings.action_retry, action = { actionCount++ })
+        setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState, snackbarMessage = message))
+
+        val retry = onNodeWithText(activity!!.getString(CommonStrings.action_retry))
+        retry.assertIsDisplayed()
+        val composer = onNodeWithTag(TestTags.textEditor.value, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertThat(retry.fetchSemanticsNode().boundsInRoot.bottom).isAtMost(composer.top)
+        retry.performClick()
+        waitForIdle()
+        assertThat(actionCount).isEqualTo(1)
     }
 }
 
