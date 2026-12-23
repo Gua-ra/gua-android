@@ -44,6 +44,9 @@ class DefaultChatThemeSettingTest {
     private val oceanTealContent = """{"bubble":"teal","kind":"preset","preset":"ocean","v":1}"""
     private val dawnBlue = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Blue)
     private val dawnBlueContent = """{"bubble":"blue","kind":"preset","preset":"dawn","v":1}"""
+    private val dawnGreen = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Green)
+    private val dawnGreenContent = """{"bubble":"green","kind":"preset","preset":"dawn","v":1}"""
+    private val oceanPurple = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean), ChatBubbleColor.Purple)
 
     @Test
     fun `the cached default shows before the store is read`() = runTest {
@@ -244,6 +247,179 @@ class DefaultChatThemeSettingTest {
         settle()
 
         assertThat(setting.theme.value).isEqualTo(oceanTeal)
+    }
+
+    @Test
+    fun `a default stored on another device before the echo is read is taken at the first sync after the echo wait`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val cache = InMemoryChatBackgroundCache()
+        val setting = createSetting(cache = cache, roomListService = roomListService, stored = { stored })
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
+        runCurrent()
+
+        stored = dawnGreenContent
+        advanceTimeBy(CHAT_THEME_ECHO_TIMEOUT)
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(setting.theme.value).isEqualTo(dawnGreen)
+        assertThat(cache.defaultTheme).isEqualTo(dawnGreenContent)
+    }
+
+    @Test
+    fun `a sync noticed before the echo wait ends does not settle it, even when its read comes after`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val setting = createSetting(roomListService = roomListService, stored = { stored })
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
+        runCurrent()
+
+        stored = dawnGreenContent
+        advanceTimeBy(26.seconds)
+        roomListService.emitSyncUpdate()
+        runCurrent()
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+
+        advanceTimeBy(3.seconds)
+        roomListService.emitSyncUpdate()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+
+        roomListService.emitSyncUpdate()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnGreen)
+    }
+
+    @Test
+    fun `a newer write starts the echo wait again`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val setting = createSetting(roomListService = roomListService, stored = { stored })
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
+        runCurrent()
+        advanceTimeBy(20.seconds)
+        launch { setting.set(ChatThemeEdit.Theme(oceanPurple)) }
+        runCurrent()
+
+        stored = dawnGreenContent
+        advanceTimeBy(CHAT_THEME_ECHO_TIMEOUT - 1.seconds)
+        roomListService.emitSyncUpdate()
+        runCurrent()
+        assertThat(setting.theme.value).isEqualTo(oceanPurple)
+
+        advanceTimeBy(1.seconds)
+        settle()
+        roomListService.emitSyncUpdate()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnGreen)
+    }
+
+    @Test
+    fun `a newer write of the same content starts the echo wait again`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val setting = createSetting(roomListService = roomListService, stored = { stored })
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        launch { setting.set(ChatThemeEdit.Remove) }
+        runCurrent()
+        advanceTimeBy(20.seconds)
+        launch { setting.set(ChatThemeEdit.Remove) }
+        runCurrent()
+
+        stored = dawnGreenContent
+        advanceTimeBy(11.seconds)
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.theme.value).isEqualTo(ChatTheme.STOCK)
+
+        advanceTimeBy(20.seconds)
+        roomListService.emitSyncUpdate()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnGreen)
+    }
+
+    @Test
+    fun `a failed write neither ends nor restarts the echo wait of the write before it`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(
+            roomListService = roomListService,
+            stored = { stored },
+            writes = writes,
+            writeResult = { if (writes.size >= 2) Result.failure(Exception("offline")) else Result.success(Unit) },
+        )
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        launch { setting.set(ChatThemeEdit.Theme(dawnBlue)) }
+        runCurrent()
+        advanceTimeBy(10.seconds)
+        assertThat(setting.set(ChatThemeEdit.Theme(oceanPurple)).isFailure).isTrue()
+
+        stored = dawnGreenContent
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+
+        advanceTimeBy(21.seconds)
+        assertThat(setting.set(ChatThemeEdit.Theme(oceanPurple)).isFailure).isTrue()
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.theme.value).isEqualTo(dawnGreen)
+    }
+
+    @Test
+    fun `the end of the echo wait deletes the local photo only at a sync, as another device's wallpaper does`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = oceanTealContent
+        val cache = InMemoryChatBackgroundCache()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, roomListService = roomListService, stored = { stored }, sessionPaths = sessionPaths)
+        roomListService.postState(RoomListService.State.Running)
+        setting.preload()
+        runCurrent()
+        roomListService.emitSyncUpdate()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        settle()
+        setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+        launch { setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)) }
+        runCurrent()
+
+        stored = dawnGreenContent
+        roomListService.emitSyncUpdate()
+        advanceTimeBy(CHAT_THEME_ECHO_TIMEOUT)
+        settle()
+
+        val file = photoFiles(sessionPaths).single()
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(file), ChatBubbleColor.Pink))
+        assertThat(cache.defaultPhoto).isNotNull()
+
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(setting.theme.value).isEqualTo(dawnGreen)
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
     }
 
     @Test
