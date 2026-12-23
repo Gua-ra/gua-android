@@ -186,7 +186,7 @@ class MessagesPresenter(
         val latestTimelineState by rememberUpdatedState(timelineState)
         val expressionPanelPresenter = remember {
             expressionPanelPresenterFactory.create(
-                TimelineExpressionComposer(timelineController, composerState = { latestComposerState }, timelineState = { latestTimelineState })
+                TimelineExpressionComposer(room, timelineController, composerState = { latestComposerState }, timelineState = { latestTimelineState })
             )
         }
         val expressionPanelState = expressionPanelPresenter.present()

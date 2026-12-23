@@ -177,6 +177,7 @@ class KonsistPreviewTest {
         "TimelineItemScanningContentNotFoundPreview",
         "TimelineItemScanningContentWithInvalidRepliesPreview",
         "TimelineItemScanningContentWithRepliesFailedPreview",
+        "TimelineItemStickerViewAsReplyPreview",
         "TimelineItemStickerViewScanningContentPreview",
         "TimelineItemVideoViewHideMediaContentPreview",
         "TimelineItemVideoViewScanningContentPreview",

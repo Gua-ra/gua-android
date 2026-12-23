@@ -55,6 +55,18 @@ class StickerContentTest {
     }
 
     @Test
+    fun `a reply to a chosen message of a thread stays in the thread and is not a fallback`() {
+        val relation = StickerRelation.ThreadReply(rootId = ThreadId($$"$root:gua.global"), eventId = EventId($$"$chosen:gua.global"))
+
+        val encoded = StickerContent.encode(StickerImage(url = "mxc://gua.global/cat", body = "Cat", info = null), relation)
+
+        assertThat(encoded).isEqualTo(
+            """{"body":"Cat","info":{},"m.relates_to":{"event_id":"${'$'}root:gua.global","is_falling_back":false,""" +
+                """"m.in_reply_to":{"event_id":"${'$'}chosen:gua.global"},"rel_type":"m.thread"},"url":"mxc://gua.global/cat"}"""
+        )
+    }
+
+    @Test
     fun `an image without a body is sent as Sticker`() {
         val encoded = StickerContent.encode(StickerImage(url = "mxc://gua.global/cat", body = null, info = null), StickerRelation.None)
 

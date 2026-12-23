@@ -37,6 +37,7 @@ import io.element.android.libraries.matrix.impl.media.map
 import io.element.android.libraries.matrix.impl.poll.map
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.location.into
+import io.element.android.libraries.matrix.impl.timeline.reply.InReplyToMapper
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import org.matrix.rustcomponents.sdk.BeaconInfo
@@ -54,6 +55,8 @@ import uniffi.matrix_sdk_crypto.UtdCause as RustUtdCause
 class TimelineEventContentMapper(
     private val eventMessageMapper: EventMessageMapper = EventMessageMapper(),
 ) {
+    private val inReplyToMapper by lazy { InReplyToMapper(this) }
+
     fun map(content: TimelineItemContent): EventContent {
         return content.use {
             when (it) {
@@ -110,6 +113,7 @@ class TimelineEventContentMapper(
                                 info = kind.info.map(),
                                 source = kind.source.map(),
                                 threadInfo = extractThreadInfo(it.content),
+                                inReplyTo = it.content.inReplyTo?.use(inReplyToMapper::map),
                             )
                         }
                         is MsgLikeKind.LiveLocation -> {

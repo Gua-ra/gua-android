@@ -8,7 +8,10 @@
 package io.element.android.features.expressions.api.sticker
 
 import io.element.android.features.expressions.api.sortedKeys
+import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -67,14 +70,17 @@ object StickerContent {
                 is StickerRelation.Reply -> putJsonObject("m.relates_to") {
                     putJsonObject("m.in_reply_to") { put("event_id", relation.eventId.value) }
                 }
-                is StickerRelation.Thread -> putJsonObject("m.relates_to") {
-                    put("event_id", relation.rootId.value)
-                    put("is_falling_back", true)
-                    putJsonObject("m.in_reply_to") { put("event_id", relation.latestEventId.value) }
-                    put("rel_type", "m.thread")
-                }
+                is StickerRelation.Thread -> putThread(relation.rootId, inReplyTo = relation.latestEventId, isFallingBack = true)
+                is StickerRelation.ThreadReply -> putThread(relation.rootId, inReplyTo = relation.eventId, isFallingBack = false)
             }
         }
         return content.sortedKeys().toString()
+    }
+
+    private fun JsonObjectBuilder.putThread(rootId: ThreadId, inReplyTo: EventId, isFallingBack: Boolean) = putJsonObject("m.relates_to") {
+        put("event_id", rootId.value)
+        put("is_falling_back", isFallingBack)
+        putJsonObject("m.in_reply_to") { put("event_id", inReplyTo.value) }
+        put("rel_type", "m.thread")
     }
 }

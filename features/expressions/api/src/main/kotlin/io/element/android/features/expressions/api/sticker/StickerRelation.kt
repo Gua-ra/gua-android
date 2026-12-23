@@ -16,8 +16,11 @@ sealed interface StickerRelation {
     data class Reply(val eventId: EventId) : StickerRelation
 
     /**
-     * [latestEventId] is the thread's latest event, the reply fallback for clients without threads.
-     * A reply to a message inside a thread is sent in this form too.
+     * A fallback reply in a thread, as a plain message in a thread view or a reply from the main chat sends.
+     * [latestEventId] is the thread's latest event, or the message answered from the main chat.
      */
     data class Thread(val rootId: ThreadId, val latestEventId: EventId) : StickerRelation
+
+    /** A reply to a chosen message of a thread: unlike [Thread], the reply is not a fallback, so clients with threads show it too. */
+    data class ThreadReply(val rootId: ThreadId, val eventId: EventId) : StickerRelation
 }
