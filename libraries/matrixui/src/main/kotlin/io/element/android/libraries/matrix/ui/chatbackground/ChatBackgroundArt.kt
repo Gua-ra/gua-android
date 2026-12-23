@@ -63,7 +63,6 @@ internal fun ArtBackground(
     artwork: ChatArtwork,
     modifier: Modifier = Modifier,
     live: LiveWallpaperCues? = null,
-    visibleArea: LiveWallpaperVisibleArea? = null,
     loadsBothAppearances: Boolean = false,
     thumbnails: LiveThumbnails? = null,
 ) {
@@ -76,7 +75,6 @@ internal fun ArtBackground(
             MovingArt(
                 artwork = artwork,
                 cues = live,
-                visibleArea = visibleArea,
                 viewWidthPx = viewWidthPx,
                 viewHeightPx = viewHeightPx,
                 loadsBothAppearances = loadsBothAppearances,
@@ -102,7 +100,6 @@ internal fun ArtBackground(
 private fun MovingArt(
     artwork: ChatArtwork,
     cues: LiveWallpaperCues,
-    visibleArea: LiveWallpaperVisibleArea?,
     viewWidthPx: Int,
     viewHeightPx: Int,
     loadsBothAppearances: Boolean,
@@ -129,9 +126,7 @@ private fun MovingArt(
         LiveArt(
             artwork = artwork,
             viewSize = Size(viewWidthPx.toFloat(), viewHeightPx.toFloat()),
-            cues = cues,
             motion = motion,
-            visibleArea = visibleArea,
             parallax = parallax,
             still = still,
         )

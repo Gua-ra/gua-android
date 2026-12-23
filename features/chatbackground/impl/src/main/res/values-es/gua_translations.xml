@@ -44,8 +44,6 @@
   <string name="gua_chat_theme_bubble_standard">Estándar</string>
   <string name="gua_chat_theme_bubble_a11y">Burbuja: %1$s</string>
   <string name="gua_chat_theme_live_badge">Animado</string>
-  <string name="gua_chat_theme_preview_send_a11y">Reproducir el efecto del fondo de pantalla</string>
-  <string name="gua_chat_theme_preview_send_hint">Muestra cómo reacciona el fondo de pantalla cuando envías un mensaje.</string>
   <string name="gua_chat_theme_section_photos">Fotografía</string>
   <string name="gua_chat_theme_photo_credit">Foto: %1$s</string>
   <string name="gua_chat_theme_photo_credit_licence">Foto: %1$s · %2$s</string>

@@ -44,8 +44,6 @@
   <string name="gua_chat_theme_bubble_standard">Padrão</string>
   <string name="gua_chat_theme_bubble_a11y">Balão: %1$s</string>
   <string name="gua_chat_theme_live_badge">Animado</string>
-  <string name="gua_chat_theme_preview_send_a11y">Reproduzir o efeito do papel de parede</string>
-  <string name="gua_chat_theme_preview_send_hint">Mostra como o papel de parede reage quando você envia uma mensagem.</string>
   <string name="gua_chat_theme_section_photos">Fotografia</string>
   <string name="gua_chat_theme_photo_credit">Foto: %1$s</string>
   <string name="gua_chat_theme_photo_credit_licence">Foto: %1$s · %2$s</string>

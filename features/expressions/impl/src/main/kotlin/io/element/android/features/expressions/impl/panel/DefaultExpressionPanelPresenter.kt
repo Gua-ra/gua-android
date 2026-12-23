@@ -194,19 +194,16 @@ class DefaultExpressionPanelPresenter(
             )
         }
 
-        fun sendSticker(image: StickerImage, isRetry: Boolean = false) {
+        fun sendSticker(image: StickerImage) {
             if (image.url in sendingStickerUrls) return
             sendingStickerUrls = sendingStickerUrls + image.url
             sessionCoroutineScope.launch {
-                val relation = composer.stickerRelation()
-                // A retry stays still, like a text retry, which resends its existing local echo.
-                if (!isRetry) composer.onStickerSent()
-                stickerSender.send(image, relation)
+                stickerSender.send(image, composer.stickerRelation())
                     .onSuccess {
                         recentStickersStore.add(image)
                         composer.onSent()
                     }
-                    .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image, isRetry = true) } }
+                    .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image) } }
                 sendingStickerUrls = sendingStickerUrls - image.url
             }
         }

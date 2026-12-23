@@ -44,8 +44,6 @@
   <string name="gua_chat_theme_bubble_standard">Standard</string>
   <string name="gua_chat_theme_bubble_a11y">Bulle : %1$s</string>
   <string name="gua_chat_theme_live_badge">Animé</string>
-  <string name="gua_chat_theme_preview_send_a11y">Lire l’effet du fond d’écran</string>
-  <string name="gua_chat_theme_preview_send_hint">Montre comment le fond d’écran réagit quand vous envoyez un message.</string>
   <string name="gua_chat_theme_section_photos">Photographie</string>
   <string name="gua_chat_theme_photo_credit">Photo : %1$s</string>
   <string name="gua_chat_theme_photo_credit_licence">Photo : %1$s · %2$s</string>

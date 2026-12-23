@@ -73,8 +73,7 @@ private fun LiveThumbnailLayer(run: LiveThumbnailRun, anchor: UnitPoint) {
             .wallpaperGrain(rememberWallpaperGrain())
             .drawBehind {
                 val frame = liveWallpaperFrame(size, anchor)
-                val origin = liveWallpaperPulseOrigin(size, frame, visibleTop = null, visibleBottom = null, bottomInset = 0f)
-                drawLiveWallpaper(run.shader, run.plate, frame, origin, time = run.clock.time, pulse = 0f, tilt = Offset.Zero, isDark = isDark)
+                drawLiveWallpaper(run.shader, run.plate, frame, time = run.clock.time, tilt = Offset.Zero, isDark = isDark)
                 run.hasDrawn = true
             }
     )

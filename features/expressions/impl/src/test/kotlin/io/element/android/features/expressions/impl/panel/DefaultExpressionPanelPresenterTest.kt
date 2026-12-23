@@ -146,17 +146,15 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a sticker pulses the wallpaper once as it is sent with the reply, then goes to recents and ends the reply`() = runTest {
+    fun `a sticker is sent with the reply, then goes to recents and ends the reply`() = runTest {
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
         val recents = FakeRecentStickersStore()
         val relations = mutableListOf<StickerRelation>()
-        val pulsesAtSend = mutableListOf<Int>()
         createPresenter(
             composer = composer,
             recentStickersStore = recents,
             stickerSender = FakeStickerSender(sendResult = { _, relation ->
                 relations += relation
-                pulsesAtSend += composer.stickerSentCount
                 Result.success(AN_EVENT_ID)
             }),
         ).test {
@@ -164,8 +162,6 @@ class DefaultExpressionPanelPresenterTest {
             consumeItemsUntilPredicate { cat.url in it.asDefault().sendingStickerUrls }
             consumeItemsUntilPredicate { it.asDefault().sendingStickerUrls.isEmpty() }
             assertThat(relations).containsExactly(StickerRelation.Reply(AN_EVENT_ID))
-            assertThat(pulsesAtSend).containsExactly(1)
-            assertThat(composer.stickerSentCount).isEqualTo(1)
             assertThat(recents.recents.value).containsExactly(cat)
             assertThat(composer.sentCount).isEqualTo(1)
         }
@@ -175,10 +171,14 @@ class DefaultExpressionPanelPresenterTest {
     fun `a sticker that fails to send offers a retry`() = runTest {
         val composer = RecordingComposer()
         val snackbarDispatcher = SnackbarDispatcher()
+        val sends = mutableListOf<StickerImage>()
         createPresenter(
             composer = composer,
             snackbarDispatcher = snackbarDispatcher,
-            stickerSender = FakeStickerSender(sendResult = { _, _ -> Result.failure(Exception("offline")) }),
+            stickerSender = FakeStickerSender(sendResult = { image, _ ->
+                sends += image
+                Result.failure(Exception("offline"))
+            }),
         ).test {
             awaitEnabled().panelSink(PanelEvent.SendSticker(cat))
             consumeItemsUntilPredicate { cat.url in it.asDefault().sendingStickerUrls }
@@ -186,15 +186,12 @@ class DefaultExpressionPanelPresenterTest {
             val message = snackbarDispatcher.snackbarMessage.first()!!
             assertThat(message.messageResId).isEqualTo(R.string.gua_sticker_send_failed)
             assertThat(message.actionResId).isEqualTo(CommonStrings.action_retry)
-            // It pulsed as it went out, as a text send's local echo appears before the send fails.
-            assertThat(composer.stickerSentCount).isEqualTo(1)
             assertThat(composer.sentCount).isEqualTo(0)
 
             message.action()
             consumeItemsUntilPredicate { cat.url in it.asDefault().sendingStickerUrls }
             consumeItemsUntilPredicate { it.asDefault().sendingStickerUrls.isEmpty() }
-            // The retry does not pulse again, like a text retry.
-            assertThat(composer.stickerSentCount).isEqualTo(1)
+            assertThat(sends).containsExactly(cat, cat)
         }
     }
 
@@ -333,8 +330,6 @@ class DefaultExpressionPanelPresenterTest {
             assertThat(sends).containsExactly(Triple("g1", "Morning", AN_EVENT_ID))
             assertThat(recentGifs.recents.value).containsExactly("g1")
             assertThat(composer.sentCount).isEqualTo(1)
-            // The GIF's local echo pulses the wallpaper already.
-            assertThat(composer.stickerSentCount).isEqualTo(0)
             assertThat(last.overlay).isNull()
         }
     }
@@ -448,9 +443,7 @@ class DefaultExpressionPanelPresenterTest {
         var fallbacks = 0
         val sentFiles = mutableListOf<File>()
         val copy = File.createTempFile("keyboard", ".gif")
-        val composer = RecordingComposer()
         createPresenter(
-            composer = composer,
             imageFiles = FakeImageFiles(copyResult = { copy }),
             gifSender = FakeGifSender(sendFileResult = { file, _, _ ->
                 sentFiles += file
@@ -463,18 +456,14 @@ class DefaultExpressionPanelPresenterTest {
             consumeItemsUntilTimeout()
             assertThat(fallbacks).isEqualTo(1)
             assertThat(sentFiles).containsExactly(copy)
-            assertThat(composer.stickerSentCount).isEqualTo(0)
         }
     }
 
     @Test
-    fun `a sticker made in the editor pulses the wallpaper once, as Save and send sends it`() = runTest {
-        val composer = RecordingComposer()
+    fun `Save and send sends the sticker made in the editor`() = runTest {
         val made = StickerImage(url = "mxc://gua.global/made", body = "Sticker", info = null)
-        val pulsesAtUpload = mutableListOf<Int>()
-        val pulsesAtSend = mutableListOf<Int>()
+        val sends = mutableListOf<StickerImage>()
         createPresenter(
-            composer = composer,
             pickerProvider = FakePickerProvider().apply { givenResult(Uri.parse("content://gallery/1")) },
             editorEngine = FakeStickerEditorEngine(
                 loadResult = { Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888) },
@@ -482,12 +471,9 @@ class DefaultExpressionPanelPresenterTest {
             ),
             stickerLibrarySetting = FakeStickerLibrarySetting(addResult = { Result.success(Unit) }),
             stickerSender = FakeStickerSender(
-                uploadResult = {
-                    pulsesAtUpload += composer.stickerSentCount
-                    Result.success(made)
-                },
-                sendResult = { _, _ ->
-                    pulsesAtSend += composer.stickerSentCount
+                uploadResult = { Result.success(made) },
+                sendResult = { image, _ ->
+                    sends += image
                     Result.success(AN_EVENT_ID)
                 },
             ),
@@ -498,9 +484,7 @@ class DefaultExpressionPanelPresenterTest {
             editing.panelSinkOf().invoke(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = true))
             consumeItemsUntilPredicate { it.asDefault().overlay == null }
             consumeItemsUntilTimeout()
-            assertThat(pulsesAtUpload).containsExactly(0)
-            assertThat(pulsesAtSend).containsExactly(1)
-            assertThat(composer.stickerSentCount).isEqualTo(1)
+            assertThat(sends).containsExactly(made)
         }
     }
 
@@ -556,7 +540,6 @@ class DefaultExpressionPanelPresenterTest {
     private class RecordingComposer(override val inReplyToEventId: EventId? = null) : ExpressionComposer {
         override val timelineMode: Timeline.Mode = Timeline.Mode.Live
         var sentCount = 0
-        var stickerSentCount = 0
         val inserted = mutableListOf<String>()
 
         override suspend fun stickerRelation(): StickerRelation = inReplyToEventId?.let(StickerRelation::Reply) ?: StickerRelation.None
@@ -567,10 +550,6 @@ class DefaultExpressionPanelPresenterTest {
 
         override fun onSent() {
             sentCount++
-        }
-
-        override fun onStickerSent() {
-            stickerSentCount++
         }
     }
 

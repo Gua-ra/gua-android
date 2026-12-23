@@ -11,7 +11,6 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.features.expressions.api.sticker.StickerRelation
 import io.element.android.features.messages.impl.timeline.TimelineController
-import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
 import io.element.android.features.messages.impl.timeline.aTimelineState
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -145,17 +144,6 @@ class TimelineExpressionComposerTest {
         assertThat(events).containsExactly(MessageComposerEvent.CloseSpecialMode, MessageComposerEvent.InsertText("🐈")).inOrder()
     }
 
-    @Test
-    fun `a sticker going out counts as a send on the composer's timeline, which a finished send does not`() = runTest {
-        val timelineEvents = mutableListOf<TimelineEvent>()
-        val composer = createComposer(timelineEvents = timelineEvents)
-
-        composer.onStickerSent()
-        composer.onSent()
-
-        assertThat(timelineEvents).containsExactly(TimelineEvent.StickerSent)
-    }
-
     private fun anEvent(
         eventId: EventId,
         content: TimelineItemEventContent = aTimelineItemTextContent(),
@@ -168,7 +156,6 @@ class TimelineExpressionComposerTest {
         timelineItems: List<TimelineItem> = emptyList(),
         threadRootIdForEvent: (EventId) -> Result<ThreadId?> = { lambdaError() },
         events: MutableList<MessageComposerEvent> = mutableListOf(),
-        timelineEvents: MutableList<TimelineEvent> = mutableListOf(),
     ): TimelineExpressionComposer {
         val room = FakeJoinedRoom(baseRoom = FakeBaseRoom(threadRootIdForEventResult = threadRootIdForEvent), liveTimeline = timeline)
         val controller = TimelineController(
@@ -178,7 +165,7 @@ class TimelineExpressionComposerTest {
             dispatchers = testCoroutineDispatchers(),
         )
         val state = aMessageComposerState(mode = mode, eventSink = { events += it })
-        val timelineState = aTimelineState(timelineItems = timelineItems.toImmutableList(), eventSink = { timelineEvents += it })
+        val timelineState = aTimelineState(timelineItems = timelineItems.toImmutableList())
         return TimelineExpressionComposer(room, controller, composerState = { state }, timelineState = { timelineState })
     }
 }

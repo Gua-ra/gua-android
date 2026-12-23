@@ -20,9 +20,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
-import kotlin.math.roundToLong
-
-private const val NANOS_PER_SECOND = 1_000_000_000.0
 
 /** Fixtures from tools/wallpapers/motion-fixtures.mjs, shared with iOS. */
 class LiveWallpaperMotionFixturesTest {
@@ -82,31 +79,6 @@ class LiveWallpaperMotionFixturesTest {
             listOf(rect.left, rect.top, rect.width, rect.height).zip(expected.getValue("rect").doubles()).forEach { (actual, expectedValue) ->
                 assertWithMessage("$case, rect $rect").that(actual).isWithin(1e-6).of(expectedValue)
             }
-        }
-    }
-
-    @Test
-    fun `a send while a pulse plays continues it from its current value, as the reference does`() {
-        fixtures.obj("pulse").array("cases").map { it.jsonObject }.forEach { case ->
-            val name = case.string("name")
-            val sends = case.getValue("sends").doubles()
-            var start: Double? = null
-            val recorded = LiveWallpaperSendPulse(seenCount = 0)
-            var seen = 0
-            case.array("samples").forEach { sample ->
-                val (time, expected) = sample.doubles()
-                while (seen < sends.size && sends[seen] <= time) {
-                    val send = sends[seen]
-                    start = send - sendPulseRiseSeconds(start?.let { sendPulse(send - it) } ?: 0.0)
-                    seen++
-                    recorded.onSendCount(seen, nowNanos = (send * NANOS_PER_SECOND).roundToLong())
-                }
-                assertWithMessage("$name at $time").that(start?.let { sendPulse(time - it) } ?: 0.0).isWithin(1e-9).of(expected)
-                // Looser: the recorded pulse starts on a whole nanosecond and is a float.
-                val recordedPulse = recorded.at((time * NANOS_PER_SECOND).roundToLong()).toDouble()
-                assertWithMessage("$name at $time, recorded").that(recordedPulse).isWithin(1e-6).of(expected)
-            }
-            assertWithMessage(name).that(seen).isEqualTo(sends.size)
         }
     }
 }

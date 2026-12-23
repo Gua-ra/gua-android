@@ -10,7 +10,6 @@ package io.element.android.features.messages.impl.messagecomposer
 import io.element.android.features.expressions.api.panel.ExpressionComposer
 import io.element.android.features.expressions.api.sticker.StickerRelation
 import io.element.android.features.messages.impl.timeline.TimelineController
-import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineState
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
@@ -69,9 +68,5 @@ internal class TimelineExpressionComposer(
 
     override fun onSent() {
         if (composerState().mode is MessageComposerMode.Reply) composerState().eventSink(MessageComposerEvent.CloseSpecialMode)
-    }
-
-    override fun onStickerSent() {
-        timelineState().eventSink(TimelineEvent.StickerSent)
     }
 }
