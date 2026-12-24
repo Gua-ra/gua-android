@@ -30,8 +30,10 @@ import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
@@ -117,6 +119,42 @@ class DefaultGifSenderTest {
     }
 
     @Test
+    fun `a GIF file is sent as one, whatever the provider calls it`() = runTest {
+        server.enqueue(MockResponse().setBody(Buffer().write(GIF_BYTES)))
+        server.enqueue(MockResponse().setBody(Buffer().write(JPEG_BYTES)))
+        val mediaSender = RecordingMediaSender()
+
+        createSender(mediaSender = mediaSender).send(anItem(hdSize = 900_000), caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+
+        assertThat(mediaSender.sent.single().imageInfo.mimetype).isEqualTo("image/gif")
+    }
+
+    @Test
+    fun `files that are not an animated image and a JPEG are refused`() = runTest {
+        val stillWebp = WEBP_BYTES.copyOf().also { it[20] = 0 }
+        val html = "<html></html>".toByteArray()
+        for ((animated, still) in listOf(
+            stillWebp to JPEG_BYTES,
+            JPEG_BYTES to JPEG_BYTES,
+            html to JPEG_BYTES,
+            byteArrayOf() to JPEG_BYTES,
+            WEBP_BYTES to WEBP_BYTES,
+            WEBP_BYTES to html,
+            WEBP_BYTES to byteArrayOf(),
+        )) {
+            assertRefused(animated, still)
+        }
+    }
+
+    @Test
+    fun `files over 10 MB are refused`() = runTest {
+        val padding = ByteArray(10_000_000)
+
+        assertRefused(WEBP_BYTES + padding, JPEG_BYTES)
+        assertRefused(WEBP_BYTES, JPEG_BYTES + padding)
+    }
+
+    @Test
     fun `a failed download sends nothing and leaves no file behind`() = runTest {
         server.enqueue(MockResponse().setResponseCode(500))
         val mediaSender = RecordingMediaSender()
@@ -172,6 +210,20 @@ class DefaultGifSenderTest {
         assertThat(DefaultGifSender.fileName("  a/b\\c  ")).isEqualTo("a b c")
         assertThat(DefaultGifSender.fileName("..")).isEqualTo("GIF")
         assertThat(DefaultGifSender.fileName("x".repeat(300))).hasLength(100)
+    }
+
+    private suspend fun assertRefused(animated: ByteArray, still: ByteArray) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setBody(Buffer().write(if (request.path.orEmpty().endsWith(".webp")) animated else still))
+        }
+        val mediaSender = RecordingMediaSender()
+
+        val result = createSender(mediaSender = mediaSender)
+            .send(anItem(hdSize = 900_000), caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+
+        assertThat(result.exceptionOrNull()?.cause).isInstanceOf(GifRefusedException::class.java)
+        assertThat(mediaSender.sent).isEmpty()
     }
 
     private fun anItem(hdSize: Long, provider: GifProviderDescription = aGifProviderDescription()) = GifItem(
@@ -260,7 +312,8 @@ class DefaultGifSenderTest {
     }
 
     private companion object {
-        val WEBP_BYTES = "RIFF....WEBPVP8X".toByteArray()
+        val WEBP_BYTES = "RIFF....WEBPVP8X....".toByteArray() + 0x02
+        val GIF_BYTES = "GIF89a".toByteArray()
         val JPEG_BYTES = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
     }
 }

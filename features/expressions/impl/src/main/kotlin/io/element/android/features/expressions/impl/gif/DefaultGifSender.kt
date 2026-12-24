@@ -14,6 +14,7 @@ import io.element.android.features.expressions.api.gif.GifSelection
 import io.element.android.features.expressions.api.gif.GifSendException
 import io.element.android.features.expressions.api.gif.GifSender
 import io.element.android.features.expressions.impl.keyboard.ImageFiles
+import io.element.android.features.expressions.impl.keyboard.ImageHeaders
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.mapFailure
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -93,18 +94,34 @@ class DefaultGifSender(
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
         // Without a caption the SDK uses the file name as the body, so the file is named after the body.
         val file = File(directory, fileName(selection.body)).also { fetch(httpClient, selection.file.url, it) }
+        val mimeType = animatedMimeType(file)
         val stillFile = selection.still?.let { still ->
             File(directory, STILL_FILE_NAME).takeIf { target ->
                 runCatchingExceptions { fetch(httpClient, still.url, target) }
-                    .onFailure { Timber.w(it, "Sending a GIF without its still") }
+                    .onFailure {
+                        // The GIF can go without a still that is missing, but not with one that is refused.
+                        if (it is GifRefusedException) throw it
+                        Timber.w(it, "Sending a GIF without its still")
+                    }
                     .isSuccess
             }
         }
+        if (stillFile != null && !ImageHeaders.isJpeg(ImageHeaders.read(stillFile))) throw GifRefusedException("The still is not a JPEG")
         return MediaUploadInfo.Image(
             file = file,
-            imageInfo = animatedImageInfo(file, selection.file.width, selection.file.height, MimeTypes.WebP, stillFile),
+            imageInfo = animatedImageInfo(file, selection.file.width, selection.file.height, mimeType, stillFile),
             thumbnailFile = stillFile,
         )
+    }
+
+    /** Read from the file itself, because the host may call it anything. */
+    private fun animatedMimeType(file: File): String {
+        val header = ImageHeaders.read(file)
+        return when {
+            ImageHeaders.isAnimatedWebp(header) -> MimeTypes.WebP
+            ImageHeaders.isGif(header) -> MimeTypes.Gif
+            else -> throw GifRefusedException("The file is neither an animated WebP nor a GIF")
+        }
     }
 
     private fun prepareFile(source: File, directory: File): MediaUploadInfo.Image {
@@ -144,7 +161,7 @@ class DefaultGifSender(
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        if (total > MAX_DOWNLOAD_SIZE) throw IOException("The GIF is larger than $MAX_DOWNLOAD_SIZE bytes")
+                        if (total > MAX_DOWNLOAD_SIZE) throw GifRefusedException("The GIF is larger than $MAX_DOWNLOAD_SIZE bytes")
                         output.write(buffer, 0, read)
                     }
                 }

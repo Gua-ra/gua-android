@@ -13,7 +13,10 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
 
-class GifHostRefusedException(url: HttpUrl) : IOException("Refused a GIF request to ${url.host}")
+/** A file or an address that must not be used, unlike one that could not be reached. */
+open class GifRefusedException(message: String) : IOException(message)
+
+class GifHostRefusedException(url: HttpUrl) : GifRefusedException("Refused a GIF request to ${url.host}")
 
 /**
  * Lets requests reach only the provider's hosts, and follows redirects itself so a redirect cannot
