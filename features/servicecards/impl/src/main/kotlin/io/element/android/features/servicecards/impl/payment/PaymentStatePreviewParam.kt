@@ -65,7 +65,7 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
             aPaymentStateToPay(),
             aPaymentStateToPay().copy(copy = CodeCopy.Copied),
             aPaymentStateToPay().copy(copy = CodeCopy.Copied, lastAppId = "app2", chosenTargetIds = persistentMapOf("app1" to "app1b")),
-            aPaymentStateToPay().copy(earlierMinor = EVERYTHING),
+            aPaymentStateToPay().copy(amountNotice = AmountNotice.Changed(earlierMinor = EVERYTHING)),
             aPaymentStateToPay(note = "This receipt will be checked by hand.").copy(isCopyFirstShown = true),
             aPaymentStateToPay().copy(copy = CodeCopy.Failed),
             aPaymentStateToPay().copy(copy = CodeCopy.Failed, isCodeShown = true, wasCodeShown = true),
@@ -98,6 +98,7 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
             aSmallerPaymentState(details = null),
             aSmallerPaymentState(),
             aSmallerPaymentState().copy(step = PaymentStep.OtherDevice),
+            aSmallerPaymentState().copy(amountNotice = AmountNotice.SelectedOther, lastAppId = "app4"),
         )
 }
 
@@ -235,7 +236,10 @@ internal fun aPaymentOffer(
 internal fun aPaymentSheet(apps: List<PaymentApp> = somePaymentApps()) = PaymentSheet(
     locale = Locale.forLanguageTag("pt-BR"),
     currency = Currency.getInstance("BRL"),
-    texts = PaymentSheetTexts(PaymentSheetText.entries.associateWith { TEXTS[it] ?: it.key }.toImmutableMap()),
+    texts = PaymentSheetTexts(
+        values = PaymentSheetText.entries.associateWith { TEXTS[it] ?: it.key }.toImmutableMap(),
+        selectedOther = "You chose another amount. Copy the new code before you open the bank.",
+    ),
     apps = apps.toImmutableList(),
 )
 

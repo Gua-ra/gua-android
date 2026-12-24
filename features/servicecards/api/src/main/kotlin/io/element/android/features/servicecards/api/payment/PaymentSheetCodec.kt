@@ -18,8 +18,8 @@ import java.util.Currency
 import java.util.Locale
 
 /**
- * Reads the texts and apps of the payment sheet. A text that is missing, or an app that could open anything but a listed package, refuses
- * the whole sheet. Only a logo or a colour that cannot be used is left out.
+ * Reads the texts and apps of the payment sheet. A [PaymentSheetText] that is missing, or an app that could open anything but a listed
+ * package, refuses the whole sheet. Only a logo or a colour that cannot be used is left out.
  */
 object PaymentSheetCodec {
     private const val VERSION = 1L
@@ -29,6 +29,7 @@ object PaymentSheetCodec {
     private const val MAX_PACKAGES = 3
     private const val MAX_PACKAGE_NAME = 255
     private const val OPAQUE = 0xFF000000.toInt()
+    private const val SELECTED_OTHER = "selected_other"
     private val ID = Regex("[A-Za-z0-9._-]{1,64}")
     private val COLOUR = Regex("#[0-9A-Fa-f]{6}")
     private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+""")
@@ -43,7 +44,11 @@ object PaymentSheetCodec {
         PaymentSheet(
             locale = locale(string("locale")),
             currency = currency(string("currency")),
-            texts = PaymentSheetTexts(PaymentSheetText.entries.associateWith { texts.freeText(it.key, MAX_TEXT) }.toImmutableMap()),
+            texts = PaymentSheetTexts(
+                values = PaymentSheetText.entries.associateWith { texts.freeText(it.key, MAX_TEXT) }.toImmutableMap(),
+                // Unlike optionalFreeText, this refuses a blank one.
+                selectedOther = texts.optionalString(SELECTED_OTHER)?.let { texts.freeText(SELECTED_OTHER, MAX_TEXT) },
+            ),
             apps = apps.toImmutableList(),
         )
     }

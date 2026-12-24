@@ -41,8 +41,7 @@ data class PaymentState(
     val isCodeShown: Boolean,
     /** Stays true after the code was hidden again. */
     val wasCodeShown: Boolean,
-    /** The amount of an earlier code that the person already took from here. */
-    val earlierMinor: Long?,
+    val amountNotice: AmountNotice?,
     val isCopyFirstShown: Boolean,
     val appFailure: PaymentAppFailure?,
     /** Goes up with each tap on an app that a notice answers, as the notice may be out of view. */
@@ -104,7 +103,7 @@ internal fun initialPaymentState(title: String?, eventSink: (PaymentEvent) -> Un
     copy = CodeCopy.NotCopied,
     isCodeShown = false,
     wasCodeShown = false,
-    earlierMinor = null,
+    amountNotice = null,
     isCopyFirstShown = false,
     appFailure = null,
     noticeCount = 0,
@@ -131,6 +130,14 @@ enum class PaymentStep {
 }
 
 enum class CodeCopy { NotCopied, Copied, Failed }
+
+/** Why the code pays another amount than the last one the person copied. */
+@Immutable
+sealed interface AmountNotice {
+    data class Changed(val earlierMinor: Long) : AmountNotice
+
+    data object SelectedOther : AmountNotice
+}
 
 /** Kept in memory only, and its printed form hides it. */
 @JvmInline

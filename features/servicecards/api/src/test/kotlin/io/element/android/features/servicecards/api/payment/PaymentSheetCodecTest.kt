@@ -72,6 +72,18 @@ class PaymentSheetCodecTest {
     }
 
     @Test
+    fun `only the text for another amount may be missing, and it follows the same rules`() {
+        fun decodeWith(selectedOther: String?) = PaymentSheetCodec.decode(sheet.withIn("texts", "selected_other", selectedOther))
+        for (missing in listOf(null, "null")) {
+            assertThat(checkNotNull(decodeWith(missing)).texts.selectedOther).isNull()
+        }
+        assertThat(decodeWith("\"You chose another amount.\"")?.texts?.selectedOther).isEqualTo("You chose another amount.")
+        for (invalid in listOf("\"\"", "\" \"", "1", "\"${"a".repeat(241)}\"")) {
+            assertWithMessage(invalid).that(decodeWith(invalid)).isNull()
+        }
+    }
+
+    @Test
     fun `the texts around a smaller payment have their own keys`() {
         val keys = listOf(PaymentSheetText.BalanceLabel, PaymentSheetText.AfterLabel, PaymentSheetText.AfterNote).map { it.key }
         assertThat(keys).containsExactly("balance_label", "after_label", "after_note").inOrder()

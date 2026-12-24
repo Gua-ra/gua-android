@@ -37,7 +37,10 @@ internal fun PaymentState.inPortuguese(): PaymentState = copy(
 )
 
 private fun PaymentSheet.inPortuguese() = copy(
-    texts = PaymentSheetTexts(PaymentSheetText.entries.associateWith { SHEET_TEXTS.getValue(it) }.toImmutableMap()),
+    texts = PaymentSheetTexts(
+        values = PaymentSheetText.entries.associateWith { SHEET_TEXTS.getValue(it) }.toImmutableMap(),
+        selectedOther = texts.selectedOther?.let(::pt),
+    ),
     apps = apps.map { it.inPortuguese() }.toImmutableList(),
 )
 
@@ -81,6 +84,8 @@ private val TEXTS = mapOf(
     "Adults and children" to "Adultos e crianças",
     "Another amount" to "Outro valor",
     "You choose how much to pay now" to "Você escolhe quanto pagar agora",
+    "You chose another amount. Copy the new code before you open the bank." to
+        "Você escolheu outro valor. Copie o código novo antes de abrir o banco.",
     "The receipt will be checked by hand." to "O comprovante será conferido à mão.",
     "This receipt will be checked by hand." to "Este comprovante será conferido à mão.",
     "Craft Studio" to "Ateliê Exemplo",

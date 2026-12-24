@@ -10,6 +10,7 @@ package io.element.android.features.servicecards.impl.payment
 import app.cash.molecule.RecompositionMode
 import app.cash.molecule.launchMolecule
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.features.servicecards.api.OpenedPaymentApps
 import io.element.android.features.servicecards.api.ServiceAnswer
 import io.element.android.features.servicecards.api.payment.CardToPayFirst
@@ -33,6 +34,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.plus
@@ -40,6 +42,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -87,6 +90,14 @@ class PaymentPresenterTest {
     private val adultTickets = aPaymentOffer().options[1]
     private val firstApp = somePaymentApps()[0]
     private val secondApp = somePaymentApps()[1]
+
+    private val lateAnswers = listOf<ServiceAnswer<PaymentCodeAnswer>>(
+        ServiceAnswer.Success(anIssuedCode(code = "A late code")),
+        ServiceAnswer.Success(PaymentCodeAnswer.Changed("The amounts changed", aPaymentOffer(options = listOf(adultTickets)))),
+        ServiceAnswer.Failed(retryAfter = null),
+        ServiceAnswer.NotConnected,
+        ServiceAnswer.NotAvailable,
+    )
 
     @Test
     fun `the sheet reads the texts and the amounts, and selects nothing`() = runTest {
@@ -147,7 +158,7 @@ class PaymentPresenterTest {
         assertThat(payment.state.code).isEqualTo(PaymentCode("A code"))
         assertThat(payment.state.details?.payeeName).isEqualTo("Craft Studio")
         assertThat(payment.state.copy).isEqualTo(CodeCopy.NotCopied)
-        assertThat(payment.state.earlierMinor).isNull()
+        assertThat(payment.state.amountNotice).isNull()
         assertThat(clipboard.code).isNull()
     }
 
@@ -234,21 +245,50 @@ class PaymentPresenterTest {
     }
 
     @Test
-    fun `after a failed copy the apps open once the code was on screen`() = runTest {
+    fun `after a failed copy no app opens, even once the code was on screen`() = runTest {
         clipboard.canCopy = false
         val payment = openToPay()
         payment.send(PaymentEvent.CopyCode)
         payment.pass(1.seconds)
+        payment.send(PaymentEvent.ToggleCode)
+        assertThat(payment.state.isCodeShown).isTrue()
         payment.send(PaymentEvent.OpenApp(secondApp))
         assertThat(payment.state.isCopyFirstShown).isTrue()
         assertThat(openedTargetIds).isEmpty()
 
-        payment.send(PaymentEvent.ToggleCode)
-        assertThat(payment.state.isCodeShown).isTrue()
-        payment.send(PaymentEvent.ToggleCode)
-        assertThat(payment.state.isCodeShown).isFalse()
+        clipboard.canCopy = true
+        payment.send(PaymentEvent.CopyCode)
+        payment.pass(1.seconds)
         payment.send(PaymentEvent.OpenApp(secondApp))
         assertThat(openedTargetIds).containsExactly("app2a")
+    }
+
+    @Test
+    fun `a second copy that fails closes the apps again, and the first one still counts`() = runTest {
+        val payment = openWithCopiedCode()
+        clipboard.canCopy = false
+        payment.send(PaymentEvent.CopyCode)
+        payment.pass(1.seconds)
+        payment.send(PaymentEvent.OpenApp(secondApp))
+        assertThat(openedTargetIds).isEmpty()
+
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(adultTickets))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.SelectedOther)
+    }
+
+    @Test
+    fun `after a failed copy a long absence asks whether the person paid, once the code was on screen`() = runTest {
+        clipboard.canCopy = false
+        val payment = openToPay()
+        payment.send(PaymentEvent.CopyCode)
+        payment.leaveFor(2.minutes)
+        assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
+
+        repeat(2) { payment.send(PaymentEvent.ToggleCode) }
+        assertThat(payment.state.isCodeShown).isFalse()
+        payment.leaveFor(2.minutes)
+        assertThat(payment.state.step).isEqualTo(PaymentStep.Return)
     }
 
     @Test
@@ -425,20 +465,111 @@ class PaymentPresenterTest {
     }
 
     @Test
-    fun `another amount warns about the code that was already taken, until the new one is copied`() = runTest {
+    fun `another amount after a change warns about the copied code, until the new one is copied`() = runTest {
         val payment = openWithCopiedCode()
-        payment.send(PaymentEvent.Back)
-        assertThat(payment.state.step).isEqualTo(PaymentStep.Choose)
-        assertThat(payment.state.code).isNull()
+        payment.meetChangedAmounts()
         payment.send(PaymentEvent.SelectOption(adultTickets))
-
-        assertThat(clipboard.code).isNull()
-        assertThat(payment.state.copy).isEqualTo(CodeCopy.NotCopied)
-        assertThat(payment.state.earlierMinor).isEqualTo(159_000)
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.Changed(earlierMinor = 159_000))
 
         payment.send(PaymentEvent.CopyCode)
-        assertThat(payment.state.earlierMinor).isNull()
+        assertThat(payment.state.amountNotice).isNull()
+
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(childTickets))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.SelectedOther)
+    }
+
+    @Test
+    fun `after a change a code for the same amount says nothing, and the next one for another amount still warns`() = runTest {
+        val payment = openWithCopiedCode()
+        payment.meetChangedAmounts()
+        payment.send(PaymentEvent.SelectOption(childTickets))
+        assertThat(payment.state.code).isNotNull()
+        assertThat(payment.state.amountNotice).isNull()
+
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(adultTickets))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.Changed(earlierMinor = 159_000))
+    }
+
+    @Test
+    fun `another amount that the person chose after a copy is no warning, and is mentioned until the new code is copied`() = runTest {
+        val payment = openWithCopiedCode()
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(adultTickets))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.SelectedOther)
+
+        clipboard.canCopy = false
+        payment.send(PaymentEvent.CopyCode)
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.SelectedOther)
+
+        clipboard.canCopy = true
+        payment.send(PaymentEvent.CopyCode)
+        assertThat(payment.state.amountNotice).isNull()
         assertThat(clipboard.code).isEqualTo("adults")
+    }
+
+    @Test
+    fun `the same amount again says nothing, also as another option`() = runTest {
+        val payment = openWithCopiedCode()
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(childTickets))
+        assertThat(payment.state.code).isNotNull()
+        assertThat(payment.state.amountNotice).isNull()
+
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(AN_OPTION_TO_TYPE))
+        payment.send(PaymentEvent.ChangeAmount("1.590,00"))
+        payment.send(PaymentEvent.ConfirmAmount)
+        assertThat(payment.state.code).isNotNull()
+        assertThat(payment.state.amountNotice).isNull()
+    }
+
+    @Test
+    fun `a code that was on screen after a failed copy counts as copied`() = runTest {
+        clipboard.canCopy = false
+        val payment = openToPay()
+        payment.send(PaymentEvent.CopyCode)
+        payment.send(PaymentEvent.ToggleCode)
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(adultTickets))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.SelectedOther)
+    }
+
+    @Test
+    fun `a code that was never copied is not mentioned, also when another device could read it`() = runTest {
+        clipboard.canCopy = false
+        val uses = listOf<List<PaymentEvent>>(
+            emptyList(),
+            listOf(PaymentEvent.CopyCode),
+            listOf(PaymentEvent.PayWithOtherDevice, PaymentEvent.Back),
+            listOf(PaymentEvent.PayWithOtherDevice, PaymentEvent.ToggleCode, PaymentEvent.Back),
+        )
+        for (use in uses) {
+            val payment = openToPay()
+            use.forEach(payment::send)
+            payment.send(PaymentEvent.Back)
+            payment.send(PaymentEvent.SelectOption(adultTickets))
+            assertThat(payment.state.code).isNotNull()
+            assertWithMessage("chosen after $use").that(payment.state.amountNotice).isNull()
+
+            payment.meetChangedAmounts()
+            payment.send(PaymentEvent.SelectOption(adultTickets))
+            assertThat(payment.state.code).isNotNull()
+            assertWithMessage("changed after $use").that(payment.state.amountNotice).isNull()
+        }
+    }
+
+    @Test
+    fun `going back leaves the copied code, and the next request takes it back, also for the same payment`() = runTest {
+        val payment = openWithCopiedCode()
+        payment.send(PaymentEvent.Back)
+        assertThat(clipboard.code).isEqualTo("child")
+
+        codes = { awaitCancellation() }
+        payment.send(PaymentEvent.SelectOption(childTickets))
+        assertThat(clipboard.code).isNull()
+        assertThat(payment.state.copy).isEqualTo(CodeCopy.NotCopied)
     }
 
     @Test
@@ -449,14 +580,6 @@ class PaymentPresenterTest {
         assertThat(clipboard.code).isEqualTo("child")
         payment.send(PaymentEvent.SelectOption(adultTickets))
         assertThat(clipboard.code).isNull()
-    }
-
-    @Test
-    fun `another amount says nothing about a code that nobody took`() = runTest {
-        val payment = openToPay()
-        payment.send(PaymentEvent.Back)
-        payment.send(PaymentEvent.SelectOption(adultTickets))
-        assertThat(payment.state.earlierMinor).isNull()
     }
 
     @Test
@@ -476,6 +599,78 @@ class PaymentPresenterTest {
     }
 
     @Test
+    fun `a code, a change or a failure that comes after going back changes nothing`() = runTest {
+        for (lateAnswer in lateAnswers) {
+            val answer = CompletableDeferred<ServiceAnswer<PaymentCodeAnswer>>()
+            codes = { answer.awaitDespiteCancellation() }
+            val payment = openToPay()
+            payment.send(PaymentEvent.Back)
+            val stateBefore = payment.state
+            assertThat(stateBefore.step).isEqualTo(PaymentStep.Choose)
+
+            answer.complete(lateAnswer)
+            assertWithMessage("$lateAnswer").that(payment.state).isEqualTo(stateBefore)
+            assertWithMessage("$lateAnswer").that(navigator.steps).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a change that comes after going back does not turn the next choice into a warning`() = runTest {
+        val payment = openWithCopiedCode()
+        val codesBefore = codes
+        val change = CompletableDeferred<ServiceAnswer<PaymentCodeAnswer>>()
+        codes = { change.awaitDespiteCancellation() }
+        payment.send(PaymentEvent.Back)
+        payment.send(PaymentEvent.SelectOption(childTickets))
+        payment.send(PaymentEvent.Back)
+        change.complete(ServiceAnswer.Success(PaymentCodeAnswer.Changed("The amounts changed", aPaymentOffer())))
+
+        codes = codesBefore
+        payment.send(PaymentEvent.SelectOption(adultTickets))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.SelectedOther)
+    }
+
+    @Test
+    fun `a code, a change or a failure that comes after another option was chosen does not reach that one`() = runTest {
+        for (lateAnswer in lateAnswers) {
+            val answer = CompletableDeferred<ServiceAnswer<PaymentCodeAnswer>>()
+            codes = { if (it.optionId == childTickets.id) answer.awaitDespiteCancellation() else awaitCancellation() }
+            val payment = openToPay()
+            payment.send(PaymentEvent.Back)
+            payment.send(PaymentEvent.SelectOption(adultTickets))
+            val stateBefore = payment.state
+            assertThat(stateBefore.step).isEqualTo(PaymentStep.Pay)
+
+            answer.complete(lateAnswer)
+            assertWithMessage("$lateAnswer").that(payment.state).isEqualTo(stateBefore)
+            assertWithMessage("$lateAnswer").that(navigator.steps).isEmpty()
+            assertThat(codeRequests.last().optionId).isEqualTo(adultTickets.id)
+        }
+    }
+
+    @Test
+    fun `an answer that comes after the sheet closed opens nothing`() = runTest {
+        val sheet = CompletableDeferred<ServiceAnswer<PaymentSheet>>()
+        sheets = { sheet.awaitDespiteCancellation() }
+        val loading = open()
+        assertThat(loading.state.step).isEqualTo(PaymentStep.Loading)
+        loading.close()
+        sheet.complete(ServiceAnswer.NotAvailable)
+        runCurrent()
+        assertThat(navigator.steps).isEmpty()
+
+        sheets = { ServiceAnswer.Success(aPaymentSheet()) }
+        for (lateAnswer in lateAnswers) {
+            val answer = CompletableDeferred<ServiceAnswer<PaymentCodeAnswer>>()
+            codes = { answer.awaitDespiteCancellation() }
+            openToPay().close()
+            answer.complete(lateAnswer)
+            runCurrent()
+            assertWithMessage("$lateAnswer").that(navigator.steps).isEmpty()
+        }
+    }
+
+    @Test
     fun `the code leaves the screen when its time is over`() = runTest {
         codes = { ServiceAnswer.Success(anIssuedCode(code = "A code", showFor = 2.minutes)) }
         val payment = openWithCopiedCode()
@@ -492,6 +687,7 @@ class PaymentPresenterTest {
         assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
         assertThat(payment.state.code).isEqualTo(PaymentCode("A new code"))
         assertThat(payment.state.copy).isEqualTo(CodeCopy.NotCopied)
+        assertThat(clipboard.code).isNull()
         assertThat(codeRequests).hasSize(2)
     }
 
@@ -610,10 +806,7 @@ class PaymentPresenterTest {
 
     @Test
     fun `a card that has to be paid first takes the place of this one`() = runTest {
-        offers = { ref ->
-            val payFirst = CardToPayFirst(ref = "drawing", text = "Drawing class fills up first", action = "Open it").takeIf { ref == A_CARD_REF }
-            ServiceAnswer.Success(aPaymentOffer(payFirst = payFirst))
-        }
+        offerCardToPayFirst()
         val payment = open()
         payment.send(PaymentEvent.PayFirstCard)
         assertThat(payment.state.step).isEqualTo(PaymentStep.Choose)
@@ -624,6 +817,23 @@ class PaymentPresenterTest {
         payment.close()
         // Both changed if the other one was paid.
         assertThat(refreshedRefs).containsExactly(A_CARD_REF, A_CARD_REF, "drawing").inOrder()
+    }
+
+    @Test
+    fun `a copied code counts by its amount on the card to pay first too, and leaves the clipboard at the request`() = runTest {
+        offerCardToPayFirst()
+        for ((option, expectedNotice) in listOf(adultTickets to AmountNotice.SelectedOther, childTickets to null)) {
+            val payment = openWithCopiedCode()
+            payment.send(PaymentEvent.Back)
+            payment.send(PaymentEvent.PayFirstCard)
+            assertThat(clipboard.code).isEqualTo("child")
+
+            payment.send(PaymentEvent.SelectOption(option))
+            assertThat(codeRequests.last().ref).isEqualTo("drawing")
+            assertThat(clipboard.code).isNull()
+            assertThat(payment.state.code).isNotNull()
+            assertWithMessage(option.id).that(payment.state.amountNotice).isEqualTo(expectedNotice)
+        }
     }
 
     @Test
@@ -658,6 +868,26 @@ class PaymentPresenterTest {
         send(PaymentEvent.CopyCode)
         pass(1.seconds)
     }
+
+    private fun offerCardToPayFirst() {
+        offers = { ref ->
+            val payFirst = CardToPayFirst(ref = "drawing", text = "Drawing class fills up first", action = "Open it").takeIf { ref == A_CARD_REF }
+            ServiceAnswer.Success(aPaymentOffer(payFirst = payFirst))
+        }
+    }
+
+    /** Goes back, and hears on the next request that the amounts changed. */
+    private fun OpenPayment.meetChangedAmounts() {
+        val codesBefore = codes
+        codes = { ServiceAnswer.Success(PaymentCodeAnswer.Changed("The amounts changed", aPaymentOffer())) }
+        send(PaymentEvent.Back)
+        send(PaymentEvent.SelectOption(childTickets))
+        assertThat(state.step).isEqualTo(PaymentStep.Choose)
+        codes = codesBefore
+    }
+
+    /** What a layer does that catches the cancellation and answers all the same. */
+    private suspend fun <T> CompletableDeferred<T>.awaitDespiteCancellation(): T = withContext(NonCancellable) { await() }
 
     private inner class OpenPayment(
         private val scope: TestScope,

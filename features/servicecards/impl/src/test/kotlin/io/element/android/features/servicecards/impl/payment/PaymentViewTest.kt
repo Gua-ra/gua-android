@@ -116,6 +116,37 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `a changed amount names the earlier one, and an amount the person chose has its own text`() {
+        val changed = "The amount changed. Copy the new code. Don’t use the earlier one, of R$\u00A04.350,00."
+        val selectedOther = "You chose another amount. Copy the new code before you open the bank."
+        val expectedTexts = mapOf<AmountNotice?, String?>(
+            null to null,
+            AmountNotice.Changed(earlierMinor = 435_000) to changed,
+            AmountNotice.SelectedOther to selectedOther,
+        )
+        for ((notice, expectedText) in expectedTexts) {
+            runAndroidComposeUiTest<ComponentActivity> {
+                setPayment(aPaymentStateToPay().copy(amountNotice = notice))
+                for (text in listOf(changed, selectedOther)) {
+                    onAllNodesWithText(text).assertCountEquals(if (text == expectedText) 1 else 0)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `without a text for it, another amount that the person chose is not mentioned`() = runAndroidComposeUiTest<ComponentActivity> {
+        val sheet = aPaymentSheet()
+        val state = aPaymentStateToPay().copy(
+            sheet = sheet.copy(texts = sheet.texts.copy(selectedOther = null)),
+            amountNotice = AmountNotice.SelectedOther,
+        )
+        setPayment(state)
+        onAllNodesWithText("Copy the new code", substring = true).assertCountEquals(0)
+        onNodeWithText(PASTE).assertExists()
+    }
+
+    @Test
     fun `an amount in a sentence stands out with its currency sign`() {
         for (text in listOf("Now it is R$\u00A0590,00.", "Now it is 590,00\u00A0€, not more.")) {
             val bold = text.withBoldAmounts().spanStyles.single()
@@ -130,6 +161,28 @@ class PaymentViewTest : RobolectricTest() {
         onNodeWithContentDescription("Other Bank, Opened last time").performScrollTo().performClick()
         events.assertSingle(PaymentEvent.OpenApp(somePaymentApps()[1]))
         onNodeWithContentDescription("Third Bank").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the tag of the last opened app has its room inside the tile at every text size, and the tile beside it is as high`() {
+        for ((fontScale, hasTileBeside) in listOf(1f to true, 1.3f to true, 2f to false)) {
+            runAndroidComposeUiTest<ComponentActivity> {
+                val state = mutableStateOf(aPaymentStateToPay())
+                setSafeContent(clearAndroidUiDispatcher = true) {
+                    CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = fontScale)) {
+                        // Too narrow for the tag in one line, so that it needs more than the least height of a tile.
+                        PaymentView(state = state.value, canSendReceipt = true, modifier = Modifier.width(200.dp))
+                    }
+                }
+                fun heightOf(description: String) = onNodeWithContentDescription(description).fetchSemanticsNode().size.height
+                val heightWithoutTag = heightOf("Other Bank")
+                state.value = aPaymentStateToPay().copy(lastAppId = "app2")
+                val heightWithTag = heightOf("Other Bank, Opened last time")
+                assertWithMessage("font scale $fontScale").that(heightWithTag).isGreaterThan(heightWithoutTag)
+                if (hasTileBeside) assertWithMessage("font scale $fontScale").that(heightOf("Example Bank")).isEqualTo(heightWithTag)
+            }
+        }
     }
 
     @Test

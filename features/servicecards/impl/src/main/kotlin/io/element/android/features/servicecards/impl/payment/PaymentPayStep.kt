@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -150,9 +149,15 @@ private fun CopySection(state: PaymentState, sheet: PaymentSheet, modifier: Modi
     val texts = sheet.texts
     Column(modifier = modifier) {
         StepTitle(number = 1, text = texts[PaymentSheetText.StepCopy], isCurrent = state.copy != CodeCopy.Copied, modifier = Modifier.padding(bottom = 6.dp))
-        val warningModifier = Modifier.padding(bottom = 10.dp)
-        state.earlierMinor?.let { minor -> Warning(texts.with(PaymentSheetText.Changed, sheet.format(minor)), sheet, warningModifier) }
-        if (state.isCopyFirstShown) Warning(texts[PaymentSheetText.CopyFirst], sheet, warningModifier.comesIntoView(state.noticeCount))
+        val noticeModifier = Modifier.padding(bottom = 10.dp)
+        when (val notice = state.amountNotice) {
+            is AmountNotice.Changed -> Warning(texts.with(PaymentSheetText.Changed, sheet.format(notice.earlierMinor)), sheet, noticeModifier)
+            AmountNotice.SelectedOther -> texts.selectedOther?.let { text ->
+                ServiceNotice(text = AnnotatedString(text), modifier = noticeModifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            null -> Unit
+        }
+        if (state.isCopyFirstShown) Warning(texts[PaymentSheetText.CopyFirst], sheet, noticeModifier.comesIntoView(state.noticeCount))
         if (state.copy == CodeCopy.Copied) {
             CopiedRow(state, sheet)
         } else if (state.code == null) {
@@ -338,18 +343,12 @@ private fun AppFailure(failure: PaymentAppFailure, state: PaymentState, sheet: P
 @Composable
 private fun Apps(state: PaymentState, sheet: PaymentSheet, fontScale: Float) {
     val columns = if (fontScale >= HUGE_FONT_SCALE) 1 else 2
-    val isTagInside = fontScale >= LARGE_FONT_SCALE
     val minHeight = when {
         fontScale >= LARGE_FONT_SCALE -> 84.dp
         sheet.apps.any { state.chosenTarget(it) != null } -> 80.dp
         else -> 72.dp
     }
-    // The tag of an app in a later row stands in the space above it.
-    val hasTagAbove = !isTagInside && sheet.apps.take(columns).any { it.id == state.lastAppId }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(top = if (hasTagAbove) 5.dp else 0.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         sheet.apps.chunked(columns).forEach { apps ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -360,7 +359,6 @@ private fun Apps(state: PaymentState, sheet: PaymentSheet, fontScale: Float) {
                         app = app,
                         targetName = state.chosenTarget(app)?.name,
                         lastOpenedText = sheet.texts[PaymentSheetText.LastOpened].takeIf { app.id == state.lastAppId },
-                        isTagInside = isTagInside,
                         logoScale = if (columns == 1) 1.35f else 1f,
                         minHeight = minHeight,
                         onClick = { state.eventSink(PaymentEvent.OpenApp(app)) },
@@ -381,7 +379,6 @@ private fun PaymentAppButton(
     app: PaymentApp,
     targetName: String?,
     lastOpenedText: String?,
-    isTagInside: Boolean,
     logoScale: Float,
     minHeight: Dp,
     onClick: () -> Unit,
@@ -397,57 +394,43 @@ private fun PaymentAppButton(
     val description = listOfNotNull(app.name, targetName, lastOpenedText).joinToString()
     // A colour that stands out from the sheet is its own outline.
     val borderColor = if (background.contrastWith(ElementTheme.colors.bgCanvasDefault) < MIN_OUTLINE_CONTRAST) ServiceCardColors.trackBorder else background
-    Box(modifier = modifier) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .clip(AppShape)
-                .background(background)
-                .border(1.dp, borderColor, AppShape)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = description }
-                .defaultMinSize(minHeight = minHeight)
-                .padding(horizontal = 8.dp, vertical = if (isTagInside) 10.dp else 8.dp),
-        ) {
-            if (isTagInside) lastOpenedText?.let { LastOpenedTag(it, Modifier.padding(bottom = 3.dp)) }
-            if (logo != null) {
-                Image(
-                    bitmap = logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(logo.shownSize() * logoScale),
-                )
-            } else {
-                Text(
-                    text = app.name,
-                    style = ElementTheme.typography.fontBodyLgMedium,
-                    color = textColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
-            }
-            targetName?.let {
-                Text(
-                    text = it,
-                    style = ElementTheme.typography.fontBodySmMedium,
-                    color = textColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
-            }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        modifier = modifier
+            .clip(AppShape)
+            .background(background)
+            .border(1.dp, borderColor, AppShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .defaultMinSize(minHeight = minHeight)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+    ) {
+        lastOpenedText?.let { LastOpenedTag(it, Modifier.padding(bottom = 3.dp)) }
+        if (logo != null) {
+            Image(
+                bitmap = logo,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(logo.shownSize() * logoScale),
+            )
+        } else {
+            Text(
+                text = app.name,
+                style = ElementTheme.typography.fontBodyLgMedium,
+                color = textColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clearAndSetSemantics { },
+            )
         }
-        if (!isTagInside) {
-            lastOpenedText?.let {
-                LastOpenedTag(
-                    text = it,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-6).dp, y = (-12).dp),
-                )
-            }
+        targetName?.let {
+            Text(
+                text = it,
+                style = ElementTheme.typography.fontBodySmMedium,
+                color = textColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clearAndSetSemantics { },
+            )
         }
     }
 }

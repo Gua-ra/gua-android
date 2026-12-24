@@ -69,7 +69,11 @@ data class PaymentSheet(
 
 /** Holds every text of [PaymentSheetText]: a sheet with one missing does not exist. */
 @Immutable
-data class PaymentSheetTexts(private val values: ImmutableMap<PaymentSheetText, String>) {
+data class PaymentSheetTexts(
+    private val values: ImmutableMap<PaymentSheetText, String>,
+    /** Null for a service that does not send it yet. */
+    val selectedOther: String?,
+) {
     init {
         require(values.size == PaymentSheetText.entries.size) { "Every text is required" }
     }

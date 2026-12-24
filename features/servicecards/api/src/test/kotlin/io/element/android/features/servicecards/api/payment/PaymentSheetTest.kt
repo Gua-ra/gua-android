@@ -72,7 +72,7 @@ class PaymentSheetTest {
     private fun aSheet(locale: String = "pt-BR", currency: String = "BRL") = PaymentSheet(
         locale = Locale.forLanguageTag(locale),
         currency = Currency.getInstance(currency),
-        texts = PaymentSheetTexts(PaymentSheetText.entries.associateWith { it.key }.toImmutableMap()),
+        texts = PaymentSheetTexts(PaymentSheetText.entries.associateWith { it.key }.toImmutableMap(), selectedOther = null),
         apps = persistentListOf(),
     )
 }

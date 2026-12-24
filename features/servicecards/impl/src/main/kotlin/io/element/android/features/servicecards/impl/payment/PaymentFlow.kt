@@ -32,7 +32,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,8 +61,8 @@ internal class PaymentFlow(
     private var expiry: Job? = null
     private var codeExpiresAt: Long? = null
 
-    /** The last code the person took from here, by copying it, by reading it or with another device. */
-    private var takenPayment: TakenPayment? = null
+    /** By the button, or possibly by hand. */
+    private var lastCopy: CopiedAmount? = null
     private var copiedAt: Long? = null
     private var leftAt: Long? = null
 
@@ -124,7 +126,7 @@ internal class PaymentFlow(
         state = state.copy(step = PaymentStep.Loading, changeMessage = null, option = null)
         startRequest {
             coroutineScope {
-                val offer = async { service.paymentOffer(source, target.ref) }
+                val offer = async { awaitAnswer { service.paymentOffer(source, target.ref) } }
                 if (state.sheet == null) {
                     val sheet = readSheet()
                     if (sheet == null) {
@@ -143,7 +145,7 @@ internal class PaymentFlow(
 
     /** Null when there are no texts to go on with. */
     private suspend fun readSheet(): PaymentSheet? {
-        when (val answer = service.paymentSheet(source)) {
+        when (val answer = awaitAnswer { service.paymentSheet(source) }) {
             is ServiceAnswer.Success -> return answer.value
             ServiceAnswer.NotAvailable -> navigator.leaveTo(target.payUrl)
             else -> onNoAnswer(answer)
@@ -175,6 +177,13 @@ internal class PaymentFlow(
         }
     }
 
+    /** A layer below may catch the cancellation and still answer a request that was given up. */
+    private suspend fun <T> awaitAnswer(request: suspend () -> ServiceAnswer<T>): ServiceAnswer<T> {
+        val answer = request()
+        currentCoroutineContext().ensureActive()
+        return answer
+    }
+
     private fun show(offer: PaymentOffer, changeMessage: String? = null) {
         state = state.copy(
             step = if (offer.standing == PaymentStanding.Open) PaymentStep.Choose else PaymentStep.Settled,
@@ -202,17 +211,18 @@ internal class PaymentFlow(
     }
 
     private fun requestCode() {
-        val payment = TakenPayment(ref = target.ref, optionId = state.option?.id ?: return, minor = state.minor ?: return)
+        val ref = target.ref
+        val optionId = state.option?.id ?: return
+        val minor = state.minor ?: return
         dropCode()
+        clipboard.clear()
         state = state.copy(step = PaymentStep.Pay, details = null)
-        // Also a code that an earlier opening of the sheet left there.
-        if (takenPayment != payment) clipboard.clear()
         startRequest {
-            when (val answer = service.paymentCode(source, payment.ref, payment.optionId, payment.minor)) {
+            when (val answer = awaitAnswer { service.paymentCode(source, ref, optionId, minor) }) {
                 is ServiceAnswer.Success -> when (val result = answer.value) {
                     is PaymentCodeAnswer.Issued -> show(result)
                     is PaymentCodeAnswer.Changed -> {
-                        clipboard.clear()
+                        lastCopy = lastCopy?.copy(isOutdated = true)
                         show(result.offer, changeMessage = result.message)
                     }
                 }
@@ -225,7 +235,7 @@ internal class PaymentFlow(
         state = state.copy(
             details = issued.details(),
             code = PaymentCode(issued.code),
-            earlierMinor = takenPayment?.minor?.takeIf { it != issued.minor },
+            amountNotice = lastCopy?.noticeFor(issued.minor),
         )
         codeExpiresAt = clock.epochMillis() + issued.showFor.inWholeMilliseconds
         expiry = scope.launch {
@@ -238,29 +248,28 @@ internal class PaymentFlow(
         val code = state.code?.takeIf { state.step == PaymentStep.Pay } ?: return
         val expiresAt = codeExpiresAt ?: return
         copiedAt = clock.epochMillis()
-        if (clipboard.copy(code.value, expiresAt)) {
-            state = state.copy(copy = CodeCopy.Copied, isCopyFirstShown = false, isCodeShown = false, earlierMinor = null)
-            tookCode()
+        state = if (clipboard.copy(code.value, expiresAt)) {
+            state.copy(copy = CodeCopy.Copied, isCopyFirstShown = false, isCodeShown = false, amountNotice = null)
         } else {
-            state = state.copy(copy = CodeCopy.Failed, isCopyFirstShown = false)
+            state.copy(copy = CodeCopy.Failed, isCopyFirstShown = false)
         }
+        rememberCopy()
     }
 
     private fun toggleCode() {
         if (state.code == null) return
         val isShown = !state.isCodeShown
         state = state.copy(isCodeShown = isShown, wasCodeShown = state.wasCodeShown || isShown)
-        if (isShown) tookCode()
+        rememberCopy()
+    }
+
+    private fun rememberCopy() {
+        if (state.hasCodeToPaste) lastCopy = CopiedAmount(minor = state.details?.minor ?: return)
     }
 
     private fun payWithOtherDevice() {
         if (state.step != PaymentStep.Pay || state.code == null) return
         state = state.copy(step = PaymentStep.OtherDevice, isCodeShown = false, isCopyFirstShown = false, appFailure = null)
-        tookCode()
-    }
-
-    private fun tookCode() {
-        takenPayment = TakenPayment(ref = target.ref, optionId = state.option?.id ?: return, minor = state.details?.minor ?: return)
     }
 
     /** The timer stands still while the phone sleeps, so a return or a tap may come before it. */
@@ -282,7 +291,7 @@ internal class PaymentFlow(
             copy = CodeCopy.NotCopied,
             isCodeShown = false,
             wasCodeShown = false,
-            earlierMinor = null,
+            amountNotice = null,
             isCopyFirstShown = false,
             appFailure = null,
             targetQuestion = null,
@@ -315,8 +324,9 @@ internal class PaymentFlow(
         if (state.step != PaymentStep.Pay || state.code == null) return false
         // The second half of a double tap on the copy button must not open an app.
         if (copiedAt?.let { clock.epochMillis() - it in 0 until COPY_PAUSE_MILLIS } == true) return false
-        if (!state.hasCodeToPaste) state = state.copy(isCopyFirstShown = true, appFailure = null, noticeCount = state.noticeCount + 1)
-        return state.hasCodeToPaste
+        if (state.copy == CodeCopy.Copied) return true
+        state = state.copy(isCopyFirstShown = true, appFailure = null, noticeCount = state.noticeCount + 1)
+        return false
     }
 
     private fun installedTargets(app: PaymentApp): List<PaymentTarget> = app.targets.filter(launcher::isInstalled)
@@ -367,7 +377,14 @@ internal class PaymentFlow(
         }
     }
 
-    private data class TakenPayment(val ref: String, val optionId: String, val minor: Long)
+    /** Outdated once the service has answered that the amounts changed. */
+    private data class CopiedAmount(val minor: Long, val isOutdated: Boolean = false) {
+        fun noticeFor(newMinor: Long): AmountNotice? = when {
+            newMinor == minor -> null
+            isOutdated -> AmountNotice.Changed(earlierMinor = minor)
+            else -> AmountNotice.SelectedOther
+        }
+    }
 
     private companion object {
         val LONG_ABSENCE_MILLIS = 60.seconds.inWholeMilliseconds
