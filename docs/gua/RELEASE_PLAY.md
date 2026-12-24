@@ -52,6 +52,7 @@ app is ever distributed to the beta group.
 | `GUA_RELEASE_KEYSTORE_PASSWORD`, `GUA_RELEASE_KEY_ALIAS`, `GUA_RELEASE_KEY_PASSWORD` | its passwords and alias |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account that uploads bundles; app permissions "Release to testing tracks" and "Release to production" on `global.gua` and `global.gua.dev`. The Firebase step uses the same key, so the account also needs the role `roles/firebaseappdistro.admin` on the Firebase project |
 | `GUA_DEV_LOCAL_PROPERTIES` | the `gua.*` dev-host lines of `local.properties`, baked into the QA app |
+| `SERVICE_CARD_APPROVALS`, `SERVICE_CARD_APPROVALS_DEV` | the approved list of service cards of the production and the QA app: comma-separated lower-case SHA-256 of sender, service and room (or `*`), joined by line feeds. An entry may end in `:en`, `:pt-BR`, `:es` or `:fr`, the language of the texts, dates and amounts around its cards, which otherwise follow the app language. Without it the app shows no service cards. A local build reads the environment variable `SERVICE_CARD_APPROVALS` or the Gradle property `gua.serviceCardApprovals` |
 
 and these repository variables:
 
