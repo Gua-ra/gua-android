@@ -229,6 +229,7 @@ const withoutTargetingInfo = ({ targetingInfo, ...group }) => group;
 
 function envFor(fake, fixtures, overrides = {}) {
   return {
+    FIREBASE_DISTRIBUTION: "enabled",
     PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({ ...SA, token_uri: `${fake.base}/token` }),
     VERSION_CODE,
     PLAY_SIGNING_CERT_SHA256: fixtures.fingerprint,
@@ -284,6 +285,53 @@ describe("readConfig", () => {
     assert.equal(readConfig(base).group, "android-beta");
     assert.throws(() => readConfig({ ...base, PLAY_SIGNING_CERT_SHA256: "abc" }), /not a SHA-256 fingerprint/);
     assert.throws(() => readConfig({ ...base, FIREBASE_BETA_GROUP: "Beta Group" }), /not a group alias/);
+  });
+});
+
+describe("distribution control", () => {
+  /** Runs against servers that answer nothing, with settings that are otherwise complete. */
+  async function attempt(overrides) {
+    const fake = await startFake({ apk: Buffer.alloc(0), list: [], polls: [] });
+    const dir = mkdtempSync(join(tmpdir(), "gua-fad-pause-"));
+    const files = { GITHUB_OUTPUT: join(dir, "output.txt"), GITHUB_STEP_SUMMARY: join(dir, "summary.md") };
+    try {
+      const result = await runMain(envFor(fake, { fingerprint: OTHER_CERT, dir }, { ...files, ...overrides }));
+      const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+      return { ...result, calls: fake.calls, output: read(files.GITHUB_OUTPUT), summary: read(files.GITHUB_STEP_SUMMARY) };
+    } finally {
+      await fake.close();
+    }
+  }
+
+  it("contacts neither Play nor Firebase while paused, and the run stays green", async () => {
+    const { outcome, error, calls, output, summary, logs } = await attempt({ FIREBASE_DISTRIBUTION: "paused" });
+    assert.equal(error, undefined, error?.message);
+    assert.deepEqual(outcome, { result: "PAUSED" });
+    assert.deepEqual(calls, []);
+    assert.equal(output, "result=PAUSED\n");
+    assert.match(summary, /Paused\./);
+    assert.ok(logs.some((l) => l.startsWith("::notice::Firebase distribution is paused")));
+  });
+
+  it("does not depend on the certificate or the credentials", async () => {
+    const { outcome } = await attempt({ FIREBASE_DISTRIBUTION: "paused", PLAY_SIGNING_CERT_SHA256: "", PLAY_SERVICE_ACCOUNT_JSON: "" });
+    assert.equal(outcome.result, "PAUSED");
+  });
+
+  it("fails a publish requested by hand while paused", async () => {
+    const { error, calls } = await attempt({ FIREBASE_DISTRIBUTION: "paused", REQUIRE_DISTRIBUTION: "true" });
+    assert.ok(error instanceof PublishError);
+    assert.match(error.message, /distribution is paused/);
+    assert.deepEqual(calls, []);
+  });
+
+  it("sends nothing when the setting is missing or misspelled", async () => {
+    for (const value of [undefined, "", "Enabled", "pause", "true"]) {
+      const { error, calls } = await attempt({ FIREBASE_DISTRIBUTION: value });
+      assert.ok(error instanceof PublishError, `accepted ${value}`);
+      assert.match(error.message, /FIREBASE_DISTRIBUTION must be/);
+      assert.deepEqual(calls, []);
+    }
   });
 });
 

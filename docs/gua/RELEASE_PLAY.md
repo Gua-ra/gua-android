@@ -62,6 +62,12 @@ and these repository variables:
 | `FIREBASE_BETA_GROUP` | App Distribution group alias of the beta testers; default `android-beta` |
 | `PLAY_SIGNING_CERT_SHA256` | SHA-256 of the Play **app signing** certificate (Play Console > Test and release > Setup > App signing), the same fingerprint as in `https://gua.global/.well-known/assetlinks.json`: `05:DF:39:93:8C:C7:E2:AC:A6:C3:A5:F3:3A:DD:F4:D2:91:CF:F4:BA:F9:A3:91:06:FD:09:00:B1:D0:9C:77:92` |
 
+and this variable of the `firebase-beta` environment, which only `main` may deploy to:
+
+| Variable | Value |
+| --- | --- |
+| `FIREBASE_DISTRIBUTION` | `enabled` or `paused`, see [Pausing Firebase](#pausing-firebase). Any other value, or none, fails the Firebase job without sending anything |
+
 ## 2. Build a signed release bundle locally
 
 ```bash
@@ -116,8 +122,8 @@ allow it or debug-APK sign-in fails.
   `production` environment, whatever the track, and is followed by the Firebase step below.
 - **Firebase only** (`Run workflow` with `app=prod` and `firebase_version_code=<versionCode>`): no
   build and no Play upload. The versionCode named must already be on Play (any track, draft
-  included); the `publish-firebase-only` job hands exactly that build to the beta group, after the
-  same `production` approval as any production action. `track` and `status` are ignored. The
+  included); after the same `production` approval as any production action, the
+  `publish-firebase-only` job hands exactly that build to the beta group. `track` and `status` are ignored. The
   environment lets only `main` deploy, so from the command line:
 
   ```bash
@@ -153,3 +159,25 @@ job outputs `testing_uri` and `firebase_console_uri`. Uploading the same bytes a
 `RELEASE_UNMODIFIED`, so **Re-run failed jobs** on the workflow run repeats only this job without
 rebuilding or re-uploading to Play. A QA publish never reaches Firebase. Testers join the group
 through the beta-invite workflow in `gua-support-inbox`, not here.
+
+### Pausing Firebase
+`FIREBASE_DISTRIBUTION` in the `firebase-beta` environment decides whether builds reach the beta
+testers. It does not affect uploads to Play.
+
+```bash
+gh variable set FIREBASE_DISTRIBUTION --repo Gua-ra/gua-android --env firebase-beta --body paused
+gh variable set FIREBASE_DISTRIBUTION --repo Gua-ra/gua-android --env firebase-beta --body enabled
+```
+
+| Path | While paused |
+| --- | --- |
+| `publish-firebase`, after a production upload | ends green, says `Paused` in the run summary, sends nothing |
+| `publish-firebase-only`, the `firebase_version_code` dispatch | fails after the approval, sends nothing |
+| Re-running either job | same as above |
+
+The setting is read when the job starts, so it also applies to a run that was already waiting for
+approval. Builds uploaded during a pause are not sent later: publish the one you want with
+`firebase_version_code`. A build uploaded by hand in the Firebase console is outside this control.
+
+`PLAY_SIGNING_CERT_SHA256` must always hold the current app signing certificate. Do not use a wrong
+value to stop distribution.
