@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.matrix.ui.messages.reply
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -96,11 +95,7 @@ private fun ReplyToReadyContent(
     } else {
         PaddingValues(horizontal = 8.dp)
     }
-    Row(
-        modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
-            .padding(paddings)
-    ) {
+    Row(modifier.padding(paddings)) {
         if (metadata is InReplyToMetadata.Thumbnail) {
             AttachmentThumbnail(
                 info = metadata.attachmentThumbnailInfo,
@@ -136,11 +131,7 @@ private fun ReplyToLoadingContent(
     modifier: Modifier = Modifier,
 ) {
     val paddings = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-    Row(
-        modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
-            .padding(paddings)
-    ) {
+    Row(modifier.padding(paddings)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             PlaceholderAtom(width = 80.dp, height = 12.dp)
             PlaceholderAtom(width = 140.dp, height = 14.dp)
