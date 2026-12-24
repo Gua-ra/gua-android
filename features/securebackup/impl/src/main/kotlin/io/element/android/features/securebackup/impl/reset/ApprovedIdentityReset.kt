@@ -24,6 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
+import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -103,10 +104,12 @@ class ApprovedIdentityReset(
             .header("Authorization", "Bearer $accessToken")
             .post(ByteArray(0).toRequestBody(null))
             .build()
-        runCatchingExceptions { okHttpClient().newCall(request).execute().use { it.code } }
+        // A redirect or another success code comes from something other than the approval endpoint.
+        val client = okHttpClient().newBuilder().followRedirects(false).build()
+        runCatchingExceptions { client.newCall(request).execute().use { it.code } }
             .onFailure { Timber.w(it, "App-side approval failed; falling back to the approval page.") }
             .map { code ->
-                if (code in 200..299) {
+                if (code == HttpURLConnection.HTTP_NO_CONTENT) {
                     Timber.d("Reset approved from the app's own session")
                     true
                 } else {

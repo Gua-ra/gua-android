@@ -48,6 +48,8 @@ dependencies {
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.sessionStorage.test)
+    testImplementation(projects.features.enterprise.test)
+    testImplementation(projects.libraries.oauth.test)
     testImplementation(platform(libs.network.okhttp.bom))
     testImplementation(libs.network.mockwebserver)
 }
