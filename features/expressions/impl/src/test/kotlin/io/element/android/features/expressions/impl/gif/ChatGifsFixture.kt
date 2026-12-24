@@ -67,7 +67,7 @@ internal class ChatGifsFixture(
 
     val preferences = ExpressionsPreferences(matrixClient, sessionScope)
 
-    val chatGifs = ChatGifs(
+    val seenGifs = DefaultSeenGifs(
         matrixClient = matrixClient,
         store = ChatGifsStore(preferences),
         gifProviders = FakeGifProviders(MutableStateFlow(providers)),
@@ -81,16 +81,16 @@ internal class ChatGifsFixture(
     suspend fun see(roomId: RoomId, vararg names: String) {
         names.forEach { messages.getOrPut(eventId(it)) { Result.success(aGifMessage(it)) } }
         clock.epochMillisResult++
-        chatGifs.remember(roomId, names.map { SeenGif(eventId(it), width = 200, height = 100) })
+        seenGifs.remember(roomId, names.map { SeenGif(eventId(it), width = 200, height = 100) })
     }
 
     fun hideMedia(value: MediaPreviewValue) {
         mediaPreviewConfig.value = MediaPreviewConfig(mediaPreviewValue = value, hideInviteAvatar = false)
     }
 
-    suspend fun rememberedNames(): List<String> = chatGifs.content.first().entries.map { it.eventId.value.drop(1) }
+    suspend fun rememberedNames(): List<String> = seenGifs.content.first().entries.map { it.eventId.value.drop(1) }
 
-    suspend fun firstPage(): ChatGifsPage = chatGifs.page(chatGifs.content.first().entries, shown = emptyList())
+    suspend fun firstPage(): ChatGifsPage = seenGifs.page(seenGifs.content.first().entries, shown = emptyList())
 
     suspend fun shownNames(): List<String> = firstPage().gifs.map { it.entry.eventId.value.drop(1) }
 

@@ -42,7 +42,7 @@ data class ChatGifsPage(
 
 /** The GIFs the user has seen in their own chats. No GIF provider takes part in it. */
 @ContributesBinding(SessionScope::class)
-class ChatGifs(
+class DefaultSeenGifs(
     private val matrixClient: MatrixClient,
     private val store: ChatGifsStore,
     private val gifProviders: GifProviders,

@@ -827,7 +827,7 @@ class DefaultExpressionPanelPresenterTest {
         gifSender = gifSender,
         gifProviders = gifProviders,
         chatGifsPresenter = ChatGifsPresenter(
-            chatGifs = chatGifs.chatGifs,
+            seenGifs = chatGifs.seenGifs,
             mediaPreviewService = chatGifs.mediaPreviewService,
             snackbarDispatcher = snackbarDispatcher,
             sessionCoroutineScope = backgroundScope,

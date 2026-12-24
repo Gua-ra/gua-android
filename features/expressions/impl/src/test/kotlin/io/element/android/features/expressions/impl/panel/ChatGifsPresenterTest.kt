@@ -15,12 +15,12 @@ import app.cash.molecule.moleculeFlow
 import app.cash.turbine.TurbineTestContext
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.expressions.impl.gif.ChatGifs
 import io.element.android.features.expressions.impl.gif.ChatGifsFixture
 import io.element.android.features.expressions.impl.gif.ChatGifsFixture.Companion.FAMILY
 import io.element.android.features.expressions.impl.gif.ChatGifsFixture.Companion.OPEN_GROUP
 import io.element.android.features.expressions.impl.gif.ChatGifsFixture.Companion.aGifMessage
 import io.element.android.features.expressions.impl.gif.ChatGifsFixture.Companion.eventId
+import io.element.android.features.expressions.impl.gif.DefaultSeenGifs
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -70,10 +70,10 @@ class ChatGifsPresenterTest {
     @Test
     fun `more GIFs load at the end of the grid`() = runTest {
         val fixture = aFixture()
-        val names = Array(ChatGifs.PAGE_SIZE + 1) { "g$it" }
+        val names = Array(DefaultSeenGifs.PAGE_SIZE + 1) { "g$it" }
         fixture.see(FAMILY, *names)
         testPresenter(fixture) {
-            val first = awaitNames(*names.copyOf(ChatGifs.PAGE_SIZE).requireNoNulls())
+            val first = awaitNames(*names.copyOf(DefaultSeenGifs.PAGE_SIZE).requireNoNulls())
             assertThat((first.content as ChatGifsContent.Loaded).hasNext).isTrue()
 
             first.eventSink(ChatGifsEvent.LoadMore)
@@ -162,7 +162,7 @@ class ChatGifsPresenterTest {
 
     private suspend fun TestScope.testPresenter(fixture: ChatGifsFixture, validate: suspend TurbineTestContext<ChatGifsState>.() -> Unit) {
         val presenter = ChatGifsPresenter(
-            chatGifs = fixture.chatGifs,
+            seenGifs = fixture.seenGifs,
             mediaPreviewService = fixture.mediaPreviewService,
             snackbarDispatcher = SnackbarDispatcher(),
             sessionCoroutineScope = backgroundScope,

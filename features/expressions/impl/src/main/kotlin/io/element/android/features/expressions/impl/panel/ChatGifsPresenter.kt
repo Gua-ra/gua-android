@@ -19,7 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.expressions.impl.gif.ChatGifEntry
-import io.element.android.features.expressions.impl.gif.ChatGifs
+import io.element.android.features.expressions.impl.gif.DefaultSeenGifs
 import io.element.android.features.expressions.impl.gif.RememberedGifs
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 /** The section "From your chats" of the GIF tab. */
 @Inject
 class ChatGifsPresenter(
-    private val chatGifs: ChatGifs,
+    private val seenGifs: DefaultSeenGifs,
     private val mediaPreviewService: MediaPreviewService,
     private val snackbarDispatcher: SnackbarDispatcher,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -46,7 +46,7 @@ class ChatGifsPresenter(
         val coroutineScope = rememberCoroutineScope()
         // Not followed while the section is closed, because every GIF seen in the chat changes it.
         val remembered by key(isShown) {
-            remember { if (isShown) chatGifs.content else flowOf(RememberedGifs()) }.collectAsState(initial = RememberedGifs())
+            remember { if (isShown) seenGifs.content else flowOf(RememberedGifs()) }.collectAsState(initial = RememberedGifs())
         }
         val mediaPreviewConfig by mediaPreviewService.mediaPreviewConfigFlow.collectAsState()
         var content by remember { mutableStateOf<ChatGifsContent>(ChatGifsContent.Loading) }
@@ -61,7 +61,7 @@ class ChatGifsPresenter(
                 content = ChatGifsContent.Loading
                 return@LaunchedEffect
             }
-            val page = chatGifs.page(chatGifs.content.first().entries, shown = emptyList())
+            val page = seenGifs.page(seenGifs.content.first().entries, shown = emptyList())
             unread = page.rest
             content = if (page.isUnavailable) {
                 ChatGifsContent.Error
@@ -75,7 +75,7 @@ class ChatGifsPresenter(
             if (!loaded.hasNext || loaded.isLoadingMore) return
             content = loaded.copy(isLoadingMore = true)
             loadMoreJob = coroutineScope.launch {
-                val page = chatGifs.page(unread, shown = loaded.items)
+                val page = seenGifs.page(unread, shown = loaded.items)
                 unread = page.rest
                 // Not the items from before the wait: a chat may have been hidden since.
                 val items = (content as? ChatGifsContent.Loaded)?.items ?: return@launch
@@ -103,15 +103,15 @@ class ChatGifsPresenter(
                     content = ChatGifsContent.Loading
                     reload++
                 }
-                is ChatGifsEvent.HideChat -> launchEdit({ chatGifs.hideRoom(event.roomId) }) {
+                is ChatGifsEvent.HideChat -> launchEdit({ seenGifs.hideRoom(event.roomId) }) {
                     (content as? ChatGifsContent.Loaded)?.let { loaded ->
                         content = loaded.copy(items = loaded.items.filterNot { it.entry.roomId == event.roomId }.toImmutableList())
                     }
                     // A picture that was left out as the same one may still be in another chat.
                     reload++
                 }
-                ChatGifsEvent.ShowHiddenChats -> launchEdit(chatGifs::showHiddenRooms)
-                ChatGifsEvent.Clear -> launchEdit(chatGifs::clear) { reload++ }
+                ChatGifsEvent.ShowHiddenChats -> launchEdit(seenGifs::showHiddenRooms)
+                ChatGifsEvent.Clear -> launchEdit(seenGifs::clear) { reload++ }
             }
         }
 

@@ -33,7 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-class ChatGifsTest {
+class DefaultSeenGifsTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
@@ -143,12 +143,12 @@ class ChatGifsTest {
         fixture.see(FAMILY, "a")
         fixture.see(OPEN_GROUP, "b")
 
-        fixture.chatGifs.hideRoom(FAMILY).getOrThrow()
+        fixture.seenGifs.hideRoom(FAMILY).getOrThrow()
         fixture.see(FAMILY, "a", "c")
         assertThat(fixture.rememberedNames()).containsExactly("b")
-        assertThat(fixture.chatGifs.content.first().hiddenRooms).containsExactly(FAMILY)
+        assertThat(fixture.seenGifs.content.first().hiddenRooms).containsExactly(FAMILY)
 
-        fixture.chatGifs.showHiddenRooms().getOrThrow()
+        fixture.seenGifs.showHiddenRooms().getOrThrow()
         assertThat(fixture.rememberedNames()).containsExactly("b")
         fixture.see(FAMILY, "c")
         assertThat(fixture.shownNames()).containsExactly("c", "b").inOrder()
@@ -158,23 +158,23 @@ class ChatGifsTest {
     fun `clearing removes every GIF and keeps the hidden chats hidden`() = runTest {
         val fixture = aFixture()
         fixture.see(OPEN_GROUP, "b")
-        fixture.chatGifs.hideRoom(FAMILY).getOrThrow()
+        fixture.seenGifs.hideRoom(FAMILY).getOrThrow()
 
-        fixture.chatGifs.clear().getOrThrow()
+        fixture.seenGifs.clear().getOrThrow()
         fixture.see(FAMILY, "a")
 
-        assertThat(fixture.chatGifs.content.first()).isEqualTo(RememberedGifs(entries = emptyList(), hiddenRooms = setOf(FAMILY)))
+        assertThat(fixture.seenGifs.content.first()).isEqualTo(RememberedGifs(entries = emptyList(), hiddenRooms = setOf(FAMILY)))
     }
 
     @Test
     fun `a chat hidden while its messages are read is not shown`() = runTest {
         val fixture = aFixture()
         fixture.see(FAMILY, "a")
-        val entries = fixture.chatGifs.content.first().entries
+        val entries = fixture.seenGifs.content.first().entries
 
-        fixture.chatGifs.hideRoom(FAMILY).getOrThrow()
+        fixture.seenGifs.hideRoom(FAMILY).getOrThrow()
 
-        assertThat(fixture.chatGifs.page(entries, shown = emptyList()).gifs).isEmpty()
+        assertThat(fixture.seenGifs.page(entries, shown = emptyList()).gifs).isEmpty()
     }
 
     @Test
@@ -192,13 +192,13 @@ class ChatGifsTest {
     @Test
     fun `the messages are read in pages`() = runTest {
         val fixture = aFixture()
-        fixture.see(FAMILY, *Array(ChatGifs.PAGE_SIZE + 2) { "g$it" })
+        fixture.see(FAMILY, *Array(DefaultSeenGifs.PAGE_SIZE + 2) { "g$it" })
 
         val first = fixture.firstPage()
-        assertThat(first.gifs).hasSize(ChatGifs.PAGE_SIZE)
-        assertThat(fixture.readMessages).hasSize(ChatGifs.PAGE_SIZE)
+        assertThat(first.gifs).hasSize(DefaultSeenGifs.PAGE_SIZE)
+        assertThat(fixture.readMessages).hasSize(DefaultSeenGifs.PAGE_SIZE)
 
-        val second = fixture.chatGifs.page(first.rest, shown = first.gifs)
+        val second = fixture.seenGifs.page(first.rest, shown = first.gifs)
         assertThat(second.gifs.map { it.entry.eventId }).containsExactly(eventId("g30"), eventId("g31")).inOrder()
         assertThat(second.rest).isEmpty()
     }
@@ -217,15 +217,15 @@ class ChatGifsTest {
 
         assertThat(gifs.map { it.entry.eventId }).containsExactly(eventId("first"), eventId("other"), eventId("unknown")).inOrder()
         assertThat(fixture.rememberedNames()).hasSize(5)
-        assertThat(fixture.chatGifs.page(fixture.chatGifs.content.first().entries, shown = gifs).gifs).isEmpty()
+        assertThat(fixture.seenGifs.page(fixture.seenGifs.content.first().entries, shown = gifs).gifs).isEmpty()
     }
 
     @Test
     fun `nothing is remembered without a GIF tab`() = runTest {
         for (fixture in listOf(aFixture(isGifSearchEnabled = false), aFixture(providers = emptyList()))) {
-            fixture.chatGifs.remember(FAMILY, listOf(SeenGif(eventId("a"), width = 200, height = 100)))
+            fixture.seenGifs.remember(FAMILY, listOf(SeenGif(eventId("a"), width = 200, height = 100)))
 
-            assertThat(fixture.chatGifs.content.first()).isEqualTo(RememberedGifs())
+            assertThat(fixture.seenGifs.content.first()).isEqualTo(RememberedGifs())
         }
     }
 
@@ -235,13 +235,13 @@ class ChatGifsTest {
         val session = CoroutineScope(coroutineContext + SupervisorJob())
         val fixture = ChatGifsFixture(directory, session)
         fixture.see(FAMILY, "a")
-        fixture.chatGifs.hideRoom(OPEN_GROUP).getOrThrow()
+        fixture.seenGifs.hideRoom(OPEN_GROUP).getOrThrow()
         assertThat(directory.walk().filter { it.isFile }.toList()).hasSize(1)
 
         session.coroutineContext.job.cancelAndJoin()
         directory.deleteRecursively()
 
-        assertThat(ChatGifsFixture(directory, backgroundScope).chatGifs.content.first()).isEqualTo(RememberedGifs())
+        assertThat(ChatGifsFixture(directory, backgroundScope).seenGifs.content.first()).isEqualTo(RememberedGifs())
     }
 
     private fun TestScope.aFixture(
