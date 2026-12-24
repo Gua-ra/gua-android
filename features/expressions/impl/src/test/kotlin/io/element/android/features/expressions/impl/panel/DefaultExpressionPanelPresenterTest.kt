@@ -450,6 +450,50 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `a GIF that fails to send closes the preview, which would cover the message, and the retry keeps the caption`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val captions = mutableListOf<String?>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            gifSender = FakeGifSender(sendResult = { _, caption, _, _ ->
+                captions += caption
+                if (captions.size == 1) Result.failure(Exception("offline")) else Result.success(Unit)
+            }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.OpenGif(aGif("g1")))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.GifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.SendGif(aGif("g1"), "Morning"))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+            assertThat(message.messageResId).isEqualTo(R.string.gua_gif_send_failed)
+            assertThat(message.actionResId).isEqualTo(CommonStrings.action_retry)
+            message.action()
+            runCurrent()
+            assertThat(captions).containsExactly("Morning", "Morning").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a GIF favourite that fails closes the preview, which would cover the message`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            gifLibrarySetting = FakeGifLibrarySetting(favouriteResult = { _, _ -> Result.failure(Exception("offline")) }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.OpenGif(aGif("g1")))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.GifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.ToggleGifFavourite(aGif("g1")))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(CommonStrings.error_unknown)
+        }
+    }
+
+    @Test
     fun `the timeline sticker sheet names the chat pack and saves the sticker`() = runTest {
         val added = mutableListOf<StickerImage>()
         createPresenter(

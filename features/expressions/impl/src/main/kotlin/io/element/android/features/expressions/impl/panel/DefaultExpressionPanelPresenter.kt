@@ -249,7 +249,8 @@ class DefaultExpressionPanelPresenter(
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                     }
                     .onFailure {
-                        (overlay as? ExpressionOverlay.GifPreview)?.let { current -> overlay = current.copy(isSending = false) }
+                        // The preview would cover the message. The retry keeps the caption.
+                        if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                         showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption) }
                     }
             }
@@ -308,8 +309,8 @@ class DefaultExpressionPanelPresenter(
         fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
             sessionCoroutineScope.launch {
                 edit().onFailure {
-                    // This sheet stays open after an edit and would cover the message.
-                    if (overlay is ExpressionOverlay.TimelineSticker) overlay = null
+                    // These sheets stay open after an edit and would cover the message.
+                    if (overlay is ExpressionOverlay.TimelineSticker || overlay is ExpressionOverlay.GifPreview) overlay = null
                     showError(it)
                 }
             }
