@@ -31,7 +31,7 @@ sealed interface GifProxy {
     }
 }
 
-data class GifConfig(
+data class KlipyConfig(
     val apiKey: String,
     val proxy: GifProxy,
 ) {

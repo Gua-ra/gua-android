@@ -29,9 +29,12 @@ data class GifRendition(
 data class GifItem(
     /** What favourites and recents store; the provider looks items up by it. */
     val id: String,
+    val provider: GifProviderDescription,
     val title: String,
     val renditions: Map<GifSize, GifRendition>,
 ) {
+    val favourite: GifFavourite get() = GifFavourite(id = id, provider = provider.id)
+
     val preview: GifFile? get() = listOf(GifSize.Sm, GifSize.Xs, GifSize.Md, GifSize.Hd).firstNotNullOfOrNull { renditions[it]?.animated }
 }
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.ImageLoader
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.expressions.api.gif.GifImageLoader
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifRenditions
 import io.element.android.features.expressions.api.sticker.StickerContent
@@ -62,7 +63,7 @@ import io.element.android.features.expressions.api.R as ApiR
 @Composable
 internal fun ExpressionOverlaysView(
     state: DefaultExpressionPanelState,
-    gifImageLoader: ImageLoader,
+    gifImageLoader: GifImageLoader,
 ) {
     val dismiss = { state.panelSink(PanelEvent.DismissOverlay) }
     when (val overlay = state.overlay) {
@@ -83,9 +84,9 @@ internal fun ExpressionOverlaysView(
         is ExpressionOverlay.GifPreview -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = true) {
             GifPreviewContent(
                 item = overlay.item,
-                isFavourite = overlay.item.id in state.favouriteGifIds,
+                isFavourite = overlay.item.favourite in state.favouriteGifs,
                 isSending = overlay.isSending,
-                imageLoader = gifImageLoader,
+                imageLoader = gifImageLoader.forProvider(overlay.item.provider),
                 onToggleFavourite = { state.panelSink(PanelEvent.ToggleGifFavourite(overlay.item)) },
                 onSend = { caption -> state.panelSink(PanelEvent.SendGif(overlay.item, caption)) },
             )

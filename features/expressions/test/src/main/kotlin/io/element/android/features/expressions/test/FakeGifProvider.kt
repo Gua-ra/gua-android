@@ -10,11 +10,11 @@ package io.element.android.features.expressions.test
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeGifProvider(
-    override val isAvailable: Boolean = true,
-    override val id: String = "klipy",
+    override val description: GifProviderDescription = aGifProviderDescription(),
     private val searchResult: (String, Int) -> Result<GifPage> = { _, _ -> lambdaError() },
     private val trendingResult: (Int) -> Result<GifPage> = { lambdaError() },
     private val itemsResult: (List<String>) -> Result<List<GifItem>> = { lambdaError() },

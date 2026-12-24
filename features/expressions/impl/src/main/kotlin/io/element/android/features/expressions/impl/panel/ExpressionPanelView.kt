@@ -48,8 +48,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.features.expressions.api.gif.GifImageLoader
 import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.impl.R
+import io.element.android.libraries.core.locale.UiLanguage
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.SearchField
@@ -64,7 +66,7 @@ internal fun ExpressionPanelView(
     state: DefaultExpressionPanelState,
     heights: PanelHeights,
     emojiPickerRenderer: EmojiPickerRenderer,
-    gifImageLoader: ImageLoader,
+    gifImageLoader: GifImageLoader,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -110,9 +112,8 @@ internal fun ExpressionPanelView(
                 )
             }
             ExpressionTab.Gif -> {
-                if (state.gifContent != GifContent.Unavailable) {
-                    key(ExpressionTab.Gif) { SearchHeader(state, stringResource(R.string.gua_expressions_search_klipy), searchInteractionSource) }
-                }
+                val placeholder = state.gifProvider?.searchPlaceholder?.text(UiLanguage.tag()) ?: stringResource(R.string.gua_expressions_search_gifs)
+                key(ExpressionTab.Gif) { SearchHeader(state, placeholder, searchInteractionSource) }
                 GifsTabView(state, gifImageLoader, Modifier.weight(1f))
             }
             ExpressionTab.Stickers -> {
@@ -210,10 +211,11 @@ private fun SearchHeader(state: DefaultExpressionPanelState, placeholder: String
 @Composable
 internal fun ExpressionPanelViewPreview(@PreviewParameter(DefaultExpressionPanelStatePreviewParam::class) state: DefaultExpressionPanelState) = ElementPreview {
     val context = LocalContext.current
+    val imageLoader = remember { ImageLoader(context) }
     ExpressionPanelView(
         state = state,
         heights = PanelHeights(opening = 480.dp, expanded = 480.dp),
         emojiPickerRenderer = NoOpEmojiPickerRenderer,
-        gifImageLoader = remember { ImageLoader(context) },
+        gifImageLoader = { imageLoader },
     )
 }

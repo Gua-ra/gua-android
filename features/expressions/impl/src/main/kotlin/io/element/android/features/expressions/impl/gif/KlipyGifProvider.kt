@@ -7,10 +7,12 @@
 
 package io.element.android.features.expressions.impl.gif
 
+import io.element.android.features.expressions.api.gif.GifHostRule
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
-import io.element.android.features.expressions.api.gif.GifsUnavailableException
+import io.element.android.features.expressions.api.gif.GifProviderDescription
+import io.element.android.features.expressions.api.gif.GifSearchPlaceholder
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,15 +26,13 @@ import java.util.Locale
 
 /** KLIPY's native API. Requests carry no customer id and nothing about the user. */
 class KlipyGifProvider(
-    private val config: GifConfig,
+    private val apiKey: String,
     private val httpClient: GifHttpClient,
     private val ioDispatcher: CoroutineDispatcher,
     private val locale: () -> String = ::deviceLocale,
     private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
 ) : GifProvider {
-    override val id: String = ID
-
-    override val isAvailable: Boolean get() = config.isAvailable
+    override val description: GifProviderDescription = DESCRIPTION
 
     override suspend fun search(query: String, page: Int): Result<GifPage> = fetchPage(page) {
         addPathSegment("search").addQueryParameter("q", query)
@@ -66,27 +66,40 @@ class KlipyGifProvider(
         return fetch(url, requestedPage = page)
     }
 
-    private suspend fun fetch(url: HttpUrl, requestedPage: Int): Result<GifPage> {
-        if (!isAvailable) return Result.failure(GifsUnavailableException())
-        return withContext(ioDispatcher) {
-            runCatchingExceptions {
-                httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
-                    if (!response.isSuccessful) throw IOException("KLIPY answered ${response.code}")
-                    KlipyJson.page(parseJsonObject(response.body.string()), requestedPage)
-                }
+    private suspend fun fetch(url: HttpUrl, requestedPage: Int): Result<GifPage> = withContext(ioDispatcher) {
+        runCatchingExceptions {
+            httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
+                if (!response.isSuccessful) throw IOException("KLIPY answered ${response.code}")
+                GifJson.page(parseJsonObject(response.body.string()), requestedPage, description)
             }
         }
     }
 
     private fun endpoint(): HttpUrl.Builder = baseUrl.newBuilder()
-        .addPathSegment(config.apiKey)
+        .addPathSegment(apiKey)
         .addPathSegment("gifs")
 
     companion object {
-        const val ID = "klipy"
         const val BASE_URL = "https://api.klipy.com/api/v1/"
         const val PAGE_SIZE = 30
+
+        val DESCRIPTION = GifProviderDescription(
+            id = "klipy",
+            name = "KLIPY",
+            // KLIPY's terms ask for this wording, so it is the same in every language.
+            searchPlaceholder = GifSearchPlaceholder(inEveryLanguage = "Search KLIPY"),
+            attribution = null,
+            hosts = KlipyHosts,
+        )
     }
+}
+
+private object KlipyHosts : GifHostRule {
+    private val staticHost = Regex("^static[a-z0-9-]*\\.klipy\\.com$")
+
+    override fun allows(scheme: String, host: String, port: Int): Boolean = scheme == "https" &&
+        port == 443 &&
+        (host == "api.klipy.com" || staticHost.matches(host))
 }
 
 internal fun deviceLocale(): String {

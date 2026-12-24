@@ -7,6 +7,7 @@
 
 package io.element.android.features.expressions.impl.gif
 
+import io.element.android.features.expressions.api.gif.GifHostRule
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -14,7 +15,7 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
-/** The only client that talks to the GIF provider: API calls, previews and downloads alike. */
+/** The only client that talks to a GIF provider: API calls, previews and downloads alike. */
 class GifHttpClient(factory: () -> OkHttpClient) {
     val okHttpClient: OkHttpClient by lazy(factory)
 
@@ -22,7 +23,7 @@ class GifHttpClient(factory: () -> OkHttpClient) {
         const val USER_AGENT = "Gua"
         private const val TIMEOUT_SECONDS = 30L
 
-        fun create(proxy: GifProxy): GifHttpClient = GifHttpClient {
+        fun create(proxy: GifProxy, hosts: GifHostRule): GifHttpClient = GifHttpClient {
             OkHttpClient.Builder()
                 .apply {
                     if (proxy is GifProxy.Tunnel) {
@@ -32,7 +33,7 @@ class GifHttpClient(factory: () -> OkHttpClient) {
                 }
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .addInterceptor(GifHostAllowlist())
+                .addInterceptor(GifHostAllowlist(hosts))
                 .addInterceptor(GenericUserAgent)
                 .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build()

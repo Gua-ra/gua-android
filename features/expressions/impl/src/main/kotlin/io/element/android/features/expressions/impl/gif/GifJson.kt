@@ -10,6 +10,7 @@ package io.element.android.features.expressions.impl.gif
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifPage
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.gif.GifRendition
 import io.element.android.features.expressions.api.gif.GifSize
 import kotlinx.serialization.json.JsonArray
@@ -20,12 +21,13 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-internal object KlipyJson {
+/** Reads the answers of a provider: KLIPY's format, which other providers use too. */
+internal object GifJson {
     private const val GIF_TYPE = "gif"
 
-    fun page(root: JsonObject, requestedPage: Int): GifPage {
+    fun page(root: JsonObject, requestedPage: Int, provider: GifProviderDescription): GifPage {
         val data = root["data"] as? JsonObject
-        val items = (data?.get("data") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::item) }
+        val items = (data?.get("data") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { json -> item(json, provider) } }
         return GifPage(
             items = items,
             page = data?.primitive("current_page")?.intOrNull ?: requestedPage,
@@ -34,7 +36,7 @@ internal object KlipyJson {
     }
 
     /** Null for anything but a GIF; KLIPY mixes other types, ads included, into some results. */
-    fun item(json: JsonObject): GifItem? {
+    fun item(json: JsonObject, provider: GifProviderDescription): GifItem? {
         if (json.primitive("type")?.content != GIF_TYPE) return null
         // Favourites and recents store the slug: KLIPY looks items up by slug, not by numeric id.
         val slug = json.primitive("slug")?.content?.takeIf { it.isNotBlank() } ?: return null
@@ -46,6 +48,7 @@ internal object KlipyJson {
         }.toMap()
         return GifItem(
             id = slug,
+            provider = provider,
             title = json.primitive("title")?.takeIf { it.isString }?.content.orEmpty(),
             renditions = renditions,
         )

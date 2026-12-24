@@ -41,9 +41,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil3.ImageLoader
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.expressions.api.gif.GifFavourite
+import io.element.android.features.expressions.api.gif.GifImageLoader
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifRenditions
 import io.element.android.features.expressions.impl.R
@@ -61,13 +62,12 @@ import io.element.android.features.expressions.api.R as ApiR
 @Composable
 internal fun GifsTabView(
     state: DefaultExpressionPanelState,
-    imageLoader: ImageLoader,
+    imageLoader: GifImageLoader,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (val content = state.gifContent) {
-                GifContent.Unavailable -> CentredMessage(R.string.gua_gifs_unavailable)
                 GifContent.Loading -> CircularProgressIndicator()
                 GifContent.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CentredMessage(R.string.gua_gifs_load_failed)
@@ -76,13 +76,11 @@ internal fun GifsTabView(
                 is GifContent.Loaded -> if (content.items.isEmpty()) {
                     CentredMessage(R.string.gua_gifs_none_found)
                 } else {
-                    GifGrid(content, state.favouriteGifIds, imageLoader, state.panelSink)
+                    GifGrid(content, state.favouriteGifs, imageLoader, state.panelSink)
                 }
             }
         }
-        if (state.gifContent != GifContent.Unavailable) {
-            GifsBottomBar(state)
-        }
+        GifsBottomBar(state)
     }
 }
 
@@ -100,8 +98,8 @@ private fun CentredMessage(@StringRes message: Int) {
 @Composable
 private fun GifGrid(
     content: GifContent.Loaded,
-    favouriteIds: ImmutableSet<String>,
-    imageLoader: ImageLoader,
+    favourites: ImmutableSet<GifFavourite>,
+    imageLoader: GifImageLoader,
     eventSink: (PanelEvent) -> Unit,
 ) {
     val gridState = rememberLazyStaggeredGridState()
@@ -122,7 +120,7 @@ private fun GifGrid(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(content.items, key = { index, item -> "$index:${item.id}" }) { _, item ->
-            GifTile(item = item, isFavourite = item.id in favouriteIds, imageLoader = imageLoader, eventSink = eventSink)
+            GifTile(item = item, isFavourite = item.favourite in favourites, imageLoader = imageLoader, eventSink = eventSink)
         }
     }
 }
@@ -132,7 +130,7 @@ private fun GifGrid(
 private fun GifTile(
     item: GifItem,
     isFavourite: Boolean,
-    imageLoader: ImageLoader,
+    imageLoader: GifImageLoader,
     eventSink: (PanelEvent) -> Unit,
 ) {
     val preview = item.preview ?: return
@@ -157,7 +155,7 @@ private fun GifTile(
                 )
             },
     ) {
-        GifImageView(preview, imageLoader, contentDescription = null, modifier = Modifier.fillMaxSize())
+        GifImageView(preview, imageLoader.forProvider(item.provider), contentDescription = null, modifier = Modifier.fillMaxSize())
         if (isFavourite) {
             Icon(
                 imageVector = CompoundIcons.FavouriteSolid(),

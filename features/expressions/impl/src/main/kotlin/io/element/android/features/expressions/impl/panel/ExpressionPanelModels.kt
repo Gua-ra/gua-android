@@ -30,8 +30,6 @@ sealed interface GifBrowse {
 
 @Immutable
 sealed interface GifContent {
-    data object Unavailable : GifContent
-
     data object Loading : GifContent
 
     data object Error : GifContent

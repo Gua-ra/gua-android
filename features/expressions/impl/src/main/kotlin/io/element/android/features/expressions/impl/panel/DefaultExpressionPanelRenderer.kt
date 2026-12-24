@@ -36,7 +36,7 @@ class DefaultExpressionPanelRenderer(
                 state = state,
                 heights = PanelHeights.of(keyboardHeight, LocalConfiguration.current.screenHeightDp.dp),
                 emojiPickerRenderer = emojiPickerRenderer,
-                gifImageLoader = gifImageLoader.imageLoader,
+                gifImageLoader = gifImageLoader,
                 modifier = modifier,
             )
         }
@@ -45,7 +45,7 @@ class DefaultExpressionPanelRenderer(
     @Composable
     override fun Overlays(state: ExpressionPanelState) {
         if (state is DefaultExpressionPanelState && state.isEnabled) {
-            ExpressionOverlaysView(state = state, gifImageLoader = gifImageLoader.imageLoader)
+            ExpressionOverlaysView(state = state, gifImageLoader = gifImageLoader)
         }
     }
 }

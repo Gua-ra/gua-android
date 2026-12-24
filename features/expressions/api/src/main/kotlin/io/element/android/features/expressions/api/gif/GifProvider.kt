@@ -7,17 +7,14 @@
 
 package io.element.android.features.expressions.api.gif
 
-class GifsUnavailableException : Exception("This build has no GIF provider key")
-
 /** Results keep the provider's order. */
 interface GifProvider {
-    val id: String
-
-    val isAvailable: Boolean
+    val description: GifProviderDescription
 
     suspend fun search(query: String, page: Int): Result<GifPage>
 
     suspend fun trending(page: Int): Result<GifPage>
 
+    /** Leaves out the ids the provider no longer has. */
     suspend fun items(ids: List<String>): Result<List<GifItem>>
 }

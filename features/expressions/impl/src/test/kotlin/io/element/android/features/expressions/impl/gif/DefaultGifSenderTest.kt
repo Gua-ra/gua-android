@@ -11,10 +11,12 @@ import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.gif.GifRendition
 import io.element.android.features.expressions.api.gif.GifSendException
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.impl.keyboard.FakeImageFiles
+import io.element.android.features.expressions.test.aGifProviderDescription
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.ImageInfo
@@ -28,7 +30,6 @@ import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
@@ -130,6 +131,16 @@ class DefaultGifSenderTest {
     }
 
     @Test
+    fun `a file on a host that is not the provider's is never asked for`() = runTest {
+        val item = anItem(hdSize = 900_000, provider = aGifProviderDescription(hosts = { _, host, _ -> host == "gifs.example.org" }))
+
+        val result = createSender().send(item, caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+
+        assertThat(result.exceptionOrNull()?.cause).isInstanceOf(GifHostRefusedException::class.java)
+        assertThat(server.requestCount).isEqualTo(0)
+    }
+
+    @Test
     fun `a failed send is a send failure and the files are removed`() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(WEBP_BYTES)))
         server.enqueue(MockResponse().setBody(Buffer().write(JPEG_BYTES)))
@@ -145,7 +156,7 @@ class DefaultGifSenderTest {
     @Test
     fun `an item without an animated rendition is refused`() = runTest {
         val result = createSender().send(
-            GifItem(id = "x", title = "X", renditions = emptyMap()),
+            GifItem(id = "x", provider = aGifProviderDescription(), title = "X", renditions = emptyMap()),
             caption = null,
             inReplyToEventId = null,
             timelineMode = Timeline.Mode.Live,
@@ -163,8 +174,9 @@ class DefaultGifSenderTest {
         assertThat(DefaultGifSender.fileName("x".repeat(300))).hasLength(100)
     }
 
-    private fun anItem(hdSize: Long) = GifItem(
+    private fun anItem(hdSize: Long, provider: GifProviderDescription = aGifProviderDescription()) = GifItem(
         id = "hello-42",
+        provider = provider,
         title = "Hello",
         renditions = mapOf(
             GifSize.Hd to GifRendition(
@@ -183,7 +195,7 @@ class DefaultGifSenderTest {
         modes: MutableList<Timeline.Mode> = mutableListOf(),
         cacheDir: File = temporaryFolder.newFolder(),
     ) = DefaultGifSender(
-        httpClient = GifHttpClient { OkHttpClient() },
+        httpClients = GifHttpClients(KlipyConfig(apiKey = "", proxy = GifProxy.None)),
         mediaSenderFactory = MediaSenderFactory { mode ->
             modes += mode
             mediaSender

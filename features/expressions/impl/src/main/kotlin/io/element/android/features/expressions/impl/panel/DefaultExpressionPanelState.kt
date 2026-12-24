@@ -7,6 +7,8 @@
 
 package io.element.android.features.expressions.impl.panel
 
+import io.element.android.features.expressions.api.gif.GifFavourite
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
@@ -17,7 +19,7 @@ data class DefaultExpressionPanelState(
     override val isEnabled: Boolean,
     override val isOpen: Boolean,
     val tab: ExpressionTab,
-    val showsGifs: Boolean,
+    val gifProvider: GifProviderDescription?,
     val stickerQuery: String,
     val gifQuery: String,
     val emojiPickerState: EmojiPickerState?,
@@ -27,11 +29,13 @@ data class DefaultExpressionPanelState(
     val savedStickerUrls: ImmutableSet<String>,
     val gifBrowse: GifBrowse,
     val gifContent: GifContent,
-    val favouriteGifIds: ImmutableSet<String>,
+    val favouriteGifs: ImmutableSet<GifFavourite>,
     val overlay: ExpressionOverlay?,
     val panelSink: (PanelEvent) -> Unit,
     override val eventSink: (ExpressionPanelEvent) -> Unit,
 ) : ExpressionPanelState {
+    val showsGifs: Boolean get() = gifProvider != null
+
     val query: String get() = if (tab == ExpressionTab.Gif) gifQuery else stickerQuery
 
     // The renderer draws overlays only while the feature is enabled.

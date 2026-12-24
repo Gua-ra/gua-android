@@ -11,7 +11,6 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifRendition
 import io.element.android.features.expressions.api.gif.GifSize
-import io.element.android.features.expressions.api.gif.GifsUnavailableException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -90,30 +89,14 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `without a key nothing is requested`() = runTest {
-        val provider = createProvider(config = GifConfig(apiKey = "", proxy = GifProxy.None))
-
-        assertThat(provider.isAvailable).isFalse()
-        assertThat(provider.search("hi", page = 1).exceptionOrNull()).isInstanceOf(GifsUnavailableException::class.java)
-        assertThat(server.requestCount).isEqualTo(0)
-    }
-
-    @Test
-    fun `an unreadable proxy makes GIFs unavailable`() = runTest {
-        val provider = createProvider(config = GifConfig(apiKey = "a-key", proxy = GifProxy.Invalid))
-
-        assertThat(provider.isAvailable).isFalse()
-    }
-
-    @Test
     fun `an error status is a failure`() = runTest {
         server.enqueue(MockResponse().setResponseCode(429))
 
         assertThat(createProvider().trending(page = 1).isFailure).isTrue()
     }
 
-    private fun createProvider(config: GifConfig = GifConfig(apiKey = "a-key", proxy = GifProxy.None)) = KlipyGifProvider(
-        config = config,
+    private fun createProvider() = KlipyGifProvider(
+        apiKey = "a-key",
         httpClient = GifHttpClient { OkHttpClient() },
         ioDispatcher = Dispatchers.IO,
         locale = { "br" },

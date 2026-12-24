@@ -37,7 +37,7 @@ import java.util.UUID
 /** Sends GIF files as they are: they never go through the media pre-processor. */
 @ContributesBinding(RoomScope::class)
 class DefaultGifSender(
-    private val httpClient: GifHttpClient,
+    private val httpClients: GifHttpClients,
     private val mediaSenderFactory: MediaSenderFactory,
     private val blurhashEncoder: BlurhashEncoder,
     private val imageFiles: ImageFiles,
@@ -51,8 +51,9 @@ class DefaultGifSender(
         timelineMode: Timeline.Mode,
     ): Result<Unit> {
         val selection = GifRenditions.forSending(item) ?: return Result.failure(GifSendException.NoRendition())
+        val httpClient = httpClients.clientFor(item.provider)
         return inSendDirectory { directory ->
-            val media = withContext(dispatchers.io) { runCatchingExceptions { download(selection, directory) } }
+            val media = withContext(dispatchers.io) { runCatchingExceptions { download(httpClient, selection, directory) } }
                 .getOrElse { return@inSendDirectory Result.failure(GifSendException.DownloadFailed(it)) }
             sendMedia(media, caption, inReplyToEventId, timelineMode)
         }
@@ -88,13 +89,13 @@ class DefaultGifSender(
         }
     }
 
-    private suspend fun download(selection: GifSelection, directory: File): MediaUploadInfo.Image {
+    private suspend fun download(httpClient: GifHttpClient, selection: GifSelection, directory: File): MediaUploadInfo.Image {
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
         // Without a caption the SDK uses the file name as the body, so the file is named after the body.
-        val file = File(directory, fileName(selection.body)).also { fetch(selection.file.url, it) }
+        val file = File(directory, fileName(selection.body)).also { fetch(httpClient, selection.file.url, it) }
         val stillFile = selection.still?.let { still ->
             File(directory, STILL_FILE_NAME).takeIf { target ->
-                runCatchingExceptions { fetch(still.url, target) }
+                runCatchingExceptions { fetch(httpClient, still.url, target) }
                     .onFailure { Timber.w(it, "Sending a GIF without its still") }
                     .isSuccess
             }
@@ -132,7 +133,7 @@ class DefaultGifSender(
         isAnimated = true,
     )
 
-    private suspend fun fetch(url: String, target: File) {
+    private suspend fun fetch(httpClient: GifHttpClient, url: String, target: File) {
         httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
             if (!response.isSuccessful) throw IOException("The GIF host answered ${response.code}")
             response.body.byteStream().use { input ->
