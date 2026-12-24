@@ -17,7 +17,6 @@ import io.element.android.libraries.matrix.api.core.RoomId
 sealed interface PanelEvent {
     data class SelectTab(val tab: ExpressionTab) : PanelEvent
 
-
     data class InsertEmoji(val emoji: String) : PanelEvent
 
     data class SendSticker(val image: StickerImage) : PanelEvent
