@@ -10,6 +10,9 @@
     <string name="gua_encryption_reset_required_title">Algumas mensagens anteriores não podem ser recuperadas</string>
     <string name="gua_encryption_reset_required_message">Para terminar de configurar as conversas criptografadas neste dispositivo, seu backup criptografado precisa ser redefinido. As mensagens guardadas apenas nesse backup serão perdidas. As mensagens já presentes nos seus dispositivos não serão afetadas.</string>
     <string name="gua_encryption_reset_required_action">Redefinir e concluir</string>
+    <string name="gua_encryption_reset_confirmation_title">Apagar seu backup de mensagens?</string>
+    <string name="gua_encryption_reset_confirmation_message">As mensagens antigas que estão apenas no seu backup serão perdidas para sempre. Nem o Gua consegue recuperá-las.</string>
+    <string name="gua_encryption_reset_confirmation_action">Apagar e redefinir</string>
     <string name="gua_encryption_reset_finishing">Concluindo a configuração…</string>
     <string name="gua_encryption_reset_failed">Não foi possível concluir a configuração. Toque em Redefinir e concluir para tentar novamente.</string>
     <string name="gua_encryption_reset_still_finishing">Ainda concluindo a configuração em segundo plano. Você pode continuar usando o Gua.</string>
