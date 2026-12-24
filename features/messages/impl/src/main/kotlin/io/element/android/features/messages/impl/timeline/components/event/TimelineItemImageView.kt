@@ -73,7 +73,7 @@ fun TimelineItemImageView(
 ) {
     val a11yLabel = stringResource(CommonStrings.common_image)
     val description = if (content.isAnimated) {
-        stringResource(ExpressionsR.string.gua_a11y_gif, content.caption ?: content.filename)
+        stringResource(ExpressionsR.string.gua_a11y_gif, content.bestDescription)
     } else {
         content.caption?.let { "$a11yLabel: $it" } ?: a11yLabel
     }

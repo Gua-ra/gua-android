@@ -23,8 +23,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
@@ -33,9 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -114,11 +111,11 @@ internal fun ExpressionPanelView(
             ExpressionTab.Gif -> {
                 if (state.gifProviders.size > 1) GifSourceSwitch(state)
                 val placeholder = state.gifProvider?.searchPlaceholder?.text(UiLanguage.tag()) ?: stringResource(R.string.gua_expressions_search_gifs)
-                key(ExpressionTab.Gif) { SearchHeader(state, placeholder, searchInteractionSource) }
+                key(ExpressionTab.Gif) { SearchHeader(state.gifSearch, placeholder, searchInteractionSource) }
                 GifsTabView(state, gifImageLoader, Modifier.weight(1f))
             }
             ExpressionTab.Stickers -> {
-                key(ExpressionTab.Stickers) { SearchHeader(state, stringResource(R.string.gua_expressions_search_stickers), searchInteractionSource) }
+                key(ExpressionTab.Stickers) { SearchHeader(state.stickerSearch, stringResource(R.string.gua_expressions_search_stickers), searchInteractionSource) }
                 StickersTabView(state, Modifier.weight(1f))
             }
         }
@@ -188,18 +185,9 @@ private fun ExpressionTabs(selected: ExpressionTab, showsGifs: Boolean, onSelect
 }
 
 @Composable
-private fun SearchHeader(state: DefaultExpressionPanelState, placeholder: String, interactionSource: MutableInteractionSource) {
-    val fieldState = rememberTextFieldState(state.query)
-    val query by rememberUpdatedState(state.query)
-    val eventSink by rememberUpdatedState(state.panelSink)
-    LaunchedEffect(state.query) {
-        if (fieldState.text.toString() != state.query) fieldState.setTextAndPlaceCursorAtEnd(state.query)
-    }
-    LaunchedEffect(fieldState) {
-        snapshotFlow { fieldState.text.toString() }.collect { if (it != query) eventSink(PanelEvent.UpdateQuery(it)) }
-    }
+private fun SearchHeader(state: TextFieldState, placeholder: String, interactionSource: MutableInteractionSource) {
     SearchField(
-        state = fieldState,
+        state = state,
         placeholder = placeholder,
         interactionSource = interactionSource,
         modifier = Modifier

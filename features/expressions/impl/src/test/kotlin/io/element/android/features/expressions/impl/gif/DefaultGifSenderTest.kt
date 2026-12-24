@@ -78,7 +78,7 @@ class DefaultGifSenderTest {
         val sent = mediaSender.sent.single()
         assertThat(sent.caption).isEqualTo("Morning!")
         assertThat(sent.inReplyToEventId).isEqualTo(AN_EVENT_ID)
-        assertThat(sent.fileName).isEqualTo("Hello")
+        assertThat(sent.fileName).isEqualTo("Happy Birthday.webp")
         assertThat(sent.fileBytes).isEqualTo(WEBP_BYTES.toByteString())
         assertThat(sent.thumbnailBytes).isEqualTo(JPEG_BYTES.toByteString())
         assertThat(sent.imageInfo).isEqualTo(
@@ -116,12 +116,12 @@ class DefaultGifSenderTest {
         server.dispatcher = dispatcher(animated = WEBP_BYTES, still = JPEG_BYTES)
         val item = anItem(hdSize = 900_000).copy(credit = "Maria Silva, CC BY 4.0")
 
-        for ((caption, text) in listOf(null to "Hello", " " to "Hello", "Morning! " to "Morning!\nHello")) {
+        for ((caption, text) in listOf(null to "Happy Birthday", " " to "Happy Birthday", "Morning! " to "Morning!\nHappy Birthday")) {
             val mediaSender = RecordingMediaSender()
             createSender(mediaSender = mediaSender).send(item, caption = caption, inReplyToEventId = null, timelineMode = Timeline.Mode.Live).getOrThrow()
 
             assertThat(mediaSender.sent.single().caption).isEqualTo("$text (Maria Silva, CC BY 4.0)")
-            assertThat(mediaSender.sent.single().fileName).isEqualTo("Hello")
+            assertThat(mediaSender.sent.single().fileName).isEqualTo("Happy Birthday.webp")
         }
     }
 
@@ -148,6 +148,22 @@ class DefaultGifSenderTest {
         createSender(mediaSender = mediaSender).send(anItem(hdSize = 900_000), caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
 
         assertThat(mediaSender.sent.single().imageInfo.mimetype).isEqualTo("image/gif")
+        assertThat(mediaSender.sent.single().fileName).isEqualTo("Happy Birthday.gif")
+    }
+
+    @Test
+    fun `a file of the keyboard is named after what it is, and one that is not a GIF is refused`() = runTest {
+        for ((bytes, name) in listOf(GIF_BYTES to "GIF.gif", WEBP_BYTES to "GIF.webp")) {
+            val mediaSender = RecordingMediaSender()
+            createSender(mediaSender = mediaSender)
+                .sendFile(temporaryFolder.newFile().apply { writeBytes(bytes) }, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+                .getOrThrow()
+            assertThat(mediaSender.sent.single().fileName).isEqualTo(name)
+        }
+
+        val refused = createSender()
+            .sendFile(temporaryFolder.newFile().apply { writeBytes(JPEG_BYTES) }, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+        assertThat(refused.exceptionOrNull()).isInstanceOf(GifSendException.UnreadableFile::class.java)
     }
 
     @Test
@@ -226,11 +242,19 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `the file name is a safe version of the body`() {
-        assertThat(DefaultGifSender.fileName("Hello")).isEqualTo("Hello")
-        assertThat(DefaultGifSender.fileName("  a/b\\c  ")).isEqualTo("a b c")
-        assertThat(DefaultGifSender.fileName("..")).isEqualTo("GIF")
-        assertThat(DefaultGifSender.fileName("x".repeat(300))).hasLength(100)
+    fun `the file is named after the title, with the extension of what it is and nothing a path cannot hold`() {
+        for ((title, name) in listOf(
+            "Happy Birthday" to "Happy Birthday",
+            "Friday: \"who's in?\"" to "Friday: \"who's in?\"",
+            "  a / b\\c\n " to "a b c",
+            "cat.gif" to "cat",
+            ".." to "GIF",
+            "" to "GIF",
+            "x".repeat(300) to "x".repeat(100),
+        )) {
+            assertThat(DefaultGifSender.fileName(title, "image/webp")).isEqualTo("$name.webp")
+            assertThat(DefaultGifSender.fileName(title, "image/gif")).isEqualTo("$name.gif")
+        }
     }
 
     private suspend fun assertRefused(animated: ByteArray, still: ByteArray) {
@@ -259,7 +283,7 @@ class DefaultGifSenderTest {
         assertThat(mediaLoader.closedCount).isEqualTo(1)
         assertThat(modes).containsExactly(Timeline.Mode.Thread(A_THREAD_ID))
         val sent = mediaSender.sent.single()
-        assertThat(sent.fileName).isEqualTo("GIF")
+        assertThat(sent.fileName).isEqualTo("GIF.webp")
         assertThat(sent.caption).isNull()
         assertThat(sent.inReplyToEventId).isEqualTo(AN_EVENT_ID)
         assertThat(sent.fileBytes).isEqualTo(WEBP_BYTES.toByteString())
@@ -290,7 +314,7 @@ class DefaultGifSenderTest {
             .getOrThrow()
 
         val sent = mediaSender.sent.single()
-        assertThat(sent.fileName).isEqualTo("GIF")
+        assertThat(sent.fileName).isEqualTo("GIF.gif")
         assertThat(sent.caption).isEqualTo("Look!")
         assertThat(sent.imageInfo.mimetype).isEqualTo("image/gif")
         assertThat(sent.fileBytes).isEqualTo(GIF_BYTES.toByteString())
@@ -326,7 +350,7 @@ class DefaultGifSenderTest {
     private fun anItem(hdSize: Long, provider: GifProviderDescription = aGifProviderDescription()) = GifItem(
         id = "hello-42",
         provider = provider,
-        title = "Hello",
+        title = "Happy Birthday",
         renditions = mapOf(
             GifSize.Hd to GifRendition(
                 animated = GifFile(url = server.url("/hd.webp").toString(), width = 498, height = 280, size = hdSize),

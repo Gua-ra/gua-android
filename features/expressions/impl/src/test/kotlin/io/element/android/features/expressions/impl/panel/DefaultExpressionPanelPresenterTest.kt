@@ -9,6 +9,8 @@ package io.element.android.features.expressions.impl.panel
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifCategory
@@ -146,14 +148,14 @@ class DefaultExpressionPanelPresenterTest {
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null),
             ).inOrder()
 
-            open.panelSink(PanelEvent.UpdateQuery("CAFE"))
+            open.stickerSearch.setTextAndPlaceCursorAtEnd("CAFE")
             val searched = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "CAFE" }.last().asDefault()
             assertThat(searched.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
                 StickerSectionKind.Recent to 0,
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null) to 1,
             ).inOrder()
 
-            searched.panelSink(PanelEvent.UpdateQuery("sdog"))
+            searched.stickerSearch.setTextAndPlaceCursorAtEnd("sdog")
             val byShortcode = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "sdog" }.last().asDefault()
             assertThat(byShortcode.stickerSections.map { it.kind }).contains(StickerSectionKind.Mine)
         }
@@ -240,14 +242,12 @@ class DefaultExpressionPanelPresenterTest {
             assertThat(open.tab).isEqualTo(ExpressionTab.Stickers)
 
             open.panelSink(PanelEvent.SelectTab(ExpressionTab.Gif))
-            open.panelSink(PanelEvent.UpdateQuery("cat"))
             open.panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
             open.panelSink(PanelEvent.RetryGifs)
             open.panelSink(PanelEvent.OpenGif(aGif("g1")))
             open.panelSink(PanelEvent.SendGif(aGif("g1"), "hi"))
             val last = consumeItemsUntilTimeout().lastOrNull()?.asDefault() ?: open
             assertThat(last.tab).isEqualTo(ExpressionTab.Stickers)
-            assertThat(last.gifQuery).isEmpty()
             assertThat(last.overlay).isNull()
             assertThat(sentGifs).isEmpty()
         }
@@ -284,12 +284,31 @@ class DefaultExpressionPanelPresenterTest {
         )
         createPresenter(gifProviders = gifProvidersOf(provider)).test {
             val state = openGifTab()
-            state.panelSink(PanelEvent.UpdateQuery("c"))
-            state.panelSink(PanelEvent.UpdateQuery("ca"))
-            state.panelSink(PanelEvent.UpdateQuery("cat"))
+            state.gifSearch.setTextAndPlaceCursorAtEnd("c")
+            state.gifSearch.setTextAndPlaceCursorAtEnd("ca")
+            state.gifSearch.setTextAndPlaceCursorAtEnd("cat")
             val loaded = consumeItemsUntilPredicate { (it.asDefault().gifContent as? GifContent.Loaded)?.items?.firstOrNull()?.id == "cat" }.last()
             assertThat(queries).containsExactly("cat")
             assertThat(loaded.asDefault().gifQuery).isEqualTo("cat")
+        }
+    }
+
+    @Test
+    fun `the search field keeps what is typed while the state catches up, and browsing empties it`() = runTest {
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua"))).test {
+            val state = openGifTab()
+            val typed = "neymar"
+            for (letters in 1..typed.length) {
+                state.gifSearch.setTextAndPlaceCursorAtEnd(typed.take(letters))
+                runCurrent()
+                assertThat(state.gifSearch.text.toString()).isEqualTo(typed.take(letters))
+            }
+            val searched = awaitGif("gua-neymar")
+            assertThat(searched.gifSearch).isSameInstanceAs(state.gifSearch)
+            assertThat(searched.stickerQuery).isEmpty()
+
+            searched.panelSink(PanelEvent.BrowseGifs(GifBrowse.Trending))
+            assertThat(awaitGif("gua-trending").gifQuery).isEmpty()
         }
     }
 
@@ -317,7 +336,7 @@ class DefaultExpressionPanelPresenterTest {
             val open = openGifTab()
             assertThat(open.gifProviders.map { it.id }).containsExactly("gua", "klipy").inOrder()
             assertThat(open.gifProvider?.id).isEqualTo("gua")
-            open.panelSink(PanelEvent.UpdateQuery("cat"))
+            open.gifSearch.setTextAndPlaceCursorAtEnd("cat")
             val searched = awaitGif("gua-cat")
 
             searched.panelSink(PanelEvent.SelectGifSource(searched.gifProviders.last()))
@@ -473,11 +492,11 @@ class DefaultExpressionPanelPresenterTest {
         createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua", requests)), chatGifs = chatGifs).test {
             openGifTab()
             awaitGif("gua-trending").panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
-            awaitChatGif().panelSink(PanelEvent.UpdateQuery("cat"))
+            awaitChatGif().gifSearch.setTextAndPlaceCursorAtEnd("cat")
             val searched = awaitGif("gua-cat")
             assertThat(searched.showsChatGifs).isFalse()
 
-            searched.panelSink(PanelEvent.UpdateQuery(""))
+            searched.gifSearch.clearText()
             assertThat(awaitChatGif().showsChatGifs).isTrue()
             consumeItemsUntilTimeout()
             assertThat(requests).containsExactly("gua trending", "gua search cat").inOrder()
@@ -511,10 +530,11 @@ class DefaultExpressionPanelPresenterTest {
             val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.ChatGifPreview }.last().asDefault()
 
             preview.panelSink(PanelEvent.SendChatGif(gif, "hey"))
-            consumeItemsUntilTimeout()
+            // The preview would cover the message.
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
             assertThat(composer.sentCount).isEqualTo(0)
             snackbarDispatcher.snackbarMessage.filterNotNull().first().action.invoke()
-            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            runCurrent()
             consumeItemsUntilTimeout()
 
             val expected = Triple(MediaSource("mxc://gua.global/a"), "hey", AN_EVENT_ID)
@@ -578,6 +598,50 @@ class DefaultExpressionPanelPresenterTest {
             confirming.panelSink(PanelEvent.ConfirmClearChatGifs)
             consumeItemsUntilTimeout()
             assertThat(chatGifs.rememberedNames()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a GIF that fails to send closes the preview, which would cover the message, and the retry keeps the caption`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val captions = mutableListOf<String?>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            gifSender = FakeGifSender(sendResult = { _, caption, _, _ ->
+                captions += caption
+                if (captions.size == 1) Result.failure(Exception("offline")) else Result.success(Unit)
+            }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.OpenGif(aGif("g1")))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.GifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.SendGif(aGif("g1"), "Morning"))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+            assertThat(message.messageResId).isEqualTo(R.string.gua_gif_send_failed)
+            assertThat(message.actionResId).isEqualTo(CommonStrings.action_retry)
+            message.action()
+            runCurrent()
+            assertThat(captions).containsExactly("Morning", "Morning").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a GIF favourite that fails closes the preview, which would cover the message`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            gifLibrarySetting = FakeGifLibrarySetting(favouriteResult = { _, _ -> Result.failure(Exception("offline")) }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.OpenGif(aGif("g1")))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.GifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.ToggleGifFavourite(aGif("g1")))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(CommonStrings.error_unknown)
         }
     }
 

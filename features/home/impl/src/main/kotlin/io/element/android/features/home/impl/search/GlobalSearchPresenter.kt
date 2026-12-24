@@ -342,7 +342,7 @@ class GlobalSearchPresenter(
             else -> return null
         }
 
-        val caption = messageType.toPlainText(permalinkParser, default = messageType.caption ?: messageType.filename)
+        val caption = messageType.toPlainText(permalinkParser, default = messageType.bestDescription)
 
         val thumbnailType = when (messageType) {
             is ImageMessageType -> AttachmentThumbnailType.Image
@@ -381,7 +381,7 @@ class GlobalSearchPresenter(
             ?.let(fileSizeFormatter::format)
 
         val mediaContent = MediaSearchResultContent(
-            filename = messageType.filename,
+            filename = (messageType as? ImageMessageType)?.displayName ?: messageType.filename,
             extension = extension,
             caption = caption,
             formattedSize = formattedSize,

@@ -8,6 +8,8 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,9 +121,11 @@ class DefaultExpressionPanelPresenter(
         var hasOpened by remember { mutableStateOf(false) }
         var tab by remember { mutableStateOf(ExpressionTab.Stickers) }
         val shownTab = if (tab == ExpressionTab.Gif && gifProvider == null) ExpressionTab.Stickers else tab
-        var stickerQuery by remember { mutableStateOf("") }
+        val stickerSearch = remember { TextFieldState() }
+        val stickerQuery = stickerSearch.text.toString()
         // They start over with another provider, so that none is asked for what was typed or picked in another.
-        var gifQuery by remember(gifProviderId) { mutableStateOf("") }
+        val gifSearch = remember(gifProviderId) { TextFieldState() }
+        val gifQuery = gifSearch.text.toString()
         var providerBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
         var gifCategories by remember(gifProviderId) { mutableStateOf<ImmutableList<GifCategory>>(persistentListOf()) }
         var gifContent by remember(gifProviderId) { mutableStateOf<GifContent>(GifContent.Loading) }
@@ -256,7 +260,8 @@ class DefaultExpressionPanelPresenter(
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                     }
                     .onFailure {
-                        (overlay as? ExpressionOverlay.GifPreview)?.let { current -> overlay = current.copy(isSending = false) }
+                        // The preview would cover the message. The retry keeps the caption.
+                        if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                         showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption) }
                     }
             }
@@ -278,7 +283,7 @@ class DefaultExpressionPanelPresenter(
                         if ((overlay as? ExpressionOverlay.ChatGifPreview)?.gif == gif) overlay = null
                     }
                     .onFailure {
-                        (overlay as? ExpressionOverlay.ChatGifPreview)?.let { current -> overlay = current.copy(isSending = false) }
+                        if ((overlay as? ExpressionOverlay.ChatGifPreview)?.gif == gif) overlay = null
                         showError(it, R.string.gua_gif_send_failed) { sendChatGif(gif, caption) }
                     }
             }
@@ -337,8 +342,8 @@ class DefaultExpressionPanelPresenter(
         fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
             sessionCoroutineScope.launch {
                 edit().onFailure {
-                    // This sheet stays open after an edit and would cover the message.
-                    if (overlay is ExpressionOverlay.TimelineSticker) overlay = null
+                    // These sheets stay open after an edit and would cover the message.
+                    if (overlay is ExpressionOverlay.TimelineSticker || overlay is ExpressionOverlay.GifPreview) overlay = null
                     showError(it)
                 }
             }
@@ -359,7 +364,6 @@ class DefaultExpressionPanelPresenter(
                     tab = event.tab
                     coroutineScope.launch { panelStore.setLastTab(event.tab) }
                 }
-                is PanelEvent.UpdateQuery -> if (shownTab == ExpressionTab.Gif) gifQuery = event.query else stickerQuery = event.query
                 is PanelEvent.InsertEmoji -> {
                     composer.insertEmoji(event.emoji)
                     coroutineScope.launch { addRecentEmoji(event.emoji) }
@@ -393,7 +397,7 @@ class DefaultExpressionPanelPresenter(
                     coroutineScope.launch { panelStore.setLastGifSource(event.provider.id) }
                 }
                 is PanelEvent.BrowseGifs -> {
-                    gifQuery = ""
+                    gifSearch.clearText()
                     isBrowsingChats = event.browse == GifBrowse.FromChats
                     if (!isBrowsingChats) providerBrowse = event.browse
                 }
@@ -485,8 +489,8 @@ class DefaultExpressionPanelPresenter(
             tab = shownTab,
             gifProviders = availableGifProviders.map { it.description }.toImmutableList(),
             gifProvider = gifProvider?.description,
-            stickerQuery = stickerQuery,
-            gifQuery = gifQuery,
+            stickerSearch = stickerSearch,
+            gifSearch = gifSearch,
             emojiPickerState = emojiPickerState,
             stickerSections = if (isEnabled) sections else persistentListOf(),
             sendingStickerUrls = sendingStickerUrls.toImmutableSet(),
@@ -520,7 +524,6 @@ class DefaultExpressionPanelPresenter(
         is PanelEvent.HideGifsFromChat,
         PanelEvent.RequestClearChatGifs,
         PanelEvent.ConfirmClearChatGifs -> true
-        is PanelEvent.UpdateQuery,
         is PanelEvent.InsertEmoji,
         is PanelEvent.SendSticker,
         is PanelEvent.ShowStickerActions,

@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -83,7 +85,12 @@ internal fun ExpressionOverlaysView(
             onSubmitClick = { state.panelSink(PanelEvent.ConfirmDeleteSticker) },
             onDismiss = dismiss,
         )
-        is ExpressionOverlay.GifPreview -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = true) {
+        is ExpressionOverlay.GifPreview -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            scrollable = true,
+            // Half open, the sheet ends above its send button.
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             GifPreviewContent(
                 item = overlay.item,
                 isFavourite = overlay.item.favourite in state.favouriteGifs,
@@ -93,7 +100,11 @@ internal fun ExpressionOverlaysView(
                 onSend = { caption -> state.panelSink(PanelEvent.SendGif(overlay.item, caption)) },
             )
         }
-        is ExpressionOverlay.ChatGifPreview -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = true) {
+        is ExpressionOverlay.ChatGifPreview -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            scrollable = true,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             ChatGifPreviewContent(
                 gif = overlay.gif,
                 isSending = overlay.isSending,
@@ -271,8 +282,8 @@ private fun PlayingChatGif(gif: ChatGif, modifier: Modifier = Modifier) {
     }
 }
 
-private fun Modifier.previewPicture(aspectRatio: Float) = fillMaxWidth()
-    .heightIn(max = 320.dp)
+// Without fillMaxWidth, which makes a square or tall picture ignore the height limit and run under the caption.
+private fun Modifier.previewPicture(aspectRatio: Float) = heightIn(max = 320.dp)
     .aspectRatio(aspectRatio)
     .clip(RoundedCornerShape(12.dp))
 
@@ -286,7 +297,7 @@ private fun GifPreviewLayout(
 ) {
     var caption by rememberSaveable { mutableStateOf("") }
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        picture()
+        Box(modifier = Modifier.align(Alignment.CenterHorizontally)) { picture() }
         if (source != null) {
             Text(
                 text = source,

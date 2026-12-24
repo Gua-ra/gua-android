@@ -9,6 +9,8 @@
 package io.element.android.libraries.matrix.api.timeline.item.event
 
 import androidx.compose.runtime.Immutable
+import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.core.mimetype.withoutGifExtension
 import io.element.android.libraries.matrix.api.media.AudioDetails
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
@@ -41,7 +43,17 @@ data class ImageMessageType(
     override val formattedCaption: FormattedBody?,
     val source: MediaSource,
     val info: ImageInfo?
-) : MessageTypeWithAttachment
+) : MessageTypeWithAttachment {
+    val isAnimated: Boolean
+        get() = info?.isAnimated == true || info?.mimetype == MimeTypes.Gif
+
+    /** GUA FORK: the name to show or speak. A GIF is named after its title, without the extension that other apps need. */
+    val displayName: String
+        get() = if (isAnimated) filename.withoutGifExtension() else filename
+
+    override val bestDescription: String
+        get() = caption ?: displayName
+}
 
 // FIXME This is never used in production code.
 data class StickerMessageType(

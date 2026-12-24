@@ -97,6 +97,26 @@ class InReplyToMetadataKtTest : RobolectricTest() {
     }
 
     @Test
+    fun `a GIF message content has its name without the extension`() = runTest {
+        moleculeFlow(RecompositionMode.Immediate) {
+            anInReplyToDetailsReady(
+                eventContent = aMessageContent(
+                    body = "A capybara laughs.webp",
+                    messageType = ImageMessageType(
+                        filename = "A capybara laughs.webp",
+                        caption = null,
+                        formattedCaption = null,
+                        source = aMediaSource(),
+                        info = anImageInfo().copy(isAnimated = true),
+                    )
+                )
+            ).metadata(hideImage = false)
+        }.test {
+            assertThat((awaitItem() as InReplyToMetadata.Thumbnail).attachmentThumbnailInfo.textContent).isEqualTo("A capybara laughs")
+        }
+    }
+
+    @Test
     fun `an image message content, no thumbnail`() = runTest {
         moleculeFlow(RecompositionMode.Immediate) {
             anInReplyToDetailsReady(

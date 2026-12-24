@@ -34,7 +34,7 @@ fun TextMessageType.toPlainText(
  */
 fun MessageTypeWithAttachment.toPlainText(
     permalinkParser: PermalinkParser,
-    default: String = filename,
+    default: String = bestDescription,
 ): String {
     val plainTextFromFormatted = formattedCaption?.toPlainText(permalinkParser)
     return plainTextFromFormatted ?: caption ?: default
