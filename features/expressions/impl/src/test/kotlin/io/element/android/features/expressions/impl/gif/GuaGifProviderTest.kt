@@ -10,6 +10,7 @@ package io.element.android.features.expressions.impl.gif
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifFile
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.test.aGifProviderDescription
@@ -52,8 +53,8 @@ class GuaGifProviderTest {
         provider.search("a".repeat(199) + "\uD83D\uDE00", page = 1).getOrThrow()
 
         assertThat(server.takeRequest().json().text("q")).isEqualTo("a".repeat(200))
-    }
         assertThat(server.takeRequest().json().text("q")).isEqualTo("a".repeat(199))
+    }
 
     @Test
     fun `a page keeps the service's order and says whether there is more`() = runTest {
@@ -130,10 +131,32 @@ class GuaGifProviderTest {
     }
 
     @Test
-    fun `an item with a file that has no size cannot be laid out, so the file is left out`() = runTest {
-        server.enqueue(MockResponse().setBody(aPage(anItem("g1", width = 0))))
+    fun `an item without a file that can be laid out is left out`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage(anItem("g1", width = 0), anItem("g2"))))
 
-        assertThat(createProvider().trending(page = 1).getOrThrow().items.single().preview).isNull()
+        assertThat(createProvider().trending(page = 1).getOrThrow().items.map { it.id }).containsExactly("g2")
+    }
+
+    @Test
+    fun `files anywhere but on the hosts of the service are left out`() = runTest {
+        val elsewhere = listOf(
+            "https://other.example.org",
+            "https://gifs.example.org.example.com",
+            "https://gifs.example.org@example.com",
+            "https://gifs.example.org:8443",
+            "http://gifs.example.org",
+            "file://gifs.example.org",
+            "content://gifs.example.org",
+            "data:image/webp;base64,",
+            "/data",
+        )
+        val items = elsewhere.mapIndexed { index, origin -> anItem("g$index", origin = origin) } + anItem("ok")
+        server.enqueue(MockResponse().setBody(aPage(*items.toTypedArray())))
+        val hosts = GifServiceHostRule(hosts = setOf(GifServiceHost(host = "gifs.example.org", port = null)), allowsLocalHttp = false)
+
+        val page = createProvider(aGifProviderDescription(id = "gua", name = "Gua", hosts = hosts)).trending(page = 1).getOrThrow()
+
+        assertThat(page.items.map { it.id }).containsExactly("ok")
     }
 
     @Test
@@ -153,7 +176,7 @@ class GuaGifProviderTest {
 
     private val description = aGifProviderDescription(id = "gua", name = "Gua")
 
-    private fun createProvider() = GuaGifProvider(
+    private fun createProvider(description: GifProviderDescription = this.description) = GuaGifProvider(
         service = GifService(baseUrl = server.url("/v1/"), description = description),
         httpClient = GifHttpClient { OkHttpClient() },
         ioDispatcher = Dispatchers.IO,
@@ -165,7 +188,7 @@ class GuaGifProviderTest {
     private fun aPage(vararg items: String, hasNext: Boolean = false) =
         """{"result":true,"data":{"current_page":1,"per_page":30,"has_next":$hasNext,"data":[${items.joinToString(",")}]}}"""
 
-    private fun anItem(slug: String, width: Int = 240, source: String = "null") = """
+    private fun anItem(slug: String, width: Int = 240, source: String = "null", origin: String = "https://gifs.example.org") = """
         {
           "slug": "$slug",
           "title": "Capivara rindo",
@@ -173,8 +196,8 @@ class GuaGifProviderTest {
           "source": $source,
           "file": {
             "sm": {
-              "webp": {"url": "https://gifs.example.org/m/$slug/sm.webp", "width": $width, "height": 180, "size": 9000},
-              "jpg": {"url": "https://gifs.example.org/m/$slug/sm.jpg", "width": $width, "height": 180, "size": 900}
+              "webp": {"url": "$origin/m/$slug/sm.webp", "width": $width, "height": 180, "size": 9000},
+              "jpg": {"url": "$origin/m/$slug/sm.jpg", "width": $width, "height": 180, "size": 900}
             }
           }
         }

@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Reads the answers of a provider: KLIPY's format, which other providers use too. */
 internal object GifJson {
@@ -49,7 +50,7 @@ internal object GifJson {
         )
     }
 
-    /** Null for anything but a GIF; KLIPY mixes other types, ads included, into some results. */
+    /** Null for anything but a GIF, and without a file to show; KLIPY mixes other types, ads included, into some results. */
     fun item(json: JsonObject, provider: GifProviderDescription): GifItem? {
         if (json.primitive("type")?.content != GIF_TYPE) return null
         // Favourites and recents store the slug: KLIPY looks items up by slug, not by numeric id.
@@ -57,9 +58,9 @@ internal object GifJson {
         val files = json["file"] as? JsonObject
         val renditions = GifSize.entries.mapNotNull { size ->
             val formats = files?.get(size.key) as? JsonObject ?: return@mapNotNull null
-            val rendition = GifRendition(animated = file(formats["webp"]), still = file(formats["jpg"]))
+            val rendition = GifRendition(animated = file(formats["webp"], provider), still = file(formats["jpg"], provider))
             (size to rendition).takeIf { rendition.animated != null }
-        }.toMap()
+        }.toMap().ifEmpty { return null }
         val source = (json["source"] as? JsonObject)?.takeIf { it.primitive("attribution_required")?.booleanOrNull == true }
         return GifItem(
             id = slug,
@@ -73,11 +74,12 @@ internal object GifJson {
 
     private fun JsonObject.nonBlankText(key: String): String? = text(key)?.trim()?.takeIf { it.isNotEmpty() }
 
-    private fun file(element: JsonElement?): GifFile? {
+    /** The host is checked here too, because the previews are shown by Coil, which also reads `file:`, `content:` and `data:` addresses. */
+    private fun file(element: JsonElement?, provider: GifProviderDescription): GifFile? {
         val json = element as? JsonObject ?: return null
-        val url = json.text("url") ?: return null
+        val url = json.text("url")?.toHttpUrlOrNull()?.takeIf { provider.hosts.allows(it) } ?: return null
         return GifFile(
-            url = url,
+            url = url.toString(),
             width = json.primitive("width")?.intOrNull?.takeIf { it > 0 } ?: return null,
             height = json.primitive("height")?.intOrNull?.takeIf { it > 0 } ?: return null,
             size = json.primitive("size")?.longOrNull ?: return null,
