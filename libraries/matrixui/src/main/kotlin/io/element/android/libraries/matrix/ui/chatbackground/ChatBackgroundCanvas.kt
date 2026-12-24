@@ -83,7 +83,7 @@ val Transition<ChatBackground>.isShowingBackground: Boolean
 /**
  * A live artwork animates with [live] cues, or as one of a screen's [thumbnails].
  * Without either it shows its still.
- * With [loadsBothAppearances] a photo pair's other file loads too, so a light and dark toggle shows it at once.
+ * With [loadsBothAppearances] the other still of a photo pair or a live artwork loads too, so a light and dark toggle shows it at once.
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable

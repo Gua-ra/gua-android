@@ -9,6 +9,7 @@ package io.element.android.libraries.matrix.ui.chatbackground
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Looper
 import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,6 +27,7 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.After
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 @OptIn(ExperimentalTestApi::class)
 class WallpaperMotionObserversTest : RobolectricTest() {
@@ -77,6 +79,49 @@ class WallpaperMotionObserversTest : RobolectricTest() {
             assertThat(canAnimate).isFalse()
         }
     }
+
+    @Test
+    fun `a thermal status back below moderate lets the wallpaper move again only after a minute there`() = runAndroidComposeUiTest<ComponentActivity> {
+        var motion: WallpaperMotion? = null
+        setContent { motion = rememberWallpaperMotion(isCovered = false) }
+        setThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
+        runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Still) }
+        setThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
+        passTime(millis = 30_000)
+        runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Still) }
+        // Back at moderate before the minute is over: the minute starts again from the next fall.
+        setThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
+        passTime(millis = 1_000)
+        setThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
+        passTime(millis = 40_000)
+        // Changes below moderate do not restart it.
+        setThermalStatus(PowerManager.THERMAL_STATUS_NONE)
+        passTime(millis = 19_000)
+        runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Still) }
+        passTime(millis = 2_000)
+        runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Animating) }
+    }
+
+    @Test
+    fun `a wallpaper that opens before the thermal status has been below moderate for a minute waits for the rest of it`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var isChatOpen by mutableStateOf(true)
+            var chat: WallpaperMotion? = null
+            var preview: WallpaperMotion? = null
+            setContent {
+                if (isChatOpen) chat = rememberWallpaperMotion(isCovered = false) else preview = rememberWallpaperMotion(isCovered = false)
+            }
+            setThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
+            runOnIdle { assertThat(chat).isEqualTo(WallpaperMotion.Still) }
+            setThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
+            passTime(millis = 30_000)
+            isChatOpen = false
+            runOnIdle { assertThat(preview).isEqualTo(WallpaperMotion.Still) }
+            passTime(millis = 29_000)
+            runOnIdle { assertThat(preview).isEqualTo(WallpaperMotion.Still) }
+            passTime(millis = 2_000)
+            runOnIdle { assertThat(preview).isEqualTo(WallpaperMotion.Animating) }
+        }
 
     @Test
     fun `previews and UI tests never offer a live wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
@@ -148,6 +193,11 @@ class WallpaperMotionObserversTest : RobolectricTest() {
             assertThat(silk).isTrue()
         }
     }
+
+    private fun setThermalStatus(status: Int) = shadowOf(powerManager).setCurrentThermalStatus(status)
+
+    /** The wait runs on the main looper, which the test's clock for frames and effects does not move. */
+    private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
     // setDurationScale is a hidden API that Robolectric implements.
     private fun setAnimatorDurationScale(scale: Float) {
