@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeGifProviders(
     override val providers: MutableStateFlow<List<GifProvider>> = MutableStateFlow(emptyList()),
+    private val preloadResult: () -> Unit = {},
 ) : GifProviders {
-    override fun preload() = Unit
+    override fun preload() = preloadResult()
 }

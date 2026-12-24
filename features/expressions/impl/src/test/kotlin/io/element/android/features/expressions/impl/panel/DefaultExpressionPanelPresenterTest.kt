@@ -204,10 +204,22 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `opening the panel looks for providers, which show the GIF tab as soon as they are there`() = runTest {
+        val providers = MutableStateFlow(emptyList<GifProvider>())
+        createPresenter(gifProviders = FakeGifProviders(providers, preloadResult = { providers.value = listOf(aRecordingProvider("gua")) })).test {
+            val state = awaitEnabled()
+            assertThat(state.showsGifs).isFalse()
+
+            state.eventSink(ExpressionPanelEvent.Open)
+            assertThat(consumeItemsUntilPredicate { it.asDefault().showsGifs }.last().isOpen).isTrue()
+        }
+    }
+
+    @Test
     fun `without a provider there is no GIF tab, and nothing of it answers`() = runTest {
         val sentGifs = mutableListOf<String>()
         createPresenter(
-            gifProviders = emptyList(),
+            gifProviders = gifProvidersOf(),
             panelStore = InMemoryExpressionPanelStore(tab = ExpressionTab.Gif),
             gifSender = FakeGifSender(sendResult = { item, _, _, _ ->
                 sentGifs += item.id
@@ -241,7 +253,7 @@ class DefaultExpressionPanelPresenterTest {
             pages += page
             Result.success(GifPage(items = listOf(aGif("g$page")), page = page, hasNext = page < 2))
         })
-        createPresenter(gifProviders = listOf(provider)).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             openGifTab()
             val loaded = consumeItemsUntilPredicate { it.asDefault().gifContent is GifContent.Loaded }.last().asDefault()
             loaded.panelSink(PanelEvent.LoadMoreGifs)
@@ -263,7 +275,7 @@ class DefaultExpressionPanelPresenterTest {
                 Result.success(GifPage(listOf(aGif(query)), page, false))
             },
         )
-        createPresenter(gifProviders = listOf(provider)).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             val state = openGifTab()
             state.panelSink(PanelEvent.UpdateQuery("c"))
             state.panelSink(PanelEvent.UpdateQuery("ca"))
@@ -281,7 +293,7 @@ class DefaultExpressionPanelPresenterTest {
             attempts++
             if (attempts == 1) Result.failure(Exception("offline")) else Result.success(GifPage(listOf(aGif("g")), 1, false))
         })
-        createPresenter(gifProviders = listOf(provider)).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             openGifTab()
             val failed = consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Error }.last().asDefault()
             failed.panelSink(PanelEvent.RetryGifs)
@@ -294,7 +306,7 @@ class DefaultExpressionPanelPresenterTest {
     fun `the first provider is the source until another is picked, which starts over and is remembered`() = runTest {
         val requests = mutableListOf<String>()
         val store = InMemoryExpressionPanelStore()
-        createPresenter(gifProviders = listOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)), panelStore = store).test {
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)), panelStore = store).test {
             val open = openGifTab()
             assertThat(open.gifProviders.map { it.id }).containsExactly("gua", "klipy").inOrder()
             assertThat(open.gifProvider?.id).isEqualTo("gua")
@@ -314,7 +326,7 @@ class DefaultExpressionPanelPresenterTest {
     fun `the last source is restored, unless its provider is gone`() = runTest {
         for ((lastSource, shownSource) in listOf("klipy" to "klipy", "another" to "gua")) {
             createPresenter(
-                gifProviders = listOf(aRecordingProvider("gua"), aRecordingProvider("klipy")),
+                gifProviders = gifProvidersOf(aRecordingProvider("gua"), aRecordingProvider("klipy")),
                 panelStore = InMemoryExpressionPanelStore(gifSource = lastSource),
             ).test {
                 assertThat(openGifTab().gifProvider?.id).isEqualTo(shownSource)
@@ -327,7 +339,7 @@ class DefaultExpressionPanelPresenterTest {
     fun `a provider that cannot be reached is an error, and no other provider is asked`() = runTest {
         val requests = mutableListOf<String>()
         val unreachable = FakeGifProvider(description = aGifProviderDescription(id = "gua"), trendingResult = { Result.failure(Exception("offline")) })
-        createPresenter(gifProviders = listOf(unreachable, aRecordingProvider("klipy", requests))).test {
+        createPresenter(gifProviders = gifProvidersOf(unreachable, aRecordingProvider("klipy", requests))).test {
             openGifTab()
             consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Error }
             consumeItemsUntilTimeout()
@@ -343,7 +355,7 @@ class DefaultExpressionPanelPresenterTest {
             categoriesResult = { Result.success(listOf(category)) },
             categoryResult = { id, page -> Result.success(GifPage(listOf(aGif("$id-$page")), page, hasNext = page < 2)) },
         )
-        createPresenter(gifProviders = listOf(provider)).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             openGifTab()
             val open = consumeItemsUntilPredicate { it.asDefault().gifCategories.isNotEmpty() }.last().asDefault()
             assertThat(open.gifCategories).containsExactly(category)
@@ -362,7 +374,7 @@ class DefaultExpressionPanelPresenterTest {
             trendingResult = { Result.success(GifPage(listOf(aGif("trending")), 1, false)) },
             categoriesResult = { if (isOnline) Result.success(listOf(category)) else Result.failure(Exception("offline")) },
         )
-        createPresenter(gifProviders = listOf(provider)).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             openGifTab()
             val loaded = awaitGif("trending")
             assertThat(loaded.gifCategories).isEmpty()
@@ -379,7 +391,7 @@ class DefaultExpressionPanelPresenterTest {
         val requests = mutableListOf<String>()
         val favourites = listOf(GifFavourite("f1", "gua"), GifFavourite("f2", "klipy"), GifFavourite("f3", "another"))
         createPresenter(
-            gifProviders = listOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)),
+            gifProviders = gifProvidersOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)),
             recentGifsStore = FakeRecentGifsStore(mapOf("gua" to listOf("r1"), "klipy" to listOf("r2"))),
             gifLibrarySetting = FakeGifLibrarySetting(library = MutableStateFlow(GifLibrary(favourites))),
         ).test {
@@ -619,6 +631,8 @@ class DefaultExpressionPanelPresenterTest {
     private fun aKeyboardContent(mimeType: String, isFromInputMethod: Boolean = true) =
         KeyboardContent(uri = Uri.parse("content://keyboard/1"), mimeType = mimeType, isFromInputMethod = isFromInputMethod)
 
+    private fun gifProvidersOf(vararg providers: GifProvider) = FakeGifProviders(MutableStateFlow(providers.toList()))
+
     private fun aRecordingProvider(id: String, requests: MutableList<String> = mutableListOf()) = FakeGifProvider(
         description = aGifProviderDescription(id = id),
         searchResult = { query, page ->
@@ -670,7 +684,7 @@ class DefaultExpressionPanelPresenterTest {
         gifLibrarySetting: FakeGifLibrarySetting = FakeGifLibrarySetting(),
         stickerSender: FakeStickerSender = FakeStickerSender(),
         gifSender: FakeGifSender = FakeGifSender(),
-        gifProviders: List<GifProvider> = listOf(FakeGifProvider(trendingResult = { Result.success(GifPage(emptyList(), 1, false)) })),
+        gifProviders: FakeGifProviders = gifProvidersOf(FakeGifProvider(trendingResult = { Result.success(GifPage(emptyList(), 1, false)) })),
         imageFiles: FakeImageFiles = FakeImageFiles(),
         pickerProvider: FakePickerProvider = FakePickerProvider(),
         editorEngine: FakeStickerEditorEngine = FakeStickerEditorEngine(),
@@ -686,7 +700,7 @@ class DefaultExpressionPanelPresenterTest {
         recentGifsStore = recentGifsStore,
         stickerSender = stickerSender,
         gifSender = gifSender,
-        gifProviders = FakeGifProviders(MutableStateFlow(gifProviders)),
+        gifProviders = gifProviders,
         stickerPackReader = FakeStickerPackReader { Result.success(packs) },
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = { Result.success(kotlinx.collections.immutable.persistentListOf()) },
