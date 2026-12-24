@@ -23,6 +23,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifLibrarySetting
 import io.element.android.features.expressions.api.gif.GifPage
@@ -60,6 +61,7 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -68,6 +70,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
 @AssistedInject
@@ -117,6 +120,7 @@ class DefaultExpressionPanelPresenter(
         // They start over with another provider, so that none is asked for what was typed or picked in another.
         var gifQuery by remember(gifProviderId) { mutableStateOf("") }
         var gifBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
+        var gifCategories by remember(gifProviderId) { mutableStateOf<ImmutableList<GifCategory>>(persistentListOf()) }
         var gifContent by remember(gifProviderId) { mutableStateOf<GifContent>(GifContent.Loading) }
         var gifReload by remember { mutableIntStateOf(0) }
         var nextGifPage by remember { mutableIntStateOf(2) }
@@ -151,12 +155,16 @@ class DefaultExpressionPanelPresenter(
             remember { gifProviderId?.let(recentGifsStore::recents) ?: flowOf(emptyList()) }.collectAsState(initial = emptyList())
         }
 
-        suspend fun fetchGifs(provider: GifProvider, page: Int): Result<GifPage> = when {
-            gifQuery.isNotBlank() -> provider.search(gifQuery.trim(), page)
-            gifBrowse == GifBrowse.Trending -> provider.trending(page)
-            else -> {
-                val ids = if (gifBrowse == GifBrowse.Recent) recentGifIds else favouriteGifIds
-                provider.items(ids).map { GifPage(items = it, page = 1, hasNext = false) }
+        suspend fun fetchGifs(provider: GifProvider, ids: List<String>): Result<GifPage> =
+            provider.items(ids).map { GifPage(items = it, page = 1, hasNext = false) }
+
+        suspend fun fetchGifs(provider: GifProvider, page: Int): Result<GifPage> {
+            if (gifQuery.isNotBlank()) return provider.search(gifQuery.trim(), page)
+            return when (val browse = gifBrowse) {
+                GifBrowse.Trending -> provider.trending(page)
+                GifBrowse.Recent -> fetchGifs(provider, recentGifIds)
+                GifBrowse.Favourites -> fetchGifs(provider, favouriteGifIds)
+                is GifBrowse.Category -> provider.category(browse.id, page)
             }
         }
 
@@ -176,6 +184,13 @@ class DefaultExpressionPanelPresenter(
                 onSuccess = { GifContent.Loaded(it.items.toImmutableList(), hasNext = it.hasNext, isLoadingMore = false) },
                 onFailure = { GifContent.Error },
             )
+        }
+
+        LaunchedEffect(isOpen, shownTab, gifProvider, gifReload) {
+            if (!isOpen || shownTab != ExpressionTab.Gif || gifCategories.isNotEmpty()) return@LaunchedEffect
+            gifProvider?.categories()
+                ?.onSuccess { gifCategories = it.toImmutableList() }
+                ?.onFailure { Timber.w(it, "Showing GIFs without their categories") }
         }
 
         fun loadMoreGifs() {
@@ -431,6 +446,7 @@ class DefaultExpressionPanelPresenter(
             sendingStickerUrls = sendingStickerUrls.toImmutableSet(),
             favouriteStickerUrls = library.favourites.map { it.url }.toImmutableSet(),
             savedStickerUrls = library.stickers.map { it.image.url }.toImmutableSet(),
+            gifCategories = gifCategories,
             gifBrowse = gifBrowse,
             gifContent = gifContent,
             favouriteGifs = gifLibrary.favourites.toImmutableSet(),

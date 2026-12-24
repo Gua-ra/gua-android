@@ -7,6 +7,7 @@
 
 package io.element.android.features.expressions.impl.gif
 
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifPage
@@ -32,6 +33,19 @@ internal object GifJson {
             items = items,
             page = data?.primitive("current_page")?.intOrNull ?: requestedPage,
             hasNext = data?.primitive("has_next")?.booleanOrNull ?: false,
+        )
+    }
+
+    /** Leaves out a category without a title or a picture to show for it. */
+    fun categories(root: JsonObject, provider: GifProviderDescription): List<GifCategory> =
+        (root["data"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { json -> category(json, provider) } }
+
+    private fun category(json: JsonObject, provider: GifProviderDescription): GifCategory? {
+        val cover = (json["cover"] as? JsonObject)?.let { item(it, provider) } ?: return null
+        return GifCategory(
+            id = json.nonBlankText("id") ?: return null,
+            title = json.nonBlankText("title") ?: return null,
+            cover = GifSize.entries.reversed().firstNotNullOfOrNull { cover.renditions[it]?.still } ?: return null,
         )
     }
 

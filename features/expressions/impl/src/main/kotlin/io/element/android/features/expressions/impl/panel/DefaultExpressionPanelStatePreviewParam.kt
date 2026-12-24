@@ -9,6 +9,7 @@ package io.element.android.features.expressions.impl.panel
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.expressions.api.gif.GifAttribution
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
@@ -32,6 +33,8 @@ open class DefaultExpressionPanelStatePreviewParam : PreviewParameterProvider<De
             aDefaultExpressionPanelState(
                 tab = ExpressionTab.Gif,
                 gifProviders = listOf(aGuaGifProviderDescription(), KlipyGifProvider.DESCRIPTION),
+                gifCategories = listOf("Greetings", "Laughing", "Love").map { GifCategory(it, it, GifFile("https://gifs.example.org/$it.jpg", 120, 90, 4000)) },
+                gifBrowse = GifBrowse.Category("Laughing"),
             ),
             aDefaultExpressionPanelState(tab = ExpressionTab.Emoji),
         )
@@ -72,6 +75,8 @@ internal fun aDefaultExpressionPanelState(
             listOf("party", "cake").map { StickerTile(aStickerImage(it), null) }.toImmutableList(),
         ),
     ),
+    gifCategories: List<GifCategory> = emptyList(),
+    gifBrowse: GifBrowse = GifBrowse.Trending,
     gifContent: GifContent = GifContent.Loaded(
         items = listOf(aGifItem("a"), aGifItem("b", height = 280), aGifItem("c", width = 300), aGifItem("d"))
             .map { it.copy(provider = gifProviders.first()) }
@@ -92,7 +97,8 @@ internal fun aDefaultExpressionPanelState(
     sendingStickerUrls = persistentSetOf(aStickerImage("dog").url),
     favouriteStickerUrls = persistentSetOf(aStickerImage("love").url),
     savedStickerUrls = persistentSetOf(),
-    gifBrowse = GifBrowse.Trending,
+    gifCategories = gifCategories.toImmutableList(),
+    gifBrowse = gifBrowse,
     gifContent = gifContent,
     favouriteGifs = persistentSetOf(GifFavourite(id = "b", provider = gifProviders.first().id)),
     overlay = null,

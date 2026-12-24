@@ -26,6 +26,8 @@ sealed interface GifBrowse {
     data object Recent : GifBrowse
 
     data object Favourites : GifBrowse
+
+    data class Category(val id: String) : GifBrowse
 }
 
 @Immutable

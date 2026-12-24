@@ -7,6 +7,7 @@
 
 package io.element.android.features.expressions.impl.panel
 
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
@@ -28,6 +29,7 @@ data class DefaultExpressionPanelState(
     val sendingStickerUrls: ImmutableSet<String>,
     val favouriteStickerUrls: ImmutableSet<String>,
     val savedStickerUrls: ImmutableSet<String>,
+    val gifCategories: ImmutableList<GifCategory>,
     val gifBrowse: GifBrowse,
     val gifContent: GifContent,
     val favouriteGifs: ImmutableSet<GifFavourite>,

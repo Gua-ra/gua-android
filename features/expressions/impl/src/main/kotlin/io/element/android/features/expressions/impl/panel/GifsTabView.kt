@@ -9,8 +9,10 @@ package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -36,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -89,7 +94,7 @@ internal fun GifsTabView(
             }
         }
         state.gifProvider?.attribution?.let { ProviderAttribution(it) }
-        GifsBottomBar(state)
+        GifsBottomBar(state, imageLoader)
     }
 }
 
@@ -211,40 +216,62 @@ private fun GifTile(
 }
 
 @Composable
-private fun GifsBottomBar(state: DefaultExpressionPanelState) {
-    val isBrowsing = state.gifQuery.isBlank()
+private fun GifsBottomBar(state: DefaultExpressionPanelState, imageLoader: GifImageLoader) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BrowseButton(GifBrowse.Recent, R.string.gua_stickers_section_recent, isBrowsing && state.gifBrowse == GifBrowse.Recent, state.panelSink)
-        BrowseButton(GifBrowse.Favourites, R.string.gua_stickers_section_favourites, isBrowsing && state.gifBrowse == GifBrowse.Favourites, state.panelSink)
-        BrowseButton(GifBrowse.Trending, R.string.gua_gifs_trending, isBrowsing && state.gifBrowse == GifBrowse.Trending, state.panelSink)
+        BrowseButton(GifBrowse.Recent, stringResource(R.string.gua_stickers_section_recent), state) { BrowseIcon(CompoundIcons.Time(), it) }
+        BrowseButton(GifBrowse.Favourites, stringResource(R.string.gua_stickers_section_favourites), state) { BrowseIcon(CompoundIcons.Favourite(), it) }
+        BrowseButton(GifBrowse.Trending, stringResource(R.string.gua_gifs_trending), state) { BrowseIcon(CompoundIcons.Chart(), it) }
+        state.gifProvider?.let { provider ->
+            state.gifCategories.forEach { category ->
+                BrowseButton(GifBrowse.Category(category.id), category.title, state) { isSelected ->
+                    GifImageView(
+                        file = category.cover,
+                        imageLoader = imageLoader.forProvider(provider),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .then(if (isSelected) Modifier.border(2.dp, ElementTheme.colors.iconAccentPrimary, CircleShape) else Modifier),
+                        play = false,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun BrowseButton(browse: GifBrowse, @StringRes title: Int, isSelected: Boolean, eventSink: (PanelEvent) -> Unit) {
-    val label = stringResource(title)
+private fun BrowseButton(
+    browse: GifBrowse,
+    title: String,
+    state: DefaultExpressionPanelState,
+    content: @Composable (isSelected: Boolean) -> Unit,
+) {
+    val isSelected = state.gifQuery.isBlank() && state.gifBrowse == browse
     IconButton(
-        onClick = { eventSink(PanelEvent.BrowseGifs(browse)) },
+        onClick = { state.panelSink(PanelEvent.BrowseGifs(browse)) },
         modifier = Modifier.semantics {
-            contentDescription = label
+            contentDescription = title
             selected = isSelected
         },
     ) {
-        Icon(
-            imageVector = when (browse) {
-                GifBrowse.Recent -> CompoundIcons.Time()
-                GifBrowse.Favourites -> CompoundIcons.Favourite()
-                GifBrowse.Trending -> CompoundIcons.Chart()
-            },
-            contentDescription = null,
-            tint = if (isSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconSecondary,
-        )
+        content(isSelected)
     }
+}
+
+@Composable
+private fun BrowseIcon(imageVector: ImageVector, isSelected: Boolean) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        tint = if (isSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconSecondary,
+    )
 }
 
 private const val LOAD_MORE_THRESHOLD = 6

@@ -40,6 +40,12 @@ data class GifItem(
     val preview: GifFile? get() = listOf(GifSize.Sm, GifSize.Xs, GifSize.Md, GifSize.Hd).firstNotNullOfOrNull { renditions[it]?.animated }
 }
 
+data class GifCategory(
+    val id: String,
+    val title: String,
+    val cover: GifFile,
+)
+
 data class GifPage(
     val items: List<GifItem>,
     val page: Int,

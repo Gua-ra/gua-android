@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.gif
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.api.parseJsonObject
@@ -65,6 +66,36 @@ class GuaGifProviderTest {
         val item = page.items.first()
         assertThat(item.provider).isEqualTo(description)
         assertThat(item.renditions[GifSize.Sm]?.animated).isEqualTo(GifFile("https://gifs.example.org/m/g2/sm.webp", width = 240, height = 180, size = 9000))
+    }
+
+    @Test
+    fun `categories come with the smallest still of their cover, and those without one are left out`() = runTest {
+        val categories = listOf(
+            """{"id":"greetings","title":"Saudações","cover":${anItem("g1")}}""",
+            """{"id":"love","title":"Amor","cover":{}}""",
+            """{"id":"laughing","cover":${anItem("g2")}}""",
+        )
+        server.enqueue(MockResponse().setBody("""{"result":true,"data":[${categories.joinToString(",")}]}"""))
+
+        val result = createProvider().categories().getOrThrow()
+
+        val request = server.takeRequest()
+        assertThat(request.path).isEqualTo("/v1/gifs/categories")
+        assertThat(request.json()).isEqualTo(parseJsonObject("""{"locale":"pt-BR"}"""))
+        val cover = GifFile("https://gifs.example.org/m/g1/sm.jpg", width = 240, height = 180, size = 900)
+        assertThat(result).containsExactly(GifCategory(id = "greetings", title = "Saudações", cover = cover))
+    }
+
+    @Test
+    fun `the GIFs of a category come in pages`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage(anItem("g1"))))
+
+        val page = createProvider().category("greetings", page = 2).getOrThrow()
+
+        val request = server.takeRequest()
+        assertThat(request.path).isEqualTo("/v1/gifs/category")
+        assertThat(request.json()).isEqualTo(parseJsonObject("""{"id":"greetings","locale":"pt-BR","page":2,"per_page":30}"""))
+        assertThat(page.items.map { it.id }).containsExactly("g1")
     }
 
     @Test

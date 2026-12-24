@@ -7,6 +7,7 @@
 
 package io.element.android.features.expressions.impl.gif
 
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
@@ -43,6 +44,12 @@ class GuaGifProvider(
 
     override suspend fun trending(page: Int): Result<GifPage> = fetchPage("trending", page)
 
+    override suspend fun categories(): Result<List<GifCategory>> = post("categories").map { GifJson.categories(it, description) }
+
+    override suspend fun category(id: String, page: Int): Result<GifPage> = fetchPage("category", page) {
+        put("id", id)
+    }
+
     override suspend fun items(ids: List<String>): Result<List<GifItem>> {
         if (ids.isEmpty()) return Result.success(emptyList())
         return post("items") { putJsonArray("slugs") { ids.take(MAX_IDS).forEach { add(it) } } }
@@ -56,7 +63,7 @@ class GuaGifProvider(
             put("per_page", PAGE_SIZE)
         }.map { GifJson.page(it, requestedPage = page, description) }
 
-    private suspend fun post(path: String, body: JsonObjectBuilder.() -> Unit): Result<JsonObject> = withContext(ioDispatcher) {
+    private suspend fun post(path: String, body: JsonObjectBuilder.() -> Unit = {}): Result<JsonObject> = withContext(ioDispatcher) {
         runCatchingExceptions {
             val json = buildJsonObject {
                 body()

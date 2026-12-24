@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
@@ -331,6 +332,45 @@ class DefaultExpressionPanelPresenterTest {
             consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Error }
             consumeItemsUntilTimeout()
             assertThat(requests).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a category of the provider replaces trending, in pages`() = runTest {
+        val category = GifCategory("love", "Love", GifFile("https://gifs.example.org/love.jpg", 120, 90, 4000))
+        val provider = FakeGifProvider(
+            trendingResult = { Result.success(GifPage(listOf(aGif("trending")), 1, false)) },
+            categoriesResult = { Result.success(listOf(category)) },
+            categoryResult = { id, page -> Result.success(GifPage(listOf(aGif("$id-$page")), page, hasNext = page < 2)) },
+        )
+        createPresenter(gifProviders = listOf(provider)).test {
+            openGifTab()
+            val open = consumeItemsUntilPredicate { it.asDefault().gifCategories.isNotEmpty() }.last().asDefault()
+            assertThat(open.gifCategories).containsExactly(category)
+
+            open.panelSink(PanelEvent.BrowseGifs(GifBrowse.Category("love")))
+            awaitGif("love-1").panelSink(PanelEvent.LoadMoreGifs)
+            assertThat(awaitGif("love-2").gifBrowse).isEqualTo(GifBrowse.Category("love"))
+        }
+    }
+
+    @Test
+    fun `categories that cannot be loaded leave the GIFs usable, and are asked for again with them`() = runTest {
+        var isOnline = false
+        val category = GifCategory("love", "Love", GifFile("https://gifs.example.org/love.jpg", 120, 90, 4000))
+        val provider = FakeGifProvider(
+            trendingResult = { Result.success(GifPage(listOf(aGif("trending")), 1, false)) },
+            categoriesResult = { if (isOnline) Result.success(listOf(category)) else Result.failure(Exception("offline")) },
+        )
+        createPresenter(gifProviders = listOf(provider)).test {
+            openGifTab()
+            val loaded = awaitGif("trending")
+            assertThat(loaded.gifCategories).isEmpty()
+
+            isOnline = true
+            loaded.panelSink(PanelEvent.RetryGifs)
+            consumeItemsUntilPredicate { it.asDefault().gifCategories.isNotEmpty() }
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
