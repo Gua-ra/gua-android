@@ -24,8 +24,11 @@ internal const val WATCHDOG_SUSTAIN_NANOS = 3_000_000_000L
 /** With fewer frames than this in the window, one stray frame would decide the percentile. */
 private const val WATCHDOG_MINIMUM_FRAMES = 10
 
-/** With fewer frames than this, one long stall would decide the median. */
-private const val WATCHDOG_MINIMUM_MEDIAN_FRAMES = 3
+/**
+ * With fewer frames than this, one long stall would decide the median. Two are enough, as the median of two is the shorter one, and
+ * frames 1 s or more apart never put three in the window.
+ */
+private const val WATCHDOG_MINIMUM_MEDIAN_FRAMES = 2
 
 /**
  * Trips once the 90th percentile of the intervals between drawn frames over a rolling 2 s window has been over the limit at every frame

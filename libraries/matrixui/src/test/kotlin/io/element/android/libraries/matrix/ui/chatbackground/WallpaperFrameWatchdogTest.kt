@@ -79,8 +79,9 @@ class WallpaperFrameWatchdogTest {
 
     @Test
     fun `steady frames too slow to reach 10 in the window trip it 3 seconds after they fill a window after the warm-up`() {
-        // At 250 and 500 ms the warm-up ends at 2 s, the first full window at 4 s; at 666 ms they end at 2.66 s and 5.33 s.
-        listOf(250 * MS to 28, 500 * MS to 14, 666 * MS to 13).forEach { (duration, framesToTrip) ->
+        // At 250, 500 and 1000 ms the warm-up ends at 2 s, the first full window at 4 s; at 666 ms they end at 2.66 s and 5.33 s, at
+        // 1500 ms at 3 s and 6 s. From 1000 ms on the window holds two frames, judged by the shorter.
+        listOf(250 * MS to 28, 500 * MS to 14, 666 * MS to 13, 1_000 * MS to 7, 1_500 * MS to 6).forEach { (duration, framesToTrip) ->
             listOf(LIVE_WALLPAPER_FPS, LIVE_THUMBNAIL_FPS).forEach { fps ->
                 assertWithMessage("$duration").that(WallpaperFrameWatchdog(fps).drawFrames(List(framesToTrip - 1) { duration })).isFalse()
                 assertWithMessage("$duration").that(WallpaperFrameWatchdog(fps).drawFrames(List(framesToTrip) { duration })).isTrue()
@@ -89,8 +90,8 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `two frames in 2 seconds are too few to judge`() {
-        assertThat(WallpaperFrameWatchdog().drawFrames(List(10) { 1_000 * MS })).isFalse()
+    fun `one frame in 2 seconds is too few to judge`() {
+        assertThat(WallpaperFrameWatchdog().drawFrames(List(10) { 2_000 * MS })).isFalse()
     }
 
     @Test

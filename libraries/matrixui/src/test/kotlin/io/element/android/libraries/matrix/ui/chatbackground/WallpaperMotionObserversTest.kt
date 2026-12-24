@@ -14,6 +14,7 @@ import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -124,6 +125,46 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         }
 
     @Test
+    fun `a wallpaper that opens after a missed rise to moderate shows the still on every wallpaper and cancels a running minute`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var openWallpapers by mutableIntStateOf(1)
+            val motions = arrayOfNulls<WallpaperMotion>(3)
+            setContent { repeat(openWallpapers) { index -> motions[index] = rememberWallpaperMotion(isCovered = false) } }
+            missThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(listOf(WallpaperMotion.Animating)) }
+            openWallpapers = 2
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(2) { WallpaperMotion.Still }) }
+            setThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
+            passTime(millis = 30_000)
+            missThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
+            openWallpapers = 3
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(3) { WallpaperMotion.Still }) }
+            passTime(millis = 40_000)
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(3) { WallpaperMotion.Still }) }
+        }
+
+    @Test
+    fun `a wallpaper that opens after a missed fall below moderate starts the minute, and the next one does not start it again`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var openWallpapers by mutableIntStateOf(1)
+            val motions = arrayOfNulls<WallpaperMotion>(3)
+            setContent { repeat(openWallpapers) { index -> motions[index] = rememberWallpaperMotion(isCovered = false) } }
+            setThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
+            missThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
+            passTime(millis = 120_000)
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(listOf(WallpaperMotion.Still)) }
+            openWallpapers = 2
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(2) { WallpaperMotion.Still }) }
+            passTime(millis = 30_000)
+            openWallpapers = 3
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(3) { WallpaperMotion.Still }) }
+            passTime(millis = 29_000)
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(3) { WallpaperMotion.Still }) }
+            passTime(millis = 2_000)
+            runOnIdle { assertThat(motions.filterNotNull()).isEqualTo(List(3) { WallpaperMotion.Animating }) }
+        }
+
+    @Test
     fun `previews and UI tests never offer a live wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
         var inPreview: Boolean? = null
         var inUiTest: Boolean? = null
@@ -195,6 +236,14 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     private fun setThermalStatus(status: Int) = shadowOf(powerManager).setCurrentThermalStatus(status)
+
+    /** Changes the status without calling the listeners, as if the app had missed the callback. */
+    private fun missThermalStatus(status: Int) {
+        val listeners = shadowOf(powerManager).thermalStatusListeners.map { it as PowerManager.OnThermalStatusChangedListener }
+        listeners.forEach { powerManager.removeThermalStatusListener(it) }
+        setThermalStatus(status)
+        listeners.forEach { powerManager.addThermalStatusListener(it) }
+    }
 
     /** The wait runs on the main looper, which the test's clock for frames and effects does not move. */
     private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))

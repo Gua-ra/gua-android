@@ -125,14 +125,17 @@ private class WallpaperThermalThrottling(private val powerManager: PowerManager)
     private val endCoolDown = Runnable { isThrottled = false }
 
     init {
-        // Called on the main thread. Changes below moderate do not start the wait again.
-        powerManager.addThermalStatusListener { status ->
-            if (isThermalThrottling(status)) {
-                handler.removeCallbacks(endCoolDown)
-                isThrottled = true
-            } else if (isThrottled && !handler.hasCallbacks(endCoolDown)) {
-                handler.postDelayed(endCoolDown, THERMAL_COOL_DOWN_MILLIS)
-            }
+        // Called on the main thread.
+        powerManager.addThermalStatusListener { status -> follow(status) }
+    }
+
+    /** Changes below moderate do not start the wait again. */
+    private fun follow(status: Int) {
+        if (isThermalThrottling(status)) {
+            handler.removeCallbacks(endCoolDown)
+            isThrottled = true
+        } else if (isThrottled && !handler.hasCallbacks(endCoolDown)) {
+            handler.postDelayed(endCoolDown, THERMAL_COOL_DOWN_MILLIS)
         }
     }
 
@@ -141,7 +144,10 @@ private class WallpaperThermalThrottling(private val powerManager: PowerManager)
 
         /** Shared for the application's [powerManager]: its listener lasts as long as the app, so it must not hold a screen. Main thread only. */
         fun of(powerManager: PowerManager): WallpaperThermalThrottling {
-            return current?.takeIf { it.powerManager === powerManager } ?: WallpaperThermalThrottling(powerManager).also { current = it }
+            val shared = current?.takeIf { it.powerManager === powerManager }
+            // A missed callback would otherwise last until the status changes again.
+            shared?.follow(powerManager.currentThermalStatus)
+            return shared ?: WallpaperThermalThrottling(powerManager).also { current = it }
         }
     }
 }
