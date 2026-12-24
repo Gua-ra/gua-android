@@ -116,6 +116,17 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "en")
+    fun `a GIF is named without its extension, and a photo with it`() {
+        for ((isAnimated, name) in listOf(true to "Happy Birthday", false to "Happy Birthday.webp")) {
+            val info = ImageInfo(null, null, null, null, null, null, null, isAnimated = isAnimated)
+            val type = ImageMessageType("Happy Birthday.webp", null, null, aMediaSource(url = "url"), info)
+            val message = createLatestEvent(false, "Someone", MessageContent("Happy Birthday.webp", null, false, null, type))
+            assertThat(formatter.format(message, isDmRoom = true).toString()).isEqualTo("Image: $name")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
     fun `Unable to decrypt content`() {
         val expected = "Waiting for this message"
         val senderName = "Someone"

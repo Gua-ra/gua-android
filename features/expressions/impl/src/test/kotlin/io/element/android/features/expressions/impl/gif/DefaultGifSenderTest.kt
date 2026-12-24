@@ -16,6 +16,7 @@ import io.element.android.features.expressions.api.gif.GifRendition
 import io.element.android.features.expressions.api.gif.GifSendException
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.impl.keyboard.FakeImageFiles
+import io.element.android.features.expressions.impl.keyboard.ImageFacts
 import io.element.android.features.expressions.test.aGifProviderDescription
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.core.EventId
@@ -71,7 +72,7 @@ class DefaultGifSenderTest {
         val sent = mediaSender.sent.single()
         assertThat(sent.caption).isEqualTo("Morning!")
         assertThat(sent.inReplyToEventId).isEqualTo(AN_EVENT_ID)
-        assertThat(sent.fileName).isEqualTo("Hello")
+        assertThat(sent.fileName).isEqualTo("Happy Birthday.webp")
         assertThat(sent.fileBytes).isEqualTo(WEBP_BYTES.toByteString())
         assertThat(sent.thumbnailBytes).isEqualTo(JPEG_BYTES.toByteString())
         assertThat(sent.imageInfo).isEqualTo(
@@ -109,12 +110,12 @@ class DefaultGifSenderTest {
         server.dispatcher = dispatcher(animated = WEBP_BYTES, still = JPEG_BYTES)
         val item = anItem(hdSize = 900_000).copy(credit = "Maria Silva, CC BY 4.0")
 
-        for ((caption, text) in listOf(null to "Hello", " " to "Hello", "Morning! " to "Morning!\nHello")) {
+        for ((caption, text) in listOf(null to "Happy Birthday", " " to "Happy Birthday", "Morning! " to "Morning!\nHappy Birthday")) {
             val mediaSender = RecordingMediaSender()
             createSender(mediaSender = mediaSender).send(item, caption = caption, inReplyToEventId = null, timelineMode = Timeline.Mode.Live).getOrThrow()
 
             assertThat(mediaSender.sent.single().caption).isEqualTo("$text (Maria Silva, CC BY 4.0)")
-            assertThat(mediaSender.sent.single().fileName).isEqualTo("Hello")
+            assertThat(mediaSender.sent.single().fileName).isEqualTo("Happy Birthday.webp")
         }
     }
 
@@ -141,6 +142,22 @@ class DefaultGifSenderTest {
         createSender(mediaSender = mediaSender).send(anItem(hdSize = 900_000), caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
 
         assertThat(mediaSender.sent.single().imageInfo.mimetype).isEqualTo("image/gif")
+        assertThat(mediaSender.sent.single().fileName).isEqualTo("Happy Birthday.gif")
+    }
+
+    @Test
+    fun `a file of the keyboard is named after what it is, and one that is not a GIF is refused`() = runTest {
+        for ((bytes, name) in listOf(GIF_BYTES to "GIF.gif", WEBP_BYTES to "GIF.webp")) {
+            val mediaSender = RecordingMediaSender()
+            createSender(mediaSender = mediaSender)
+                .sendFile(temporaryFolder.newFile().apply { writeBytes(bytes) }, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+                .getOrThrow()
+            assertThat(mediaSender.sent.single().fileName).isEqualTo(name)
+        }
+
+        val refused = createSender()
+            .sendFile(temporaryFolder.newFile().apply { writeBytes(JPEG_BYTES) }, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+        assertThat(refused.exceptionOrNull()).isInstanceOf(GifSendException.UnreadableFile::class.java)
     }
 
     @Test
@@ -219,11 +236,19 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `the file name is a safe version of the body`() {
-        assertThat(DefaultGifSender.fileName("Hello")).isEqualTo("Hello")
-        assertThat(DefaultGifSender.fileName("  a/b\\c  ")).isEqualTo("a b c")
-        assertThat(DefaultGifSender.fileName("..")).isEqualTo("GIF")
-        assertThat(DefaultGifSender.fileName("x".repeat(300))).hasLength(100)
+    fun `the file is named after the title, with the extension of what it is and nothing a path cannot hold`() {
+        for ((title, name) in listOf(
+            "Happy Birthday" to "Happy Birthday",
+            "Friday: \"who's in?\"" to "Friday: \"who's in?\"",
+            "  a / b\\c\n " to "a b c",
+            "cat.gif" to "cat",
+            ".." to "GIF",
+            "" to "GIF",
+            "x".repeat(300) to "x".repeat(100),
+        )) {
+            assertThat(DefaultGifSender.fileName(title, "image/webp")).isEqualTo("$name.webp")
+            assertThat(DefaultGifSender.fileName(title, "image/gif")).isEqualTo("$name.gif")
+        }
     }
 
     private suspend fun assertRefused(animated: ByteArray, still: ByteArray) {
@@ -245,7 +270,7 @@ class DefaultGifSenderTest {
     private fun anItem(hdSize: Long, provider: GifProviderDescription = aGifProviderDescription()) = GifItem(
         id = "hello-42",
         provider = provider,
-        title = "Hello",
+        title = "Happy Birthday",
         renditions = mapOf(
             GifSize.Hd to GifRendition(
                 animated = GifFile(url = server.url("/hd.webp").toString(), width = 498, height = 280, size = hdSize),
@@ -269,7 +294,7 @@ class DefaultGifSenderTest {
             mediaSender
         },
         blurhashEncoder = { "a-blurhash" },
-        imageFiles = FakeImageFiles(),
+        imageFiles = FakeImageFiles(factsResult = { _, _ -> ImageFacts(width = 200, height = 100, isAnimated = true, hasTransparency = false) }),
         cacheDir = cacheDir,
         dispatchers = CoroutineDispatchers(io = Dispatchers.IO, computation = Dispatchers.Default, main = Dispatchers.Default),
     )

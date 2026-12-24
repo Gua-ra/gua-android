@@ -19,6 +19,7 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.mapFailure
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.core.mimetype.withoutGifExtension
 import io.element.android.libraries.di.CacheDirectory
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.EventId
@@ -95,9 +96,11 @@ class DefaultGifSender(
 
     private suspend fun download(httpClient: GifHttpClient, selection: GifSelection, directory: File): MediaUploadInfo.Image {
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
+        val download = File(directory, DOWNLOAD_FILE_NAME).also { fetch(httpClient, selection.file.url, it) }
+        val mimeType = animatedMimeType(download)
         // Without a caption the SDK uses the file name as the body, so the file is named after the body.
-        val file = File(directory, fileName(selection.body)).also { fetch(httpClient, selection.file.url, it) }
-        val mimeType = animatedMimeType(file)
+        val file = File(directory, fileName(selection.body, mimeType))
+        if (!download.renameTo(file)) throw IOException("Cannot name the downloaded GIF")
         val stillFile = selection.still?.let { still ->
             File(directory, STILL_FILE_NAME).takeIf { target ->
                 runCatchingExceptions { fetch(httpClient, still.url, target) }
@@ -129,13 +132,14 @@ class DefaultGifSender(
 
     private fun prepareFile(source: File, directory: File): MediaUploadInfo.Image {
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
-        val file = File(directory, GifRenditions.DEFAULT_BODY)
+        val mimeType = animatedMimeType(source)
+        val file = File(directory, fileName(GifRenditions.DEFAULT_BODY, mimeType))
         source.copyTo(file)
-        val facts = imageFiles.facts(file, MimeTypes.Gif) ?: throw IOException("Unreadable GIF")
+        val facts = imageFiles.facts(file, mimeType) ?: throw IOException("Unreadable GIF")
         val stillFile = File(directory, STILL_FILE_NAME).takeIf { imageFiles.writeFirstFrame(file, it) }
         return MediaUploadInfo.Image(
             file = file,
-            imageInfo = animatedImageInfo(file, facts.width, facts.height, MimeTypes.Gif, stillFile),
+            imageInfo = animatedImageInfo(file, facts.width, facts.height, mimeType, stillFile),
             thumbnailFile = stillFile,
         )
     }
@@ -174,16 +178,26 @@ class DefaultGifSender(
 
     companion object {
         private const val SEND_DIRECTORY = "gif-send"
+        private const val DOWNLOAD_FILE_NAME = "download"
         private const val STILL_FILE_NAME = "still.jpg"
         private const val MAX_DOWNLOAD_SIZE = 10_000_000L
         private const val MAX_FILE_NAME_LENGTH = 100
-        private val unsafeFileNameCharacters = Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]")
+        private val unsafeFileNameCharacters = Regex("[\\\\/\\s\\u0000-\\u001F]+")
 
-        internal fun fileName(body: String): String = body
-            .replace(unsafeFileNameCharacters, " ")
-            .trim()
-            .take(MAX_FILE_NAME_LENGTH)
-            .takeUnless { it.isEmpty() || it.all { char -> char == '.' } || it == STILL_FILE_NAME }
-            ?: GifRenditions.DEFAULT_BODY
+        /**
+         * Web clients show an image whose name has no extension as a file to download.
+         * Recipients read the name as the text of the message, so only what a path cannot hold is replaced.
+         */
+        internal fun fileName(title: String, mimeType: String): String {
+            val name = title
+                .withoutGifExtension()
+                .replace(unsafeFileNameCharacters, " ")
+                .trim()
+                .take(MAX_FILE_NAME_LENGTH)
+                .trim()
+                .takeUnless { it.all { char -> char == '.' } }
+                ?: GifRenditions.DEFAULT_BODY
+            return "$name.${if (mimeType == MimeTypes.Gif) "gif" else "webp"}"
+        }
     }
 }

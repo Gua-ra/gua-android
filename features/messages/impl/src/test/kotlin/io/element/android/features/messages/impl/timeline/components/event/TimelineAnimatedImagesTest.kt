@@ -13,8 +13,12 @@ import android.animation.ValueAnimator
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import coil3.SingletonImageLoader
@@ -25,6 +29,7 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.timeline.components.MessagesReactionButton
 import io.element.android.features.messages.impl.timeline.components.MessagesReactionsButtonContent
 import io.element.android.features.messages.impl.timeline.model.anAggregatedReaction
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStickerContent
@@ -40,6 +45,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import io.element.android.features.expressions.api.R as ExpressionsR
 
 class TimelineAnimatedImagesTest : RobolectricTest() {
     private val recorder by lazy { RecordingImageLoader(RuntimeEnvironment.getApplication()) }
@@ -85,6 +91,17 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
                 onNodeWithText(activity!!.getString(R.string.gua_gif_badge)).assertDoesNotExist()
             }
         }
+    }
+
+    @Test
+    fun `a GIF is spoken by its name without the extension, or by its caption`() = runAndroidComposeUiTest {
+        var gif by mutableStateOf(aGif.copy(filename = "Friday: a capybara.webp", mimeType = MimeTypes.WebP))
+        setTimelineContent(playGifsAutomatically = true) { GifView(gif) }
+        onNodeWithContentDescription(activity!!.getString(ExpressionsR.string.gua_a11y_gif, "Friday: a capybara")).assertExists()
+
+        gif = gif.copy(caption = "For you.webp")
+
+        onNodeWithContentDescription(activity!!.getString(ExpressionsR.string.gua_a11y_gif, "For you.webp")).assertExists()
     }
 
     @Test
@@ -178,9 +195,9 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     }
 
     @Composable
-    private fun GifView() {
+    private fun GifView(content: TimelineItemImageContent = aGif) {
         TimelineItemImageView(
-            content = aGif,
+            content = content,
             hideMediaContent = false,
             onContentClick = null,
             onLongClick = null,
