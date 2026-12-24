@@ -50,6 +50,6 @@
     </plurals>
     <string name="gua_gifs_chats_show_again">Show them again</string>
     <string name="gua_gifs_chats_clear_title">Clear this list of GIFs?</string>
-    <string name="gua_gifs_chats_clear_message">Nothing is deleted from your chats. Chats you have hidden stay hidden.</string>
+    <string name="gua_gifs_chats_clear_message">Nothing is deleted from your chats. Hidden chats stay hidden.</string>
     <string name="gua_a11y_gifs_chats_menu">More options</string>
 </resources>
