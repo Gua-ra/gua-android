@@ -93,6 +93,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemSele
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContentPreviewParam
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.protection.ProtectionState
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
@@ -144,6 +145,7 @@ fun TimelineView(
     forceJumpToReadMarkerVisibility: Boolean = false,
     nestedScrollConnection: NestedScrollConnection = rememberNestedScrollInteropConnection(),
     floatingDateTopOffset: Dp = 0.dp,
+    isCovered: Boolean = false,
 ) {
     fun clearFocusRequestState() {
         state.eventSink(TimelineEvent.ClearFocusRequestState)
@@ -269,6 +271,16 @@ fun TimelineView(
                     lazyListState = lazyListState,
                     prefetch = ::prefetchMoreItems
                 )
+
+                // Not for a GIF the user revealed by hand: the media previews setting of the room decides.
+                if (timelineProtectionState.protectionState is ProtectionState.RenderAll) {
+                    SeenGifsHelper(
+                        lazyListState = lazyListState,
+                        timelineItems = state.timelineItems,
+                        isCovered = isCovered,
+                        onSeeGifs = { state.eventSink(TimelineEvent.OnGifsSeen(it)) },
+                    )
+                }
 
                 TimelineScrollHelper(
                     hasAnyEvent = state.hasAnyEvent,

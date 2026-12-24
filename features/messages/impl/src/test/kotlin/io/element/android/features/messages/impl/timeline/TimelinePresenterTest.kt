@@ -10,6 +10,9 @@ package io.element.android.features.messages.impl.timeline
 
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.SeenGif
+import io.element.android.features.expressions.api.gif.SeenGifs
+import io.element.android.features.expressions.test.FakeSeenGifs
 import io.element.android.features.location.test.FakeActiveLiveLocationShareManager
 import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureEvent
@@ -2009,6 +2012,19 @@ class TimelinePresenterTest {
         }
     }
 
+    @Test
+    fun `present - GIFs that were on screen are remembered with their room`() = runTest {
+        val remembered = mutableListOf<Pair<RoomId, List<SeenGif>>>()
+        val gifs = listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100))
+        val presenter = createTimelinePresenter(seenGifs = FakeSeenGifs { roomId, seen -> remembered += roomId to seen })
+        presenter.test {
+            awaitFirstItem().eventSink(TimelineEvent.OnGifsSeen(gifs))
+            runCurrent()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(remembered).containsExactly(A_ROOM_ID to gifs)
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         return awaitItem()
     }
@@ -2084,6 +2100,7 @@ class TimelinePresenterTest {
         resolveVerifiedUserSendFailurePresenter: Presenter<ResolveVerifiedUserSendFailureState> = { aResolveVerifiedUserSendFailureState() },
         clipboardHelper: ClipboardHelper = FakeClipboardHelper(),
         toastHelper: ToastHelper = FakeToastHelper(),
+        seenGifs: SeenGifs = FakeSeenGifs(),
     ): TimelinePresenter {
         return TimelinePresenter(
             timelineItemsFactoryCreator = aTimelineItemsFactoryCreator(),
@@ -2113,6 +2130,7 @@ class TimelinePresenterTest {
             timelineProtectionPresenter = timelineProtectionPresenter,
             clipboardHelper = clipboardHelper,
             toastHelper = toastHelper,
+            seenGifs = seenGifs,
         )
     }
 }

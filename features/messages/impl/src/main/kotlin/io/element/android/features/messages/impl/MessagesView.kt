@@ -81,6 +81,7 @@ import io.element.android.features.messages.api.timeline.voicemessages.composer.
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListView
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
+import io.element.android.features.messages.impl.chatbackground.isTimelineCovered
 import io.element.android.features.messages.impl.chatbackground.liveWallpaperCues
 import io.element.android.features.messages.impl.crypto.identity.IdentityChangeStateView
 import io.element.android.features.messages.impl.link.LinkEvent
@@ -815,6 +816,7 @@ private fun MessagesViewContent(
                     forceJumpToBottomVisibility = forceJumpToBottomVisibility,
                     nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                     floatingDateTopOffset = topBannersHeightDp,
+                    isCovered = state.isTimelineCovered(),
                 )
             }
 

@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import io.element.android.features.expressions.api.gif.SeenGif
 import io.element.android.features.messages.impl.timeline.components.MessageShieldData
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.libraries.matrix.api.core.EventId
@@ -23,6 +24,7 @@ sealed interface TimelineEvent {
     data class FocusOnEvent(val eventId: EventId, val debounce: Duration = Duration.ZERO) : TimelineEvent
     data object ClearFocusRequestState : TimelineEvent
     data object OnFocusEventRender : TimelineEvent
+    data class OnGifsSeen(val gifs: List<SeenGif>) : TimelineEvent
     data object JumpToLive : TimelineEvent
 
     data object HideShieldDialog : TimelineEvent
