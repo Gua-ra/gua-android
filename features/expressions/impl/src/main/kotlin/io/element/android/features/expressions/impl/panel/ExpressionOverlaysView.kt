@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -82,7 +83,12 @@ internal fun ExpressionOverlaysView(
             onSubmitClick = { state.panelSink(PanelEvent.ConfirmDeleteSticker) },
             onDismiss = dismiss,
         )
-        is ExpressionOverlay.GifPreview -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = true) {
+        is ExpressionOverlay.GifPreview -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            scrollable = true,
+            // Half open, the sheet ends above its send button.
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             GifPreviewContent(
                 item = overlay.item,
                 isFavourite = overlay.item.favourite in state.favouriteGifs,
@@ -190,8 +196,9 @@ internal fun GifPreviewContent(
                 file = shown,
                 imageLoader = imageLoader,
                 contentDescription = stringResource(ApiR.string.gua_a11y_gif, item.title.ifBlank { GifRenditions.DEFAULT_BODY }),
+                // Without fillMaxWidth, which makes a square or tall picture ignore the height limit and run under the caption.
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
                     .heightIn(max = 320.dp)
                     .aspectRatio(shown.width.toFloat() / shown.height.coerceAtLeast(1))
                     .clip(RoundedCornerShape(12.dp)),
