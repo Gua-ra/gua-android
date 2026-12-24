@@ -14,7 +14,7 @@ interface GifLibrarySetting {
 
     fun preload()
 
-    suspend fun favourite(id: String): Result<Unit>
+    suspend fun favourite(id: String, provider: String): Result<Unit>
 
-    suspend fun unfavourite(id: String): Result<Unit>
+    suspend fun unfavourite(id: String, provider: String): Result<Unit>
 }

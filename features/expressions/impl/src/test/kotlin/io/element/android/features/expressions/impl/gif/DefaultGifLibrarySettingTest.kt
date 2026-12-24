@@ -12,7 +12,6 @@ import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifLibraryCodec
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.impl.InMemoryAccountDataCache
-import io.element.android.features.expressions.test.FakeGifProvider
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
@@ -42,8 +41,8 @@ class DefaultGifLibrarySettingTest {
         setting.preload()
         runCurrent()
 
-        setting.favourite("b")
-        setting.unfavourite("a")
+        setting.favourite("b", "klipy")
+        setting.unfavourite("a", "klipy")
 
         assertThat(writes.map { it.first }).containsExactly(GifLibraryCodec.EVENT_TYPE, GifLibraryCodec.EVENT_TYPE)
         assertThat(parseJsonObject(writes.last().second))
@@ -56,9 +55,9 @@ class DefaultGifLibrarySettingTest {
         setting.preload()
         runCurrent()
 
-        assertThat(setting.unfavourite("a").isFailure).isTrue()
+        assertThat(setting.unfavourite("a", "klipy").isFailure).isTrue()
 
-        assertThat(setting.library.value.isFavourite("a")).isTrue()
+        assertThat(setting.library.value.isFavourite("a", "klipy")).isTrue()
     }
 
     private suspend fun TestScope.createSetting(
@@ -81,6 +80,5 @@ class DefaultGifLibrarySettingTest {
         ),
         cache = cache,
         sessionCoroutineScope = backgroundScope,
-        gifProvider = FakeGifProvider(),
     )
 }

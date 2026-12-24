@@ -7,6 +7,8 @@
 
 package io.element.android.features.expressions.impl
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.RecentGifsStore
 import io.element.android.features.expressions.api.sticker.RecentStickersStore
@@ -57,11 +59,11 @@ class RecentsStoresTest {
     fun `recent GIFs keep the newest thirty ids, newest first`() = runTest {
         val store = DataStoreRecentGifsStore(aPreferences())
 
-        repeat(RecentGifsStore.MAX_RECENTS + 1) { store.add("g$it") }
-        store.add("g5")
-        store.remove("g30")
+        repeat(RecentGifsStore.MAX_RECENTS + 1) { store.add("g$it", "klipy") }
+        store.add("g5", "klipy")
+        store.remove("g30", "klipy")
 
-        val recents = store.recents.first()
+        val recents = store.recents("klipy").first()
         assertThat(recents).hasSize(RecentGifsStore.MAX_RECENTS - 1)
         assertThat(recents.take(2)).containsExactly("g5", "g29").inOrder()
     }
@@ -73,10 +75,35 @@ class RecentsStoresTest {
         val gifs = DataStoreRecentGifsStore(preferences)
 
         stickers.add(aSticker("a"))
-        gifs.add("g")
+        gifs.add("g", "klipy")
 
         assertThat(stickers.recents.first()).containsExactly(aSticker("a"))
-        assertThat(gifs.recents.first()).containsExactly("g")
+        assertThat(gifs.recents("klipy").first()).containsExactly("g")
+    }
+
+    @Test
+    fun `recent GIFs are kept apart for each provider, up to thirty each`() = runTest {
+        val store = DataStoreRecentGifsStore(aPreferences())
+
+        repeat(RecentGifsStore.MAX_RECENTS + 1) { store.add("g$it", "gua") }
+        store.add("k", "klipy")
+        store.remove("g30", "klipy")
+
+        assertThat(store.recents("klipy").first()).containsExactly("k")
+        assertThat(store.recents("gua").first()).hasSize(RecentGifsStore.MAX_RECENTS)
+        assertThat(store.recents("gua").first().first()).isEqualTo("g30")
+    }
+
+    @Test
+    fun `GIFs sent before there were several providers are recent GIFs of klipy`() = runTest {
+        val preferences = aPreferences()
+        preferences.store.edit { it[stringPreferencesKey("recent_gifs")] = """["b","a"]""" }
+        val store = DataStoreRecentGifsStore(preferences)
+
+        store.add("c", "klipy")
+
+        assertThat(store.recents("klipy").first()).containsExactly("c", "b", "a").inOrder()
+        assertThat(store.recents("gua").first()).isEmpty()
     }
 
     private fun TestScope.aPreferences(): ExpressionsPreferences {

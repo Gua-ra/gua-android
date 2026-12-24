@@ -137,7 +137,7 @@ class DefaultExpressionPanelPresenter(
         }
 
         val favouriteGifIds = gifLibrary.favourites.filter { it.provider == gifProvider.id }.map { it.id }
-        val recentGifIds by remember { recentGifsStore.recents }.collectAsState(initial = emptyList())
+        val recentGifIds by remember { recentGifsStore.recents(gifProvider.id) }.collectAsState(initial = emptyList())
 
         suspend fun fetchGifs(page: Int): Result<GifPage> = when {
             gifQuery.isNotBlank() -> gifProvider.search(gifQuery.trim(), page)
@@ -216,7 +216,7 @@ class DefaultExpressionPanelPresenter(
             sessionCoroutineScope.launch {
                 gifSender.send(item, caption, composer.inReplyToEventId, composer.timelineMode)
                     .onSuccess {
-                        recentGifsStore.add(item.id)
+                        recentGifsStore.add(item.id, gifProvider.id)
                         composer.onSent()
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                     }
@@ -342,9 +342,9 @@ class DefaultExpressionPanelPresenter(
                     val isFavourite = event.item.id in favouriteGifIds
                     launchLibraryEdit {
                         if (isFavourite) {
-                            gifLibrarySetting.unfavourite(event.item.id)
+                            gifLibrarySetting.unfavourite(event.item.id, gifProvider.id)
                         } else {
-                            gifLibrarySetting.favourite(event.item.id)
+                            gifLibrarySetting.favourite(event.item.id, gifProvider.id)
                         }
                     }
                 }

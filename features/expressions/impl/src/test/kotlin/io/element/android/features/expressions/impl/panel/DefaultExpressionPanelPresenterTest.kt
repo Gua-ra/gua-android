@@ -330,7 +330,7 @@ class DefaultExpressionPanelPresenterTest {
             preview.panelSinkOf().invoke(PanelEvent.SendGif(aGif("g1"), "Morning"))
             val last = consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().asDefault()
             assertThat(sends).containsExactly(Triple("g1", "Morning", AN_EVENT_ID))
-            assertThat(recentGifs.recents.value).containsExactly("g1")
+            assertThat(recentGifs.recents("klipy").first()).containsExactly("g1")
             assertThat(composer.sentCount).isEqualTo(1)
             assertThat(last.overlay).isNull()
         }

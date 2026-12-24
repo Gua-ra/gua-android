@@ -31,13 +31,26 @@ class GifLibraryCodecTest {
             val limit = case["limit"]?.jsonPrimitive?.int ?: GifLibraryCodec.MAX_FAVOURITES
 
             val result = when (op.getValue("type").jsonPrimitive.content) {
-                "favourite" -> GifLibraryCodec.favourite(start, id, limit = limit)
-                "unfavourite" -> GifLibraryCodec.unfavourite(start, id)
+                "favourite" -> GifLibraryCodec.favourite(start, id, provider = "klipy", limit = limit)
+                "unfavourite" -> GifLibraryCodec.unfavourite(start, id, provider = "klipy")
                 else -> error("Unknown operation $op")
             }
 
             assertWithMessage(case.name).that(result).isEqualTo(case.getValue("expected"))
         }
+    }
+
+    @Test
+    fun `the limit counts each provider alone, and nothing of an unknown provider is lost in an edit`() {
+        val unknown = List(GifLibraryCodec.MAX_FAVOURITES) { """{"id":"u$it","p":"unknown","note":"kept"}""" }
+        val klipy = List(GifLibraryCodec.MAX_FAVOURITES) { """{"id":"k$it","p":"klipy"}""" }
+        val unreadable = """{"id":7,"p":"klipy"}"""
+        val start = parseJsonObject("""{"favourites":[${(klipy + unreadable + unknown).joinToString(",")}],"v":1}""")
+
+        val edited = GifLibraryCodec.unfavourite(GifLibraryCodec.favourite(start, "new", provider = "klipy"), "k0", provider = "klipy")
+
+        val expected = listOf("""{"id":"new","p":"klipy"}""") + klipy.drop(1).dropLast(1) + unreadable + unknown
+        assertThat(edited).isEqualTo(parseJsonObject("""{"favourites":[${expected.joinToString(",")}],"v":1}"""))
     }
 
     @Test

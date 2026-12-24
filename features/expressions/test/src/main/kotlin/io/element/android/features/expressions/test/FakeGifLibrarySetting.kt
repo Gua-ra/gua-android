@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeGifLibrarySetting(
     override val library: MutableStateFlow<GifLibrary> = MutableStateFlow(GifLibrary.EMPTY),
-    private val favouriteResult: (String) -> Result<Unit> = { lambdaError() },
-    private val unfavouriteResult: (String) -> Result<Unit> = { lambdaError() },
+    private val favouriteResult: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
+    private val unfavouriteResult: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
 ) : GifLibrarySetting {
     override fun preload() = Unit
 
-    override suspend fun favourite(id: String): Result<Unit> = favouriteResult(id)
+    override suspend fun favourite(id: String, provider: String): Result<Unit> = favouriteResult(id, provider)
 
-    override suspend fun unfavourite(id: String): Result<Unit> = unfavouriteResult(id)
+    override suspend fun unfavourite(id: String, provider: String): Result<Unit> = unfavouriteResult(id, provider)
 }

@@ -8,7 +8,6 @@
 package io.element.android.features.expressions.impl.gif
 
 import io.element.android.features.expressions.api.gif.GifItem
-import io.element.android.features.expressions.api.gif.GifLibraryCodec
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
 import io.element.android.features.expressions.api.gif.GifsUnavailableException
@@ -31,7 +30,7 @@ class KlipyGifProvider(
     private val locale: () -> String = ::deviceLocale,
     private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
 ) : GifProvider {
-    override val id: String = GifLibraryCodec.KLIPY
+    override val id: String = ID
 
     override val isAvailable: Boolean get() = config.isAvailable
 
@@ -84,6 +83,7 @@ class KlipyGifProvider(
         .addPathSegment("gifs")
 
     companion object {
+        const val ID = "klipy"
         const val BASE_URL = "https://api.klipy.com/api/v1/"
         const val PAGE_SIZE = 30
     }
