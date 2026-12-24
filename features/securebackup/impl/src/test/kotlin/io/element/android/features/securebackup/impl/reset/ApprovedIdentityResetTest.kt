@@ -8,9 +8,9 @@
 package io.element.android.features.securebackup.impl.reset
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.securebackup.api.IdentityResetPendingStore
 import io.element.android.features.securebackup.impl.reset.ApprovedIdentityReset.Approval
 import io.element.android.libraries.matrix.api.encryption.IdentityResetHandle
+import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -65,6 +65,28 @@ class ApprovedIdentityResetTest : RobolectricTest() {
 
         assertThat(sut.requestApproval()).isInstanceOf(Approval.PageRequired::class.java)
 
+        assertNothingStarted()
+    }
+
+    @Test
+    fun `another success code is not an approval`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200))
+        val sut = createSut()
+
+        assertThat(sut.requestApproval()).isInstanceOf(Approval.PageRequired::class.java)
+
+        assertNothingStarted()
+    }
+
+    @Test
+    fun `a redirect to a page that loads is not an approval`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/login")))
+        server.enqueue(MockResponse().setResponseCode(204))
+        val sut = createSut()
+
+        assertThat(sut.requestApproval()).isInstanceOf(Approval.PageRequired::class.java)
+
+        assertThat(server.requestCount).isEqualTo(1)
         assertNothingStarted()
     }
 
@@ -198,6 +220,18 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
+    fun `a reset that fails right after the backup is deleted stays pending`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+        startResult = { Result.failure(IllegalStateException("offline")) }
+        val sut = createSut()
+        sut.requestApproval()
+
+        assertThat(sut.reset()!!.await().isFailure).isTrue()
+
+        assertThat(pendingStore.isPending()).isTrue()
+    }
+
+    @Test
     fun `a password request after the approval fails the reset`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         startResult = { Result.success(FakeIdentityPasswordResetHandle(cancelLambda = {})) }
@@ -243,7 +277,10 @@ class ApprovedIdentityResetTest : RobolectricTest() {
                     resetsStarted++
                     startResult()
                 }
-            ),
+            ).apply {
+                // The SDK only updates this once secret storage is off, which comes after the backup deletion.
+                recoveryStateLambda = { RecoveryState.INCOMPLETE }
+            },
             identityResetGuard = guard,
             accountManagementUrlResult = { action ->
                 assertThat(action).isEqualTo(AccountManagementAction.CrossSigningReset)
@@ -255,18 +292,6 @@ class ApprovedIdentityResetTest : RobolectricTest() {
         okHttpClient = { OkHttpClient() },
         dispatchers = testCoroutineDispatchers(),
     )
-
-    private class InMemoryPendingStore : IdentityResetPendingStore {
-        private var pending = false
-        override fun isPending() = pending
-        override fun markPending() {
-            pending = true
-        }
-
-        override fun clear() {
-            pending = false
-        }
-    }
 
     private companion object {
         const val AN_ACCESS_TOKEN = "anAccessToken"

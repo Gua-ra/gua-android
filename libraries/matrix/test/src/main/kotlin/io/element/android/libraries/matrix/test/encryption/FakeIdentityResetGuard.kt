@@ -24,6 +24,7 @@ class FakeIdentityResetGuard(
     var runResetLambda: ((suspend () -> Result<Unit>) -> Deferred<Result<Unit>>)? = null,
 ) : IdentityResetGuard {
     override val isHeld: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    override var runningReset: Deferred<Result<Unit>>? = null
 
     var acquireCallCount: Int = 0
         private set

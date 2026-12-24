@@ -12,6 +12,7 @@ import android.app.Activity
 import android.net.Uri
 import android.os.Parcelable
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -117,7 +118,8 @@ class ResetIdentityFlowNode(
     private var isDestroyed = false
 
     /** True while the approval is requested or the approved reset runs, so the screen can say so. */
-    private val finishing = MutableStateFlow(false)
+    @VisibleForTesting
+    internal val finishing = MutableStateFlow(false)
 
     override fun onBuilt() {
         super.onBuilt()
@@ -134,6 +136,7 @@ class ResetIdentityFlowNode(
                 }
             }
         }
+        joinRunningReset()
         lifecycle.subscribe(onDestroy = {
             isDestroyed = true
             approvedIdentityReset.withdraw()
@@ -315,6 +318,24 @@ class ResetIdentityFlowNode(
         }
     }
 
+    /**
+     * Closes this screen when a reset that an earlier one started has landed. The earlier one still
+     * handles the outcome, on the session scope.
+     */
+    @VisibleForTesting
+    internal fun joinRunningReset() {
+        val operation = matrixClient.identityResetGuard.runningReset ?: return
+        resetInFlight = true
+        finishing.value = true
+        sessionCoroutineScope.launch {
+            withTimeoutOrNull(RESET_CALL_CEILING) { operation.join() }
+            finishing.value = false
+            val result = operation.await()
+            resetInFlight = false
+            if (result.isSuccess) finishOnce()
+        }
+    }
+
     private fun onResetLanded() {
         identityResetPendingStore.clear()
         keyStorageProvisioner.start()
@@ -350,6 +371,7 @@ class ResetIdentityFlowNode(
             finishing.value = false
             if (recovered) {
                 Timber.d("Keys arrived from the other device")
+                identityResetPendingStore.clear()
                 finishOnce()
             } else {
                 Timber.w("Keys did not arrive from the other device within $RECOVERY_FROM_OTHER_DEVICE_CEILING")

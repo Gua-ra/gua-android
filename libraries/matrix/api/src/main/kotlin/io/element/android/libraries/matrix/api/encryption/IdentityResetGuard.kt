@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface IdentityResetGuard {
     val isHeld: StateFlow<Boolean>
 
+    /** The reset call that is running now, if any. */
+    val runningReset: Deferred<Result<Unit>>?
+
     /**
      * Sets the hold, then stops the sync and awaits the stop.
      * Returns false while a reset call is still running; the caller must then not mint a new identity.
