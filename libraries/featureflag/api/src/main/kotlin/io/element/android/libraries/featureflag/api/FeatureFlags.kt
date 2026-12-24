@@ -222,7 +222,7 @@ enum class FeatureFlags(
     GifSearch(
         key = "feature.gif_search",
         title = "GIF search",
-        description = "Show the GIF tab in the sticker and GIF panel. Off in every build until a GIF provider is chosen.",
+        description = "Show the GIF tab when the homeserver or this build offers a GIF provider.",
         defaultValue = { false },
         isFinished = false,
     ),
