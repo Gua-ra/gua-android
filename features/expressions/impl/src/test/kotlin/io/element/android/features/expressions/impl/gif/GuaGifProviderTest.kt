@@ -1,0 +1,132 @@
+/*
+ * Copyright 2026 Gua
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.expressions.impl.gif
+
+import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.GifFile
+import io.element.android.features.expressions.api.gif.GifSize
+import io.element.android.features.expressions.api.parseJsonObject
+import io.element.android.features.expressions.test.aGifProviderDescription
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Test
+
+class GuaGifProviderTest {
+    private val server = MockWebServer()
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    @Test
+    fun `what is searched for goes in the body and never in the URL`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage(anItem("g1"))))
+
+        createProvider().search("bom dia", page = 2).getOrThrow()
+
+        val request = server.takeRequest()
+        assertThat(request.method).isEqualTo("POST")
+        assertThat(request.path).isEqualTo("/v1/gifs/search")
+        assertThat(request.getHeader("Content-Type")).startsWith("application/json")
+        assertThat(request.json()).isEqualTo(parseJsonObject("""{"q":"bom dia","locale":"pt-BR","page":2,"per_page":30}"""))
+    }
+
+    @Test
+    fun `a query longer than the service takes is cut`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage()))
+
+        createProvider().search("a".repeat(300), page = 1).getOrThrow()
+
+        assertThat(server.takeRequest().json().text("q")).isEqualTo("a".repeat(200))
+    }
+
+    @Test
+    fun `a page keeps the service's order and says whether there is more`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage(anItem("g2"), anItem("g1"), hasNext = true)))
+
+        val page = createProvider().trending(page = 3).getOrThrow()
+
+        val request = server.takeRequest()
+        assertThat(request.path).isEqualTo("/v1/gifs/trending")
+        assertThat(request.json()).isEqualTo(parseJsonObject("""{"locale":"pt-BR","page":3,"per_page":30}"""))
+        assertThat(page.items.map { it.id }).containsExactly("g2", "g1").inOrder()
+        assertThat(page.hasNext).isTrue()
+        val item = page.items.first()
+        assertThat(item.provider).isEqualTo(description)
+        assertThat(item.renditions[GifSize.Sm]?.animated).isEqualTo(GifFile("https://gifs.example.org/m/g2/sm.webp", width = 240, height = 180, size = 9000))
+    }
+
+    @Test
+    fun `items are asked for in one request, and those the service no longer has are left out`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage(anItem("g2"), anItem("g1"))))
+
+        val items = createProvider().items(listOf("g2", "gone", "g1")).getOrThrow()
+
+        val request = server.takeRequest()
+        assertThat(request.path).isEqualTo("/v1/gifs/items")
+        assertThat(request.json()).isEqualTo(parseJsonObject("""{"slugs":["g2","gone","g1"],"locale":"pt-BR"}"""))
+        assertThat(items.map { it.id }).containsExactly("g2", "g1").inOrder()
+    }
+
+    @Test
+    fun `no items are asked for without ids`() = runTest {
+        assertThat(createProvider().items(emptyList()).getOrThrow()).isEmpty()
+        assertThat(server.requestCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `an error is a failure, whatever its status`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"result":false,"error":"rate_limited"}"""))
+        server.enqueue(MockResponse().setBody("""{"result":false,"error":"bad_request"}"""))
+        server.enqueue(MockResponse().setBody("<html></html>"))
+        val provider = createProvider()
+
+        repeat(3) { assertThat(provider.trending(page = 1).isFailure).isTrue() }
+    }
+
+    @Test
+    fun `an item with a file that has no size cannot be laid out, so the file is left out`() = runTest {
+        server.enqueue(MockResponse().setBody(aPage(anItem("g1", width = 0))))
+
+        assertThat(createProvider().trending(page = 1).getOrThrow().items.single().preview).isNull()
+    }
+
+    private val description = aGifProviderDescription(id = "gua", name = "Gua")
+
+    private fun createProvider() = GuaGifProvider(
+        service = GifService(baseUrl = server.url("/v1/"), description = description),
+        httpClient = GifHttpClient { OkHttpClient() },
+        ioDispatcher = Dispatchers.IO,
+        languageTag = { "pt-BR" },
+    )
+
+    private fun RecordedRequest.json() = parseJsonObject(body.readUtf8())
+
+    private fun aPage(vararg items: String, hasNext: Boolean = false) =
+        """{"result":true,"data":{"current_page":1,"per_page":30,"has_next":$hasNext,"data":[${items.joinToString(",")}]}}"""
+
+    private fun anItem(slug: String, width: Int = 240) = """
+        {
+          "slug": "$slug",
+          "title": "Capivara rindo",
+          "type": "gif",
+          "file": {
+            "sm": {
+              "webp": {"url": "https://gifs.example.org/m/$slug/sm.webp", "width": $width, "height": 180, "size": 9000},
+              "jpg": {"url": "https://gifs.example.org/m/$slug/sm.jpg", "width": $width, "height": 180, "size": 900}
+            }
+          }
+        }
+    """.trimIndent()
+}

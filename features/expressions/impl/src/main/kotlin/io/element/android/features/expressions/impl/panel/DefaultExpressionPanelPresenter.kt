@@ -387,6 +387,7 @@ class DefaultExpressionPanelPresenter(
                 ExpressionPanelEvent.Open -> {
                     isOpen = true
                     hasOpened = true
+                    gifProviders.preload()
                 }
                 ExpressionPanelEvent.Close -> isOpen = false
                 is ExpressionPanelEvent.ShowTimelineSticker -> {

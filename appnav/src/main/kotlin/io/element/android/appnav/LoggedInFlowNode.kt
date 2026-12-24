@@ -53,6 +53,7 @@ import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.expressions.api.gif.GifLibrarySetting
+import io.element.android.features.expressions.api.gif.GifProviders
 import io.element.android.features.expressions.api.sticker.StickerLibrarySetting
 import io.element.android.features.ftue.api.FtueEntryPoint
 import io.element.android.features.ftue.api.state.FtueService
@@ -168,6 +169,7 @@ class LoggedInFlowNode(
     private val chatThemeSetting: ChatThemeSetting,
     private val stickerLibrarySetting: StickerLibrarySetting,
     private val gifLibrarySetting: GifLibrarySetting,
+    private val gifProviders: GifProviders,
 ) : BaseFlowNode<LoggedInFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = NavTarget.Placeholder,
@@ -234,6 +236,7 @@ class LoggedInFlowNode(
                     featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }
                     stickerLibrarySetting.preload()
                     gifLibrarySetting.preload()
+                    gifProviders.preload()
                 }
                 sessionCoroutineScope.launch {
                     // Wait for the network to be connected before pre-fetching the max file upload size

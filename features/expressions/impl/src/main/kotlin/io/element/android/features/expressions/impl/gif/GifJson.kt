@@ -49,21 +49,23 @@ internal object GifJson {
         return GifItem(
             id = slug,
             provider = provider,
-            title = json.primitive("title")?.takeIf { it.isString }?.content.orEmpty(),
+            title = json.text("title").orEmpty(),
             renditions = renditions,
         )
     }
 
     private fun file(element: JsonElement?): GifFile? {
         val json = element as? JsonObject ?: return null
-        val url = json.primitive("url")?.takeIf { it.isString }?.content ?: return null
+        val url = json.text("url") ?: return null
         return GifFile(
             url = url,
-            width = json.primitive("width")?.intOrNull ?: return null,
-            height = json.primitive("height")?.intOrNull ?: return null,
+            width = json.primitive("width")?.intOrNull?.takeIf { it > 0 } ?: return null,
+            height = json.primitive("height")?.intOrNull?.takeIf { it > 0 } ?: return null,
             size = json.primitive("size")?.longOrNull ?: return null,
         )
     }
-
-    private fun JsonObject.primitive(key: String): JsonPrimitive? = get(key) as? JsonPrimitive
 }
+
+internal fun JsonObject.primitive(key: String): JsonPrimitive? = get(key) as? JsonPrimitive
+
+internal fun JsonObject.text(key: String): String? = primitive(key)?.takeIf { it.isString }?.content
