@@ -69,6 +69,7 @@ import io.element.android.features.preferences.api.PreferencesEntryPoint
 import io.element.android.features.roomdirectory.api.RoomDescription
 import io.element.android.features.roomdirectory.api.RoomDirectoryEntryPoint
 import io.element.android.features.securebackup.api.SecureBackupEntryPoint
+import io.element.android.features.servicecards.api.ServiceCardService
 import io.element.android.features.startchat.api.StartChatEntryPoint
 import io.element.android.features.userprofile.api.UserProfileEntryPoint
 import io.element.android.features.verifysession.api.IncomingVerificationEntryPoint
@@ -168,6 +169,7 @@ class LoggedInFlowNode(
     private val chatThemeSetting: ChatThemeSetting,
     private val stickerLibrarySetting: StickerLibrarySetting,
     private val gifLibrarySetting: GifLibrarySetting,
+    private val serviceCardService: ServiceCardService,
 ) : BaseFlowNode<LoggedInFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = NavTarget.Placeholder,
@@ -229,6 +231,7 @@ class LoggedInFlowNode(
                 mediaPreviewConfigMigration()
                 chatBackgroundService.preload()
                 chatThemeSetting.preload()
+                serviceCardService.start()
                 sessionCoroutineScope.launch {
                     // The flag can be turned on while the session runs.
                     featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }

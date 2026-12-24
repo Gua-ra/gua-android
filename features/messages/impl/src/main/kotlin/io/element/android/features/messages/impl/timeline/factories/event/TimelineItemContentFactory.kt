@@ -15,7 +15,9 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLegacyCallInviteContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLocationContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
+import io.element.android.features.messages.impl.timeline.servicecards.ServiceCardFactory
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.matrix.api.core.EventId
@@ -28,6 +30,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
+import io.element.android.libraries.matrix.api.timeline.item.event.LatestJsonProvider
 import io.element.android.libraries.matrix.api.timeline.item.event.LegacyCallInviteContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LiveLocationContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
@@ -57,24 +60,32 @@ class TimelineItemContentFactory(
     private val stateFactory: TimelineItemContentStateFactory,
     private val failedToParseMessageFactory: TimelineItemContentFailedToParseMessageFactory,
     private val failedToParseStateFactory: TimelineItemContentFailedToParseStateFactory,
+    private val serviceCardFactory: ServiceCardFactory,
     private val sessionId: SessionId,
     private val dateFormatter: DateFormatter,
     private val stringProvider: StringProvider,
 ) {
     suspend fun create(eventTimelineItem: EventTimelineItem, roomMembers: List<RoomMember>): TimelineItemEventContent {
-        return create(
+        val content = create(
             itemContent = eventTimelineItem.content,
             eventId = eventTimelineItem.eventId,
+            latestJsonProvider = eventTimelineItem.latestJsonProvider,
             isEditable = eventTimelineItem.isEditable,
             sender = eventTimelineItem.sender,
             senderProfile = eventTimelineItem.senderProfile,
             roomMembers = roomMembers,
         )
+        // GUA FORK: a card is added here, where the whole event is known; summaries and previews never get one.
+        if (content !is TimelineItemTextContent) return content
+        val serviceCard = serviceCardFactory.create(eventTimelineItem, content) ?: return content
+        return content.copy(serviceCard = serviceCard)
     }
 
     suspend fun create(
         itemContent: EventContent,
         eventId: EventId?,
+        // GUA FORK: null for summaries and previews, which keep the fallback link and show no actions.
+        latestJsonProvider: LatestJsonProvider? = null,
         isEditable: Boolean,
         sender: UserId,
         senderProfile: ProfileDetails,
@@ -90,6 +101,7 @@ class TimelineItemContentFactory(
                     senderProfile = senderProfile,
                     content = itemContent,
                     eventId = eventId,
+                    latestJsonProvider = latestJsonProvider,
                 )
             }
             is ProfileChangeContent -> {

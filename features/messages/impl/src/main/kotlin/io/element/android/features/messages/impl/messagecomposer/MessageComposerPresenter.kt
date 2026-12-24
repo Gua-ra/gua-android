@@ -41,6 +41,7 @@ import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.servicecards.api.card.ServiceLocale
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -191,23 +192,27 @@ class MessageComposerPresenter(
         val isSendGalleryMessagesEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SendGalleryMessages)
             .collectAsState(initial = false)
 
+        // GUA FORK: kept from the receipt's sheet until a picker returns, through a permission request or a recreated activity.
+        var receipt: ComposerReceipt? by rememberSaveable { mutableStateOf(null) }
+        fun takeReceiptLocale(): ServiceLocale? = receipt?.serviceLocale.also { receipt = null }
+
         val galleryMediaPicker = mediaPickerProvider.registerGalleryPicker { uri, mimeType ->
-            localCoroutineScope.handlePickedMedia(uri, mimeType)
+            localCoroutineScope.handlePickedMedia(uri, mimeType, serviceLocale = takeReceiptLocale())
         }
         val galleryMultiMediaPicker = mediaPickerProvider.registerGalleryMultiPicker { uris ->
-            localCoroutineScope.handlePickedMediaList(uris)
+            localCoroutineScope.handlePickedMediaList(uris, serviceLocale = takeReceiptLocale())
         }
         val filesPicker = mediaPickerProvider.registerFileMultiPicker(AnyMimeTypes) { uris ->
-            localCoroutineScope.handlePickedMediaList(uris, sendAsFile = true)
+            localCoroutineScope.handlePickedMediaList(uris, sendAsFile = true, serviceLocale = takeReceiptLocale())
         }
         val fileSinglePicker = mediaPickerProvider.registerFilePicker(AnyMimeTypes) { uri, mimeType ->
-            localCoroutineScope.handlePickedMedia(uri, mimeType ?: MimeTypes.OctetStream, sendAsFile = true)
+            localCoroutineScope.handlePickedMedia(uri, mimeType ?: MimeTypes.OctetStream, sendAsFile = true, serviceLocale = takeReceiptLocale())
         }
         val cameraPhotoPicker = mediaPickerProvider.registerCameraPhotoPicker { uri ->
-            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Jpeg)
+            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Jpeg, serviceLocale = takeReceiptLocale())
         }
         val cameraVideoPicker = mediaPickerProvider.registerCameraVideoPicker { uri ->
-            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Mp4)
+            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Mp4, serviceLocale = takeReceiptLocale())
         }
         val isFullScreen = rememberSaveable {
             mutableStateOf(false)
@@ -307,6 +312,11 @@ class MessageComposerPresenter(
                     localCoroutineScope.setMode(event.composerMode, markdownTextEditorState, richTextEditorState)
                 }
                 MessageComposerEvent.AddAttachment -> localCoroutineScope.launch {
+                    receipt = null
+                    showAttachmentSourcePicker = true
+                }
+                is MessageComposerEvent.AddReceipt -> localCoroutineScope.launch {
+                    receipt = ComposerReceipt(event.serviceLocale)
                     showAttachmentSourcePicker = true
                 }
                 MessageComposerEvent.DismissAttachmentMenu -> showAttachmentSourcePicker = false
@@ -433,6 +443,7 @@ class MessageComposerPresenter(
             mode = messageComposerContext.composerMode,
             isInThreadTimeline = isInThread,
             showAttachmentSourcePicker = showAttachmentSourcePicker,
+            receipt = receipt,
             showTextFormatting = showTextFormatting,
             canShareLocation = canShareLocation,
             suggestions = suggestions.toImmutableList(),
@@ -660,6 +671,7 @@ class MessageComposerPresenter(
         uri: Uri?,
         mimeType: String? = null,
         sendAsFile: Boolean = false,
+        serviceLocale: ServiceLocale? = null,
     ) = launch {
         uri ?: return@launch
         val localMedia = createLocalMedia(
@@ -668,7 +680,7 @@ class MessageComposerPresenter(
         )
         val mediaAttachment = Attachment.Media(localMedia, sendAsFile = sendAsFile)
         val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-        navigator.navigateToPreviewAttachments(persistentListOf(mediaAttachment), inReplyToEventId)
+        navigator.navigateToPreviewAttachments(persistentListOf(mediaAttachment), inReplyToEventId, serviceLocale)
 
         resetComposerModeAfterAttaching()
     }
@@ -676,10 +688,11 @@ class MessageComposerPresenter(
     private fun CoroutineScope.handlePickedMediaList(
         uris: List<Uri>,
         sendAsFile: Boolean = false,
+        serviceLocale: ServiceLocale? = null,
     ) {
         if (uris.isEmpty()) return
         if (uris.size == 1) {
-            handlePickedMedia(uris.first(), sendAsFile = sendAsFile)
+            handlePickedMedia(uris.first(), sendAsFile = sendAsFile, serviceLocale = serviceLocale)
             return
         }
         launch {
@@ -691,7 +704,7 @@ class MessageComposerPresenter(
                 Attachment.Media(localMedia, sendAsFile = sendAsFile)
             }.toImmutableList()
             val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-            navigator.navigateToPreviewAttachments(attachments, inReplyToEventId)
+            navigator.navigateToPreviewAttachments(attachments, inReplyToEventId, serviceLocale)
 
             resetComposerModeAfterAttaching()
         }

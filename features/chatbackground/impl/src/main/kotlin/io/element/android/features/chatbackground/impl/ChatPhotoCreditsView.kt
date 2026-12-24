@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -72,14 +73,16 @@ internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): Str
 @Composable
 internal fun PhotoCreditLine(
     credit: ChatPhotoCredit,
-    onClick: () -> Unit,
+    eventSink: (ChatThemeEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) {
+                eventSink(if (credit.notice != null) ChatThemeEvent.OpenLicenceNotice(credit) else ChatThemeEvent.OpenPhotoCredits)
+            }
             .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -107,6 +110,8 @@ internal fun PhotoCreditsButton(onClick: () -> Unit, modifier: Modifier = Modifi
 internal fun ChatPhotoCreditsView(
     onBackClick: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenNotice: (ChatPhotoCredit) -> Unit,
+    listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     val unavailable = rememberUnavailableArtworks()
@@ -123,6 +128,7 @@ internal fun ChatPhotoCreditsView(
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding),
+            state = listState,
             contentPadding = PaddingValues(vertical = 8.dp),
         ) {
             item {
@@ -134,7 +140,7 @@ internal fun ChatPhotoCreditsView(
                 )
             }
             items(ChatArtwork.photos.filterNot { it in unavailable }) { photo ->
-                PhotoCredits(photo = photo, onOpenUrl = onOpenUrl)
+                PhotoCredits(photo = photo, onOpenUrl = onOpenUrl, onOpenNotice = onOpenNotice)
             }
         }
     }
@@ -144,6 +150,7 @@ internal fun ChatPhotoCreditsView(
 private fun PhotoCredits(
     photo: ChatArtwork,
     onOpenUrl: (String) -> Unit,
+    onOpenNotice: (ChatPhotoCredit) -> Unit,
 ) {
     if (photo.isPhotoPair) {
         Column {
@@ -153,6 +160,7 @@ private fun PhotoCredits(
                 showsName = true,
                 mark = stringResource(R.string.gua_chat_background_preview_light),
                 onOpenUrl = onOpenUrl,
+                onOpenNotice = onOpenNotice,
             )
             PhotoFileCredit(
                 photo = photo,
@@ -160,10 +168,18 @@ private fun PhotoCredits(
                 showsName = false,
                 mark = stringResource(R.string.gua_chat_background_preview_dark),
                 onOpenUrl = onOpenUrl,
+                onOpenNotice = onOpenNotice,
             )
         }
     } else {
-        PhotoFileCredit(photo = photo, isLight = ElementTheme.isLightTheme, showsName = true, mark = null, onOpenUrl = onOpenUrl)
+        PhotoFileCredit(
+            photo = photo,
+            isLight = ElementTheme.isLightTheme,
+            showsName = true,
+            mark = null,
+            onOpenUrl = onOpenUrl,
+            onOpenNotice = onOpenNotice,
+        )
     }
 }
 
@@ -175,6 +191,7 @@ private fun PhotoFileCredit(
     showsName: Boolean,
     mark: String?,
     onOpenUrl: (String) -> Unit,
+    onOpenNotice: (ChatPhotoCredit) -> Unit,
 ) {
     val credit = requireNotNull(photo.credit(isLight))
     val name = stringResource(photo.nameRes)
@@ -220,9 +237,14 @@ private fun PhotoFileCredit(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 val file = listOfNotNull(name, mark).joinToString(", ")
-                CreditLink(text = credit.licence.displayName(), file = file, url = credit.licence.deedUrl, onOpenUrl = onOpenUrl)
+                val licence = credit.licence.displayName()
+                val deedUrl = credit.licence.deedUrl
+                when {
+                    credit.notice != null -> CreditLink(text = licence, file = file, isExternal = false, onClick = { onOpenNotice(credit) })
+                    deedUrl != null -> CreditLink(text = licence, file = file, isExternal = true, onClick = { onOpenUrl(deedUrl) })
+                }
                 credit.sourceUrl?.let { url ->
-                    CreditLink(text = stringResource(R.string.gua_chat_theme_photo_source), file = file, url = url, onOpenUrl = onOpenUrl)
+                    CreditLink(text = stringResource(R.string.gua_chat_theme_photo_source), file = file, isExternal = true, onClick = { onOpenUrl(url) })
                 }
             }
         }
@@ -233,17 +255,17 @@ private fun PhotoFileCredit(
 private fun CreditLink(
     text: String,
     file: String,
-    url: String,
-    onOpenUrl: (String) -> Unit,
+    isExternal: Boolean,
+    onClick: () -> Unit,
 ) {
     Text(
         text = text,
         modifier = Modifier
-            .clickable(role = Role.Button) { onOpenUrl(url) }
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "$file, $text" }
             .padding(vertical = 4.dp),
         style = ElementTheme.typography.fontBodyMdRegular,
-        color = ElementTheme.colors.textLinkExternal,
+        color = if (isExternal) ElementTheme.colors.textLinkExternal else ElementTheme.colors.textActionAccent,
         textDecoration = TextDecoration.Underline,
     )
 }

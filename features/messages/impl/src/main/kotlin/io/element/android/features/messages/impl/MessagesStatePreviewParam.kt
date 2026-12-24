@@ -47,6 +47,8 @@ import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationEvent
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationPermissions
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationState
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetEvent
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.chatbackground.api.ChatBackground
@@ -154,6 +156,7 @@ fun aMessagesState(
     pinnedMessagesBannerState: PinnedMessagesBannerState = aLoadedPinnedMessagesBannerState(),
     dmUserVerificationState: IdentityState? = null,
     roomMemberModerationState: RoomMemberModerationState = aRoomMemberModerationState(),
+    serviceCardSheetState: ServiceCardSheetState = aServiceCardSheetState(),
     topBarSharedHistoryIcon: SharedHistoryIcon = SharedHistoryIcon.NONE,
     successorRoom: SuccessorRoom? = null,
     threads: MessagesState.Threads = MessagesState.Threads(
@@ -191,6 +194,7 @@ fun aMessagesState(
     pinnedMessagesBannerState = pinnedMessagesBannerState,
     dmUserVerificationState = dmUserVerificationState,
     roomMemberModerationState = roomMemberModerationState,
+    serviceCardSheetState = serviceCardSheetState,
     topBarSharedHistoryIcon = topBarSharedHistoryIcon,
     successorRoom = successorRoom,
     threads = threads,
@@ -201,6 +205,10 @@ fun aMessagesState(
     expressionPanelState = ExpressionPanelState.Disabled,
     eventSink = eventSink,
 )
+
+fun aServiceCardSheetState(eventSink: (ServiceCardSheetEvent) -> Unit = {}) = object : ServiceCardSheetState {
+    override val eventSink = eventSink
+}
 
 fun aRoomMemberModerationState(
     permissions: RoomMemberModerationPermissions = RoomMemberModerationPermissions.DEFAULT,

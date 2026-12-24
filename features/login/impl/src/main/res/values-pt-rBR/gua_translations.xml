@@ -12,14 +12,14 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <!-- Onboarding / welcome (ported from iOS screen_onboarding_welcome_title + the end-to-end
          encrypted trust pill shown below it). -->
-    <string name="gua_onboarding_welcome_title">Bem-vindo ao Gua</string>
-    <string name="screen_onboarding_trust_encrypted">Criptografado de ponta a ponta</string>
+    <string name="gua_onboarding_welcome_title">Boas-vindas ao Gua</string>
+    <string name="screen_onboarding_trust_encrypted">Criptografia de ponta a ponta</string>
 
     <!-- Phone-first entry (ported from iOS screen_phone_login_* / screen_phone_entry_*). -->
-    <string name="screen_phone_entry_welcome_title">Bem-vindo ao Gua</string>
+    <string name="screen_phone_entry_welcome_title">Boas-vindas ao Gua</string>
     <string name="screen_phone_entry_title">Qual é o seu número?</string>
     <string name="screen_phone_entry_message">Digite seu número de telefone</string>
-    <string name="screen_phone_entry_footer">Vamos enviar um código de verificação por mensagem para este número.</string>
+    <string name="screen_phone_entry_footer">Vamos enviar um SMS com o código de verificação para este número.</string>
     <string name="screen_phone_entry_phone_number_label">Número de telefone</string>
     <string name="screen_phone_entry_country_picker_a11y">Selecionar país</string>
 
@@ -33,7 +33,7 @@
 
     <string name="gua_resolver_routing_unavailable">Estamos com problemas de conexão no momento. Tente novamente em instantes.</string>
     <string name="gua_resolver_routing_unavailable_retry_in">Estamos com problemas de conexão no momento. Tente novamente em %1$s.</string>
-    <string name="gua_resolver_rate_limited">Muitas tentativas. Aguarde um pouco e tente novamente.</string>
+    <string name="gua_resolver_rate_limited">Muitas tentativas. Aguarde um momento e tente novamente.</string>
     <string name="gua_resolver_rate_limited_retry_in">Muitas tentativas. Tente novamente em %1$s.</string>
     <plurals name="gua_retry_wait_seconds">
         <item quantity="one">%1$d segundo</item>
@@ -50,4 +50,13 @@
     <string name="screen_change_server_title_register">Escolha um provedor de conta</string>
     <string name="screen_onboarding_add_account_subtitle">Você pode adicionar várias contas ao app e alternar entre elas com facilidade.</string>
     <string name="screen_onboarding_add_account_title">Entrar em outra conta</string>
+    <string name="screen_change_server_textfield_placeholder">"exemplo.com"</string>
+    <string name="screen_missing_key_backup_open_element_classic">"Abrir o Element Classic"</string>
+    <string name="screen_missing_key_backup_step_1">"Abra o Element Classic no seu dispositivo"</string>
+    <string name="screen_missing_key_backup_step_2_android">"Acesse Configurações > Segurança e privacidade"</string>
+    <string name="screen_missing_key_backup_step_3_android">"Em Gerenciamento de chaves de criptografia, selecione Recuperação de mensagens criptografadas"</string>
+    <string name="screen_missing_key_backup_step_4">"Siga as instruções para ativar o armazenamento de chaves"</string>
+    <string name="screen_missing_key_backup_step_5">"Volte para o %1$s"</string>
+    <string name="screen_missing_key_backup_title">"Ative o armazenamento de chaves antes de continuar no %1$s"</string>
+    <string name="screen_onboarding_welcome_back">"Boas-vindas novamente"</string>
 </resources>

@@ -540,7 +540,7 @@
     var P = d ? {
       crest: '#575C84', mid: '#3B3F5C', shade: '#262842', lagS: '#2A6478', lagD: '#123546', lagB: '#1C4E63', wet: '#2C3150', haze: '#3B4060'
     } : {
-      crest: '#FFFBF3', mid: '#F4EAD6', shade: '#DCC9A8', lagS: '#6FCFD0', lagD: '#2E9FB0', lagB: '#5FC6C9', wet: '#D7C8AC', haze: '#F2EAD9', lagC: '#9ADAD8'
+      crest: '#FAEEDA', mid: '#EBD9B8', shade: '#CDB286', lagS: '#5CC5C9', lagD: '#2490A5', lagB: '#4DBCC2', wet: '#C9B48F', haze: '#EBDCC0', lagC: '#9ADAD8'
     };
     var A = 0.5, ca = Math.cos(A), sa = Math.sin(A), F = 3.4;
     // light from the upper left by day, from the upper right under the moon
@@ -1212,7 +1212,8 @@
     var P = d ? {
       sky: [[0, '#081022'], [0.5, '#102038'], [1, '#1D3550']],
       sea0: '#1A3048', sea1: '#0A1424', rock: '#0A1220', rockHi: '#2C4462', far: '#16283C', fog: '#3E5A7A', foam: '#8FB0CC',
-      tower: '#14202F', towerSh: '#0C1520', band: '#14202F', lantern: '#1A2636', spruce: '#060C16'
+      tower: '#14202F', towerSh: '#0C1520', band: '#14202F', lantern: '#1A2636', spruce: '#060C16',
+      water: [[0, '#1D3750'], [0.2, '#172C43'], [0.55, '#0F1F32'], [1, '#0A1424']]
     } : {
       sky: [[0, '#A3C7DC'], [0.5, '#CFE3EB'], [1, '#E8F1F2']],
       sea0: '#B3D6DD', sea1: '#86B2C0', rock: '#8A9896', rockHi: '#D3DBD7', far: '#AFC6CB', fog: '#F5F9F9', foam: '#FFFFFF',
@@ -1267,8 +1268,8 @@
     }
     ctx.stroke();
     ctx.restore();
-    if (!d) {
-      // The point's fill runs to the bottom of the frame; by day the open water below its waterline gets the sea's own colour.
+    {
+      // The point's fill runs to the bottom of the frame, so the open water below its waterline gets the sea's own colour.
       var wy = (hz + 0.004) * h;
       ctx.fillStyle = vlin(ctx, wy, h, P.water);
       ctx.fillRect(0, wy, w, h - wy);
@@ -1279,92 +1280,139 @@
       ctx.clip();
       eglow(ctx, 0.84 * w, wy, 0.42 * w, 0.045 * h, mix(P.rock, P.water[1][1], 0.25), 0.85);
       ctx.restore();
-      eglow(ctx, 0.86 * w, wy, 0.4 * w, 0.009 * h, P.fog, 0.38);
+      eglow(ctx, 0.86 * w, wy, 0.4 * w, 0.009 * h, P.fog, d ? 0.22 : 0.38);
+      if (d) {
+        // slow swells: long, faint lines that widen towards the viewer
+        var sr = rng(153);
+        for (i = 0; i < 46; i++) {
+          var st = (i + sr()) / 46, sy = lerp(hz + 0.012, 0.98, Math.pow(st, 1.5)) * h, sl = (0.05 + sr() * 0.22) * w * (0.5 + st), sx = sr() * w;
+          eglow(ctx, sx, sy, sl, (0.7 + st * 2.2) * u, P.foam, 0.05 + 0.08 * sr());
+        }
+      }
     }
     eglow(ctx, 0.6 * w, (hz + 0.004) * h, 0.12 * w, 0.004 * h, P.foam, d ? 0.3 : 0.8);
 
-    // lighthouse: tapered tower, gallery, lantern room and dome
-    var lx = 0.8 * w, lb = ridgeAt(head, 0.8) + 0.006 * h, lt = 0.262 * h, lw0 = 0.088 * w, lw1 = 0.062 * w;
+    // lighthouse: a tower that narrows in a soft curve from a flared foot, bands that bow with its roundness, a railed
+    // gallery, a glazed lantern room and a dome with its ball and rod
+    var lx = 0.8 * w, lb = ridgeAt(head, 0.8) + 0.007 * h, lt = 0.268 * h, lw0 = 0.104 * w, lw1 = 0.054 * w, tH = lb - lt;
+    var ink = d ? '#0A1322' : '#39464D', T = d ? ['#24384F', '#30485F', '#1A2A40', '#0D1728'] : ['#E4E6E2', '#FFFDF8', '#EFEEE8', '#BFCACF'];
+    var th = function (t) { return (lw1 + (lw0 - lw1) * (0.55 * t + 0.45 * t * t * t * t)) / 2; };
+    // The front of a ring at height t, seen from below: an arch.
+    var arch = function (t, back) {
+      var hw = th(t) * 1.02, y = lt + tH * t, rise = 0.0045 * h * (1.25 - t);
+      if (back) { ctx.lineTo(lx + hw, y); ctx.quadraticCurveTo(lx, y - 2 * rise, lx - hw, y); } else { ctx.moveTo(lx - hw, y); ctx.quadraticCurveTo(lx, y - 2 * rise, lx + hw, y); }
+    };
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(lx - lw0 / 2, lb);
-    ctx.lineTo(lx - lw1 / 2, lt);
-    ctx.lineTo(lx + lw1 / 2, lt);
-    ctx.lineTo(lx + lw0 / 2, lb);
+    for (i = 0; i <= 32; i++) ctx.lineTo(lx + th(i / 32), lt + tH * i / 32);
+    ctx.quadraticCurveTo(lx, lb + 0.004 * h, lx - th(1), lb);
+    for (i = 32; i >= 0; i--) ctx.lineTo(lx - th(i / 32), lt + tH * i / 32);
     ctx.closePath();
-    ctx.fillStyle = lin(ctx, lx - lw0 / 2, 0, lx + lw0 / 2, 0, [[0, P.tower], [0.55, P.tower], [1, P.towerSh]]);
+    ctx.fillStyle = lin(ctx, lx - lw0 / 2, 0, lx + lw0 / 2, 0, [[0, T[0]], [0.34, T[1]], [0.62, T[2]], [1, T[3]]]);
     ctx.fill();
-    if (!d) {
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = css(P.band, 0.92);
-      ctx.fillRect(lx - lw0, lt + (lb - lt) * 0.42, lw0 * 2, (lb - lt) * 0.14);
-      ctx.restore();
-      // two small windows
-      ctx.fillStyle = css('#55646C', 0.7);
-      ctx.fillRect(lx - 0.006 * w, lt + (lb - lt) * 0.2, 0.012 * w, 0.012 * h);
-      ctx.fillRect(lx - 0.006 * w, lt + (lb - lt) * 0.68, 0.012 * w, 0.012 * h);
-    }
-    var gy = lt, gw = lw1 * 1.3, lrH = 0.03 * h, lrW = lw1 * 0.72;
-    ctx.fillStyle = css(d ? P.tower : '#3E4A50');
-    ctx.fillRect(lx - gw / 2, gy - 0.004 * h, gw, 0.005 * h);
-    ctx.fillStyle = css(d ? P.lantern : '#E9EEF0');
-    ctx.fillRect(lx - lrW / 2, gy - 0.004 * h - lrH, lrW, lrH);
-    if (!d) {
-      ctx.strokeStyle = css('#3E4A50', 0.8);
-      ctx.lineWidth = Math.max(1, 0.8 * u);
-      ctx.beginPath();
-      ctx.moveTo(lx, gy - 0.004 * h - lrH); ctx.lineTo(lx, gy - 0.004 * h);
-      ctx.moveTo(lx - lrW * 0.25, gy - 0.004 * h - lrH); ctx.lineTo(lx - lrW * 0.25, gy - 0.004 * h);
-      ctx.moveTo(lx + lrW * 0.25, gy - 0.004 * h - lrH); ctx.lineTo(lx + lrW * 0.25, gy - 0.004 * h);
+    ctx.clip();
+    [[0.17, 0.35], [0.58, 0.76]].forEach(function (b) {
+      ctx.beginPath(); arch(b[0]); arch(b[1], true); ctx.closePath();
+      ctx.fillStyle = lin(ctx, lx - lw0 / 2, 0, lx + lw0 / 2, 0, d ? [[0, '#4A2F40'], [0.34, '#5E3A48'], [0.62, '#3A2435'], [1, '#1D1626']] : [[0, '#BE5447'], [0.34, '#D66A5A'], [0.62, '#C4564A'], [1, '#94423C']]);
+      ctx.fill();
+    });
+    // the stone course at the foot
+    ctx.beginPath(); arch(0.94); ctx.lineTo(lx + lw0, lb + 0.01 * h); ctx.lineTo(lx - lw0, lb + 0.01 * h); ctx.closePath();
+    ctx.fillStyle = css(d ? '#0C1626' : '#8D9C9E', d ? 0.75 : 0.55); ctx.fill();
+    ctx.restore();
+    // arched openings: a door at the foot and two windows
+    var opening = function (x, yb, ww, hh, col, a) {
+      ctx.beginPath(); ctx.moveTo(x - ww / 2, yb); ctx.lineTo(x - ww / 2, yb - hh + ww / 2); ctx.arc(x, yb - hh + ww / 2, ww / 2, Math.PI, 0); ctx.lineTo(x + ww / 2, yb); ctx.closePath();
+      ctx.fillStyle = css(col, a); ctx.fill();
+    };
+    opening(lx - 0.006 * w, lt + tH * 0.995, 0.02 * w, 0.0165 * h, d ? '#070E1A' : '#5B4A46', d ? 1 : 0.9);
+    opening(lx - 0.004 * w, lt + tH * 0.5, 0.0125 * w, 0.0105 * h, d ? '#FFD9A0' : '#55666F', d ? 0.8 : 0.85);
+    opening(lx - 0.003 * w, lt + tH * 0.115, 0.0105 * w, 0.0085 * h, d ? '#0B1524' : '#55666F', 0.85);
+    if (d) glow(ctx, lx - 0.004 * w, lt + tH * 0.49, 0.045 * S, '#FFCB8A', 0.3, 'screen');
+    // gallery: a corbel under a thin deck, and its railing
+    var gw = lw1 * 1.62, lrW = lw1 * 0.86, lrH = 0.03 * h, deck = lt - 0.0035 * h, rail = 0.0125 * h, dcol = d ? '#1B2A3E' : '#4B585F';
+    ctx.beginPath();
+    ctx.moveTo(lx - lw1 / 2, lt + 0.009 * h); ctx.quadraticCurveTo(lx - lw1 / 2, lt + 0.001 * h, lx - gw / 2, lt); ctx.lineTo(lx + gw / 2, lt); ctx.quadraticCurveTo(lx + lw1 / 2, lt + 0.001 * h, lx + lw1 / 2, lt + 0.009 * h);
+    ctx.quadraticCurveTo(lx, lt + 0.0055 * h, lx - lw1 / 2, lt + 0.009 * h); ctx.closePath();
+    ctx.fillStyle = lin(ctx, lx - gw / 2, 0, lx + gw / 2, 0, d ? [[0, '#1E2F45'], [0.4, '#263A52'], [1, '#0D1728']] : [[0, '#C9CFCF'], [0.4, '#E6E8E5'], [1, '#9FADB2']]);
+    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(lx, lt - 0.0012 * h, gw / 2, 0.0024 * h, 0, 0, Math.PI * 2); ctx.fillStyle = css(dcol); ctx.fill();
+    // lantern room: glass between slim bars, under an overhanging roof
+    var domeY = deck - lrH, lampY = domeY + lrH * 0.52, gl = lrW / 2;
+    var glass = function () { ctx.beginPath(); ctx.moveTo(lx - gl, deck); ctx.lineTo(lx - gl * 0.95, domeY); ctx.lineTo(lx + gl * 0.95, domeY); ctx.lineTo(lx + gl, deck); ctx.quadraticCurveTo(lx, deck + 0.002 * h, lx - gl, deck); ctx.closePath(); };
+    var ironwork = function () {
+      ctx.strokeStyle = css(d ? '#17202E' : '#4B585F', d ? 0.9 : 0.85); ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1, 0.75 * u); ctx.beginPath();
+      [-0.97, -0.5, 0.5, 0.97].forEach(function (f) { ctx.moveTo(lx + gl * f, deck); ctx.lineTo(lx + gl * f * 0.96, domeY); });
       ctx.stroke();
+      // the railing in front of it
+      ctx.strokeStyle = css(dcol, 0.95); ctx.lineWidth = Math.max(1, 0.7 * u); ctx.beginPath();
+      for (var k = -5; k <= 5; k++) { var rx = lx + Math.sin(k / 5 * 1.42) * gw / 2; ctx.moveTo(rx, lt - 0.001 * h); ctx.lineTo(rx, lt - 0.001 * h - rail); }
+      ctx.moveTo(lx - gw / 2, lt - 0.001 * h - rail); ctx.quadraticCurveTo(lx, lt + 0.001 * h - rail, lx + gw / 2, lt - 0.001 * h - rail);
+      ctx.stroke(); ctx.lineCap = 'butt';
+    };
+    glass();
+    ctx.fillStyle = d ? css(P.lantern) : lin(ctx, lx - gl, 0, lx + gl, 0, [[0, '#BFD3DA'], [0.35, '#F2F8F9'], [1, '#A9C1CA']]);
+    ctx.fill();
+    if (!d) {
+      // the lens: a pale barrel with its ribs
+      for (i = -3; i <= 3; i++) {
+        var lw = gl * 0.44 * Math.cos(i / 3 * 1.1);
+        ctx.fillStyle = css(i % 2 ? '#FFFFFF' : '#F0DDB0', 0.85); ctx.fillRect(lx - lw, lampY + lrH * (0.06 + i * 0.075), lw * 2, lrH * 0.066);
+      }
+      ironwork();
     }
-    var domeY = gy - 0.004 * h - lrH;
-    ctx.fillStyle = css(P.lantern);
+    // dome, its eave, ball and rod
+    var dh = lrH * 0.5, rf = lrW * 0.68;
     ctx.beginPath();
-    ctx.moveTo(lx - lrW * 0.62, domeY);
-    ctx.quadraticCurveTo(lx - lrW * 0.5, domeY - lrH * 0.7, lx, domeY - lrH * 0.8);
-    ctx.quadraticCurveTo(lx + lrW * 0.5, domeY - lrH * 0.7, lx + lrW * 0.62, domeY);
-    ctx.closePath();
+    ctx.moveTo(lx - rf, domeY + 0.0008 * h); ctx.bezierCurveTo(lx - rf * 0.88, domeY - dh * 0.62, lx - rf * 0.46, domeY - dh, lx, domeY - dh);
+    ctx.bezierCurveTo(lx + rf * 0.46, domeY - dh, lx + rf * 0.88, domeY - dh * 0.62, lx + rf, domeY + 0.0008 * h);
+    ctx.quadraticCurveTo(lx, domeY + 0.0045 * h, lx - rf, domeY + 0.0008 * h); ctx.closePath();
+    ctx.fillStyle = lin(ctx, lx - rf, 0, lx + rf, 0, d ? [[0, '#3A2A3A'], [0.35, '#4E3644'], [1, '#17131F']] : [[0, '#B24C40'], [0.35, '#D06455'], [1, '#873A34']]);
     ctx.fill();
-    ctx.fillRect(lx - 0.6 * u, domeY - lrH * 1.1, 1.2 * u, lrH * 0.35);
-    // keeper's cottage beside the tower
-    var kx = 0.88 * w, kb = ridgeAt(head, 0.9) + 0.004 * h, kw = 0.075 * w, kh = 0.028 * h;
-    ctx.fillStyle = css(d ? P.towerSh : '#ECEAE3');
-    ctx.fillRect(kx, kb - kh, kw, kh + 0.006 * h);
-    ctx.fillStyle = css(d ? P.towerSh : '#7C4A44');
+    ctx.beginPath(); ctx.arc(lx, domeY - dh - 0.0016 * h, 0.0052 * w, 0, Math.PI * 2); ctx.fillStyle = css(d ? '#4E3644' : '#B24C40'); ctx.fill();
+    ctx.fillStyle = css(d ? '#4E5A6C' : ink, 0.9); ctx.fillRect(lx - 0.4 * u, domeY - dh - 0.013 * h, 0.8 * u, 0.011 * h);
+    // keeper's cottage, seen along its side: walls, a sloping roof with eaves, a chimney, a door between two windows
+    var kx = 0.872 * w, kw = 0.108 * w, kb = Math.max(ridgeAt(head, 0.88), ridgeAt(head, 0.97)) + 0.004 * h, kh = 0.0195 * h, ky = kb - kh, kr = 0.0165 * h;
+    ctx.fillStyle = css(d ? '#121C2B' : '#9A5A50'); ctx.fillRect(kx + kw * 0.7, ky - kr * 1.35, kw * 0.1, kr);
+    ctx.fillStyle = vlin(ctx, ky, kb, d ? [[0, '#0F1928'], [1, '#1A283B']] : [[0, '#D9DAD3'], [0.4, '#F1EFE8'], [1, '#E4E2DA']]);
+    ctx.fillRect(kx, ky, kw, kh + 0.006 * h);
     ctx.beginPath();
-    ctx.moveTo(kx - 0.006 * w, kb - kh);
-    ctx.lineTo(kx + kw / 2, kb - kh - 0.022 * h);
-    ctx.lineTo(kx + kw + 0.006 * w, kb - kh);
-    ctx.closePath();
-    ctx.fill();
-    var lampY = domeY + lrH * 0.5;
+    ctx.moveTo(kx - 0.008 * w, ky + 0.0022 * h); ctx.lineTo(kx + 0.012 * w, ky - kr); ctx.lineTo(kx + kw - 0.012 * w, ky - kr); ctx.lineTo(kx + kw + 0.008 * w, ky + 0.0022 * h); ctx.closePath();
+    ctx.fillStyle = vlin(ctx, ky - kr, ky, d ? [[0, '#22324A'], [1, '#131E30']] : [[0, '#93564C'], [1, '#74423C']]); ctx.fill();
+    opening(kx + kw * 0.5, kb + 0.002 * h, 0.0145 * w, 0.0135 * h, d ? '#070E1A' : '#5B4A46', 0.95);
+    [0.2, 0.8].forEach(function (f) {
+      var ww = 0.0155 * w, wh = 0.0074 * h, wx = kx + kw * f - ww / 2, wy2 = ky + kh * 0.3;
+      ctx.fillStyle = css(d ? '#FFD9A0' : '#5F7680', d ? 0.86 : 0.85); ctx.fillRect(wx, wy2, ww, wh);
+      ctx.fillStyle = css(d ? '#2A2430' : '#F1EFE8', 0.9); ctx.fillRect(wx + ww / 2 - 0.35 * u, wy2, 0.7 * u, wh); ctx.fillRect(wx, wy2 + wh / 2 - 0.3 * u, ww, 0.6 * u);
+      if (d) glow(ctx, wx + ww / 2, wy2 + wh / 2, 0.035 * S, '#FFCB8A', 0.22, 'screen');
+    });
     if (d) {
-      ctx.fillStyle = css('#FFE9B8', 0.95);
-      ctx.fillRect(lx - lrW / 2, domeY, lrW, lrH);
-      // the beam sweeps left across the top third of the sky
-      // the beam is drawn small and upscaled, which feathers its edges
-      var bs = 14, bw = Math.ceil(w / bs) + 2, bh = Math.ceil(h / bs) + 2, bcv = mk(bw, bh), bg = bcv.getContext('2d');
-      bg.scale(1 / bs, 1 / bs);
-      bg.beginPath();
-      bg.moveTo(lx, lampY);
-      bg.lineTo(-0.15 * w, lampY - 0.2 * h);
-      bg.lineTo(-0.15 * w, lampY + 0.04 * h);
-      bg.closePath();
-      bg.fillStyle = lin(bg, lx, 0, -0.15 * w, 0, [[0, '#FFF2C7', 0.3], [0.5, '#FFF2C7', 0.13], [1, '#FFF2C7', 0.03]]);
-      bg.fill();
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(bcv, 0, 0, bw, bh, 0, 0, bw * bs, bh * bs);
-      ctx.restore();
+      glass();
+      ctx.fillStyle = vlin(ctx, domeY, deck, [[0, '#FFE2A8', 0.96], [0.5, '#FFF6DF', 1], [1, '#FFDFA0', 0.96]]);
+      ctx.fill();
+      // the beam sweeps left across the top third of the sky: brightest along its middle, with edges that melt into the dark
+      var ax0 = Math.atan2(-0.082 * h, -0.95 * w), half = 0.2, bn = rng(152);
+      var beam = field(w, h, Math.min(w, 700), function (uu, vv, out) {
+        var dx = uu * w - lx, dy = vv * h - lampY, rr = Math.sqrt(dx * dx + dy * dy) / w;
+        if (dx > 0 || rr > 1.6) { out[3] = 0; return; }
+        var off = Math.atan2(dy, dx) - ax0;
+        if (off > Math.PI) off -= 2 * Math.PI; else if (off < -Math.PI) off += 2 * Math.PI;
+        var side = Math.abs(off) / half, core = 1 - sstep(0.25, 1, side);
+        out[0] = 255; out[1] = 242; out[2] = 199;
+        out[3] = 255 * 0.36 * core * Math.exp(-1.55 * rr) * sstep(0, 0.03, rr) + bn() - 0.5;
+      });
+      blit(ctx, beam, 0, 0, w, h, 1, 'screen');
       glow(ctx, lx, lampY, 0.28 * S, '#FFDCA8', 0.35, 'screen');
       glow(ctx, lx, lampY, 0.05 * S, '#FFF4DE', 0.9, 'screen');
-      // lit cottage window and the light on the water
-      ctx.fillStyle = css('#FFD9A0', 0.85);
-      ctx.fillRect(kx + kw * 0.38, kb - kh * 0.7, kw * 0.22, kh * 0.4);
-      glitter(ctx, lx, hz * h + 0.01 * h, 0.7 * h, 0.04 * S, '#FFD9A0', 0.3, 149, u, 30, 1.3);
+      ironwork();
+      eglow(ctx, lx, hz * h + 0.1 * h, 0.05 * w, 0.17 * h, '#FFD9A0', 0.09, 'screen');
+      // the lamp's path on the water: soft streaks that spread and fade towards the viewer
+      var gr = rng(149);
+      for (i = 0; i < 110; i++) {
+        var gt = (i + gr()) / 110, gyy = lerp(hz + 0.01, 0.9, Math.pow(gt, 1.35)) * h, off = (gr() + gr() + gr() - 1.5) / 1.5;
+        eglow(ctx, lx + off * (0.02 + 0.13 * gt) * w, gyy, (2.5 + 17 * gt) * u * (0.5 + gr()), (0.6 + 1.5 * gt) * u, '#FFD9A0', 0.8 * Math.pow(1 - gt, 1.2) * (1 - 0.7 * Math.abs(off)) * (0.4 + 0.6 * gr()), 'screen');
+      }
     }
     // foreground boulders bottom-left, wet tops catching the light, foam at the waterline
     var B = [[-0.03, 0.95, 0.12, 0.05], [0.09, 0.975, 0.13, 0.035], [0.22, 0.99, 0.08, 0.02]];

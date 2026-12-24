@@ -108,6 +108,14 @@ android {
         }
     }
 
+    // GUA FORK: a service card is shown in the language of its approval, which need not be one of the phone's, so
+    // every shipped language has to be installed. Without this, Play installs only the phone's languages.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     signingConfigs {
         getByName("debug") {
             keyAlias = "androiddebugkey"

@@ -1,0 +1,65 @@
+/*
+ * Copyright 2026 Gua
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.servicecards.api.payment
+
+/** The texts the service supplies, by the key it uses. [placeholder] is replaced before the text is shown. */
+enum class PaymentSheetText(val key: String, val placeholder: String? = null) {
+    Title("title"),
+    Choose("choose"),
+    ChooseLoading("choose_loading"),
+    Updated("updated", "{time}"),
+    AmountTitle("amount_title"),
+    AmountTitleShort("amount_title_short"),
+    AmountHint("amount_hint", "{max}"),
+    AmountTooHigh("amount_too_high", "{max}"),
+    Continue("continue"),
+    PayLabel("pay_label"),
+    PayeeLabel("payee_label"),
+    BalanceLabel("balance_label"),
+    AfterLabel("after_label"),
+    AfterNote("after_note"),
+    StepCopy("step_copy"),
+    Copy("copy"),
+    Copying("copying"),
+    Copied("copied"),
+    CopyAgain("copy_again"),
+    CopyFailed("copy_failed"),
+    ShowCode("show_code"),
+    HideCode("hide_code"),
+    HoldToCopy("hold_to_copy"),
+    Changed("changed", "{amount}"),
+    CopyFirst("copy_first"),
+    StepOpen("step_open"),
+    Paste("paste"),
+    PasteAfterManualCopy("paste_after_manual_copy"),
+    Check("check"),
+    After("after"),
+    LastOpened("last_opened"),
+    StoreIos("store_ios"),
+    StoreAndroid("store_android"),
+    StoreHintIos("store_hint_ios"),
+    OtherDevice("other_device"),
+    OtherDeviceDetail("other_device_detail"),
+    Scan("scan"),
+    ReturnTitle("return_title"),
+    ReturnBar("return_bar"),
+    ReturnAmountLabel("return_amount_label"),
+    ReturnText("return_text"),
+    ReturnTextManual("return_text_manual"),
+    SendReceipt("send_receipt"),
+    NotPaid("not_paid"),
+    Expired("expired"),
+    NewCode("new_code"),
+    UnavailableTitle("unavailable_title"),
+    UnavailableText("unavailable_text"),
+    Retry("retry"),
+    OpenPortal("open_portal"),
+    Back("back"),
+    Close("close"),
+    Cancel("cancel"),
+}

@@ -19,7 +19,7 @@
     <item quantity="one">"%1$d mètre"</item>
     <item quantity="other">"%1$d mètres"</item>
   </plurals>
-  <string name="screen_advanced_settings_media_compression_description">"Téléchargez des photos et des vidéos plus rapidement et réduisez la consommation de données"</string>
+  <string name="screen_advanced_settings_media_compression_description">"Envoyez vos photos et vidéos plus rapidement et réduisez la consommation de données"</string>
   <string name="screen_advanced_settings_media_compression_title">"Optimisez la qualité des médias"</string>
   <string name="screen_advanced_settings_moderation_and_safety_section_title">"Modération et sécurité"</string>
   <string name="screen_advanced_settings_optimise_image_upload_quality_description">"Optimiser automatiquement les images pour des envois plus rapides et des tailles de fichiers plus petites."</string>
@@ -37,7 +37,7 @@
   <string name="screen_advanced_settings_share_presence_description">"Si cette option est désactivée, vous ne pourrez ni envoyer ni recevoir de confirmations de lecture ni de notifications de saisie."</string>
   <string name="screen_advanced_settings_show_media_timeline_always_hide">"Toujours cacher"</string>
   <string name="screen_advanced_settings_show_media_timeline_always_show">"Toujours montrer"</string>
-  <string name="screen_advanced_settings_show_media_timeline_title">"Afficher les médias dans les discussions."</string>
+  <string name="screen_advanced_settings_show_media_timeline_title">"Afficher les médias dans les discussions"</string>
   <string name="screen_advanced_settings_view_source_description">"Activer cette option pour pouvoir voir la source des messages dans la discussion."</string>
   <string name="screen_blocked_users_empty">"Vous n’avez bloqué personne"</string>
   <string name="screen_blocked_users_unblock_alert_action">"Débloquer"</string>
@@ -50,13 +50,13 @@
   <string name="screen_edit_profile_error_title">"Impossible de mettre à jour le profil"</string>
   <string name="screen_edit_profile_title">"Modifier le profil"</string>
   <string name="screen_edit_profile_updating_details">"Mise à jour du profil…"</string>
-  <string name="screen_labs_enable_gallery">"Gallerie d’images"</string>
+  <string name="screen_labs_enable_gallery">"Galerie d’images"</string>
   <string name="screen_labs_enable_gallery_description">"Envoyez plusieurs images ou vidéos en un seul message. Fonctionne parfaitement sur mobile, mais pas encore supporté sur le web."</string>
   <string name="screen_labs_enable_knocking_description">"Les utilisateurs peuvent demander l’accès à un salon privé. Stable sur mobile, une version web existe mais est encore expérimentale."</string>
-  <string name="screen_labs_enable_threads">"Activez les fils de discussion."</string>
+  <string name="screen_labs_enable_threads">"Activer les fils de discussion"</string>
   <string name="screen_labs_enable_threads_description">"Un changement entraînera le redémarrage de l’application."</string>
   <string name="screen_labs_header_description">"Découvrez nos dernières idées en cours de développement. Ces fonctionnalités ne sont pas encore finalisées; elles peuvent être instables et évoluer."</string>
-  <string name="screen_labs_header_title">"Envie d’expérimenter?"</string>
+  <string name="screen_labs_header_title">"Envie d’expérimenter ?"</string>
   <string name="screen_labs_title">"Expérimental"</string>
   <string name="screen_moderation_and_safety_invites_heading">"Invitations"</string>
   <string name="screen_moderation_and_safety_other_users_heading">"Autres utilisateurs"</string>

@@ -8,6 +8,7 @@
   <string name="gua_chat_background_dim">Escurecer no modo escuro</string>
   <string name="gua_chat_background_preview_light">Claro</string>
   <string name="gua_chat_background_preview_dark">Escuro</string>
+  <string name="gua_chat_background_preview_appearance_note">Acompanha sua configuração de Aparência. Aqui, Claro e Escuro só mudam esta prévia.</string>
   <string name="gua_chat_background_position_hint">Arraste para posicionar a foto</string>
   <string name="gua_chat_background_error_generic">Não foi possível alterar o fundo. Tente novamente.</string>
   <string name="gua_chat_background_error_too_large">Esta foto é grande demais. Escolha outra.</string>
@@ -26,7 +27,7 @@
   <string name="gua_chat_theme_section_featured">Destaques</string>
   <string name="gua_chat_theme_section_live">Animados</string>
   <string name="gua_chat_theme_section_nature">Natureza</string>
-  <string name="gua_chat_theme_section_patterns">Padrões</string>
+  <string name="gua_chat_theme_section_patterns">Estampas</string>
   <string name="gua_chat_theme_section_minimal">Minimalistas</string>
   <string name="gua_chat_theme_section_gradients">Degradês</string>
   <string name="gua_chat_theme_classic">Clássico</string>
@@ -50,9 +51,11 @@
   <string name="gua_chat_theme_photo_credits">Créditos das fotos</string>
   <string name="gua_chat_theme_photo_source">Fonte</string>
   <string name="gua_chat_theme_photo_changes">Recortadas e redimensionadas para celulares.</string>
+  <string name="gua_chat_theme_photo_licence_notice_title">Licença da foto</string>
+  <string name="gua_chat_theme_photo_licence_notice_bonfa">Gabriel Bonfa licenciou esta foto ao Gua somente para uso nos apps oficiais do Gua para iOS, Android e web. A foto não está coberta por nenhuma licença de código aberto, incluindo as dos apps do Gua. Ela não pode ser usada nem redistribuída sem autorização.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">Uma versão anterior enviou esta foto ao seu servidor. Mudar o seu padrão não a remove do servidor.</string>
   <string name="gua_chat_theme_photo_share_title">Compartilhar este papel de parede?</string>
-  <string name="gua_chat_theme_photo_share_message">Esta foto será compartilhada com a conversa sem criptografia de ponta a ponta. Mudar o papel de parede não apaga a foto enviada.</string>
+  <string name="gua_chat_theme_photo_share_message">Esta foto será compartilhada na conversa sem criptografia de ponta a ponta. Mudar o papel de parede não apaga a foto enviada.</string>
   <string name="gua_chat_theme_photo_share_about">Sobre a privacidade das fotos</string>
   <string name="gua_chat_theme_photo_share_link">Qualquer pessoa conectada ao Gua que tenha o link da foto pode abri-la.</string>
   <string name="gua_chat_theme_photo_share_admins">Os administradores do servidor podem vê-la.</string>

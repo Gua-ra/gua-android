@@ -31,6 +31,8 @@ fun Activity.openUrlInChromeCustomTab(
     // GUA FORK: open in a private tab that shares no cookies with the browser, where the browser
     // supports one. See [ephemeralCustomTabsProvider].
     ephemeral: Boolean = false,
+    // GUA FORK: the language to ask the page for, when it is not the app's.
+    language: String? = null,
 ) {
     val ephemeralProvider = if (ephemeral) ephemeralCustomTabsProvider(this) else null
     try {
@@ -64,7 +66,7 @@ fun Activity.openUrlInChromeCustomTab(
                 intent.putExtra("org.chromium.chrome.browser.customtabs.EXTRA_DISABLE_STAR_BUTTON", true)
                 intent.putExtra(Browser.EXTRA_HEADERS, Bundle().apply {
                     // GUA FORK: the language the app shows, without Unicode extensions.
-                    putString("Accept-Language", UiLanguage.tag())
+                    putString("Accept-Language", language ?: UiLanguage.tag())
                 })
             }
             .launchUrl(this, url.toUri())
