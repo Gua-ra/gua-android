@@ -37,4 +37,5 @@
     <string name="gua_a11y_expressions_open">Stickers y GIF</string>
     <string name="gua_a11y_expressions_open_no_gifs">Emojis y stickers</string>
     <string name="gua_a11y_expressions_keyboard">Teclado</string>
+    <string name="gua_a11y_gif_source">Fuente de los GIF: %1$s</string>
 </resources>

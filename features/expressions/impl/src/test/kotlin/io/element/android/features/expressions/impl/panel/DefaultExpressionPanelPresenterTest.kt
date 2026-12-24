@@ -11,8 +11,10 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
+import io.element.android.features.expressions.api.gif.GifLibrary
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
 import io.element.android.features.expressions.api.gif.GifRendition
@@ -288,6 +290,71 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `the first provider is the source until another is picked, which starts over and is remembered`() = runTest {
+        val requests = mutableListOf<String>()
+        val store = InMemoryExpressionPanelStore()
+        createPresenter(gifProviders = listOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)), panelStore = store).test {
+            val open = openGifTab()
+            assertThat(open.gifProviders.map { it.id }).containsExactly("gua", "klipy").inOrder()
+            assertThat(open.gifProvider?.id).isEqualTo("gua")
+            open.panelSink(PanelEvent.UpdateQuery("cat"))
+            val searched = awaitGif("gua-cat")
+
+            searched.panelSink(PanelEvent.SelectGifSource(searched.gifProviders.last()))
+            val switched = awaitGif("klipy-trending")
+            assertThat(switched.gifProvider?.id).isEqualTo("klipy")
+            assertThat(switched.gifQuery).isEmpty()
+            assertThat(store.gifSource).isEqualTo("klipy")
+            assertThat(requests).containsExactly("gua trending", "gua search cat", "klipy trending").inOrder()
+        }
+    }
+
+    @Test
+    fun `the last source is restored, unless its provider is gone`() = runTest {
+        for ((lastSource, shownSource) in listOf("klipy" to "klipy", "another" to "gua")) {
+            createPresenter(
+                gifProviders = listOf(aRecordingProvider("gua"), aRecordingProvider("klipy")),
+                panelStore = InMemoryExpressionPanelStore(gifSource = lastSource),
+            ).test {
+                assertThat(openGifTab().gifProvider?.id).isEqualTo(shownSource)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
+    fun `a provider that cannot be reached is an error, and no other provider is asked`() = runTest {
+        val requests = mutableListOf<String>()
+        val unreachable = FakeGifProvider(description = aGifProviderDescription(id = "gua"), trendingResult = { Result.failure(Exception("offline")) })
+        createPresenter(gifProviders = listOf(unreachable, aRecordingProvider("klipy", requests))).test {
+            openGifTab()
+            consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Error }
+            consumeItemsUntilTimeout()
+            assertThat(requests).isEmpty()
+        }
+    }
+
+    @Test
+    fun `recent and favourite GIFs belong to their provider`() = runTest {
+        val requests = mutableListOf<String>()
+        val favourites = listOf(GifFavourite("f1", "gua"), GifFavourite("f2", "klipy"), GifFavourite("f3", "another"))
+        createPresenter(
+            gifProviders = listOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)),
+            recentGifsStore = FakeRecentGifsStore(mapOf("gua" to listOf("r1"), "klipy" to listOf("r2"))),
+            gifLibrarySetting = FakeGifLibrarySetting(library = MutableStateFlow(GifLibrary(favourites))),
+        ).test {
+            openGifTab().panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
+            awaitGif("r1").panelSink(PanelEvent.BrowseGifs(GifBrowse.Favourites))
+            val ofGua = awaitGif("f1")
+            ofGua.panelSink(PanelEvent.SelectGifSource(ofGua.gifProviders.last()))
+            awaitGif("klipy-trending").panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
+            awaitGif("r2").panelSink(PanelEvent.BrowseGifs(GifBrowse.Favourites))
+            awaitGif("f2")
+            assertThat(requests.filter { "items" in it }).containsExactly("gua items r1", "gua items f1", "klipy items r2", "klipy items f2").inOrder()
+        }
+    }
+
+    @Test
     fun `a GIF is sent with its caption and reply, then goes to recent GIFs`() = runTest {
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
         val recentGifs = FakeRecentGifsStore()
@@ -502,6 +569,9 @@ class DefaultExpressionPanelPresenterTest {
         return consumeItemsUntilPredicate { it.isOpen && it.asDefault().tab == ExpressionTab.Gif }.last().asDefault()
     }
 
+    private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.awaitGif(id: String): DefaultExpressionPanelState =
+        consumeItemsUntilPredicate { state -> (state.asDefault().gifContent as? GifContent.Loaded)?.items?.any { it.id == id } == true }.last().asDefault()
+
     private fun ExpressionPanelState.asDefault() = this as DefaultExpressionPanelState
 
     private fun ExpressionPanelState.panelSinkOf() = asDefault().panelSink
@@ -509,9 +579,25 @@ class DefaultExpressionPanelPresenterTest {
     private fun aKeyboardContent(mimeType: String, isFromInputMethod: Boolean = true) =
         KeyboardContent(uri = Uri.parse("content://keyboard/1"), mimeType = mimeType, isFromInputMethod = isFromInputMethod)
 
-    private fun aGif(id: String) = GifItem(
+    private fun aRecordingProvider(id: String, requests: MutableList<String> = mutableListOf()) = FakeGifProvider(
+        description = aGifProviderDescription(id = id),
+        searchResult = { query, page ->
+            requests += "$id search $query"
+            Result.success(GifPage(listOf(aGif("$id-$query", id)), page, hasNext = false))
+        },
+        trendingResult = { page ->
+            requests += "$id trending"
+            Result.success(GifPage(listOf(aGif("$id-trending", id)), page, hasNext = false))
+        },
+        itemsResult = { ids ->
+            requests += "$id items ${ids.joinToString()}"
+            Result.success(ids.map { aGif(it, id) })
+        },
+    )
+
+    private fun aGif(id: String, providerId: String = "klipy") = GifItem(
         id = id,
-        provider = aGifProviderDescription(),
+        provider = aGifProviderDescription(id = providerId),
         title = id,
         renditions = mapOf(GifSize.Sm to GifRendition(animated = GifFile("https://static.klipy.com/$id.webp", 200, 100, 1000), still = null)),
     )
@@ -541,6 +627,7 @@ class DefaultExpressionPanelPresenterTest {
         recentStickersStore: FakeRecentStickersStore = FakeRecentStickersStore(MutableStateFlow(recents)),
         recentGifsStore: FakeRecentGifsStore = FakeRecentGifsStore(),
         stickerLibrarySetting: FakeStickerLibrarySetting = FakeStickerLibrarySetting(library = MutableStateFlow(library)),
+        gifLibrarySetting: FakeGifLibrarySetting = FakeGifLibrarySetting(),
         stickerSender: FakeStickerSender = FakeStickerSender(),
         gifSender: FakeGifSender = FakeGifSender(),
         gifProviders: List<GifProvider> = listOf(FakeGifProvider(trendingResult = { Result.success(GifPage(emptyList(), 1, false)) })),
@@ -554,7 +641,7 @@ class DefaultExpressionPanelPresenterTest {
         room = FakeJoinedRoom(),
         featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to isEnabled)),
         stickerLibrarySetting = stickerLibrarySetting,
-        gifLibrarySetting = FakeGifLibrarySetting(),
+        gifLibrarySetting = gifLibrarySetting,
         recentStickersStore = recentStickersStore,
         recentGifsStore = recentGifsStore,
         stickerSender = stickerSender,

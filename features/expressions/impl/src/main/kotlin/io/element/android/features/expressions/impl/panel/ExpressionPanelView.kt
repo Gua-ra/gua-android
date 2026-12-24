@@ -112,6 +112,7 @@ internal fun ExpressionPanelView(
                 )
             }
             ExpressionTab.Gif -> {
+                if (state.gifProviders.size > 1) GifSourceSwitch(state)
                 val placeholder = state.gifProvider?.searchPlaceholder?.text(UiLanguage.tag()) ?: stringResource(R.string.gua_expressions_search_gifs)
                 key(ExpressionTab.Gif) { SearchHeader(state, placeholder, searchInteractionSource) }
                 GifsTabView(state, gifImageLoader, Modifier.weight(1f))

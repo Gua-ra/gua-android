@@ -19,6 +19,7 @@ data class DefaultExpressionPanelState(
     override val isEnabled: Boolean,
     override val isOpen: Boolean,
     val tab: ExpressionTab,
+    val gifProviders: ImmutableList<GifProviderDescription>,
     val gifProvider: GifProviderDescription?,
     val stickerQuery: String,
     val gifQuery: String,

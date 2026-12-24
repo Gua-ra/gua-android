@@ -8,11 +8,13 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.features.expressions.api.gif.GifAttribution
 import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.gif.GifRendition
+import io.element.android.features.expressions.api.gif.GifSearchPlaceholder
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.impl.gif.KlipyGifProvider
@@ -27,21 +29,27 @@ open class DefaultExpressionPanelStatePreviewParam : PreviewParameterProvider<De
             aDefaultExpressionPanelState(stickerSections = persistentListOf(StickerSection(StickerSectionKind.Recent, persistentListOf()))),
             aDefaultExpressionPanelState(tab = ExpressionTab.Gif),
             aDefaultExpressionPanelState(tab = ExpressionTab.Gif, gifContent = GifContent.Error),
-            aDefaultExpressionPanelState(tab = ExpressionTab.Gif, gifContent = GifContent.Loading),
+            aDefaultExpressionPanelState(
+                tab = ExpressionTab.Gif,
+                gifProviders = listOf(aGuaGifProviderDescription(), KlipyGifProvider.DESCRIPTION),
+            ),
             aDefaultExpressionPanelState(tab = ExpressionTab.Emoji),
         )
 }
 
 internal fun aStickerImage(name: String) = StickerImage(url = "mxc://gua.global/$name", body = name, info = null)
 
-internal fun aGifItem(
-    id: String,
-    width: Int = 200,
-    height: Int = 150,
-    provider: GifProviderDescription = KlipyGifProvider.DESCRIPTION,
-) = GifItem(
+private fun aGuaGifProviderDescription() = GifProviderDescription(
+    id = "gua",
+    name = "Gua",
+    searchPlaceholder = GifSearchPlaceholder(),
+    attribution = GifAttribution(text = "GIFs by Gua", url = "https://gifs.example.org/about"),
+    hosts = { _, _, _ -> false },
+)
+
+internal fun aGifItem(id: String, width: Int = 200, height: Int = 150) = GifItem(
     id = id,
-    provider = provider,
+    provider = KlipyGifProvider.DESCRIPTION,
     title = id,
     renditions = mapOf(
         GifSize.Sm to GifRendition(animated = GifFile("https://static.klipy.com/$id-sm.webp", width, height, 40_000), still = null),
@@ -54,7 +62,7 @@ internal fun aGifItem(
 
 internal fun aDefaultExpressionPanelState(
     tab: ExpressionTab = ExpressionTab.Stickers,
-    gifProvider: GifProviderDescription = KlipyGifProvider.DESCRIPTION,
+    gifProviders: List<GifProviderDescription> = listOf(KlipyGifProvider.DESCRIPTION),
     stickerSections: List<StickerSection> = listOf(
         StickerSection(StickerSectionKind.Recent, listOf("cat", "dog", "wave").map { StickerTile(aStickerImage(it), null) }.toImmutableList()),
         StickerSection(StickerSectionKind.Favourites, listOf("love").map { StickerTile(aStickerImage(it), null) }.toImmutableList()),
@@ -65,7 +73,9 @@ internal fun aDefaultExpressionPanelState(
         ),
     ),
     gifContent: GifContent = GifContent.Loaded(
-        items = listOf(aGifItem("a"), aGifItem("b", height = 280), aGifItem("c", width = 300), aGifItem("d")).toImmutableList(),
+        items = listOf(aGifItem("a"), aGifItem("b", height = 280), aGifItem("c", width = 300), aGifItem("d"))
+            .map { it.copy(provider = gifProviders.first()) }
+            .toImmutableList(),
         hasNext = true,
         isLoadingMore = false,
     ),
@@ -73,7 +83,8 @@ internal fun aDefaultExpressionPanelState(
     isEnabled = true,
     isOpen = true,
     tab = tab,
-    gifProvider = gifProvider,
+    gifProviders = gifProviders.toImmutableList(),
+    gifProvider = gifProviders.first(),
     stickerQuery = "",
     gifQuery = "",
     emojiPickerState = null,
@@ -83,7 +94,7 @@ internal fun aDefaultExpressionPanelState(
     savedStickerUrls = persistentSetOf(),
     gifBrowse = GifBrowse.Trending,
     gifContent = gifContent,
-    favouriteGifs = persistentSetOf(GifFavourite(id = "b", provider = gifProvider.id)),
+    favouriteGifs = persistentSetOf(GifFavourite(id = "b", provider = gifProviders.first().id)),
     overlay = null,
     panelSink = {},
     eventSink = {},

@@ -37,4 +37,5 @@
     <string name="gua_a11y_expressions_open">Autocollants et GIF</string>
     <string name="gua_a11y_expressions_open_no_gifs">Émojis et autocollants</string>
     <string name="gua_a11y_expressions_keyboard">Clavier</string>
+    <string name="gua_a11y_gif_source">Source des GIF : %1$s</string>
 </resources>

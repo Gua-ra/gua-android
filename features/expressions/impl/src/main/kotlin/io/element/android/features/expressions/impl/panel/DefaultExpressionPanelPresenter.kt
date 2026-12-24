@@ -106,15 +106,18 @@ class DefaultExpressionPanelPresenter(
         val coroutineScope = rememberCoroutineScope()
         val isEnabled by remember { featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs) }.collectAsState(initial = false)
         val availableGifProviders by gifProviders.providers.collectAsState()
-        val gifProvider = availableGifProviders.firstOrNull()
+        var gifSource by remember { mutableStateOf<String?>(null) }
+        val gifProvider = availableGifProviders.firstOrNull { it.description.id == gifSource } ?: availableGifProviders.firstOrNull()
+        val gifProviderId = gifProvider?.description?.id
         var isOpen by remember { mutableStateOf(false) }
         var hasOpened by remember { mutableStateOf(false) }
         var tab by remember { mutableStateOf(ExpressionTab.Stickers) }
         val shownTab = if (tab == ExpressionTab.Gif && gifProvider == null) ExpressionTab.Stickers else tab
         var stickerQuery by remember { mutableStateOf("") }
-        var gifQuery by remember { mutableStateOf("") }
-        var gifBrowse by remember { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
-        var gifContent by remember { mutableStateOf<GifContent>(GifContent.Loading) }
+        // They start over with another provider, so that none is asked for what was typed or picked in another.
+        var gifQuery by remember(gifProviderId) { mutableStateOf("") }
+        var gifBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
+        var gifContent by remember(gifProviderId) { mutableStateOf<GifContent>(GifContent.Loading) }
         var gifReload by remember { mutableIntStateOf(0) }
         var nextGifPage by remember { mutableIntStateOf(2) }
         var packs by remember { mutableStateOf<List<StickerPack>>(emptyList()) }
@@ -129,6 +132,8 @@ class DefaultExpressionPanelPresenter(
         val emojiPickerState = if (hasOpened) emojiPickerPresenter.present() else null
 
         LaunchedEffect(Unit) {
+            // Before the tab, so that the GIF tab does not open with another source first.
+            gifSource = panelStore.lastGifSource()
             panelStore.lastTab()?.let { tab = it }
         }
 
@@ -140,7 +145,6 @@ class DefaultExpressionPanelPresenter(
             if (hasOpened) loadPacks()
         }
 
-        val gifProviderId = gifProvider?.description?.id
         val favouriteGifIds = gifLibrary.favourites.filter { it.provider == gifProviderId }.map { it.id }
         // Keyed, because a collected state keeps its value when its flow changes: one provider would be asked for the ids of another.
         val recentGifIds by key(gifProviderId) {
@@ -336,6 +340,10 @@ class DefaultExpressionPanelPresenter(
                     launchLibraryEdit { stickerLibrarySetting.delete(shortcode) }
                 }
                 is PanelEvent.SaveSticker -> saveSticker(event.image)
+                is PanelEvent.SelectGifSource -> {
+                    gifSource = event.provider.id
+                    coroutineScope.launch { panelStore.setLastGifSource(event.provider.id) }
+                }
                 is PanelEvent.BrowseGifs -> {
                     gifQuery = ""
                     gifBrowse = event.browse
@@ -414,6 +422,7 @@ class DefaultExpressionPanelPresenter(
             isEnabled = isEnabled,
             isOpen = isEnabled && isOpen,
             tab = shownTab,
+            gifProviders = availableGifProviders.map { it.description }.toImmutableList(),
             gifProvider = gifProvider?.description,
             stickerQuery = stickerQuery,
             gifQuery = gifQuery,
@@ -435,6 +444,7 @@ class DefaultExpressionPanelPresenter(
 
     private fun PanelEvent.needsGifs(): Boolean = when (this) {
         is PanelEvent.SelectTab -> tab == ExpressionTab.Gif
+        is PanelEvent.SelectGifSource,
         is PanelEvent.BrowseGifs,
         PanelEvent.LoadMoreGifs,
         PanelEvent.RetryGifs,

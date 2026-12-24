@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.panel
 
 import io.element.android.features.expressions.api.gif.GifItem
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.impl.editor.EditorFrame
 
@@ -31,6 +32,8 @@ sealed interface PanelEvent {
     data object ConfirmDeleteSticker : PanelEvent
 
     data class SaveSticker(val image: StickerImage) : PanelEvent
+
+    data class SelectGifSource(val provider: GifProviderDescription) : PanelEvent
 
     data class BrowseGifs(val browse: GifBrowse) : PanelEvent
 

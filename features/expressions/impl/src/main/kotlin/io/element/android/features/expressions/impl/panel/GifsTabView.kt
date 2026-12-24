@@ -9,6 +9,7 @@ package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,8 +36,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
@@ -43,15 +48,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.expressions.api.gif.GifAttribution
 import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifImageLoader
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifRenditions
 import io.element.android.features.expressions.impl.R
+import io.element.android.libraries.androidutils.system.openUrlInExternalApp
 import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
+import io.element.android.libraries.designsystem.theme.components.SegmentedButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableSet
@@ -80,8 +88,43 @@ internal fun GifsTabView(
                 }
             }
         }
+        state.gifProvider?.attribution?.let { ProviderAttribution(it) }
         GifsBottomBar(state)
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun GifSourceSwitch(state: DefaultExpressionPanelState, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        state.gifProviders.forEachIndexed { index, provider ->
+            val label = stringResource(R.string.gua_a11y_gif_source, provider.name)
+            SegmentedButton(
+                index = index,
+                count = state.gifProviders.size,
+                selected = provider == state.gifProvider,
+                onClick = { state.panelSink(PanelEvent.SelectGifSource(provider)) },
+                text = provider.name,
+                modifier = Modifier.semantics { contentDescription = label },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderAttribution(attribution: GifAttribution) {
+    val context = LocalContext.current
+    val url = attribution.url
+    Text(
+        text = attribution.text,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (url != null) Modifier.clickable(role = Role.Button) { context.openUrlInExternalApp(url) } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        style = ElementTheme.typography.fontBodySmRegular,
+        color = ElementTheme.colors.textSecondary,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
