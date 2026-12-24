@@ -293,7 +293,7 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.65f, 0.68f),
         fallbackPreset = ChatBackgroundPreset.Sky,
         credit = ChatPhotoCredit(
-            author = "Wilfredo Rodriguez (Wilfredor)",
+            author = "Wilfredo Rodríguez (Wilfredor)",
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Rock_walls_and_entrance_of_Gruta_Azul%2C_Arraial_do_Cabo%2C_Brazil.jpg",
         ),
@@ -338,7 +338,7 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.38f, 0.55f),
         fallbackPreset = ChatBackgroundPreset.Sand,
         credit = ChatPhotoCredit(
-            author = "Wilfredo Rodriguez (Wilfredor)",
+            author = "Wilfredo Rodríguez (Wilfredor)",
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Chrysocyon_brachyurus_in_S%C3%A3o_Paulo_Zoo.jpg",
         ),
@@ -372,6 +372,7 @@ enum class ChatArtwork(
             licence = ChatPhotoLicence.AllRightsReserved,
             sourceUrl = null,
             text = "Foto: Gabriel Bonfa",
+            notice = ChatPhotoLicenceNotice.GabrielBonfaPhoto,
         ),
         isRestricted = true,
     ),
@@ -445,7 +446,7 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.5f, 0.35f),
         fallbackPreset = ChatBackgroundPreset.Sand,
         credit = ChatPhotoCredit(
-            author = "Wilfredo Rodriguez (Wilfredor)",
+            author = "Wilfredo Rodríguez (Wilfredor)",
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Lac_Delage_at_night,_Quebec,_Canada.jpg",
         ),
@@ -460,7 +461,7 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.47f, 0.7f),
         fallbackPreset = ChatBackgroundPreset.Sand,
         credit = ChatPhotoCredit(
-            author = "Wilfredo Rodriguez (Wilfredor)",
+            author = "Wilfredo Rodríguez (Wilfredor)",
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Ice_on_a_branch_in_Quebec_City.jpg",
         ),
@@ -475,7 +476,7 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.5f, 0.5f),
         fallbackPreset = ChatBackgroundPreset.Sand,
         credit = ChatPhotoCredit(
-            author = "Wilfredo Rodriguez (Wilfredor)",
+            author = "Wilfredo Rodríguez (Wilfredor)",
             licence = ChatPhotoLicence.Cc0,
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Autumn_leaves_on_the_ground_in_Quebec_City.jpg",
         ),

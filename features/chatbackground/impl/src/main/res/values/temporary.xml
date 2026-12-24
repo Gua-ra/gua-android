@@ -8,6 +8,7 @@
   <string name="gua_chat_background_dim">Dim in dark mode</string>
   <string name="gua_chat_background_preview_light">Light</string>
   <string name="gua_chat_background_preview_dark">Dark</string>
+  <string name="gua_chat_background_preview_appearance_note">Follows your Appearance setting. Light and Dark here only change this preview.</string>
   <string name="gua_chat_background_position_hint">Drag to position the photo</string>
   <string name="gua_chat_background_error_generic">Couldn’t change the background. Try again.</string>
   <string name="gua_chat_background_error_too_large">This photo is too large. Choose another one.</string>
@@ -50,6 +51,8 @@
   <string name="gua_chat_theme_photo_credits">Photo credits</string>
   <string name="gua_chat_theme_photo_source">Source</string>
   <string name="gua_chat_theme_photo_changes">Cropped and resized for phones.</string>
+  <string name="gua_chat_theme_photo_licence_notice_title">Photo licence</string>
+  <string name="gua_chat_theme_photo_licence_notice_bonfa">Gabriel Bonfa has licensed this photo to Gua for use in Gua’s official iOS, Android and web apps only. It is not covered by any open-source licence, including those of the Gua apps. It may not be used or redistributed without authorisation.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">An earlier version uploaded this photo to your server. Changing your default doesn’t remove it from the server.</string>
   <string name="gua_chat_theme_photo_share_title">Share this wallpaper?</string>
   <string name="gua_chat_theme_photo_share_message">This photo will be shared with the chat without end-to-end encryption. Changing the wallpaper won’t delete the uploaded photo.</string>

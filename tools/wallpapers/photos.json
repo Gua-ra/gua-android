@@ -27,7 +27,7 @@
     {
       "id": "photo-gruta-azul",
       "names": { "en": "Blue Grotto", "pt-BR": "Gruta Azul", "es": "Gruta Azul", "fr": "Grotte bleue" },
-      "author": "Wilfredo Rodriguez (Wilfredor)",
+      "author": "Wilfredo Rodríguez (Wilfredor)",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "source_url": "https://commons.wikimedia.org/wiki/File:Rock_walls_and_entrance_of_Gruta_Azul%2C_Arraial_do_Cabo%2C_Brazil.jpg",
@@ -69,7 +69,7 @@
     {
       "id": "photo-maned-wolf",
       "names": { "en": "Sleeping Maned Wolf", "pt-BR": "Lobo-guará dormindo", "es": "Aguará guazú dormido", "fr": "Loup à crinière endormi" },
-      "author": "Wilfredo Rodriguez (Wilfredor)",
+      "author": "Wilfredo Rodríguez (Wilfredor)",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "source_url": "https://commons.wikimedia.org/wiki/File:Chrysocyon_brachyurus_in_S%C3%A3o_Paulo_Zoo.jpg",
@@ -100,7 +100,8 @@
       "author": "Gabriel Bonfa",
       "credit_text": "Foto: Gabriel Bonfa",
       "licence": "All rights reserved",
-      "licence_url": "https://github.com/Gua-ra/gua-android/blob/develop/tools/wallpapers/licenses/LicenseRef-Gabriel-Bonfa-Photo.txt",
+      "licence_url": null,
+      "licence_notice": "LicenseRef-Gabriel-Bonfa-Photo",
       "source_url": null,
       "original_url": null,
       "original": { "sha256": "15b5d14e1ecfd6b11f37357aaab09c03bcd1edd4d009da7a85483816eda2714e", "width": 3385, "height": 5078 },
@@ -172,7 +173,7 @@
     {
       "id": "photo-lac-delage",
       "names": { "en": "Moonlit Lake", "pt-BR": "Lago ao luar", "es": "Lago bajo la luna", "fr": "Lac sous la lune" },
-      "author": "Wilfredo Rodriguez (Wilfredor)",
+      "author": "Wilfredo Rodríguez (Wilfredor)",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "source_url": "https://commons.wikimedia.org/wiki/File:Lac_Delage_at_night,_Quebec,_Canada.jpg",
@@ -186,7 +187,7 @@
     {
       "id": "photo-quebec-ice",
       "names": { "en": "Cedar Ice", "pt-BR": "Cedro congelado", "es": "Cedro helado", "fr": "Cèdre verglacé" },
-      "author": "Wilfredo Rodriguez (Wilfredor)",
+      "author": "Wilfredo Rodríguez (Wilfredor)",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "source_url": "https://commons.wikimedia.org/wiki/File:Ice_on_a_branch_in_Quebec_City.jpg",
@@ -200,7 +201,7 @@
     {
       "id": "photo-quebec-leaves",
       "names": { "en": "Maple Leaves", "pt-BR": "Folhas de bordo", "es": "Hojas de arce", "fr": "Feuilles d'érable" },
-      "author": "Wilfredo Rodriguez (Wilfredor)",
+      "author": "Wilfredo Rodríguez (Wilfredor)",
       "licence": "CC0 1.0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "source_url": "https://commons.wikimedia.org/wiki/File:Autumn_leaves_on_the_ground_in_Quebec_City.jpg",

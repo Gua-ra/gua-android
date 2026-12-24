@@ -23,6 +23,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoProcessor
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoUpload
+import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
 import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.core.extensions.flatMap
@@ -54,6 +55,7 @@ class ChatThemePresenter(
         var preview by remember { mutableStateOf<ChatThemePreview?>(null) }
         var photoDraft by remember { mutableStateOf<ChatBackgroundPhotoDraft?>(null) }
         var showsPhotoCredits by remember { mutableStateOf(false) }
+        var licenceNoticeCredit by remember { mutableStateOf<ChatPhotoCredit?>(null) }
         var operation by remember { mutableStateOf(ChatThemeOperation.Save) }
         val action = remember { mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized) }
 
@@ -128,6 +130,7 @@ class ChatThemePresenter(
                     }
                 }
                 ChatThemeEvent.OpenPhotoCredits -> showsPhotoCredits = true
+                is ChatThemeEvent.OpenLicenceNotice -> if (event.credit.notice != null) licenceNoticeCredit = event.credit
                 ChatThemeEvent.Save -> if (canChange) {
                     if (photoDraft != null && target.mode == ChatThemeMode.Chat) action.value = AsyncAction.ConfirmingNoParams else save()
                 }
@@ -135,6 +138,7 @@ class ChatThemePresenter(
                 ChatThemeEvent.SharePhoto -> if (action.value.isConfirming()) save()
                 ChatThemeEvent.Cancel -> when {
                     action.value.isConfirming() -> action.value = AsyncAction.Uninitialized
+                    licenceNoticeCredit != null -> licenceNoticeCredit = null
                     showsPhotoCredits -> showsPhotoCredits = false
                     photoDraft != null -> photoDraft = null
                     preview != null -> preview = null
@@ -157,6 +161,7 @@ class ChatThemePresenter(
             preview = preview,
             photoDraft = photoDraft,
             showsPhotoCredits = showsPhotoCredits,
+            licenceNoticeCredit = licenceNoticeCredit,
             operation = operation,
             action = action.value,
             eventSink = ::handleEvent,

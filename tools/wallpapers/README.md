@@ -13,7 +13,7 @@ Into gua-android `libraries/matrixui/src/main/assets/wallpapers/` and gua-ios `E
 | `<id>-plate-light.webp`, `<id>-plate-dark.webp` | Live artworks from `art/` only: the picture their shader samples, framed like the still. `files.plate_light` and `files.plate_dark` in the manifest. |
 | `noise.webp` | 128x128 grey grain that tiles, lossless, for the apps to draw over the art. |
 | `<id>.webp` | Every photo in `photos.json`, 1290x2796, WebP `-q 82 -m 6`, one file for light and dark, or `<id>-light.webp` and `<id>-dark.webp` for a photo with a `dark` part. Restricted ones go to the licensed asset store. See [Photo wallpapers](#photo-wallpapers). |
-| `manifest.json` | Byte-identical on both platforms: per artwork `id`, `section`, `live`, `files`, `sha256`, `anchor`, `fallback_preset`, `bubble` and, for live ones, `still_time`; plus the noise tile and the generator version. `aliases` maps the ids of retired artworks to the ones shown in their place. Photo entries, right after Nature, also carry a `credit` (`author`, `text` when the photo has a `credit_text`, `licence`, `licence_url`, `source_url`, `modified`), a `credit_dark` of the same shape when the dark file is another photo, and restricted ones end with `"restricted": true`. Live artworks list both `files.msl` and `files.agsl`, but the `.msl` file ships only on iOS and the `.agsl` only on Android, so each platform checks only its own. |
+| `manifest.json` | Byte-identical on both platforms: per artwork `id`, `section`, `live`, `files`, `sha256`, `anchor`, `fallback_preset`, `bubble` and, for live ones, `still_time`; plus the noise tile and the generator version. `aliases` maps the ids of retired artworks to the ones shown in their place. Photo entries, right after Nature, also carry a `credit` (`author`, `text` when the photo has a `credit_text`, `licence`, `licence_url`, `licence_notice` when the photo has one, `source_url`, `modified`), a `credit_dark` of the same shape when the dark file is another photo, and restricted ones end with `"restricted": true`. Live artworks list both `files.msl` and `files.agsl`, but the `.msl` file ships only on iOS and the `.agsl` only on Android, so each platform checks only its own. |
 
 It prints a size table and fails, writing nothing, if the art of either platform goes over 5 MB.
 
@@ -52,7 +52,7 @@ Pinned tools, so a re-bake is byte-identical: Node 22, playwright-core 1.54.2 wi
 
 ## Photo wallpapers
 
-The photo wallpapers are not under the AGPL. Each keeps its own licence, CC0 1.0 or CC BY 4.0, as listed in `THIRD_PARTY_NOTICES.md`; the legal code of both is in `licenses/`. Smiling Maned Wolf is the exception: its author licensed it to Gua alone, all rights reserved, on the terms in `licenses/LicenseRef-Gabriel-Bonfa-Photo.txt`, which its `licence_url` points to, so it is a [restricted artwork](#licensed-artwork). Originals never go in a repository.
+The photo wallpapers are not under the AGPL. Each keeps its own licence, CC0 1.0 or CC BY 4.0, as listed in `THIRD_PARTY_NOTICES.md`; the legal code of both is in `licenses/`. Smiling Maned Wolf is the exception: its author licensed it to Gua alone, all rights reserved, on the terms in `licenses/LicenseRef-Gabriel-Bonfa-Photo.txt`, so it is a [restricted artwork](#licensed-artwork). Its credit has no licence URL: `licence_url` is null and `licence_notice` is `LicenseRef-Gabriel-Bonfa-Photo`, the notice each app bundles and opens in place of a web page. Originals never go in a repository.
 
 ```sh
 node tools/wallpapers/bake.mjs --photos <originals> --android . --ios ../gua-ios --cwebp /usr/local/bin/cwebp \
@@ -61,12 +61,12 @@ node tools/wallpapers/bake.mjs --photos <originals> --android . --ios ../gua-ios
 
 - No browser is needed. `dwebp` and `webpmux` must sit next to `cwebp`, all three at 1.6.0.
 - `<originals>/<id>/` holds exactly one file, the original, and the bake stops if its sha256 differs from `photos.json`.
-- Each photo is cropped upright, after applying the JPEG's EXIF orientation, and resized to 1290x2796. A photo with an ICC profile is converted to sRGB (relative colorimetric, matrix/TRC profiles only) and the file keeps nothing else from the original: no profile, no EXIF, no GPS. An XMP packet adds `dc:creator`, `dc:rights` (opening with the `credit_text`, or "Photo: author" without one), `xmpRights:WebStatement` (the licence URL) and, when there is one, `dc:source`.
+- Each photo is cropped upright, after applying the JPEG's EXIF orientation, and resized to 1290x2796. A photo with an ICC profile is converted to sRGB (relative colorimetric, matrix/TRC profiles only) and the file keeps nothing else from the original: no profile, no EXIF, no GPS. An XMP packet adds `dc:creator`, `dc:rights` (opening with the `credit_text`, or "Photo: author" without one), `xmpRights:WebStatement` (the licence URL; a licence with no URL gets none, and no URL in `dc:rights`) and, when there is one, `dc:source`.
 - Only the photo entries and `aliases` of `manifest.json` change; every art entry stays byte for byte. The bake fails, writing nothing, over 8 MB of photos per platform, restricted ones included.
 - A photo with `"restricted": true` in `photos.json` is written once to `<store>/wallpapers/`, never to the app folders. `--licensed` defaults to `GUA_LICENSED_ASSETS_DIR`. The bake fails, writing nothing, if a restricted photo has no store to go to or its file is already in an app folder.
 - In dark mode the apps dim a photo as much as a user's own photo at its default.
 
-`photos.json` lists the photos in gallery order. `names` are the gallery names in each app language. `author`, `licence`, `licence_url` and `source_url` (null for a photo with no public page) form the credit, and `licence_note` says why a licence applies when the source page does not show it. `dark` gives a photo a second original for dark mode, with its own credit and crop; `original_id` is that original's folder. `credit_text` is for a licence that words the credit exactly: the apps show it as is in every language in place of the translated "Photo: author", and translate only the licence name after it. `original` is the sha256 and upright size of the original, `crop` a rectangle in its upright pixels. `anchor`, `bubble` and `fallback_preset` work as for the art; a new photo without `fallback_preset` gets one by the same hue rule, from the mean colour of its WebP.
+`photos.json` lists the photos in gallery order. `names` are the gallery names in each app language. `author`, `licence`, `licence_url` and `source_url` (null for a photo with no public page) form the credit, `licence_notice` names the notice the apps bundle for a licence with no URL (its `licence_url` is null), and `licence_note` says why a licence applies when the source page does not show it. `dark` gives a photo a second original for dark mode, with its own credit and crop; `original_id` is that original's folder. `credit_text` is for a licence that words the credit exactly: the apps show it as is in every language in place of the translated "Photo: author", and translate only the licence name after it. `original` is the sha256 and upright size of the original, `crop` a rectangle in its upright pixels. `anchor`, `bubble` and `fallback_preset` work as for the art; a new photo without `fallback_preset` gets one by the same hue rule, from the mean colour of its WebP.
 
 To fetch the originals again (Wikimedia asks scripts for a descriptive User-Agent, so pass one with `-A`):
 
@@ -76,6 +76,45 @@ node -e 'for (const p of require("./tools/wallpapers/photos.json").photos) if (p
 ```
 
 Photos with no `original_url` come from the photographer's own files and are not published. cwebp cannot read HEIC, so a HEIC original is converted to PNG first and `original` pins that PNG.
+
+### Credit changes
+
+A change to a credit only (`author`, `credit_text`, `licence`, `licence_url`, `licence_notice` or `source_url` in `photos.json`) does not need the originals:
+
+```sh
+node tools/wallpapers/bake.mjs --credits --android . --ios ../gua-ios
+```
+
+- It rewrites only the `credit` and `credit_dark` of each photo entry in both manifests; every other byte, the files and their `sha256` included, stays. It reads no original, runs no cwebp and needs no licensed store. Then copy the Android `manifest.json` to gua-web `res/img/gua/wallpapers/`, byte for byte.
+- Like `--photos`, it needs the two manifests byte-identical and in the bake's format. It stops if `photos.json` no longer matches the baked files (a photo or a `dark` part added or removed, `restricted` changed): bake with `--photos` then.
+- The XMP inside each file keeps the credit it was baked with until the photo is baked again with `--photos`. So today the five photos by Wilfredo Rodríguez (Wilfredor) still spell the name without the accent in their XMP, and Smiling Maned Wolf still carries its old repository licence URL.
+- `node --test tools/wallpapers/bake.test.mjs` checks this mode and the photo XMP.
+
+### Credit links
+
+`check-links.mjs` checks the photo credits in `photos.json` and the Android `manifest.json`, then opens every credit link signed out. It needs Node 22 or later and no packages.
+
+```sh
+node tools/wallpapers/check-links.mjs             # static checks, then every link
+node tools/wallpapers/check-links.mjs --offline   # static checks only
+```
+
+`--photos <file>` and `--manifest <file>` check other copies.
+
+- Static checks, on every photo and its `dark` part in both files: `author` and `licence` are not empty; the two files agree on `author`, `licence`, `licence_url`, `licence_notice` and `source_url`; every `licence_url` and `source_url` is https on creativecommons.org, commons.wikimedia.org or nationalzoo.si.edu, and not on a code repository (github.com, gitlab.com, bitbucket.org, codeberg.org, or a `/blob/`, `/tree/` or `/raw/` path); "All rights reserved" has a `licence_notice` and a null `licence_url`.
+- Online, each `licence_url` and `source_url` once, one request at a time, at least 1.5 s apart, with the User-Agent `Mozilla/5.0 (compatible; GuaWallpaperLinkCheck/1.0)` and no cookies. `original_url` is left out: it is the download the bake starts from, not a link the apps show. A link passes on a 200 from its own address; a redirect fails. A 429 or 503 is retried after its Retry-After, up to 60 s, three attempts in all.
+- What each page must show, compared ignoring case, diacritics and HTML entities:
+
+| Host | Licence | Author |
+|---|---|---|
+| creativecommons.org | In the `<title>`: "CC0 1.0 Universal" for CC0 1.0, "Attribution 4.0 International" for CC BY 4.0. The body does not count, since every deed's footer names CC BY 4.0. | Not checked: these are the licence deeds. |
+| commons.wikimedia.org | "CC0 1.0" or "Attribution 4.0 International", from the file's licence template. The Commons footer says "CC0 License" without the version, so it does not match. | The full `author`, the part in parentheses or the part before a comma. Commons shows two Unsplash photographers under their Unsplash display name, which the script maps: "Ezra Jeffrey" for Ezra Jeffrey-Comeau, "I'm Priscilla" for Priscilla Du Preez. |
+| nationalzoo.si.edu | "usage--cc0", the photo's CC0 usage badge. "Metadata Usage: CC0" on the same page is about the record text, so it does not count. | As for Commons. |
+
+- A licence with no text listed for its host fails, so a new host or licence needs an entry in `LICENCE_MARKERS` first.
+- Exit codes: 0 all good; 1 a check failed (static, status, redirect or page content); 2 only network failures (no answer in 30 s, DNS, a reset connection, or 429 or 5xx after the retries). It prints one line per link.
+- `.github/workflows/wallpaper-links.yml` runs it on Linux every Monday, by hand, and on pull requests and pushes to develop that change `photos.json`, the Android manifest, the script or the workflow. Exit code 2 becomes a warning, so an unreachable site does not fail the run; exit code 1 fails it.
+- `node --test tools/wallpapers/check-links.test.mjs` runs the static checks on the real files and on broken copies, and the online logic against a fake fetch. Gua CI runs it with the other `tools/wallpapers` tests.
 
 ## Licensed artwork
 

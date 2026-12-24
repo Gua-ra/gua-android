@@ -8,6 +8,7 @@
   <string name="gua_chat_background_dim">Oscurecer en modo oscuro</string>
   <string name="gua_chat_background_preview_light">Claro</string>
   <string name="gua_chat_background_preview_dark">Oscuro</string>
+  <string name="gua_chat_background_preview_appearance_note">Se adapta a tu ajuste de Apariencia. Aquí, Claro y Oscuro solo cambian esta vista previa.</string>
   <string name="gua_chat_background_position_hint">Arrastra para colocar la foto</string>
   <string name="gua_chat_background_error_generic">No se pudo cambiar el fondo. Inténtalo de nuevo.</string>
   <string name="gua_chat_background_error_too_large">Esta foto es demasiado grande. Elige otra.</string>
@@ -50,6 +51,8 @@
   <string name="gua_chat_theme_photo_credits">Créditos de las fotos</string>
   <string name="gua_chat_theme_photo_source">Fuente</string>
   <string name="gua_chat_theme_photo_changes">Recortadas y redimensionadas para móviles.</string>
+  <string name="gua_chat_theme_photo_licence_notice_title">Licencia de la foto</string>
+  <string name="gua_chat_theme_photo_licence_notice_bonfa">Gabriel Bonfa ha concedido a Gua una licencia para usar esta foto solo en las apps oficiales de Gua para iOS, Android y web. La foto no está cubierta por ninguna licencia de código abierto, incluidas las de las apps de Gua. No se puede usar ni redistribuir sin autorización.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">Una versión anterior subió esta foto a tu servidor. Cambiar tu fondo predeterminado no la quita del servidor.</string>
   <string name="gua_chat_theme_photo_share_title">¿Compartir este fondo de pantalla?</string>
   <string name="gua_chat_theme_photo_share_message">Esta foto se compartirá con el chat sin cifrado de extremo a extremo. Cambiar el fondo de pantalla no elimina la foto subida.</string>
