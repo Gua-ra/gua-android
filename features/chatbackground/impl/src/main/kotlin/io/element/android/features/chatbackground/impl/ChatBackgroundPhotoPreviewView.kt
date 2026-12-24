@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -144,30 +146,39 @@ private fun PreviewControls(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        LightDarkPreviewToggle(isDarkPreview = isDarkPreview, eventSink = eventSink)
-        Text(
-            text = dimLabel,
-            style = ElementTheme.typography.fontBodyMdMedium,
-            color = ElementTheme.colors.textPrimary,
-        )
-        Slider(
-            value = draft.dim.toFloat(),
-            onValueChange = { eventSink(ChatThemeEvent.SetPhotoDim((it / DIM_STEP).roundToInt() * DIM_STEP)) },
-            valueRange = 0f..ChatBackground.Photo.MAX_DIM.toFloat(),
-            steps = ChatBackground.Photo.MAX_DIM / DIM_STEP - 1,
-            // TalkBack otherwise reads the position within 0 to 80, so 35 % would sound like "44 percent".
-            modifier = Modifier.semantics {
-                contentDescription = dimLabel
-                stateDescription = dimValue
-            },
-        )
-        // A chat's photo is explained in the confirmation that Set opens.
-        if (mode == ChatThemeMode.Default) {
+        // Scrolls under the largest text on a small screen, so Set keeps its full height.
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .leavingFrameVisible()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LightDarkPreviewToggle(isDarkPreview = isDarkPreview, eventSink = eventSink)
             Text(
-                text = photoCaption(mode),
-                style = ElementTheme.typography.fontBodySmRegular,
-                color = ElementTheme.colors.guaThemeSecondaryText,
+                text = dimLabel,
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = ElementTheme.colors.textPrimary,
             )
+            Slider(
+                value = draft.dim.toFloat(),
+                onValueChange = { eventSink(ChatThemeEvent.SetPhotoDim((it / DIM_STEP).roundToInt() * DIM_STEP)) },
+                valueRange = 0f..ChatBackground.Photo.MAX_DIM.toFloat(),
+                steps = ChatBackground.Photo.MAX_DIM / DIM_STEP - 1,
+                // TalkBack otherwise reads the position within 0 to 80, so 35 % would sound like "44 percent".
+                modifier = Modifier.semantics {
+                    contentDescription = dimLabel
+                    stateDescription = dimValue
+                },
+            )
+            // A chat's photo is explained in the confirmation that Set opens.
+            if (mode == ChatThemeMode.Default) {
+                Text(
+                    text = photoCaption(mode),
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.guaThemeSecondaryText,
+                )
+            }
         }
         Button(
             text = stringResource(R.string.gua_chat_theme_action_set),
