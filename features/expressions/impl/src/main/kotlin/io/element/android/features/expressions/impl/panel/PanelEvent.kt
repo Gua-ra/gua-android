@@ -15,7 +15,6 @@ import io.element.android.features.expressions.impl.editor.EditorFrame
 sealed interface PanelEvent {
     data class SelectTab(val tab: ExpressionTab) : PanelEvent
 
-    data class UpdateQuery(val query: String) : PanelEvent
 
     data class InsertEmoji(val emoji: String) : PanelEvent
 

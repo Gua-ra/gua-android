@@ -9,6 +9,7 @@ package io.element.android.features.expressions.impl.panel
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifCategory
@@ -139,14 +140,14 @@ class DefaultExpressionPanelPresenterTest {
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null),
             ).inOrder()
 
-            open.panelSink(PanelEvent.UpdateQuery("CAFE"))
+            open.stickerSearch.setTextAndPlaceCursorAtEnd("CAFE")
             val searched = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "CAFE" }.last().asDefault()
             assertThat(searched.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
                 StickerSectionKind.Recent to 0,
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null) to 1,
             ).inOrder()
 
-            searched.panelSink(PanelEvent.UpdateQuery("sdog"))
+            searched.stickerSearch.setTextAndPlaceCursorAtEnd("sdog")
             val byShortcode = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "sdog" }.last().asDefault()
             assertThat(byShortcode.stickerSections.map { it.kind }).contains(StickerSectionKind.Mine)
         }
@@ -233,14 +234,12 @@ class DefaultExpressionPanelPresenterTest {
             assertThat(open.tab).isEqualTo(ExpressionTab.Stickers)
 
             open.panelSink(PanelEvent.SelectTab(ExpressionTab.Gif))
-            open.panelSink(PanelEvent.UpdateQuery("cat"))
             open.panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
             open.panelSink(PanelEvent.RetryGifs)
             open.panelSink(PanelEvent.OpenGif(aGif("g1")))
             open.panelSink(PanelEvent.SendGif(aGif("g1"), "hi"))
             val last = consumeItemsUntilTimeout().lastOrNull()?.asDefault() ?: open
             assertThat(last.tab).isEqualTo(ExpressionTab.Stickers)
-            assertThat(last.gifQuery).isEmpty()
             assertThat(last.overlay).isNull()
             assertThat(sentGifs).isEmpty()
         }
@@ -277,12 +276,31 @@ class DefaultExpressionPanelPresenterTest {
         )
         createPresenter(gifProviders = gifProvidersOf(provider)).test {
             val state = openGifTab()
-            state.panelSink(PanelEvent.UpdateQuery("c"))
-            state.panelSink(PanelEvent.UpdateQuery("ca"))
-            state.panelSink(PanelEvent.UpdateQuery("cat"))
+            state.gifSearch.setTextAndPlaceCursorAtEnd("c")
+            state.gifSearch.setTextAndPlaceCursorAtEnd("ca")
+            state.gifSearch.setTextAndPlaceCursorAtEnd("cat")
             val loaded = consumeItemsUntilPredicate { (it.asDefault().gifContent as? GifContent.Loaded)?.items?.firstOrNull()?.id == "cat" }.last()
             assertThat(queries).containsExactly("cat")
             assertThat(loaded.asDefault().gifQuery).isEqualTo("cat")
+        }
+    }
+
+    @Test
+    fun `the search field keeps what is typed while the state catches up, and browsing empties it`() = runTest {
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua"))).test {
+            val state = openGifTab()
+            val typed = "neymar"
+            for (letters in 1..typed.length) {
+                state.gifSearch.setTextAndPlaceCursorAtEnd(typed.take(letters))
+                runCurrent()
+                assertThat(state.gifSearch.text.toString()).isEqualTo(typed.take(letters))
+            }
+            val searched = awaitGif("gua-neymar")
+            assertThat(searched.gifSearch).isSameInstanceAs(state.gifSearch)
+            assertThat(searched.stickerQuery).isEmpty()
+
+            searched.panelSink(PanelEvent.BrowseGifs(GifBrowse.Trending))
+            assertThat(awaitGif("gua-trending").gifQuery).isEmpty()
         }
     }
 
@@ -310,7 +328,7 @@ class DefaultExpressionPanelPresenterTest {
             val open = openGifTab()
             assertThat(open.gifProviders.map { it.id }).containsExactly("gua", "klipy").inOrder()
             assertThat(open.gifProvider?.id).isEqualTo("gua")
-            open.panelSink(PanelEvent.UpdateQuery("cat"))
+            open.gifSearch.setTextAndPlaceCursorAtEnd("cat")
             val searched = awaitGif("gua-cat")
 
             searched.panelSink(PanelEvent.SelectGifSource(searched.gifProviders.last()))

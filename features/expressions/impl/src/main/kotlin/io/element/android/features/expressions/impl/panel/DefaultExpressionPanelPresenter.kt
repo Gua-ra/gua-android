@@ -8,6 +8,8 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -116,9 +118,11 @@ class DefaultExpressionPanelPresenter(
         var hasOpened by remember { mutableStateOf(false) }
         var tab by remember { mutableStateOf(ExpressionTab.Stickers) }
         val shownTab = if (tab == ExpressionTab.Gif && gifProvider == null) ExpressionTab.Stickers else tab
-        var stickerQuery by remember { mutableStateOf("") }
+        val stickerSearch = remember { TextFieldState() }
+        val stickerQuery = stickerSearch.text.toString()
         // They start over with another provider, so that none is asked for what was typed or picked in another.
-        var gifQuery by remember(gifProviderId) { mutableStateOf("") }
+        val gifSearch = remember(gifProviderId) { TextFieldState() }
+        val gifQuery = gifSearch.text.toString()
         var gifBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
         var gifCategories by remember(gifProviderId) { mutableStateOf<ImmutableList<GifCategory>>(persistentListOf()) }
         var gifContent by remember(gifProviderId) { mutableStateOf<GifContent>(GifContent.Loading) }
@@ -326,7 +330,6 @@ class DefaultExpressionPanelPresenter(
                     tab = event.tab
                     coroutineScope.launch { panelStore.setLastTab(event.tab) }
                 }
-                is PanelEvent.UpdateQuery -> if (shownTab == ExpressionTab.Gif) gifQuery = event.query else stickerQuery = event.query
                 is PanelEvent.InsertEmoji -> {
                     composer.insertEmoji(event.emoji)
                     coroutineScope.launch { addRecentEmoji(event.emoji) }
@@ -360,7 +363,7 @@ class DefaultExpressionPanelPresenter(
                     coroutineScope.launch { panelStore.setLastGifSource(event.provider.id) }
                 }
                 is PanelEvent.BrowseGifs -> {
-                    gifQuery = ""
+                    gifSearch.clearText()
                     gifBrowse = event.browse
                 }
                 PanelEvent.LoadMoreGifs -> loadMoreGifs()
@@ -439,8 +442,8 @@ class DefaultExpressionPanelPresenter(
             tab = shownTab,
             gifProviders = availableGifProviders.map { it.description }.toImmutableList(),
             gifProvider = gifProvider?.description,
-            stickerQuery = stickerQuery,
-            gifQuery = gifQuery,
+            stickerSearch = stickerSearch,
+            gifSearch = gifSearch,
             emojiPickerState = emojiPickerState,
             stickerSections = if (isEnabled) sections else persistentListOf(),
             sendingStickerUrls = sendingStickerUrls.toImmutableSet(),
@@ -467,7 +470,6 @@ class DefaultExpressionPanelPresenter(
         is PanelEvent.OpenGif,
         is PanelEvent.ToggleGifFavourite,
         is PanelEvent.SendGif -> true
-        is PanelEvent.UpdateQuery,
         is PanelEvent.InsertEmoji,
         is PanelEvent.SendSticker,
         is PanelEvent.ShowStickerActions,
