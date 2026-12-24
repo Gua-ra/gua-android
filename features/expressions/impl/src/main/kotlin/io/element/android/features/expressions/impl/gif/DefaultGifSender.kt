@@ -23,7 +23,10 @@ import io.element.android.libraries.di.CacheDirectory
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.ImageInfo
+import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.media.ThumbnailInfo
+import io.element.android.libraries.matrix.api.media.toFile
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
@@ -39,6 +42,7 @@ import java.util.UUID
 @ContributesBinding(RoomScope::class)
 class DefaultGifSender(
     private val httpClients: GifHttpClients,
+    private val mediaLoader: MatrixMediaLoader,
     private val mediaSenderFactory: MediaSenderFactory,
     private val blurhashEncoder: BlurhashEncoder,
     private val imageFiles: ImageFiles,
@@ -65,12 +69,32 @@ class DefaultGifSender(
 
     override suspend fun sendFile(file: File, inReplyToEventId: EventId?, timelineMode: Timeline.Mode): Result<Unit> = try {
         inSendDirectory { directory ->
-            val media = withContext(dispatchers.io) { runCatchingExceptions { prepareFile(file, directory) } }
+            val media = withContext(dispatchers.io) { runCatchingExceptions { prepareFile(file, MimeTypes.Gif, directory) } }
                 .getOrElse { return@inSendDirectory Result.failure(GifSendException.UnreadableFile(it)) }
             sendMedia(media, caption = null, inReplyToEventId, timelineMode)
         }
     } finally {
         withContext(NonCancellable + dispatchers.io) { file.delete() }
+    }
+
+    override suspend fun sendCopy(
+        source: MediaSource,
+        caption: String?,
+        inReplyToEventId: EventId?,
+        timelineMode: Timeline.Mode,
+    ): Result<Unit> = inSendDirectory { directory ->
+        val mediaFile = mediaLoader.downloadMediaFile(source, mimeType = null, filename = GifRenditions.DEFAULT_BODY)
+            .getOrElse { return@inSendDirectory Result.failure(GifSendException.DownloadFailed(it)) }
+        val media = withContext(dispatchers.io) {
+            runCatchingExceptions {
+                mediaFile.use {
+                    val file = it.toFile()
+                    checkSize(file.length())
+                    prepareFile(file, animatedMimeType(file), directory)
+                }
+            }
+        }.getOrElse { return@inSendDirectory Result.failure(GifSendException.UnreadableFile(it)) }
+        sendMedia(media, caption?.trim()?.ifEmpty { null }, inReplyToEventId, timelineMode)
     }
 
     private suspend fun sendMedia(media: MediaUploadInfo, caption: String?, inReplyToEventId: EventId?, timelineMode: Timeline.Mode): Result<Unit> =
@@ -127,15 +151,15 @@ class DefaultGifSender(
         }
     }
 
-    private fun prepareFile(source: File, directory: File): MediaUploadInfo.Image {
+    private fun prepareFile(source: File, mimeType: String, directory: File): MediaUploadInfo.Image {
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
         val file = File(directory, GifRenditions.DEFAULT_BODY)
         source.copyTo(file)
-        val facts = imageFiles.facts(file, MimeTypes.Gif) ?: throw IOException("Unreadable GIF")
+        val facts = imageFiles.facts(file, mimeType) ?: throw IOException("Unreadable GIF")
         val stillFile = File(directory, STILL_FILE_NAME).takeIf { imageFiles.writeFirstFrame(file, it) }
         return MediaUploadInfo.Image(
             file = file,
-            imageInfo = animatedImageInfo(file, facts.width, facts.height, MimeTypes.Gif, stillFile),
+            imageInfo = animatedImageInfo(file, facts.width, facts.height, mimeType, stillFile),
             thumbnailFile = stillFile,
         )
     }
@@ -153,6 +177,10 @@ class DefaultGifSender(
         isAnimated = true,
     )
 
+    private fun checkSize(size: Long) {
+        if (size > MAX_DOWNLOAD_SIZE) throw GifRefusedException("The GIF is larger than $MAX_DOWNLOAD_SIZE bytes")
+    }
+
     private suspend fun fetch(httpClient: GifHttpClient, url: String, target: File) {
         httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
             if (!response.isSuccessful) throw IOException("The GIF host answered ${response.code}")
@@ -164,7 +192,7 @@ class DefaultGifSender(
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        if (total > MAX_DOWNLOAD_SIZE) throw GifRefusedException("The GIF is larger than $MAX_DOWNLOAD_SIZE bytes")
+                        checkSize(total)
                         output.write(buffer, 0, read)
                     }
                 }
