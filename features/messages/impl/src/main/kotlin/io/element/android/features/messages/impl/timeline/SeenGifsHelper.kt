@@ -7,6 +7,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -29,13 +30,15 @@ import io.element.android.libraries.matrix.ui.chatbackground.LocalLiveWallpaperH
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Reports all the GIFs that are on the user's screen: the ones that stay there, not the ones that only arrive, scroll past or are under another screen.
- * One is reported until its message is out of view, but not when only the keyboard or the panel pushed it out: it comes back without the user looking for it.
+ * One is reported until its message is out of view. If only the keyboard or the panel pushed it out, it is reported until the user scrolls, because it
+ * comes back without the user looking for it.
  */
 @Composable
 internal fun SeenGifsHelper(
@@ -50,16 +53,21 @@ internal fun SeenGifsHelper(
     val isUnderOverlay = LocalLiveWallpaperHidden.current
     val isOnScreen = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !isCovered && !isUnderOverlay
     val currentTimelineItems by rememberUpdatedState(timelineItems)
-    val currentIsPushedUp by rememberUpdatedState(isPushedUp)
+    var areOthersPushedOut by remember(isPushedUp) { mutableStateOf(isPushedUp) }
+    val currentAreOthersPushedOut by rememberUpdatedState(areOthersPushedOut)
     val currentOnGifsOnScreen by rememberUpdatedState(onGifsOnScreen)
     val minVisibleHeight = with(LocalDensity.current) { MIN_VISIBLE_HEIGHT.roundToPx() }
+    LaunchedEffect(lazyListState, isPushedUp) {
+        lazyListState.interactionSource.interactions.first { it is DragInteraction.Start }
+        areOthersPushedOut = false
+    }
     var gifsOnScreen by remember { mutableStateOf(emptyList<SeenGif>()) }
     LaunchedEffect(lazyListState, isOnScreen, minVisibleHeight) {
         if (!isOnScreen) return@LaunchedEffect
-        snapshotFlow { lazyListState.layoutInfo.visibleGifs(currentTimelineItems, minVisibleHeight) to currentIsPushedUp }
-            .collectLatest { (visibleGifs, areOthersPushedOut) ->
+        snapshotFlow { lazyListState.layoutInfo.visibleGifs(currentTimelineItems, minVisibleHeight) to currentAreOthersPushedOut }
+            .collectLatest { (visibleGifs, areOthersStillThere) ->
                 delay(SEEN_DELAY)
-                val stillThere = gifsOnScreen.filter { gif -> areOthersPushedOut || visibleGifs.any { it.gif.eventId == gif.eventId } }
+                val stillThere = gifsOnScreen.filter { gif -> areOthersStillThere || visibleGifs.any { it.gif.eventId == gif.eventId } }
                 val gifs = (visibleGifs.filter { it.isInView }.map { it.gif } + stillThere).distinctBy { it.eventId }
                 if (gifs.isEmpty() && gifsOnScreen.isEmpty()) return@collectLatest
                 gifsOnScreen = gifs

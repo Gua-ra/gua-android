@@ -10,6 +10,8 @@
 package io.element.android.features.messages.impl.timeline
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -129,6 +131,21 @@ class SeenGifsHelperTest : RobolectricTest() {
         advanceTimeBy(1_000)
 
         assertThat(reports.distinct()).containsExactly(listOf(aSeenGif("a"), aSeenGif("b")))
+    }
+
+    @Test
+    fun `a GIF that the user scrolls away leaves the screen, also while the keyboard shows`() = runAndroidComposeUiTest {
+        val older = Array(9) { anEvent("$it", isAnimated = false) }
+        show(aGif("a"), *older)
+        advanceTimeBy(1_000)
+        runOnIdle { isPushedUp.value = true }
+        advanceTimeBy(1_000)
+
+        runOnIdle { (lazyListState.interactionSource as MutableInteractionSource).tryEmit(DragInteraction.Start()) }
+        scrollTo(2)
+        assertThat(reports.last()).isEmpty()
+        scrollTo(0)
+        assertThat(reports.last()).containsExactly(aSeenGif("a"))
     }
 
     @Test
