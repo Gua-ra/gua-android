@@ -1,0 +1,49 @@
+name: Wallpaper credit links
+
+# Opens every photo credit link signed out and checks its status, its address and that the page names the author and licence.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/wallpapers/photos.json"
+      - "libraries/matrixui/src/main/assets/wallpapers/manifest.json"
+      - "tools/wallpapers/check-links.mjs"
+      - ".github/workflows/wallpaper-links.yml"
+  push:
+    branches: [ develop ]
+    paths:
+      - "tools/wallpapers/photos.json"
+      - "libraries/matrixui/src/main/assets/wallpapers/manifest.json"
+      - "tools/wallpapers/check-links.mjs"
+      - ".github/workflows/wallpaper-links.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check credit links
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      # Exit code 2 means only network failures, which say nothing about the change, so they warn instead of failing.
+      - name: Check the credit links
+        run: |
+          node_major="$(node -p 'process.versions.node.split(".")[0]')"
+          if [ "$node_major" -lt 22 ]; then
+            echo "::error::check-links.mjs needs Node 22 or later; the runner has $(node --version)."
+            exit 1
+          fi
+          status=0
+          node tools/wallpapers/check-links.mjs || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::Some wallpaper credit links could not be reached (network only); every link that answered passed."
+            exit 0
+          fi
+          exit "$status"

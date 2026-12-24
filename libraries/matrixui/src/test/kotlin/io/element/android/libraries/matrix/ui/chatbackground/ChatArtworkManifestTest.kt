@@ -10,7 +10,12 @@ package io.element.android.libraries.matrix.ui.chatbackground
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.libraries.chatbackground.api.ChatArtwork
+import io.element.android.libraries.chatbackground.api.ChatArtworkSection
+import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
+import io.element.android.libraries.chatbackground.api.ChatPhotoLicence
+import io.element.android.libraries.chatbackground.api.ChatPhotoLicenceNotice
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
@@ -20,9 +25,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.io.File
+import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import java.text.Normalizer
 
 class ChatArtworkManifestTest {
     // Unit tests run from the module's folder.
@@ -97,10 +104,69 @@ class ChatArtworkManifestTest {
                 message.that(credit.author).isEqualTo(entryCredit.string("author"))
                 message.that(credit.text).isEqualTo(entryCredit["text"]?.jsonPrimitive?.content)
                 message.that(credit.licence.manifestName).isEqualTo(entryCredit.string("licence"))
-                message.that(credit.licence.deedUrl).isEqualTo(entryCredit.string("licence_url"))
+                message.that(credit.licence.deedUrl).isEqualTo(entryCredit.getValue("licence_url").jsonPrimitive.contentOrNull)
+                message.that(credit.notice?.manifestId).isEqualTo(entryCredit["licence_notice"]?.jsonPrimitive?.contentOrNull)
                 message.that(credit.sourceUrl).isEqualTo(entryCredit.getValue("source_url").jsonPrimitive.contentOrNull)
                 message.that(entryCredit.string("modified")).isEqualTo("cropped and resized")
             }
+        }
+    }
+
+    @Test
+    fun `every photo file in the manifest has an author and a licence`() {
+        val credits = manifestCredits()
+        assertThat(credits).isNotEmpty()
+        credits.forEach { (where, credit) ->
+            assertWithMessage(where).that(credit["author"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()).isNotEmpty()
+            assertWithMessage(where).that(credit["licence"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()).isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `every photo file in the catalog has an author and a licence`() {
+        catalogCredits().forEach { (where, credit) ->
+            assertWithMessage(where).that(credit.author.trim()).isNotEmpty()
+            assertWithMessage(where).that(credit.licence.manifestName.trim()).isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `every credit link in the manifest is https on a licence or photo source site`() {
+        assertLinksOnCreditSites(manifestLinks())
+    }
+
+    @Test
+    fun `every credit link in the catalog is https on a licence or photo source site`() {
+        assertLinksOnCreditSites(catalogLinks())
+    }
+
+    @Test
+    fun `no credit in the manifest links to a code repository`() {
+        manifestLinks().forEach { (where, url) -> assertWithMessage("$where $url").that(isCodeRepository(URI(url))).isFalse() }
+    }
+
+    @Test
+    fun `no credit in the catalog links to a code repository`() {
+        catalogLinks().forEach { (where, url) -> assertWithMessage("$where $url").that(isCodeRepository(URI(url))).isFalse() }
+    }
+
+    @Test
+    fun `all rights reserved in the manifest always comes with a notice the app bundles, and no licence link`() {
+        val reserved = manifestCredits().filter { (_, credit) -> credit.string("licence") == ChatPhotoLicence.AllRightsReserved.manifestName }
+        assertThat(reserved).isNotEmpty()
+        reserved.forEach { (where, credit) ->
+            assertWithMessage(where).that(credit.getValue("licence_url")).isEqualTo(JsonNull)
+            assertWithMessage(where).that(credit["licence_notice"]?.jsonPrimitive?.contentOrNull).isIn(ChatPhotoLicenceNotice.entries.map { it.manifestId })
+        }
+    }
+
+    @Test
+    fun `all rights reserved in the catalog always comes with a bundled notice, and no licence link`() {
+        val reserved = catalogCredits().filter { (_, credit) -> credit.licence == ChatPhotoLicence.AllRightsReserved }
+        assertThat(reserved).isNotEmpty()
+        reserved.forEach { (where, credit) ->
+            assertWithMessage(where).that(credit.licence.deedUrl).isNull()
+            assertWithMessage(where).that(credit.notice).isNotNull()
         }
     }
 
@@ -112,9 +178,14 @@ class ChatArtworkManifestTest {
             val message = assertWithMessage(photo.file(isLight))
             message.that(chunks.keys).doesNotContain("EXIF")
             val xmp = chunks.getValue("XMP ").decodeToString()
-            message.that(xmp).contains("<dc:creator><rdf:Seq><rdf:li>${xmlEscaped(credit.author)}</rdf:li></rdf:Seq></dc:creator>")
-            message.that(xmp).contains("<rdf:li xml:lang=\"x-default\">${xmlEscaped(credit.text ?: "Photo: ${credit.author}")}. ")
-            message.that(xmp).contains("<xmpRights:WebStatement>${credit.licence.deedUrl}</xmpRights:WebStatement>")
+            // Files baked before an accent was added to a name keep the old spelling.
+            val names = xmp.withoutDiacritics()
+            message.that(names).contains("<dc:creator><rdf:Seq><rdf:li>${xmlEscaped(credit.author).withoutDiacritics()}</rdf:li></rdf:Seq></dc:creator>")
+            message.that(names).contains("<rdf:li xml:lang=\"x-default\">${xmlEscaped(credit.text ?: "Photo: ${credit.author}").withoutDiacritics()}. ")
+            // A licence with a bundled notice has no link to state, so the statement baked into its file is not checked.
+            credit.licence.deedUrl?.let { url ->
+                message.that(xmp).contains("<xmpRights:WebStatement>$url</xmpRights:WebStatement>")
+            }
             val source = credit.sourceUrl
             if (source == null) {
                 message.that(xmp).doesNotContain("<dc:source>")
@@ -171,7 +242,59 @@ class ChatArtworkManifestTest {
         assertThat(noise.string("file")).isEqualTo(ChatArtwork.NOISE_FILE)
         assertThat(sha256(File(assets, ChatArtwork.NOISE_FILE))).isEqualTo(noise.string("sha256"))
     }
+
+    // Chosen by section, not by having a credit, so a photo that lacks one fails here instead of being skipped.
+    private fun manifestCredits(): List<Pair<String, JsonObject>> = artworks
+        .filter { it.string("section") == ChatArtworkSection.Photos.id }
+        .flatMap { entry ->
+            val files = entry.obj("files")
+            val keys = if (files.string("light") == files.string("dark")) listOf("credit") else listOf("credit", "credit_dark")
+            keys.map { key ->
+                val where = "manifest ${entry.string("id")} $key"
+                where to requireNotNull(entry[key]) { "$where is missing" }.jsonObject
+            }
+        }
+
+    private fun catalogCredits(): List<Pair<String, ChatPhotoCredit>> = ChatArtwork.entries
+        .filter { it.section == ChatArtworkSection.Photos }
+        .flatMap { photo ->
+            listOf(true, false).map { isLight ->
+                val where = "catalog ${photo.id} ${if (isLight) "light" else "dark"}"
+                where to requireNotNull(photo.credit(isLight)) { "$where has no credit" }
+            }
+        }
+
+    private fun manifestLinks(): List<Pair<String, String>> = manifestCredits().flatMap { (where, credit) ->
+        listOf("licence_url", "source_url").mapNotNull { key -> credit[key]?.jsonPrimitive?.contentOrNull?.let { "$where $key" to it } }
+    }
+
+    private fun catalogLinks(): List<Pair<String, String>> = catalogCredits().flatMap { (where, credit) ->
+        listOfNotNull(credit.licence.deedUrl, credit.sourceUrl).map { where to it }
+    }
+
+    private fun assertLinksOnCreditSites(links: List<Pair<String, String>>) {
+        assertThat(links).isNotEmpty()
+        links.forEach { (where, url) ->
+            val uri = URI(url)
+            assertWithMessage("$where $url").that(uri.scheme).isEqualTo("https")
+            assertWithMessage("$where $url").that(uri.host).isIn(CREDIT_LINK_HOSTS)
+        }
+    }
 }
+
+private val CREDIT_LINK_HOSTS = setOf("creativecommons.org", "commons.wikimedia.org", "nationalzoo.si.edu")
+
+private val CODE_HOSTS = listOf("github.com", "githubusercontent.com", "gitlab.com", "bitbucket.org", "codeberg.org")
+
+// The paths code hosts give files, trees and commits, whatever the host.
+private val REPOSITORY_PATH = Regex("""/(-/)?(blob|tree|raw|src|commit|commits)/|\.git(/|$)""")
+
+private fun isCodeRepository(uri: URI): Boolean {
+    val host = uri.host.orEmpty()
+    return CODE_HOSTS.any { host == it || host.endsWith(".$it") } || REPOSITORY_PATH.containsMatchIn(uri.path.orEmpty())
+}
+
+private fun String.withoutDiacritics() = Normalizer.normalize(this, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
 private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
 

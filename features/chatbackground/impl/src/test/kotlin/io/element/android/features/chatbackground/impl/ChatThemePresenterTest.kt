@@ -469,6 +469,92 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `a licence notice opens over the preview it was opened from, and cancel goes back to the preview`() = runTest {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling.theme
+        val credit = requireNotNull(ChatArtwork.PhotoManedWolfSmiling.credit(isLight = true))
+        createChatPresenter().test {
+            consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.SelectTheme(wolf))
+            awaitItem().eventSink(ChatThemeEvent.OpenLicenceNotice(credit))
+            val notice = awaitItem()
+            assertThat(notice.licenceNoticeCredit).isEqualTo(credit)
+            assertThat(notice.preview).isEqualTo(ChatThemePreview(shown = wolf, saved = wolf))
+            notice.eventSink(ChatThemeEvent.Cancel)
+            val back = awaitItem()
+            assertThat(back.licenceNoticeCredit).isNull()
+            assertThat(back.preview).isEqualTo(ChatThemePreview(shown = wolf, saved = wolf))
+        }
+    }
+
+    @Test
+    fun `a licence notice opened from the photo credits closes before them, and a credit without a notice opens none`() = runTest {
+        val credit = requireNotNull(ChatArtwork.PhotoManedWolfSmiling.credit(isLight = true))
+        createChatPresenter(canChange = { false }).test {
+            consumeItemsUntilPredicate { it.hasPermission == false }.last().eventSink(ChatThemeEvent.OpenPhotoCredits)
+            val credits = awaitItem()
+            credits.eventSink(ChatThemeEvent.OpenLicenceNotice(requireNotNull(ChatArtwork.PhotoIpe.credit(isLight = true))))
+            expectNoEvents()
+            credits.eventSink(ChatThemeEvent.OpenLicenceNotice(credit))
+            val notice = awaitItem()
+            assertThat(notice.licenceNoticeCredit).isEqualTo(credit)
+            assertThat(notice.showsPhotoCredits).isTrue()
+            notice.eventSink(ChatThemeEvent.Cancel)
+            val back = awaitItem()
+            assertThat(back.licenceNoticeCredit).isNull()
+            assertThat(back.showsPhotoCredits).isTrue()
+            back.eventSink(ChatThemeEvent.Cancel)
+            assertThat(awaitItem().showsPhotoCredits).isFalse()
+        }
+    }
+
+    @Test
+    fun `what is saved is the same whether the preview showed the light or the dark appearance`() = runTest {
+        val theme = ChatArtwork.GlassDrops.theme
+        val upload = aChatBackgroundPhotoUpload()
+        val photoProcessor = FakeChatBackgroundPhotoProcessor { Result.success(upload) }
+        val saved = listOf(false, true).map { isDark ->
+            val service = FakeChatBackgroundService()
+            val setting = FakeChatThemeSetting()
+            createChatPresenter(
+                service = service,
+                setting = setting,
+                matrixClient = PhotoUploadClient(),
+                pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
+                photoProcessor = photoProcessor,
+            ).test {
+                consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.SelectTheme(theme))
+                awaitItem().eventSink(ChatThemeEvent.SetDarkPreview(isDark))
+                awaitItem().eventSink(ChatThemeEvent.Save)
+                val gallery = consumeItemsUntilPredicate { it.preview == null && it.action == AsyncAction.Uninitialized }.last()
+                val editing = choosePhoto(from = gallery)
+                editing.eventSink(ChatThemeEvent.SetDarkPreview(isDark))
+                consumeItemsUntilPredicate { it.photoDraft?.isDarkPreview == isDark }.last().eventSink(ChatThemeEvent.Save)
+                consumeItemsUntilPredicate { it.action.isConfirming() }.last().eventSink(ChatThemeEvent.SharePhoto)
+                consumeItemsUntilPredicate { it.photoDraft == null && it.action == AsyncAction.Uninitialized }
+            }
+            createDefaultPresenter(
+                setting = setting,
+                pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
+                photoProcessor = photoProcessor,
+            ).test {
+                awaitItem().eventSink(ChatThemeEvent.SelectTheme(theme))
+                awaitItem().eventSink(ChatThemeEvent.SetDarkPreview(isDark))
+                awaitItem().eventSink(ChatThemeEvent.Save)
+                val gallery = consumeItemsUntilPredicate { it.preview == null && it.action == AsyncAction.Uninitialized }.last()
+                val editing = choosePhoto(from = gallery)
+                editing.eventSink(ChatThemeEvent.SetDarkPreview(isDark))
+                consumeItemsUntilPredicate { it.photoDraft?.isDarkPreview == isDark }.last().eventSink(ChatThemeEvent.Save)
+                consumeItemsUntilPredicate { it.photoDraft == null && it.action == AsyncAction.Uninitialized }
+            }
+            Triple(service.sentContents.toList(), setting.sentContents.toList(), setting.localPhotos.toList())
+        }
+        val (chatContents, defaultContents, defaultPhotos) = saved.first()
+        assertThat(chatContents).hasSize(2)
+        assertThat(defaultContents).hasSize(1)
+        assertThat(defaultPhotos).hasSize(1)
+        assertThat(saved.last()).isEqualTo(saved.first())
+    }
+
+    @Test
     fun `a chosen photo is previewed, adjusted, and once shared uploaded and saved with the bubble unchanged`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val upload = aChatBackgroundPhotoUpload(size = 1_000)

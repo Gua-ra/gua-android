@@ -167,7 +167,7 @@ void main(){
     blurb: 'Rose glass beads rise and gently merge, bending the light behind them; each message buds a new bead from your bubble.',
     bubble: { light: 'purple', dark: 'pink' },
     frag: glass({
-      light: { b0: '#FBE0E4', b1: '#FDECE5', bs: '#F8D3D1', d0: '#F7C3B5', d1: '#EF8E80', rim: '#FFFFFF', glow: '#FBD9CC', pg: '#F6C2BB', ra: 0.75, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
+      light: { b0: '#F4BFCB', b1: '#FADACA', bs: '#EDAAB4', d0: '#F4A693', d1: '#D9655F', rim: '#FFF4EE', glow: '#FDD3BD', pg: '#EE9FA0', ra: 0.75, rimA: 0.8, bw: 0.55, ct: 0.40, sh: 0.10 },
       dark: { b0: '#130B19', b1: '#1E1026', bs: '#2A1531', d0: '#D9607F', d1: '#6B2A55', rim: '#FFB3C4', glow: '#F08AA0', pg: '#7A2C55', ra: 0.75, rimA: 0.5, bw: 0.6, ct: 0.55, sh: 0.0 }
     })
   });
@@ -177,7 +177,7 @@ void main(){
     blurb: 'The same glass beads in sea blue and ice; each message buds a new bead from your bubble.',
     bubble: { light: 'teal', dark: 'teal' },
     frag: glass({
-      light: { b0: '#D8EBF7', b1: '#E9F4FA', bs: '#C8E2F2', d0: '#BFE3F0', d1: '#5FA3CF', rim: '#FFFFFF', glow: '#CDEFF7', pg: '#B9DCF0', ra: 0.72, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
+      light: { b0: '#9CC9E8', b1: '#C9E5F3', bs: '#7DB6DE', d0: '#93D2E8', d1: '#2F7FB8', rim: '#F2FBFF', glow: '#BDEBF5', pg: '#86C2E4', ra: 0.72, rimA: 0.8, bw: 0.55, ct: 0.40, sh: 0.10 },
       dark: { b0: '#0C1420', b1: '#101C2C', bs: '#16263A', d0: '#7FD3E6', d1: '#2F6FA3', rim: '#CFF4FF', glow: '#8FE0F0', pg: '#1F5A80', ra: 0.75, rimA: 0.5, bw: 0.6, ct: 0.55, sh: 0.0 }
     })
   });
@@ -229,12 +229,12 @@ void main(){
   } else {
     // Slower hue drift than dark, so the stronger colours stay calm behind messages. 0.24 keeps the phase of the still.
     hc=fract(ph*0.035+q.x*0.35+q.y*0.25+t*0.15+0.24)*3.0;
-    vec3 s0=hex(0xFBCBDA.0),s1=hex(0xC0DCFA.0),s2=hex(0xC6EFDE.0);
+    vec3 s0=hex(0xF4ADC8.0),s1=hex(0x98C2F3.0),s2=hex(0x9FE0CB.0);
     vec3 sh=hc<1.0?mix(s0,s1,smoothstep(0.0,1.0,hc)):(hc<2.0?mix(s1,s2,smoothstep(1.0,2.0,hc)):mix(s2,s0,smoothstep(2.0,3.0,hc)));
-    col=hex(0xE7EEF7.0);
+    col=hex(0xCCD6EC.0);
     col=mix(col,sh,(0.25+0.75*lit)*0.9*k);
-    col=mix(col,hex(0xCDD5E8.0),shade*0.70*k);
-    col=mix(col,vec3(1.0),ridge*0.70);
+    col=mix(col,hex(0x98A3CF.0),shade*0.62*k);
+    col=mix(col,hex(0xFBF7FF.0),ridge*0.70);
     col=mix(col,hex(0xDCC8F0.0),clamp(sendGlow(q,o,asp)*0.7,0.0,1.0));
   }
   gl_FragColor=vec4(dither(clamp(col,0.0,1.0)),1.0);
@@ -422,7 +422,7 @@ void main(){
   float t=u_time;
   bool dk=u_dark>0.5;
   vec2 o=sendAt(asp);
-  float hz=0.15;
+  float hz=0.345;
   float s=clamp((q.y-hz)/(1.0-hz),0.0,1.0);
   vec3 col;
   if(dk) col=mix(mix(hex(0x0E2733.0),hex(0x061024.0),smoothstep(0.0,0.25,s)),hex(0x050A1C.0),smoothstep(0.25,0.6,s));
@@ -489,7 +489,7 @@ void main(){
       float sn=ih1(idx,floor(vrel*4.5+hh)+fl*9.0+40.0)/1019.0;
       tc=mix(tc,hex(0xF2F6FA.0),smoothstep(0.22,0.04,tier)*step(0.70,sn)*0.45*smoothstep(0.0,0.2,abs(fx)*2.0/max(w,0.001)-0.3));
       col=mix(col,tc,tree*(1.0-ground));
-      col=mix(col,mix(hex(0xFFFFFF.0),hex(0xEDF2F7.0),fl*0.6+(base-q.y)*3.0),ground);
+      col=mix(col,mix(hex(0xFFFFFF.0),hex(0xEDF2F7.0),min(fl*0.6+(base-q.y)*3.0,1.0)),ground);
     }
   }
   float sg=sendGlow(q,o,asp);
@@ -546,12 +546,14 @@ void main(){
     col+=hex(0xE9D7AE.0)*sheen*0.35*k;
     col+=hex(0x2F7A6A.0)*0.35*sg;
   } else {
-    vec3 lo=hex(0xC4D5C3.0), md=hex(0xDCE9DA.0), hi=hex(0xF4F9F4.0);
+    vec3 lo=hex(0x5BA48A.0), md=hex(0x8EC7AE.0), hi=hex(0xBCE3CF.0);
     col=mix(lo,md,smoothstep(0.0,0.6,body));
-    col=mix(col,hi,smoothstep(0.55,1.0,body));
+    col=mix(col,hi,smoothstep(0.5,1.0,body));
+    // The far side of a fold falls into shade, which is what gives the cloth its weight.
+    col=mix(col,hex(0x3F8A74.0),pow(max(cos(ph-3.4),0.0),3.0)*(0.55-0.35*s2)*0.45);
     col=mix(md,col,k);
-    col+=vec3(1.0)*sheen*0.05;
-    col=mix(col,hex(0xBFDCCB.0),clamp(sg*0.5,0.0,1.0));
+    col=mix(col,hex(0xE4F5E6.0),sheen*0.55);
+    col=mix(col,hex(0x7CC0A5.0),clamp(sg*0.5,0.0,1.0));
   }
   gl_FragColor=vec4(dither(clamp(col,0.0,1.0)),1.0);
 }`
@@ -599,11 +601,11 @@ void main(){
     col+=hex(0xA8F2EC.0)*sq(v)*0.05*k;
     col+=hex(0x7FE0E6.0)*(0.30*ring+0.16*sg);
   } else {
-    col=mix(hex(0xF2E5CE.0),hex(0xD9F2ED.0),smoothstep(0.18,0.62,q.y));
-    col=mix(col,hex(0xC8EBE7.0),smoothstep(0.55,1.0,q.y)*0.55);
-    float k=1.0-0.5*bb;
-    col=mix(col,col*hex(0xE7EEE6.0),(1.0-clamp(v,0.0,1.0))*0.35*k);
-    col=mix(col,vec3(1.0),clamp(v*0.35*k,0.0,1.0));
+    col=mix(hex(0xEBD3A4.0),hex(0xA5E0D6.0),smoothstep(0.10,0.50,q.y));
+    col=mix(col,hex(0x5FC3CC.0),smoothstep(0.42,1.0,q.y)*0.95);
+    float k=1.0-0.35*bb;
+    col=mix(col,col*hex(0xC4DCD6.0),(1.0-clamp(v,0.0,1.0))*0.45*k);
+    col=mix(col,hex(0xF6FFF2.0),clamp(v*0.50*k,0.0,1.0));
     col=mix(col,hex(0xA9DCDC.0),clamp(sg*0.55,0.0,1.0));
     col=mix(col,hex(0xFFFFFF.0),clamp(ring*0.85,0.0,1.0));
     col=mix(col,hex(0x8CCBCF.0),clamp(exp(-sq((d-ringR(asp)+0.02)/0.012))*sqrt(u_pulse)*0.35,0.0,1.0));
@@ -687,8 +689,8 @@ void main(){
   } else {
     // Shallow water seen at a low angle: deeper aqua at the top, pale over the sand below.
     float bb=bubbleBand(q.y);
-    col=mix(hex(0xE1F1EE.0),hex(0xC9ECEE.0),smoothstep(0.05,0.55,q.y));
-    col=mix(col,hex(0xB3DFE5.0),smoothstep(0.55,1.0,q.y));
+    col=mix(hex(0xCDEBDD.0),hex(0x93D9DC.0),smoothstep(0.02,0.50,q.y));
+    col=mix(col,hex(0x55B3CC.0),smoothstep(0.45,1.0,q.y));
     // Swell crests: thin bright lines that compress towards the top (perspective).
     float zy=1.0/(1.25-q.y);
     float cr=sin(zy*26.0+2.0*sin(q.x*5.0*zy*0.5+t*0.20)+1.2*sin(q.x*13.0-t*0.25)-t*0.55);
@@ -696,7 +698,7 @@ void main(){
     float crest=pow(max(cr,0.0),12.0)*brk;
     float trough=pow(max(-cr,0.0),3.0);
     float topk=smoothstep(0.35,0.85,q.y);
-    col=mix(col,hex(0xA9D6DC.0),trough*0.22*(0.25+0.75*topk)*(0.5+0.5*brk));
+    col=mix(col,hex(0x3F9DBB.0),trough*0.30*(0.30+0.70*topk)*(0.5+0.5*brk));
     col=mix(col,vec3(1.0),crest*0.75*(0.2+0.8*topk));
     // Crisp four-point glints that flash briefly, mostly up in the deeper water.
     float gl=0.0;
@@ -917,13 +919,13 @@ void main(){
     sk0=hex(0x141A33.0);sk1=hex(0x232546.0);bk=hex(0x0B0A14.0);
     bl0=hex(0x7A4F18.0);bl1=hex(0xD99E32.0);bl2=hex(0xFFD877.0);pt0=hex(0xC08A2C.0);pt1=hex(0xFFDB80.0);
   } else {
-    sk0=hex(0xFBE0CB.0);sk1=hex(0xC8E2F6.0);bk=hex(0x6A5560.0);
-    bl0=hex(0xC9668F.0);bl1=hex(0xE993B6.0);bl2=hex(0xFBD3E3.0);pt0=hex(0xE48AB0.0);pt1=hex(0xF9CFE0.0);
+    sk0=hex(0xF9CBAE.0);sk1=hex(0xA6CFF1.0);bk=hex(0x6A5560.0);
+    bl0=hex(0xC9668F.0);bl1=hex(0xE993B6.0);bl2=hex(0xFBD3E3.0);pt0=hex(0xDB6C9C.0);pt1=hex(0xF7BDD5.0);
   }
   vec3 col=mix(sk0,sk1,smoothstep(0.1,1.0,q.y));
   if(dk) col=mix(col,hex(0x3A2F55.0),exp(-sq((q.y-0.62)/0.22))*0.30);
   // Lilac between the peach and the blue: mixed directly they meet in grey.
-  else   col=mix(mix(mix(sk0,hex(0xFCE8D6.0),smoothstep(0.0,0.32,q.y)),hex(0xEEE8F7.0),smoothstep(0.39,0.66,q.y)),sk1,smoothstep(0.55,0.82,q.y));
+  else   col=mix(mix(mix(sk0,hex(0xFADABF.0),smoothstep(0.0,0.32,q.y)),hex(0xDDCFF1.0),smoothstep(0.39,0.66,q.y)),sk1,smoothstep(0.55,0.82,q.y));
   vec2 cp=q+u_tilt*0.010;
   // Canopy seen out of focus: soft blossom masses across the top, ragged towards 30%.
   float cn=vnoise(cp*vec2(3.2,4.0)+vec2(1.3,t*0.004))*0.6+vnoise(cp*vec2(7.0,8.0)+vec2(7.1,2.2+t*0.006))*0.4;

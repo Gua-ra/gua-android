@@ -7,6 +7,7 @@
 
 package io.element.android.features.chatbackground.impl
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +72,7 @@ private val BUBBLE_SWATCHES = listOf(null) + ChatBubbleColor.entries
 internal fun ChatBubblePickerView(
     state: ChatThemeState,
     picker: ChatThemePage.BubblePicker,
+    scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     val chosen = picker.appliedTo(state.baseTheme)
@@ -99,14 +101,14 @@ internal fun ChatBubblePickerView(
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
         ) {
             val shownTheme = state.shownTheme(saving = chosen)
             ChatThemePreviewCard(theme = shownTheme, modifier = Modifier.padding(16.dp))
             shownTheme.background.resolved(rememberUnavailableArtworks()).photoCredit(ElementTheme.isLightTheme)?.let { credit ->
                 PhotoCreditLine(
                     credit = credit,
-                    onClick = { state.eventSink(ChatThemeEvent.OpenPhotoCredits) },
+                    eventSink = state.eventSink,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
