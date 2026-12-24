@@ -20,6 +20,7 @@ import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -254,6 +255,15 @@ interface BaseRoom : Closeable {
      * @return the thread root id, or `null` if the event is not part of a thread.
      */
     suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?>
+
+    /**
+     * Reads the message of the given event, fetching the event from the server if it is not cached locally.
+     *
+     * @param eventId the event to read.
+     * @return the message, or `null` if there is nothing to read any more: the event was redacted, cannot be decrypted, is not a message,
+     * or the server answers that it does not have it. A failure means that the event could not be fetched, and says nothing about it.
+     */
+    suspend fun messageTypeForEvent(eventId: EventId): Result<MessageType?>
 
     /**
      * Destroy the room and release all resources associated to it.
