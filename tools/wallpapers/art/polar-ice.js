@@ -510,24 +510,24 @@
   function render(ctx, w, h, { dark }) {
     const P = dark ? NIGHT : DAY, S = Math.min(w, h), hz = HZ, asp = h / w, V = { w, h, dark };
     fillAll(ctx, w, h, vlin(ctx, 0, hz * h, P.sky));
-    const sx = 0.2 * w;
+    const sx = 0.2 * w, sy = 0.315 * h;
     if (dark) {
-      const mx = 0.28 * w, my = 0.155 * h, mr = 0.032 * S;
+      const mr = 0.032 * S;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, w, h);
-      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.arc(sx, sy, mr, 0, Math.PI * 2);
       // no star shows through the moon's night side
       ctx.clip('evenodd');
       stars(ctx, w, h, S, 501, 190, 0, 0.29, '#EEF0FF', 0.75);
       ctx.restore();
       eglow(ctx, sx, hz * h, 0.95 * w, 0.11 * h, '#F0A9B4', 0.34);
-      glow(ctx, mx, my, 0.3 * S, '#C8C0F0', 0.1);
-      glow(ctx, mx, my, 3 * mr, '#C8C0F0', 0.1);
-      moonFace(ctx, mx, my, mr, '#F6F2E4', 0.24, 112, 0.05, 0.2);
+      glow(ctx, sx, sy, 0.3 * S, '#C8C0F0', 0.1);
+      glow(ctx, sx, sy, 3 * mr, '#C8C0F0', 0.1);
+      moonFace(ctx, sx, sy, mr, '#F6F2E4', 0.24, 112, 0.05, 0.2);
     } else {
-      glow(ctx, sx, 0.315 * h, S, '#FCF1E7', 0.55);
-      sun(ctx, sx, 0.315 * h, 0.027 * S, '#FCFAF5', '#FCE3D5', 0.2 * S, 0.5);
+      glow(ctx, sx, sy, S, '#FCF1E7', 0.55);
+      sun(ctx, sx, sy, 0.027 * S, '#FCFAF5', '#FCE3D5', 0.2 * S, 0.5);
     }
     const cc = hx(dark ? '#B58BB0' : '#FCF0EB');
     blit(ctx, field(w, 0.36 * h, 220, (u, v, out) => {

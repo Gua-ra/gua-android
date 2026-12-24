@@ -1476,8 +1476,19 @@
     fillAll(ctx, w, h, vlin(ctx, 0, hz * h, P.sky));
     var sx = 0.26 * w, sy = 0.3 * h;
     if (d) {
+      var mr = 0.032 * S;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.arc(sx, sy, mr, 0, Math.PI * 2);
+      // no star shows through the moon's night side
+      ctx.clip('evenodd');
       stars(ctx, w, h, S, 161, Math.round(180 * (w * h) / (390 * 844)), 0, 0.55, '#FFF2E8', 0.85);
-      moon(ctx, 0.74 * w, 0.16 * h, 0.032 * S, '#F8EEDC', 0.95, 0.55, 200, '#E8C8E0', 0.12);
+      ctx.restore();
+      glow(ctx, sx, sy, 0.29 * S, '#E8C8E0', 0.1);
+      glow(ctx, sx, sy, 3 * mr, '#E8C8E0', 0.1);
+      // lit from below, where the dusk glow is
+      moonFace(ctx, sx, sy, mr, '#F8EEDC', 0.26, 118, 0.05, 0.2);
       eglow(ctx, 0.2 * w, hz * h, 0.8 * w, 0.12 * h, '#B0507A', 0.3);
     } else {
       glow(ctx, sx, sy, 1.0 * S, '#FFF1DC', 0.7);
@@ -2697,13 +2708,13 @@
     var d = !!o.dark, S = Math.min(w, h), hz = 0.47;
     // the middle of the guará's box and its ground line as fractions of the frame; s is its shoulder height in units of h
     var G = { x: 0.78, y: 0.258, s: 0.066, dir: -1 };
-    // the sun is a soft glow with no hard edge, so a chat bubble that cuts it leaves no sharp arc beside it; the moon
-    // has a crisp limb, so it sits a little higher, where the measured chat layouts cut it least
-    var O = { x: 0.66, y: 0.1 }, Mn = { x: 0.66, y: 0.078 };
+    // the sun and the moon share one place, as high as the crisp limb of the moon needs: the measured chat layouts cut it
+    // least there, and the sun is a soft glow that leaves no sharp arc beside a bubble
+    var O = { x: 0.66, y: 0.078 };
     var P = guaraPalette(d), k;
     fillAll(ctx, w, h, vlin(ctx, 0, hz * h, P.sky));
     if (d) {
-      var mx = Mn.x * w, my = Mn.y * h, mr = 0.03 * S;
+      var mx = O.x * w, my = O.y * h, mr = 0.03 * S;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, w, h);
@@ -2726,8 +2737,7 @@
     var far = ridge(w, h, S, function (xs) { return hz - 0.026 - 0.02 * (0.5 + 0.5 * f1(xs * 1.4 + 3, 721, 3)); });
     // xn in units of w, yb and H of h; the rim is about as wide as the guará's moonlit edge and fades with haze
     function araucariaAt(xn, yb, H, seed, col, haze) {
-      var L = d ? Mn : O;
-      araucariaTree(ctx, xn * w, yb * h, H * h, seed, col, d ? P.edge : P.rim, (d ? 0.9 : 0.3) * (1 - 0.5 * haze), 0.0012 * h, L.x * w, L.y * h);
+      araucariaTree(ctx, xn * w, yb * h, H * h, seed, col, d ? P.edge : P.rim, (d ? 0.9 : 0.3) * (1 - 0.5 * haze), 0.0012 * h, O.x * w, O.y * h);
     }
     // a tree on the plain: haze 0 at the knoll's foot, 1 as pale as the far ridge's trees under the knoll's mist
     function plain(haze) { return mix(d ? P.tree : mix(mix(P.tree, P.shadow, 0.55), P.mist, 0.3), mix(P.tree, P.mist, 0.3), haze); }
