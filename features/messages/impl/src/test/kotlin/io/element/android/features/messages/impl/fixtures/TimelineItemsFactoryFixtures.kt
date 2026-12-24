@@ -26,18 +26,23 @@ import io.element.android.features.messages.impl.timeline.factories.event.Timeli
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemDaySeparatorFactory
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemVirtualFactory
 import io.element.android.features.messages.impl.timeline.groups.TimelineItemGrouper
+import io.element.android.features.messages.impl.timeline.servicecards.ServiceCardFactory
 import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvider
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
 import io.element.android.features.poll.test.pollcontent.FakePollContentStateFactory
+import io.element.android.features.servicecards.api.ServiceCardApprovals
+import io.element.android.features.servicecards.test.FakeServiceCardApprovals
 import io.element.android.libraries.androidutils.filesize.FakeFileSizeFormatter
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.api.TimelineEventFormatter
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.htmlrenderer.test.FakeHtmlMessageParser
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
+import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.mediaviewer.test.util.FileExtensionExtractorWithoutValidation
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -54,6 +59,8 @@ internal fun TestScope.aTimelineItemsFactoryCreator(): TimelineItemsFactory.Crea
 internal fun aTimelineItemContentFactory(
     timelineEventFormatter: TimelineEventFormatter = aTimelineEventFormatter(),
     matrixClient: FakeMatrixClient = FakeMatrixClient(),
+    serviceCardApprovals: ServiceCardApprovals = FakeServiceCardApprovals(),
+    room: BaseRoom = FakeBaseRoom(),
 ): TimelineItemContentFactory = TimelineItemContentFactory(
     messageFactory = TimelineItemContentMessageFactory(
         fileSizeFormatter = FakeFileSizeFormatter(),
@@ -76,6 +83,13 @@ internal fun aTimelineItemContentFactory(
     stateFactory = TimelineItemContentStateFactory(timelineEventFormatter),
     failedToParseMessageFactory = TimelineItemContentFailedToParseMessageFactory(),
     failedToParseStateFactory = TimelineItemContentFailedToParseStateFactory(),
+    serviceCardFactory = ServiceCardFactory(
+        approvals = serviceCardApprovals,
+        room = room,
+        htmlConverterProvider = FakeHtmlConverterProvider(),
+        textPillificator = FakeTextPillificator(),
+        htmlMessageParser = FakeHtmlMessageParser(),
+    ),
     sessionId = matrixClient.sessionId,
     dateFormatter = FakeDateFormatter(),
     stringProvider = FakeStringProvider(),

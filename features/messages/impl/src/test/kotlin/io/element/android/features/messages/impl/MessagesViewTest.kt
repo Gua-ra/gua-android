@@ -81,12 +81,17 @@ import io.element.android.features.messages.impl.timeline.components.customreact
 import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryEvent
 import io.element.android.features.messages.impl.timeline.components.receipt.aReadReceiptData
 import io.element.android.features.messages.impl.timeline.components.receipt.bottomsheet.ReadReceiptBottomSheetEvent
+import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
+import io.element.android.features.messages.impl.timeline.di.aFakeTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemStateEventContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
+import io.element.android.features.messages.impl.timeline.servicecards.A_PAY_ACTION
+import io.element.android.features.messages.impl.timeline.servicecards.aContentWithServiceCard
 import io.element.android.features.roomcall.api.aStandByCallState
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetEvent
 import io.element.android.libraries.emoji.impl.picker.DefaultEmojiPickerRenderer
 import io.element.android.libraries.emoji.impl.picker.anEmojiPickerState
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -1081,6 +1086,20 @@ class MessagesViewTest : RobolectricTest() {
         clickOn(CommonStrings.screen_room_live_location_banner)
         eventsRecorder.assertSingle(MessagesEvent.ShowLiveLocationShare)
     }
+
+    @Test
+    fun `clicking the pay button of a card emits the expected event to its sheet`() = runAndroidComposeUiTest {
+        val sheetEvents = EventsRecorder<ServiceCardSheetEvent>()
+        val event = aTimelineItemEvent(isMine = false, content = aContentWithServiceCard())
+        val state = aMessagesState(
+            timelineState = aTimelineState(timelineItems = persistentListOf(event)),
+            serviceCardSheetState = aServiceCardSheetState(eventSink = sheetEvents),
+        )
+        setMessagesView(state = state)
+        onNodeWithText(A_PAY_ACTION.label).performClick()
+        sheetEvents.assertSize(1)
+        sheetEvents.assertTrue(0) { it is ServiceCardSheetEvent.Pay && it.target.payUrl == A_PAY_ACTION.url }
+    }
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
@@ -1102,7 +1121,10 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
     setSafeContent {
         inputModeManager = LocalInputModeManager.current
         // Cannot use the RichTextEditor, so simulate a LocalInspectionMode
-        CompositionLocalProvider(LocalInspectionMode provides true) {
+        CompositionLocalProvider(
+            LocalInspectionMode provides true,
+            LocalTimelineItemPresenterFactories provides aFakeTimelineItemPresenterFactories(),
+        ) {
             MessagesView(
                 state = state,
                 onBackClick = onBackClick,

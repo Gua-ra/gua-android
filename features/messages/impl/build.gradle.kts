@@ -35,6 +35,7 @@ dependencies {
     implementation(projects.features.location.api)
     implementation(projects.features.poll.api)
     implementation(projects.features.roomcall.api)
+    implementation(projects.features.servicecards.api)
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.core)
     implementation(projects.libraries.architecture)
@@ -77,6 +78,7 @@ dependencies {
     implementation(libs.sigpwned.emoji4j)
     implementation(libs.telephoto.zoomableimage)
     implementation(libs.matrix.emojibase.bindings)
+    implementation(libs.serialization.json)
     implementation(projects.features.knockrequests.api)
     implementation(projects.features.roommembermoderation.api)
 
@@ -106,6 +108,7 @@ dependencies {
     testImplementation(projects.libraries.mediaplayer.test)
     testImplementation(projects.libraries.mediaviewer.test)
     testImplementation(projects.features.poll.test)
+    testImplementation(projects.features.servicecards.test)
     testImplementation(projects.libraries.eventformatter.test)
     testImplementation(projects.libraries.emoji.impl)
     testImplementation(projects.libraries.emoji.test)

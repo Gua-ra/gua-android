@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl
 
 import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.servicecards.api.card.ServiceLocale
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -47,7 +48,11 @@ class FakeMessagesNavigator(
         onEditPollClickLambda(eventId)
     }
 
-    override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) {
+    /** The language each preview opened in, which is that of the card for a receipt. */
+    val previewServiceLocales = mutableListOf<ServiceLocale?>()
+
+    override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?, serviceLocale: ServiceLocale?) {
+        previewServiceLocales += serviceLocale
         onPreviewAttachmentLambda(attachments, inReplyToEventId)
     }
 
