@@ -180,71 +180,82 @@ class DefaultSeenGifsTest {
 
     @Test
     fun `clearing holds for the GIFs that stay on screen, until they come back`() = runTest {
-        val fixture = aFixture()
-        fixture.show(FAMILY, "a", "b")
-        fixture.seenGifs.clear().getOrThrow()
+        with(aFixture()) {
+            val chat = seenGifs.openChat(FAMILY)
+            chat.show("a", "b")
+            seenGifs.clear().getOrThrow()
 
-        fixture.show(FAMILY, "a", "b")
-        assertThat(fixture.rememberedNames()).isEmpty()
-        fixture.show(FAMILY, "c", "a", "b")
-        assertThat(fixture.rememberedNames()).containsExactly("c")
+            chat.show("a", "b")
+            assertThat(rememberedNames()).isEmpty()
+            chat.show("c", "a", "b")
+            assertThat(rememberedNames()).containsExactly("c")
 
-        fixture.show(FAMILY, "c")
-        fixture.show(FAMILY, "c", "a")
-        assertThat(fixture.rememberedNames()).containsExactly("a", "c").inOrder()
+            chat.show("c")
+            chat.show("c", "a")
+            assertThat(rememberedNames()).containsExactly("a", "c").inOrder()
+        }
+    }
+
+    @Test
+    fun `clearing holds in a chat while a thread or another chat is on top of it, and not when it is opened again`() = runTest {
+        with(aFixture()) {
+            val chat = seenGifs.openChat(FAMILY)
+            chat.show("a")
+            seenGifs.clear().getOrThrow()
+
+            see(FAMILY, "thread")
+            see(OPEN_GROUP, "b")
+            chat.show("a")
+            assertThat(rememberedNames()).containsExactly("b", "thread").inOrder()
+
+            see(FAMILY, "a")
+            assertThat(rememberedNames()).containsExactly("a", "b", "thread").inOrder()
+        }
     }
 
     @Test
     fun `a GIF that stays on screen does not move in front of one seen later`() = runTest {
-        val fixture = aFixture()
-        fixture.show(FAMILY, "a")
-        fixture.show(FAMILY, "b", "a")
-        val entries = fixture.seenGifs.content.first().entries
+        with(aFixture()) {
+            val chat = seenGifs.openChat(FAMILY)
+            chat.show("a")
+            chat.show("b", "a")
+            val entries = seenGifs.content.first().entries
 
-        fixture.show(FAMILY, "a")
+            chat.show("a")
 
-        assertThat(fixture.seenGifs.content.first().entries).isEqualTo(entries)
-        assertThat(fixture.rememberedNames()).containsExactly("b", "a").inOrder()
-    }
-
-    @Test
-    fun `what is on screen in one chat says nothing about another`() = runTest {
-        val fixture = aFixture()
-        fixture.show(FAMILY, "a")
-        fixture.show(OPEN_GROUP, "b")
-        fixture.seenGifs.clear().getOrThrow()
-
-        fixture.show(OPEN_GROUP)
-        fixture.show(FAMILY, "a")
-        fixture.show(OPEN_GROUP, "b")
-
-        assertThat(fixture.rememberedNames()).containsExactly("b")
+            assertThat(seenGifs.content.first().entries).isEqualTo(entries)
+            assertThat(rememberedNames()).containsExactly("b", "a").inOrder()
+        }
     }
 
     @Test
     fun `a GIF that is on screen while its chat is shown again is remembered`() = runTest {
-        val fixture = aFixture()
-        fixture.show(FAMILY, "a")
-        fixture.seenGifs.hideRoom(FAMILY).getOrThrow()
-        fixture.show(FAMILY, "a")
-        assertThat(fixture.rememberedNames()).isEmpty()
+        with(aFixture()) {
+            val chat = seenGifs.openChat(FAMILY)
+            chat.show("a")
+            seenGifs.hideRoom(FAMILY).getOrThrow()
+            chat.show("a")
+            assertThat(rememberedNames()).isEmpty()
 
-        fixture.seenGifs.showHiddenRooms().getOrThrow()
-        fixture.show(FAMILY, "a")
+            seenGifs.showHiddenRooms().getOrThrow()
+            chat.show("a")
 
-        assertThat(fixture.rememberedNames()).containsExactly("a")
+            assertThat(rememberedNames()).containsExactly("a")
+        }
     }
 
     @Test
     fun `a GIF that is on screen before there is a GIF tab is remembered once there is one`() = runTest {
-        val fixture = aFixture(providers = emptyList())
-        fixture.show(FAMILY, "a")
-        assertThat(fixture.rememberedNames()).isEmpty()
+        with(aFixture(providers = emptyList())) {
+            val chat = seenGifs.openChat(FAMILY)
+            chat.show("a")
+            assertThat(rememberedNames()).isEmpty()
 
-        fixture.gifProviders.value = listOf(FakeGifProvider())
-        fixture.show(FAMILY, "a")
+            gifProviders.value = listOf(FakeGifProvider())
+            chat.show("a")
 
-        assertThat(fixture.rememberedNames()).containsExactly("a")
+            assertThat(rememberedNames()).containsExactly("a")
+        }
     }
 
     @Test
@@ -304,7 +315,7 @@ class DefaultSeenGifsTest {
     @Test
     fun `nothing is remembered without a GIF tab`() = runTest {
         for (fixture in listOf(aFixture(isGifSearchEnabled = false), aFixture(providers = emptyList()))) {
-            fixture.show(FAMILY, "a")
+            fixture.see(FAMILY, "a")
 
             assertThat(fixture.seenGifs.content.first()).isEqualTo(RememberedGifs())
         }

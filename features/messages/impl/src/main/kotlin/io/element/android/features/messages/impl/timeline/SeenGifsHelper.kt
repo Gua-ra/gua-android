@@ -10,7 +10,6 @@ package io.element.android.features.messages.impl.timeline
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,9 +66,6 @@ internal fun SeenGifsHelper(
                 // Also without a change: a GIF was not remembered if its chat was hidden, and it may not be any more.
                 currentOnGifsOnScreen(gifs)
             }
-    }
-    DisposableEffect(Unit) {
-        onDispose { if (gifsOnScreen.isNotEmpty()) currentOnGifsOnScreen(emptyList()) }
     }
 }
 

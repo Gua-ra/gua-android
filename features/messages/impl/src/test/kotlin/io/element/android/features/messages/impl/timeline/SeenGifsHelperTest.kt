@@ -44,7 +44,6 @@ class SeenGifsHelperTest : RobolectricTest() {
     private val isCovered = mutableStateOf(false)
     private val isUnderMediaViewer = mutableStateOf(false)
     private val isPushedUp = mutableStateOf(false)
-    private val isChatOpen = mutableStateOf(true)
     private val listHeight = mutableStateOf(LIST_HEIGHT)
     private val lifecycleOwner = FakeLifecycleOwner(Lifecycle.State.RESUMED)
     private val lazyListState = LazyListState()
@@ -147,17 +146,6 @@ class SeenGifsHelperTest : RobolectricTest() {
     }
 
     @Test
-    fun `no GIF is on screen once the chat is closed`() = runAndroidComposeUiTest {
-        show(aGif("a"))
-        advanceTimeBy(1_000)
-
-        runOnIdle { isChatOpen.value = false }
-        advanceTimeBy(100)
-
-        assertThat(reports.last()).isEmpty()
-    }
-
-    @Test
     fun `a GIF being sent is seen once it has an event id`() = runAndroidComposeUiTest {
         val sending = aGif("a").copy(eventId = null)
         show(sending)
@@ -184,15 +172,13 @@ class SeenGifsHelperTest : RobolectricTest() {
                         Spacer(Modifier.fillMaxWidth().height(image.height!!.dp))
                     }
                 }
-                if (isChatOpen.value) {
-                    SeenGifsHelper(
-                        lazyListState = lazyListState,
-                        timelineItems = timelineItems.value,
-                        isCovered = isCovered.value,
-                        isPushedUp = isPushedUp.value,
-                        onGifsOnScreen = { reports += it },
-                    )
-                }
+                SeenGifsHelper(
+                    lazyListState = lazyListState,
+                    timelineItems = timelineItems.value,
+                    isCovered = isCovered.value,
+                    isPushedUp = isPushedUp.value,
+                    onGifsOnScreen = { reports += it },
+                )
             }
         }
     }

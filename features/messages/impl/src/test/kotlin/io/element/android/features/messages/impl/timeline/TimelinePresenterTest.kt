@@ -2016,13 +2016,18 @@ class TimelinePresenterTest {
     fun `present - the GIFs on screen are passed on with their room`() = runTest {
         val remembered = mutableListOf<Pair<RoomId, List<SeenGif>>>()
         val gifs = listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100))
-        val presenter = createTimelinePresenter(seenGifs = FakeSeenGifs { roomId, seen -> remembered += roomId to seen })
-        presenter.test {
-            awaitFirstItem().eventSink(TimelineEvent.OnGifsOnScreen(gifs))
-            runCurrent()
-            cancelAndIgnoreRemainingEvents()
+        val seenGifs = FakeSeenGifs { roomId, seen -> remembered += roomId to seen }
+        val presenter = createTimelinePresenter(seenGifs = seenGifs)
+        // Another screen over the chat ends its composition, and the chat is still the same one after that.
+        repeat(2) {
+            presenter.test {
+                awaitFirstItem().eventSink(TimelineEvent.OnGifsOnScreen(gifs))
+                runCurrent()
+                cancelAndIgnoreRemainingEvents()
+            }
         }
-        assertThat(remembered).containsExactly(A_ROOM_ID to gifs)
+        assertThat(remembered).containsExactly(A_ROOM_ID to gifs, A_ROOM_ID to gifs)
+        assertThat(seenGifs.openedChats).containsExactly(A_ROOM_ID)
     }
 
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {

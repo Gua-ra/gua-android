@@ -10,6 +10,7 @@ package io.element.android.features.expressions.impl.gif
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.features.expressions.api.gif.GifProviders
+import io.element.android.features.expressions.api.gif.GifsOnScreen
 import io.element.android.features.expressions.api.gif.SeenGif
 import io.element.android.features.expressions.api.gif.SeenGifs
 import io.element.android.libraries.core.bool.orFalse
@@ -32,7 +33,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -58,29 +59,11 @@ class DefaultSeenGifs(
     @Volatile
     private var providersAskedAt: Long? = null
 
-    /** The remembered GIFs that have not left the screen since: they must not come back when the list is cleared. */
-    private val onScreen = ConcurrentHashMap<RoomId, Set<EventId>>()
-
     val content: Flow<RememberedGifs> = store.content
 
-    override suspend fun setOnScreen(roomId: RoomId, gifs: List<SeenGif>) {
-        val eventIds = gifs.mapTo(mutableSetOf()) { it.eventId }
-        val before = onScreen.put(roomId, eventIds).orEmpty()
-        val newGifs = gifs.filterNot { it.eventId in before }
-        if (newGifs.isEmpty()) return
-        val isRemembered = remember(roomId, newGifs)
-        // They count as new again the next time, for example once their chat is no longer hidden.
-        if (!isRemembered) onScreen.computeIfPresent(roomId) { _, current -> current - (eventIds - before) }
-    }
+    override fun openChat(roomId: RoomId): GifsOnScreen = OpenChat(roomId)
 
-    private suspend fun remember(roomId: RoomId, gifs: List<SeenGif>): Boolean {
-        if (!hasGifTab() || roomId in store.content.first().hiddenRooms) return false
-        val now = systemClock.epochMillis()
-        val entries = gifs.map { ChatGifEntry(roomId = roomId, eventId = it.eventId, lastSeen = now, width = it.width, height = it.height) }
-        return store.remember(entries).isSuccess
-    }
-
-    suspend fun hideRoom(roomId: RoomId): Result<Unit> = store.hideRoom(roomId).onSuccess { onScreen.remove(roomId) }
+    suspend fun hideRoom(roomId: RoomId): Result<Unit> = store.hideRoom(roomId)
 
     suspend fun showHiddenRooms(): Result<Unit> = store.showHiddenRooms()
 
@@ -112,6 +95,27 @@ class DefaultSeenGifs(
 
     /** Its message may have been deleted, or its chat left, since it was shown. */
     suspend fun isStillThere(gif: ChatGif): Boolean = page(listOf(gif.entry), shown = emptyList()).gifs.isNotEmpty()
+
+    private inner class OpenChat(private val roomId: RoomId) : GifsOnScreen {
+        /** The remembered ones among them. They must not come back when the list is cleared while they stay on screen. */
+        private val remembered = AtomicReference(emptySet<EventId>())
+
+        override suspend fun update(gifs: List<SeenGif>) {
+            // Forgotten here too, so that they count as new once the chat is shown again.
+            val isHidden = roomId in store.content.first().hiddenRooms
+            val eventIds = if (isHidden) emptySet() else gifs.map { it.eventId }.toSet()
+            val before = remembered.getAndSet(eventIds)
+            val newGifs = gifs.filter { it.eventId in eventIds - before }
+            if (newGifs.isNotEmpty() && !remember(newGifs)) remembered.updateAndGet { it - (eventIds - before) }
+        }
+
+        private suspend fun remember(gifs: List<SeenGif>): Boolean {
+            if (!hasGifTab()) return false
+            val now = systemClock.epochMillis()
+            val entries = gifs.map { ChatGifEntry(roomId = roomId, eventId = it.eventId, lastSeen = now, width = it.width, height = it.height) }
+            return store.remember(entries).isSuccess
+        }
+    }
 
     /** Without a GIF tab there is no place to see or clear the list, so nothing is remembered either. */
     private suspend fun hasGifTab(): Boolean {

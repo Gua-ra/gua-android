@@ -117,9 +117,12 @@ class TimelinePresenter(
     private val timelineProtectionPresenter: Presenter<TimelineProtectionState>,
     private val clipboardHelper: ClipboardHelper,
     private val toastHelper: ToastHelper,
-    private val seenGifs: SeenGifs,
+    seenGifs: SeenGifs,
 ) : Presenter<TimelineState> {
     private val tag = "TimelinePresenter"
+
+    // Not remembered in the composition, which another screen over the chat ends.
+    private val gifsOnScreen = seenGifs.openChat(room.roomId)
 
     @AssistedFactory
     interface Factory {
@@ -282,7 +285,7 @@ class TimelinePresenter(
                     focusRequestState.value = focusRequestState.value.onFocusEventRender()
                 }
                 is TimelineEvent.OnGifsOnScreen -> sessionCoroutineScope.launch {
-                    seenGifs.setOnScreen(room.roomId, event.gifs)
+                    gifsOnScreen.update(event.gifs)
                 }
                 is TimelineEvent.ClearFocusRequestState -> {
                     focusRequestState.value = FocusRequestState.None

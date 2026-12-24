@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.gif
 
 import io.element.android.features.expressions.api.gif.GifProvider
+import io.element.android.features.expressions.api.gif.GifsOnScreen
 import io.element.android.features.expressions.api.gif.SeenGif
 import io.element.android.features.expressions.impl.ExpressionsPreferences
 import io.element.android.features.expressions.test.FakeGifProvider
@@ -84,17 +85,13 @@ internal class ChatGifsFixture(
         systemClock = clock,
     )
 
-    /** Each name is a message with a GIF of its own. */
-    suspend fun see(roomId: RoomId, vararg names: String) {
-        show(roomId, *names)
-        show(roomId)
-    }
+    /** Opens the chat with these GIFs on screen. Each name is a message with a GIF of its own. */
+    suspend fun see(roomId: RoomId, vararg names: String) = seenGifs.openChat(roomId).show(*names)
 
-    /** These GIFs are on screen in the chat until the next call for it. */
-    suspend fun show(roomId: RoomId, vararg names: String) {
+    suspend fun GifsOnScreen.show(vararg names: String) {
         names.forEach { messages.getOrPut(eventId(it)) { Result.success(aGifMessage(it)) } }
         clock.epochMillisResult++
-        seenGifs.setOnScreen(roomId, names.map { SeenGif(eventId(it), width = 200, height = 100) })
+        update(names.map { SeenGif(eventId(it), width = 200, height = 100) })
     }
 
     fun hideMedia(value: MediaPreviewValue) {
