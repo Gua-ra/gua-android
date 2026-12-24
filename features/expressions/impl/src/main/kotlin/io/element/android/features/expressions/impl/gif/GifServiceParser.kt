@@ -70,7 +70,10 @@ class GifServiceParser(
         return url.toServiceHost()
     }
 
-    private fun placeholders(json: JsonObject): Map<String, String> = json.mapValues { (_, text) -> text.asText("search_placeholder") }
+    /** Without the blank ones, so that the next best is picked. */
+    private fun placeholders(json: JsonObject): Map<String, String> = json
+        .mapValues { (_, text) -> text.asText("search_placeholder") }
+        .filterValues { it.isNotBlank() }
 
     private fun attribution(json: JsonObject) = GifAttribution(
         text = json.requiredText("text", MAX_ATTRIBUTION_LENGTH),

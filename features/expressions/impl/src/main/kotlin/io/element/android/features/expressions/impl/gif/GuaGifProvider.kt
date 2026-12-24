@@ -39,7 +39,8 @@ class GuaGifProvider(
     override val description: GifProviderDescription = service.description
 
     override suspend fun search(query: String, page: Int): Result<GifPage> = fetchPage("search", page) {
-        put("q", query.take(MAX_QUERY_LENGTH))
+        // The cut can leave the first half of an emoji at the end.
+        put("q", query.take(MAX_QUERY_LENGTH).dropLastWhile { it.isHighSurrogate() })
     }
 
     override suspend fun trending(page: Int): Result<GifPage> = fetchPage("trending", page)

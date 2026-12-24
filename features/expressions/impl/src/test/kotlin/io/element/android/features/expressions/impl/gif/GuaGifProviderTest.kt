@@ -45,12 +45,15 @@ class GuaGifProviderTest {
 
     @Test
     fun `a query longer than the service takes is cut`() = runTest {
-        server.enqueue(MockResponse().setBody(aPage()))
+        repeat(2) { server.enqueue(MockResponse().setBody(aPage())) }
+        val provider = createProvider()
 
-        createProvider().search("a".repeat(300), page = 1).getOrThrow()
+        provider.search("a".repeat(300), page = 1).getOrThrow()
+        provider.search("a".repeat(199) + "\uD83D\uDE00", page = 1).getOrThrow()
 
         assertThat(server.takeRequest().json().text("q")).isEqualTo("a".repeat(200))
     }
+        assertThat(server.takeRequest().json().text("q")).isEqualTo("a".repeat(199))
 
     @Test
     fun `a page keeps the service's order and says whether there is more`() = runTest {

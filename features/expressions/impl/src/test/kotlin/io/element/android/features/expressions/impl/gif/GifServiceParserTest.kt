@@ -114,6 +114,14 @@ class GifServiceParserTest {
     }
 
     @Test
+    fun `a blank search placeholder gives way to the next best`() {
+        val placeholder = parse(aService("search_placeholder" to """{"en":" ","pt":"Procurar GIFs","pt-BR":""}"""))!!.description.searchPlaceholder
+
+        assertThat(placeholder.text("pt-BR")).isEqualTo("Procurar GIFs")
+        assertThat(placeholder.text("en")).isNull()
+    }
+
+    @Test
     fun `a wrong search placeholder or attribution refuses the service`() {
         assertRefused("search_placeholder", "\"Search GIFs\"", """{"en":1}""")
         assertAccepted("attribution", """{"text":"${"a".repeat(80)}"}""", """{"text":"a","url":null}""")
