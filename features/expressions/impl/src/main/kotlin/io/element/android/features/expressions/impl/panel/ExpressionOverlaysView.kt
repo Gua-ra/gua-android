@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -197,6 +198,13 @@ internal fun GifPreviewContent(
                 play = true,
             )
         }
+        item.credit?.let { credit ->
+            Text(
+                text = credit,
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextField(
                 value = caption,
@@ -224,10 +232,10 @@ internal fun GifPreviewContent(
 
 @PreviewsDayNight
 @Composable
-internal fun GifPreviewContentPreview() = ElementPreview {
+internal fun GifPreviewContentPreview(@PreviewParameter(GifItemPreviewParam::class) item: GifItem) = ElementPreview {
     val context = LocalContext.current
     GifPreviewContent(
-        item = aGifItem("hello"),
+        item = item,
         isFavourite = true,
         isSending = false,
         imageLoader = remember { ImageLoader(context) },

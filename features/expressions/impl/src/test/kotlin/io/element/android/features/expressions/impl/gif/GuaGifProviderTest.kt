@@ -102,6 +102,21 @@ class GuaGifProviderTest {
         assertThat(createProvider().trending(page = 1).getOrThrow().items.single().preview).isNull()
     }
 
+    @Test
+    fun `the author and the licence are read only when the item has to name them, and it is left out without them`() = runTest {
+        val sources = listOf(
+            """{"credit":"Gua","licence":"LicenseRef-Gua-Made","licence_url":null,"page_url":null,"attribution_required":false}""",
+            """{"credit":"Maria Silva","licence":"CC BY 4.0","licence_url":null,"page_url":null,"attribution_required":true}""",
+            """{"credit":"Maria Silva","licence":" ","licence_url":null,"page_url":null,"attribution_required":true}""",
+            """{"licence":"CC BY 4.0","attribution_required":true}""",
+        )
+        server.enqueue(MockResponse().setBody(aPage(*sources.mapIndexed { index, source -> anItem("g$index", source = source) }.toTypedArray())))
+
+        val items = createProvider().trending(page = 1).getOrThrow().items
+
+        assertThat(items.map { it.id to it.credit }).containsExactly("g0" to null, "g1" to "Maria Silva, CC BY 4.0").inOrder()
+    }
+
     private val description = aGifProviderDescription(id = "gua", name = "Gua")
 
     private fun createProvider() = GuaGifProvider(
@@ -116,11 +131,12 @@ class GuaGifProviderTest {
     private fun aPage(vararg items: String, hasNext: Boolean = false) =
         """{"result":true,"data":{"current_page":1,"per_page":30,"has_next":$hasNext,"data":[${items.joinToString(",")}]}}"""
 
-    private fun anItem(slug: String, width: Int = 240) = """
+    private fun anItem(slug: String, width: Int = 240, source: String = "null") = """
         {
           "slug": "$slug",
           "title": "Capivara rindo",
           "type": "gif",
+          "source": $source,
           "file": {
             "sm": {
               "webp": {"url": "https://gifs.example.org/m/$slug/sm.webp", "width": $width, "height": 180, "size": 9000},

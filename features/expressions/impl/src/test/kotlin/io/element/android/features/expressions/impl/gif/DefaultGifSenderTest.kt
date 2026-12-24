@@ -105,6 +105,20 @@ class DefaultGifSenderTest {
     }
 
     @Test
+    fun `a GIF that must be credited says so in the text of the message`() = runTest {
+        server.dispatcher = dispatcher(animated = WEBP_BYTES, still = JPEG_BYTES)
+        val item = anItem(hdSize = 900_000).copy(credit = "Maria Silva, CC BY 4.0")
+
+        for ((caption, text) in listOf(null to "Hello", " " to "Hello", "Morning! " to "Morning!")) {
+            val mediaSender = RecordingMediaSender()
+            createSender(mediaSender = mediaSender).send(item, caption = caption, inReplyToEventId = null, timelineMode = Timeline.Mode.Live).getOrThrow()
+
+            assertThat(mediaSender.sent.single().caption).isEqualTo("$text (Maria Silva, CC BY 4.0)")
+            assertThat(mediaSender.sent.single().fileName).isEqualTo("Hello")
+        }
+    }
+
+    @Test
     fun `a missing still sends the GIF without a thumbnail`() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(WEBP_BYTES)))
         server.enqueue(MockResponse().setResponseCode(404))
@@ -213,10 +227,7 @@ class DefaultGifSenderTest {
     }
 
     private suspend fun assertRefused(animated: ByteArray, still: ByteArray) {
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest) =
-                MockResponse().setBody(Buffer().write(if (request.path.orEmpty().endsWith(".webp")) animated else still))
-        }
+        server.dispatcher = dispatcher(animated, still)
         val mediaSender = RecordingMediaSender()
 
         val result = createSender(mediaSender = mediaSender)
@@ -224,6 +235,11 @@ class DefaultGifSenderTest {
 
         assertThat(result.exceptionOrNull()?.cause).isInstanceOf(GifRefusedException::class.java)
         assertThat(mediaSender.sent).isEmpty()
+    }
+
+    private fun dispatcher(animated: ByteArray, still: ByteArray) = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest) =
+            MockResponse().setBody(Buffer().write(if (request.path.orEmpty().endsWith(".webp")) animated else still))
     }
 
     private fun anItem(hdSize: Long, provider: GifProviderDescription = aGifProviderDescription()) = GifItem(

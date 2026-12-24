@@ -46,13 +46,18 @@ internal object GifJson {
             val rendition = GifRendition(animated = file(formats["webp"]), still = file(formats["jpg"]))
             (size to rendition).takeIf { rendition.animated != null }
         }.toMap()
+        val source = (json["source"] as? JsonObject)?.takeIf { it.primitive("attribution_required")?.booleanOrNull == true }
         return GifItem(
             id = slug,
             provider = provider,
             title = json.text("title").orEmpty(),
             renditions = renditions,
+            // An item that has to name them and does not is left out.
+            credit = source?.let { listOf(it.nonBlankText("credit") ?: return null, it.nonBlankText("licence") ?: return null).joinToString() },
         )
     }
+
+    private fun JsonObject.nonBlankText(key: String): String? = text(key)?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun file(element: JsonElement?): GifFile? {
         val json = element as? JsonObject ?: return null

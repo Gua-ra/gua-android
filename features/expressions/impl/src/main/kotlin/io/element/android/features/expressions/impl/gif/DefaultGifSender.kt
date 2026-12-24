@@ -56,7 +56,10 @@ class DefaultGifSender(
         return inSendDirectory { directory ->
             val media = withContext(dispatchers.io) { runCatchingExceptions { download(httpClient, selection, directory) } }
                 .getOrElse { return@inSendDirectory Result.failure(GifSendException.DownloadFailed(it)) }
-            sendMedia(media, caption, inReplyToEventId, timelineMode)
+            val text = caption?.trim()?.ifEmpty { null }
+            // As a caption, because apps do not show a body that is only the file name.
+            val credited = item.credit?.let { "${text ?: selection.body} ($it)" }
+            sendMedia(media, credited ?: text, inReplyToEventId, timelineMode)
         }
     }
 
@@ -74,7 +77,7 @@ class DefaultGifSender(
         mediaSenderFactory.create(timelineMode)
             .sendPreProcessedMedia(
                 mediaUploadInfo = media,
-                caption = caption?.takeIf { it.isNotBlank() },
+                caption = caption,
                 formattedCaption = null,
                 inReplyToEventId = inReplyToEventId,
             )

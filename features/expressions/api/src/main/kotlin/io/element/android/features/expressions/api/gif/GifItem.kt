@@ -32,6 +32,8 @@ data class GifItem(
     val provider: GifProviderDescription,
     val title: String,
     val renditions: Map<GifSize, GifRendition>,
+    /** The author and the licence, only when the GIF may not be shown or sent without them. */
+    val credit: String? = null,
 ) {
     val favourite: GifFavourite get() = GifFavourite(id = id, provider = provider.id)
 
