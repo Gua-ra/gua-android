@@ -17,15 +17,15 @@
     <string name="screen_phone_entry_phone_number_label">Número de teléfono</string>
     <string name="screen_phone_entry_country_picker_a11y">Seleccionar país</string>
     <!-- Sign in with a passkey. "llave de acceso" is the term Google and Apple use in Spanish. -->
-    <string name="gua_sign_in_with_passkey">Iniciar sesión con una llave de acceso</string>
+    <string name="gua_sign_in_with_passkey">Iniciar sesión con llave de acceso</string>
 
     <!-- Fallo al preparar la cuenta en este dispositivo (ADM-008). -->
     <string name="gua_account_setup_failed">No pudimos terminar de configurar tu cuenta en este dispositivo. Inténtalo de nuevo.</string>
 
-    <string name="gua_resolver_routing_unavailable">Estamos teniendo problemas para conectarnos. Vuelve a intentarlo en un momento.</string>
-    <string name="gua_resolver_routing_unavailable_retry_in">Estamos teniendo problemas para conectarnos. Vuelve a intentarlo en %1$s.</string>
-    <string name="gua_resolver_rate_limited">Demasiados intentos. Espera un momento y vuelve a intentarlo.</string>
-    <string name="gua_resolver_rate_limited_retry_in">Demasiados intentos. Vuelve a intentarlo en %1$s.</string>
+    <string name="gua_resolver_routing_unavailable">Estamos teniendo problemas para conectarnos. Inténtalo de nuevo en un momento.</string>
+    <string name="gua_resolver_routing_unavailable_retry_in">Estamos teniendo problemas para conectarnos. Inténtalo de nuevo en %1$s.</string>
+    <string name="gua_resolver_rate_limited">Demasiados intentos. Espera un momento e inténtalo de nuevo.</string>
+    <string name="gua_resolver_rate_limited_retry_in">Demasiados intentos. Inténtalo de nuevo en %1$s.</string>
     <plurals name="gua_retry_wait_seconds">
         <item quantity="one">%1$d segundo</item>
         <item quantity="other">%1$d segundos</item>

@@ -90,4 +90,24 @@
         <item quantity="one">%1$d entrou</item>
         <item quantity="other">%1$d entraram</item>
     </plurals>
+    <string name="a11y_thread_in_room">"Tópico em %1$s"</string>
+    <string name="a11y_threads_in_room">"Tópicos em %1$s"</string>
+    <string name="action_share_live_location">"Compartilhar localização em tempo real"</string>
+    <string name="action_stop">"Parar"</string>
+    <string name="common_other_options">"Outras opções"</string>
+    <string name="common_private">"Privado"</string>
+    <string name="common_public">"Público"</string>
+    <string name="common_space_members">"Membros do espaço"</string>
+    <string name="common_threads">"Tópicos"</string>
+    <string name="common_waiting_live_location">"Aguardando localização em tempo real…"</string>
+    <string name="error_location_service_disabled_android">"Ative o GPS para usar os recursos de localização."</string>
+    <string name="live_location_sharing_foreground_service_channel_title_android">"Compartilhamento de localização em tempo real"</string>
+    <string name="live_location_sharing_foreground_service_message_android">"Compartilhamento de localização em andamento"</string>
+    <string name="live_location_sharing_foreground_service_title_android">"Localização em tempo real no %1$s"</string>
+    <string name="screen_live_location_sheet_nobody_sharing">"Ninguém está compartilhando a localização"</string>
+    <string name="screen_room_live_location_banner">"Compartilhando localização em tempo real"</string>
+    <string name="screen_static_location_sheet_timestamp_description">"Compartilhada %1$s"</string>
+    <string name="screen_static_location_sheet_title">"No mapa"</string>
+    <string name="vulkan_not_supported_dialog_content_android">"Seu dispositivo é muito antigo. É necessário um dispositivo com Android 8 ou mais recente."</string>
+    <string name="vulkan_not_supported_dialog_title_android">"Não é possível exibir mapas"</string>
 </resources>

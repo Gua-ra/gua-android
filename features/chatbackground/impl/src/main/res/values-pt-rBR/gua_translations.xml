@@ -26,7 +26,7 @@
   <string name="gua_chat_theme_section_featured">Destaques</string>
   <string name="gua_chat_theme_section_live">Animados</string>
   <string name="gua_chat_theme_section_nature">Natureza</string>
-  <string name="gua_chat_theme_section_patterns">Padrões</string>
+  <string name="gua_chat_theme_section_patterns">Estampas</string>
   <string name="gua_chat_theme_section_minimal">Minimalistas</string>
   <string name="gua_chat_theme_section_gradients">Degradês</string>
   <string name="gua_chat_theme_classic">Clássico</string>
@@ -52,7 +52,7 @@
   <string name="gua_chat_theme_photo_changes">Recortadas e redimensionadas para celulares.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">Uma versão anterior enviou esta foto ao seu servidor. Mudar o seu padrão não a remove do servidor.</string>
   <string name="gua_chat_theme_photo_share_title">Compartilhar este papel de parede?</string>
-  <string name="gua_chat_theme_photo_share_message">Esta foto será compartilhada com a conversa sem criptografia de ponta a ponta. Mudar o papel de parede não apaga a foto enviada.</string>
+  <string name="gua_chat_theme_photo_share_message">Esta foto será compartilhada na conversa sem criptografia de ponta a ponta. Mudar o papel de parede não apaga a foto enviada.</string>
   <string name="gua_chat_theme_photo_share_about">Sobre a privacidade das fotos</string>
   <string name="gua_chat_theme_photo_share_link">Qualquer pessoa conectada ao Gua que tenha o link da foto pode abri-la.</string>
   <string name="gua_chat_theme_photo_share_admins">Os administradores do servidor podem vê-la.</string>

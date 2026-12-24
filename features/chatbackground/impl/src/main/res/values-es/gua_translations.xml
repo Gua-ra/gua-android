@@ -49,7 +49,7 @@
   <string name="gua_chat_theme_photo_credit_licence">Foto: %1$s · %2$s</string>
   <string name="gua_chat_theme_photo_credits">Créditos de las fotos</string>
   <string name="gua_chat_theme_photo_source">Fuente</string>
-  <string name="gua_chat_theme_photo_changes">Recortadas y redimensionadas para móviles.</string>
+  <string name="gua_chat_theme_photo_changes">Recortadas y redimensionadas para teléfonos.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">Una versión anterior subió esta foto a tu servidor. Cambiar tu fondo predeterminado no la quita del servidor.</string>
   <string name="gua_chat_theme_photo_share_title">¿Compartir este fondo de pantalla?</string>
   <string name="gua_chat_theme_photo_share_message">Esta foto se compartirá con el chat sin cifrado de extremo a extremo. Cambiar el fondo de pantalla no elimina la foto subida.</string>

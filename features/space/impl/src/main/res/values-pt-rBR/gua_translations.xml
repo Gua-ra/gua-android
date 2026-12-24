@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<!-- GUA FORK: pt-rBR translations for this module's Gua strings. The English source of truth
+     lives in values/temporary.xml. -->
+<resources>
+    <string name="screen_leave_space_subtitle_last_owner">"Você é o único proprietário de %1$s. Você precisa transferir a posse para outra pessoa antes de sair."</string>
+    <string name="screen_leave_space_title_last_owner">"Transferir posse"</string>
+</resources>
