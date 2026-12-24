@@ -94,3 +94,58 @@ val assetImageSvg = Asset(
     width = 800,
     height = 600,
 )
+
+/**
+ * "animated_webp.webp" is a WebP image with three frames, followed by an XMP block.
+ */
+val assetAnimatedWebp = Asset(
+    filename = "animated_webp.webp",
+    mimeType = MimeTypes.WebP,
+    size = 320,
+    width = 32,
+    height = 24,
+)
+
+/**
+ * "animated_webp_with_location.webp" is a WebP image with three frames, followed by an EXIF block with a GPS position.
+ */
+val assetAnimatedWebpWithLocation = Asset(
+    filename = "animated_webp_with_location.webp",
+    mimeType = MimeTypes.WebP,
+    size = 428,
+    width = 32,
+    height = 24,
+)
+
+/**
+ * "one_frame_webp.webp" is a WebP image that announces an animation and holds one frame.
+ */
+val assetOneFrameWebp = Asset(
+    filename = "one_frame_webp.webp",
+    mimeType = MimeTypes.WebP,
+    size = 114,
+    width = 32,
+    height = 24,
+)
+
+/**
+ * "still_webp.webp" is a still WebP image.
+ */
+val assetStillWebp = Asset(
+    filename = "still_webp.webp",
+    mimeType = MimeTypes.WebP,
+    size = 56,
+    width = 32,
+    height = 24,
+)
+
+/**
+ * "one_frame_gif.gif" is a GIF image with one frame.
+ */
+val assetOneFrameGif = Asset(
+    filename = "one_frame_gif.gif",
+    mimeType = MimeTypes.Gif,
+    size = 115,
+    width = 32,
+    height = 24,
+)

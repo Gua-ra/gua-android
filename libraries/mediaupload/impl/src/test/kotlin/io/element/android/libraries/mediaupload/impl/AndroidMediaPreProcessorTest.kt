@@ -379,9 +379,62 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
                 thumbnailInfo = ThumbnailInfo(height = 50, width = 50, mimetype = MimeTypes.Jpeg, size = 691),
                 thumbnailSource = null,
                 blurhash = "K00000fQfQfQfQfQfQfQfQ",
+                isAnimated = true,
             )
         )
     }
+
+    @Test
+    fun `an animated image is announced as one and keeps its bytes, whatever type it was shared with`() = runTest {
+        for (asset in listOf(assetAnimatedWebp, assetAnimatedGif)) {
+            for (mimeType in listOf(asset.mimeType, MimeTypes.Images, MimeTypes.Jpeg, MimeTypes.Png)) {
+                val info = processImage(asset, mimeType)
+                assertThat(info.imageInfo.isAnimated).isTrue()
+                assertThat(info.imageInfo.mimetype).isEqualTo(asset.mimeType)
+                assertThat(info.imageInfo.size).isEqualTo(asset.size)
+                assertThat(info.file.readBytes()).isEqualTo(asset.readBytes())
+            }
+        }
+    }
+
+    @Test
+    fun `the location is removed from an animated image and its frames stay`() = runTest {
+        val source = assetAnimatedWebpWithLocation.readBytes()
+        assertThat(ExifInterface(source.inputStream()).latLong).isNotNull()
+
+        val info = processImage(assetAnimatedWebpWithLocation)
+
+        assertThat(info.imageInfo.isAnimated).isTrue()
+        assertThat(ExifInterface(info.file).latLong).isNull()
+        assertThat(ExifInterface(info.file).hasAttribute(ExifInterface.TAG_GPS_LATITUDE)).isFalse()
+        val frames = source.webpFrames()
+        assertThat(frames.split("ANMF")).hasSize(4)
+        assertThat(info.file.readBytes().webpFrames()).isEqualTo(frames)
+    }
+
+    @Test
+    fun `an image with one frame is not announced as animated`() = runTest {
+        for (asset in listOf(assetStillWebp, assetOneFrameWebp, assetOneFrameGif)) {
+            val info = processImage(asset)
+            assertThat(info.imageInfo.isAnimated).isNull()
+            assertThat(info.imageInfo.size).isEqualTo(asset.size)
+        }
+    }
+
+    private suspend fun TestScope.processImage(asset: Asset, mimeType: String = asset.mimeType) = process(
+        asset = asset,
+        mimeType = mimeType,
+        mediaOptimizationConfig = MediaOptimizationConfig(
+            compressImages = true,
+            videoCompressionPreset = VideoCompressionPreset.STANDARD,
+        ),
+        sdkIntVersion = Build.VERSION_CODES.Q,
+    ) as MediaUploadInfo.Image
+
+    /** From the assets, because the processed file takes the place of the source, which has the same name. */
+    private fun Asset.readBytes() = InstrumentationRegistry.getInstrumentation().context.assets.open(filename).use { it.readBytes() }
+
+    private fun ByteArray.webpFrames() = toString(Charsets.ISO_8859_1).substringAfter("WEBP").substringBefore("EXIF")
 
     @Test
     fun `test processing file`() = runTest {

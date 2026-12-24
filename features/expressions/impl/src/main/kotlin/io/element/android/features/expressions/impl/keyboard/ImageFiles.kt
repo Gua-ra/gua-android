@@ -14,7 +14,7 @@ import android.net.Uri
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.data.tryOrNull
-import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.core.mimetype.animatedImageMimeType
 import io.element.android.libraries.di.CacheDirectory
 import io.element.android.libraries.di.annotations.ApplicationContext
 import java.io.File
@@ -36,7 +36,7 @@ interface ImageFiles {
     /** Copies the content now: a keyboard's uri may stop being readable once the callback returns. */
     fun copy(uri: Uri): File?
 
-    fun facts(file: File, mimeType: String): ImageFacts?
+    fun facts(file: File): ImageFacts?
 
     fun decode(file: File, maxSide: Int): Bitmap?
 
@@ -59,14 +59,14 @@ class AndroidImageFiles(
         return target.takeIf { isComplete }
     }
 
-    override fun facts(file: File, mimeType: String): ImageFacts? = tryOrNull {
+    override fun facts(file: File): ImageFacts? = tryOrNull {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@tryOrNull null
         ImageFacts(
             width = bounds.outWidth,
             height = bounds.outHeight,
-            isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(ImageHeaders.read(file)),
+            isAnimated = file.inputStream().use { it.animatedImageMimeType() } != null,
             hasTransparency = decode(file, TRANSPARENCY_SAMPLE_SIDE)?.let { bitmap -> bitmap.hasTransparentPixels().also { bitmap.recycle() } } == true,
         )
     }

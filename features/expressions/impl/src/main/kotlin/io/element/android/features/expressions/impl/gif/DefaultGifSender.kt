@@ -115,7 +115,7 @@ class DefaultGifSender(
         if (stillFile != null && !ImageHeaders.isJpeg(ImageHeaders.read(stillFile))) throw GifRefusedException("The still is not a JPEG")
         return MediaUploadInfo.Image(
             file = file,
-            imageInfo = animatedImageInfo(file, selection.file.width, selection.file.height, mimeType, stillFile),
+            imageInfo = imageInfo(file, selection.file.width, selection.file.height, mimeType, stillFile, isAnimated = true),
             thumbnailFile = stillFile,
         )
     }
@@ -135,16 +135,16 @@ class DefaultGifSender(
         val mimeType = animatedMimeType(source)
         val file = File(directory, fileName(GifRenditions.DEFAULT_BODY, mimeType))
         source.copyTo(file)
-        val facts = imageFiles.facts(file, mimeType) ?: throw IOException("Unreadable GIF")
+        val facts = imageFiles.facts(file) ?: throw IOException("Unreadable GIF")
         val stillFile = File(directory, STILL_FILE_NAME).takeIf { imageFiles.writeFirstFrame(file, it) }
         return MediaUploadInfo.Image(
             file = file,
-            imageInfo = animatedImageInfo(file, facts.width, facts.height, mimeType, stillFile),
+            imageInfo = imageInfo(file, facts.width, facts.height, mimeType, stillFile, facts.isAnimated),
             thumbnailFile = stillFile,
         )
     }
 
-    private fun animatedImageInfo(file: File, width: Int, height: Int, mimetype: String, stillFile: File?) = ImageInfo(
+    private fun imageInfo(file: File, width: Int, height: Int, mimetype: String, stillFile: File?, isAnimated: Boolean) = ImageInfo(
         height = height.toLong(),
         width = width.toLong(),
         mimetype = mimetype,
@@ -154,7 +154,7 @@ class DefaultGifSender(
         },
         thumbnailSource = null,
         blurhash = stillFile?.let(blurhashEncoder::encode),
-        isAnimated = true,
+        isAnimated = true.takeIf { isAnimated },
     )
 
     private suspend fun fetch(httpClient: GifHttpClient, url: String, target: File) {

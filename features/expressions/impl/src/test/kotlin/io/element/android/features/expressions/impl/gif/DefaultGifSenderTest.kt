@@ -161,6 +161,17 @@ class DefaultGifSenderTest {
     }
 
     @Test
+    fun `a GIF of the keyboard is announced as animated only when it has more than one frame`() = runTest {
+        for ((isAnimated, announced) in listOf(true to true, false to null)) {
+            val mediaSender = RecordingMediaSender()
+            createSender(mediaSender = mediaSender, facts = SOME_FACTS.copy(isAnimated = isAnimated))
+                .sendFile(temporaryFolder.newFile().apply { writeBytes(GIF_BYTES) }, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+                .getOrThrow()
+            assertThat(mediaSender.sent.single().imageInfo.isAnimated).isEqualTo(announced)
+        }
+    }
+
+    @Test
     fun `files that are not an animated image and a JPEG are refused`() = runTest {
         val stillWebp = WEBP_BYTES.copyOf().also { it[20] = 0 }
         val html = "<html></html>".toByteArray()
@@ -287,6 +298,7 @@ class DefaultGifSenderTest {
         mediaSender: RecordingMediaSender = RecordingMediaSender(),
         modes: MutableList<Timeline.Mode> = mutableListOf(),
         cacheDir: File = temporaryFolder.newFolder(),
+        facts: ImageFacts = SOME_FACTS,
     ) = DefaultGifSender(
         httpClients = GifHttpClients(KlipyConfig(apiKey = "", proxy = GifProxy.None)),
         mediaSenderFactory = MediaSenderFactory { mode ->
@@ -294,7 +306,7 @@ class DefaultGifSenderTest {
             mediaSender
         },
         blurhashEncoder = { "a-blurhash" },
-        imageFiles = FakeImageFiles(factsResult = { _, _ -> ImageFacts(width = 200, height = 100, isAnimated = true, hasTransparency = false) }),
+        imageFiles = FakeImageFiles(factsResult = { facts }),
         cacheDir = cacheDir,
         dispatchers = CoroutineDispatchers(io = Dispatchers.IO, computation = Dispatchers.Default, main = Dispatchers.Default),
     )
@@ -355,6 +367,7 @@ class DefaultGifSenderTest {
     private companion object {
         val WEBP_BYTES = "RIFF....WEBPVP8X....".toByteArray() + 0x02
         val GIF_BYTES = "GIF89a".toByteArray()
+        val SOME_FACTS = ImageFacts(width = 200, height = 100, isAnimated = true, hasTransparency = false)
         val JPEG_BYTES = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
     }
 }
