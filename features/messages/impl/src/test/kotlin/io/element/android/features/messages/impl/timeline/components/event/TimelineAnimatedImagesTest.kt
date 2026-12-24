@@ -45,7 +45,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
-import io.element.android.features.expressions.api.R as ExpressionsR
 
 class TimelineAnimatedImagesTest : RobolectricTest() {
     private val recorder by lazy { RecordingImageLoader(RuntimeEnvironment.getApplication()) }
@@ -97,11 +96,11 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     fun `a GIF is spoken by its name without the extension, or by its caption`() = runAndroidComposeUiTest {
         var gif by mutableStateOf(aGif.copy(filename = "Friday: a capybara.webp", mimeType = MimeTypes.WebP))
         setTimelineContent(playGifsAutomatically = true) { GifView(gif) }
-        onNodeWithContentDescription(activity!!.getString(ExpressionsR.string.gua_a11y_gif, "Friday: a capybara")).assertExists()
+        onNodeWithContentDescription("GIF, Friday: a capybara").assertExists()
 
         gif = gif.copy(caption = "For you.webp")
 
-        onNodeWithContentDescription(activity!!.getString(ExpressionsR.string.gua_a11y_gif, "For you.webp")).assertExists()
+        onNodeWithContentDescription("GIF, For you.webp").assertExists()
     }
 
     @Test
