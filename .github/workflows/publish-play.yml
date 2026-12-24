@@ -432,12 +432,16 @@ jobs:
   #   vars FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID (the global.gua app), FIREBASE_BETA_GROUP
   #        (group alias, default android-beta), PLAY_SIGNING_CERT_SHA256 (the Play app signing
   #        certificate, as shown in Play Console)
+  #   environment firebase-beta with the variable FIREBASE_DISTRIBUTION (enabled or paused). GitHub
+  #        reads environment variables when the job starts, so a pause also stops a run that was
+  #        already waiting for approval.
   # Details and one-time setup: docs/gua/RELEASE_PLAY.md.
   publish-firebase:
     name: Publish to Firebase App Distribution
     needs: [gate, publish-prod]
     if: needs.gate.outputs.prod == 'true' && needs.publish-prod.result == 'success'
     runs-on: ubuntu-latest
+    environment: firebase-beta
     outputs:
       testing_uri: ${{ steps.firebase.outputs.testing_uri }}
       firebase_console_uri: ${{ steps.firebase.outputs.console_uri }}
@@ -454,6 +458,7 @@ jobs:
       - name: Publish to Firebase App Distribution
         id: firebase
         env:
+          FIREBASE_DISTRIBUTION: ${{ vars.FIREBASE_DISTRIBUTION }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_PACKAGE: global.gua
           VERSION_CODE: ${{ needs.publish-prod.outputs.version_code }}
@@ -471,13 +476,25 @@ jobs:
   # publish-firebase did not follow (a run from before that job existed, or one whose Firebase step
   # cannot be re-run). Same script, same checks and same secret and variables as publish-firebase,
   # and the same `production` approval as publish-prod: what reaches the beta testers is a production
-  # decision, and the environment's branch rule means the dispatch runs from main.
-  publish-firebase-only:
-    name: Publish Play versionCode ${{ needs.gate.outputs.firebase_version_code }} to Firebase App Distribution
+  # decision, and the environment's branch rule means the dispatch runs from main. It fails while
+  # distribution is paused.
+  # A job has one environment, so the approval is a job of its own.
+  approve-firebase-only:
+    name: Approve Play versionCode ${{ needs.gate.outputs.firebase_version_code }} for Firebase App Distribution
     needs: gate
     if: needs.gate.outputs.firebase_only == 'true'
     runs-on: ubuntu-latest
     environment: production
+    permissions: {}
+    steps:
+      - run: echo "Approved."
+
+  publish-firebase-only:
+    name: Publish Play versionCode ${{ needs.gate.outputs.firebase_version_code }} to Firebase App Distribution
+    needs: [gate, approve-firebase-only]
+    if: needs.approve-firebase-only.result == 'success'
+    runs-on: ubuntu-latest
+    environment: firebase-beta
     outputs:
       testing_uri: ${{ steps.firebase.outputs.testing_uri }}
       firebase_console_uri: ${{ steps.firebase.outputs.console_uri }}
@@ -504,6 +521,8 @@ jobs:
       - name: Publish to Firebase App Distribution
         id: firebase
         env:
+          FIREBASE_DISTRIBUTION: ${{ vars.FIREBASE_DISTRIBUTION }}
+          REQUIRE_DISTRIBUTION: "true"
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_PACKAGE: global.gua
           VERSION_CODE: ${{ needs.gate.outputs.firebase_version_code }}
