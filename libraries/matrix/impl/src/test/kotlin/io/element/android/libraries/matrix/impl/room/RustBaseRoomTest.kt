@@ -29,6 +29,7 @@ import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.defaultRoomPowerLevelValues
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -158,7 +159,7 @@ class RustBaseRoomTest {
     }
 
     @Test
-    fun `messageTypeForEvent reads the message of an event by its id`() = runTest {
+    fun `messageForEvent reads the message of an event by its id`() = runTest {
         val requested = mutableListOf<String>()
         val image = aRustImageMessageContent(source = FakeFfiMediaSource("mxc://server/gif"))
         val rustBaseRoom = createRoomWithEvent { eventId ->
@@ -167,14 +168,15 @@ class RustBaseRoomTest {
                 timelineEventContent = aRustTimelineEventContentMessageLike(aRustMessageLikeEventContentRoomMessage(MessageType.Image(image))),
             )
         }
-        val messageType = rustBaseRoom.messageTypeForEvent(AN_EVENT_ID).getOrThrow()
-        assertThat((messageType as ImageMessageType).source.safeUrl).isEqualTo("mxc://server/gif")
+        val message = rustBaseRoom.messageForEvent(AN_EVENT_ID).getOrThrow()
+        assertThat(message?.senderId).isEqualTo(A_USER_ID_2)
+        assertThat((message?.type as ImageMessageType).source.safeUrl).isEqualTo("mxc://server/gif")
         assertThat(requested).containsExactly(AN_EVENT_ID.value)
         rustBaseRoom.destroy()
     }
 
     @Test
-    fun `messageTypeForEvent has nothing to read for an event that is redacted, unreadable or not a message`() = runTest {
+    fun `messageForEvent has nothing to read for an event that is redacted, unreadable or not a message`() = runTest {
         val redacted = object : FakeFfiTimelineEvent() {
             override fun content(): TimelineEventContent = throw ClientException.Generic("Failed to get original content", null)
         }
@@ -182,16 +184,16 @@ class RustBaseRoomTest {
             .map { FakeFfiTimelineEvent(timelineEventContent = aRustTimelineEventContentMessageLike(it)) }
         (others + redacted).forEach { event ->
             val rustBaseRoom = createRoomWithEvent { event }
-            assertThat(rustBaseRoom.messageTypeForEvent(AN_EVENT_ID)).isEqualTo(Result.success(null))
+            assertThat(rustBaseRoom.messageForEvent(AN_EVENT_ID)).isEqualTo(Result.success(null))
             rustBaseRoom.destroy()
         }
     }
 
     @Test
-    fun `messageTypeForEvent tells an event that the server does not have from one that could not be fetched`() = runTest {
+    fun `messageForEvent tells an event that the server does not have from one that could not be fetched`() = runTest {
         listOf(ErrorKind.NotFound, ErrorKind.Forbidden).forEach { kind ->
             val rustBaseRoom = createRoomWithEvent { throw ClientException.MatrixApi(kind, "M_CODE", "No", null) }
-            assertThat(rustBaseRoom.messageTypeForEvent(AN_EVENT_ID)).isEqualTo(Result.success(null))
+            assertThat(rustBaseRoom.messageForEvent(AN_EVENT_ID)).isEqualTo(Result.success(null))
             rustBaseRoom.destroy()
         }
         listOf(
@@ -199,7 +201,7 @@ class RustBaseRoomTest {
             ClientException.MatrixApi(ErrorKind.LimitExceeded(null), "M_LIMIT_EXCEEDED", "Later", null),
         ).forEach { error ->
             val rustBaseRoom = createRoomWithEvent { throw error }
-            assertThat(rustBaseRoom.messageTypeForEvent(AN_EVENT_ID).exceptionOrNull()).isSameInstanceAs(error)
+            assertThat(rustBaseRoom.messageForEvent(AN_EVENT_ID).exceptionOrNull()).isSameInstanceAs(error)
             rustBaseRoom.destroy()
         }
     }

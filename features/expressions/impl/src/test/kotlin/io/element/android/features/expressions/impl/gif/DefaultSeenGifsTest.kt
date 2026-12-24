@@ -20,6 +20,7 @@ import io.element.android.features.expressions.test.FakeGifProvider
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -135,6 +136,18 @@ class DefaultSeenGifsTest {
 
         fixture.hideMedia(MediaPreviewValue.On)
         assertThat(fixture.shownNames()).containsExactly("b", "a").inOrder()
+    }
+
+    @Test
+    fun `GIFs are not shown while the user ignores their sender, and come back after that`() = runTest {
+        val fixture = aFixture()
+        fixture.see(FAMILY, "a")
+
+        fixture.ignoredUsers.value = persistentListOf(ChatGifsFixture.SENDER)
+        assertThat(fixture.firstPage()).isEqualTo(ChatGifsPage(gifs = emptyList(), rest = emptyList(), isUnavailable = false))
+
+        fixture.ignoredUsers.value = persistentListOf()
+        assertThat(fixture.shownNames()).containsExactly("a")
     }
 
     @Test

@@ -16,11 +16,13 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.api.room.EventMessage
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
@@ -32,6 +34,7 @@ import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -53,6 +56,7 @@ internal class ChatGifsFixture(
     val roomListState = MutableStateFlow<RoomList.LoadingState>(RoomList.LoadingState.Loaded(2))
     val mediaPreviewConfig = MutableStateFlow(MediaPreviewConfig.DEFAULT)
     val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfig)
+    val ignoredUsers = MutableStateFlow(persistentListOf<UserId>())
     val clock = FakeSystemClock()
     var providerRequests = 0
 
@@ -60,6 +64,7 @@ internal class ChatGifsFixture(
         sessionPaths = SessionPaths(fileDirectory = sessionDirectory, cacheDirectory = sessionDirectory),
         roomListService = FakeRoomListService(createRoomListLambda = { FakeDynamicRoomList(loadingState = roomListState) }),
         mediaPreviewService = mediaPreviewService,
+        ignoredUsersFlow = ignoredUsers,
         getJoinedRoomIdsResult = { Result.success(joinedRooms.toSet()) },
     ).apply {
         givenGetRoomResult(FAMILY, aRoom(FAMILY, "Family", JoinRule.Invite))
@@ -98,15 +103,16 @@ internal class ChatGifsFixture(
     private fun aRoom(roomId: RoomId, name: String, joinRule: JoinRule) = FakeBaseRoom(
         roomId = roomId,
         initialRoomInfo = aRoomInfo(id = roomId, name = name, joinRule = joinRule),
-        messageTypeForEventResult = { eventId ->
+        messageForEventResult = { eventId ->
             readMessages += eventId
-            messages.getValue(eventId)
+            messages.getValue(eventId).map { type -> type?.let { EventMessage(SENDER, it) } }
         },
     )
 
     companion object {
         val FAMILY = RoomId("!family:gua.global")
         val OPEN_GROUP = RoomId("!open:gua.global")
+        val SENDER = UserId("@bob:gua.global")
 
         fun eventId(name: String) = EventId("$$name")
 

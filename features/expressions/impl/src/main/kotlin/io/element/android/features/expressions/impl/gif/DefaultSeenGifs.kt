@@ -137,8 +137,14 @@ class DefaultSeenGifs(
         entries
             .map { entry ->
                 async {
-                    messageTypeForEvent(entry.eventId).fold(
-                        onSuccess = { message -> message.toChatGif(entry, roomInfo.name)?.let(Reading::Gif) ?: Reading.Gone(entry) },
+                    messageForEvent(entry.eventId).fold(
+                        onSuccess = { message ->
+                            if (message?.senderId in matrixClient.ignoredUsersFlow.value) {
+                                Reading.Hidden(entry)
+                            } else {
+                                message?.type.toChatGif(entry, roomInfo.name)?.let(Reading::Gif) ?: Reading.Gone(entry)
+                            }
+                        },
                         onFailure = { Reading.Unavailable(entry) },
                     )
                 }
@@ -163,7 +169,7 @@ class DefaultSeenGifs(
         /** Deleted, unreadable, no longer a GIF, or in a chat the user has left. */
         data class Gone(override val entry: ChatGifEntry) : Reading
 
-        /** The media previews setting hides the media of its chat. */
+        /** The media previews setting hides the media of its chat, or the user ignores its sender. */
         data class Hidden(override val entry: ChatGifEntry) : Reading
 
         data class Unavailable(override val entry: ChatGifEntry) : Reading

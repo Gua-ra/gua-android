@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.EventMessage
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
@@ -28,7 +29,6 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsV
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
-import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import io.element.android.libraries.matrix.impl.room.draft.into
 import io.element.android.libraries.matrix.impl.room.member.RoomMemberListFetcher
 import io.element.android.libraries.matrix.impl.room.member.RoomMemberMapper
@@ -301,23 +301,23 @@ class RustBaseRoom(
         }
     }
 
-    override suspend fun messageTypeForEvent(eventId: EventId): Result<MessageType?> = withContext(roomDispatcher) {
+    override suspend fun messageForEvent(eventId: EventId): Result<EventMessage?> = withContext(roomDispatcher) {
         runCatchingExceptions {
             val event = try {
                 innerRoom.loadOrFetchEvent(eventId.value)
             } catch (e: ClientException.MatrixApi) {
                 if (e.kind == ErrorKind.NotFound || e.kind == ErrorKind.Forbidden) null else throw e
             }
-            event?.use { it.messageType() }
+            event?.use { it.message() }
         }
     }
 
-    private fun TimelineEvent.messageType(): MessageType? {
+    private fun TimelineEvent.message(): EventMessage? {
         // The SDK throws for a redacted event, as nothing of its content is left.
         val content = runCatchingExceptions { content() }.getOrNull() ?: return null
         return content.use {
             val message = (it as? TimelineEventContent.MessageLike)?.content as? MessageLikeEventContent.RoomMessage
-            message?.let { EventMessageMapper().mapMessageType(message.messageType) }
+            message?.let { EventMessage(senderId = UserId(senderId()), type = EventMessageMapper().mapMessageType(message.messageType)) }
         }
     }
 }
