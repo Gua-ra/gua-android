@@ -56,10 +56,10 @@ class DefaultGifSender(
         return inSendDirectory { directory ->
             val media = withContext(dispatchers.io) { runCatchingExceptions { download(httpClient, selection, directory) } }
                 .getOrElse { return@inSendDirectory Result.failure(GifSendException.DownloadFailed(it)) }
-            val text = caption?.trim()?.ifEmpty { null }
-            // As a caption, because apps do not show a body that is only the file name.
-            val credited = item.credit?.let { "${text ?: selection.body} ($it)" }
-            sendMedia(media, credited ?: text, inReplyToEventId, timelineMode)
+            // The credit names the GIF, so that what the user wrote is not taken for the author's.
+            // It is part of the caption, because apps do not show a body that is only the file name.
+            val lines = listOfNotNull(caption?.trim()?.ifEmpty { null }, item.credit?.let { "${selection.body} ($it)" })
+            sendMedia(media, lines.joinToString("\n").ifEmpty { null }, inReplyToEventId, timelineMode)
         }
     }
 

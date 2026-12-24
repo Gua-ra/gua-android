@@ -109,7 +109,7 @@ class DefaultGifSenderTest {
         server.dispatcher = dispatcher(animated = WEBP_BYTES, still = JPEG_BYTES)
         val item = anItem(hdSize = 900_000).copy(credit = "Maria Silva, CC BY 4.0")
 
-        for ((caption, text) in listOf(null to "Hello", " " to "Hello", "Morning! " to "Morning!")) {
+        for ((caption, text) in listOf(null to "Hello", " " to "Hello", "Morning! " to "Morning!\nHello")) {
             val mediaSender = RecordingMediaSender()
             createSender(mediaSender = mediaSender).send(item, caption = caption, inReplyToEventId = null, timelineMode = Timeline.Mode.Live).getOrThrow()
 
