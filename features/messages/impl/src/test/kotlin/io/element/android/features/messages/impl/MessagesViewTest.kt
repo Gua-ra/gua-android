@@ -1132,6 +1132,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
     return inputModeManager
 }
 
-private fun hasCustomAccessibilityAction(label: String) = SemanticsMatcher("has custom action $label") { node ->
+internal fun hasCustomAccessibilityAction(label: String) = SemanticsMatcher("has custom action $label") { node ->
     node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == label }
 }

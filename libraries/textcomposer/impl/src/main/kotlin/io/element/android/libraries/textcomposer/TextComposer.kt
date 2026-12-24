@@ -9,11 +9,10 @@
 package io.element.android.libraries.textcomposer
 
 import android.content.res.Configuration
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -89,6 +89,7 @@ import io.element.android.libraries.textcomposer.components.VoiceMessageRecordin
 import io.element.android.libraries.textcomposer.components.markdown.MarkdownTextInput
 import io.element.android.libraries.textcomposer.components.textInputRoundedCornerShape
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
+import io.element.android.libraries.textcomposer.model.RichContent
 import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VoiceMessagePlayerEvent
@@ -126,12 +127,13 @@ fun TextComposer(
     onError: (Throwable) -> Unit,
     onTyping: (Boolean) -> Unit,
     onReceiveSuggestion: (Suggestion?) -> Unit,
-    onSelectRichContent: ((Uri) -> Unit)?,
+    onSelectRichContent: ((RichContent) -> Unit)?,
     resolveMentionDisplay: (text: String, url: String) -> TextDisplay,
     resolveAtRoomMentionDisplay: () -> TextDisplay,
     modifier: Modifier = Modifier,
     showTextFormatting: Boolean = false,
     isInThreadTimeline: Boolean = false,
+    expressionButton: (@Composable () -> Unit)? = null,
 ) {
     val markdown = when (state) {
         is TextEditorState.Markdown -> state.state.text.value()
@@ -167,25 +169,22 @@ fun TextComposer(
         is TextEditorState.Rich -> {
             val coroutineScope = rememberCoroutineScope()
             val view = LocalView.current
-            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError) {
+            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError, expressionButton) {
                 @Composable {
                     TextInputBox(
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                coroutineScope.launch {
-                                    state.requestFocus()
-                                    view.showKeyboard()
-                                }
+                        onTapToFocus = {
+                            coroutineScope.launch {
+                                state.requestFocus()
+                                view.showKeyboard()
                             }
-                            .semantics {
-                                hideFromAccessibility()
-                            },
+                        },
+                        inputModifier = Modifier.semantics {
+                            hideFromAccessibility()
+                        },
                         composerMode = composerMode,
                         onResetComposerMode = onResetComposerMode,
                         isTextEmpty = state.richTextEditorState.messageHtml.isEmpty(),
+                        trailingContent = expressionButton,
                     ) {
                         RichTextEditor(
                             state = state.richTextEditorState,
@@ -198,7 +197,10 @@ fun TextComposer(
                             resolveMentionDisplay = resolveMentionDisplay,
                             resolveRoomMentionDisplay = resolveAtRoomMentionDisplay,
                             onError = onError,
-                            onRichContentSelected = onSelectRichContent,
+                            // The rich editor does not say where content came from.
+                            onRichContentSelected = onSelectRichContent?.let { onContent ->
+                                { uri -> onContent(RichContent(uri = uri, mimeType = null, isFromInputMethod = false)) }
+                            },
                             onTyping = onTyping,
                         )
                     }
@@ -212,6 +214,7 @@ fun TextComposer(
                     composerMode = composerMode,
                     onResetComposerMode = onResetComposerMode,
                     isTextEmpty = state.state.text.value().isEmpty(),
+                    trailingContent = expressionButton,
                 ) {
                     MarkdownTextInput(
                         state = state.state,
@@ -640,13 +643,20 @@ private fun TextFormattingLayout(
 }
 
 @Composable
-private fun TextInputBox(
+internal fun TextInputBox(
     composerMode: MessageComposerMode,
     onResetComposerMode: () -> Unit,
     isTextEmpty: Boolean,
     modifier: Modifier = Modifier,
+    // Applies to the editor only: what it hides from accessibility must leave trailingContent reachable.
+    inputModifier: Modifier = Modifier,
+    // Covers the whole box, which grows well past the text while formatting is open. Unlike clickable it adds no semantics,
+    // so nothing in the box has to be hidden from TalkBack for it.
+    onTapToFocus: (() -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     textInput: @Composable () -> Unit,
 ) {
+    val latestOnTapToFocus by rememberUpdatedState(onTapToFocus)
     val bgColor = ElementTheme.colors.bgSubtleSecondary
     val borderColor = ElementTheme.colors.borderDisabled
     val roundedCorners = textInputRoundedCornerShape(composerMode = composerMode)
@@ -658,7 +668,14 @@ private fun TextInputBox(
             .background(color = bgColor)
             .requiredHeightIn(min = 42.dp)
             .fillMaxSize()
-            .then(modifier),
+            .then(modifier)
+            .then(
+                if (onTapToFocus != null) {
+                    Modifier.pointerInput(Unit) { detectTapGestures { latestOnTapToFocus?.invoke() } }
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         if (composerMode is MessageComposerMode.Special) {
             ComposerModeView(
@@ -670,30 +687,35 @@ private fun TextInputBox(
             Spacer(Modifier.height(4.dp))
         }
 
-        Box(
-            modifier = Modifier
-                .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = 12.dp)
-                .then(Modifier.testTag(TestTags.textEditor)),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            textInput()
-            if (isTextEmpty && composerMode.showCaptionCompatibilityWarning()) {
-                var showBottomSheet by remember { mutableStateOf(false) }
-                Icon(
-                    modifier = Modifier
-                        .clickable { showBottomSheet = true }
-                        .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
-                        .align(Alignment.CenterEnd),
-                    imageVector = CompoundIcons.InfoSolid(),
-                    tint = ElementTheme.colors.iconCriticalPrimary,
-                    contentDescription = stringResource(CommonStrings.a11y_info),
-                )
-                if (showBottomSheet) {
-                    CaptionWarningBottomSheet(
-                        onDismiss = { showBottomSheet = false },
+        Row(verticalAlignment = Alignment.Bottom) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(inputModifier)
+                    .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = if (trailingContent == null) 12.dp else 0.dp)
+                    .then(Modifier.testTag(TestTags.textEditor)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                textInput()
+                if (isTextEmpty && composerMode.showCaptionCompatibilityWarning()) {
+                    var showBottomSheet by remember { mutableStateOf(false) }
+                    Icon(
+                        modifier = Modifier
+                            .clickable { showBottomSheet = true }
+                            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+                            .align(Alignment.CenterEnd),
+                        imageVector = CompoundIcons.InfoSolid(),
+                        tint = ElementTheme.colors.iconCriticalPrimary,
+                        contentDescription = stringResource(CommonStrings.a11y_info),
                     )
+                    if (showBottomSheet) {
+                        CaptionWarningBottomSheet(
+                            onDismiss = { showBottomSheet = false },
+                        )
+                    }
                 }
             }
+            trailingContent?.invoke()
         }
     }
 }
