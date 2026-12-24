@@ -15,6 +15,9 @@ import java.io.File
 sealed class GifSendException(cause: Throwable?) : Exception(cause) {
     class NoRendition : GifSendException(null)
 
+    /** The GIF is in another message, which was deleted or cannot be read now. */
+    class MessageGone : GifSendException(null)
+
     class DownloadFailed(cause: Throwable) : GifSendException(cause)
 
     class UnreadableFile(cause: Throwable) : GifSendException(cause)

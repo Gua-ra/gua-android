@@ -94,6 +94,9 @@ class DefaultSeenGifs(
         return ChatGifsPage(gifs, rest, isUnavailable = false)
     }
 
+    /** Its message may have been deleted, or its chat left, since it was shown. */
+    suspend fun isStillThere(gif: ChatGif): Boolean = page(listOf(gif.entry), shown = emptyList()).gifs.isNotEmpty()
+
     /** Without a GIF tab there is no place to see or clear the list, so nothing is remembered either. */
     private suspend fun hasGifTab(): Boolean {
         if (!featureFlagService.isFeatureEnabled(FeatureFlags.StickersAndGifs) || !featureFlagService.isFeatureEnabled(FeatureFlags.GifSearch)) return false

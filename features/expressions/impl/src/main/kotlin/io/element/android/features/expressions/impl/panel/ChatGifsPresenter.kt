@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
+import io.element.android.features.expressions.impl.gif.ChatGif
 import io.element.android.features.expressions.impl.gif.ChatGifEntry
 import io.element.android.features.expressions.impl.gif.DefaultSeenGifs
 import io.element.android.features.expressions.impl.gif.RememberedGifs
@@ -41,6 +42,8 @@ class ChatGifsPresenter(
     private val snackbarDispatcher: SnackbarDispatcher,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) {
+    suspend fun isStillThere(gif: ChatGif): Boolean = seenGifs.isStillThere(gif)
+
     @Composable
     fun present(isShown: Boolean): ChatGifsState {
         val coroutineScope = rememberCoroutineScope()

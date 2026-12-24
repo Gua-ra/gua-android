@@ -525,6 +525,37 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `a GIF whose message was deleted since the section opened is not sent`() = runTest {
+        val sends = mutableListOf<MediaSource>()
+        val snackbarDispatcher = SnackbarDispatcher()
+        val chatGifs = aChatGifsFixture()
+        chatGifs.see(ChatGifsFixture.FAMILY, "a")
+        createPresenter(
+            gifProviders = gifProvidersOf(aRecordingProvider("gua")),
+            snackbarDispatcher = snackbarDispatcher,
+            chatGifs = chatGifs,
+            gifSender = FakeGifSender(sendCopyResult = { source, _, _, _ ->
+                sends += source
+                Result.success(Unit)
+            }),
+        ).test {
+            openGifTab().panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
+            val shown = awaitChatGif()
+            val gif = (shown.chatGifs.content as ChatGifsContent.Loaded).items.single()
+            shown.panelSink(PanelEvent.OpenChatGif(gif))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.ChatGifPreview }.last().asDefault()
+
+            chatGifs.messages[ChatGifsFixture.eventId("a")] = Result.success(null)
+            preview.panelSink(PanelEvent.SendChatGif(gif, ""))
+            consumeItemsUntilTimeout()
+
+            assertThat(sends).isEmpty()
+            assertThat(snackbarDispatcher.snackbarMessage.first()).isNotNull()
+            assertThat(chatGifs.rememberedNames()).isEmpty()
+        }
+    }
+
+    @Test
     fun `a chat is hidden from the actions of its GIF, and clearing asks first`() = runTest {
         val chatGifs = aChatGifsFixture()
         chatGifs.see(ChatGifsFixture.OPEN_GROUP, "b")

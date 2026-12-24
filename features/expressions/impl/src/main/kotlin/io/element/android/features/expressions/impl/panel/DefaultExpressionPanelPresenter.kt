@@ -29,6 +29,7 @@ import io.element.android.features.expressions.api.gif.GifLibrarySetting
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
 import io.element.android.features.expressions.api.gif.GifProviders
+import io.element.android.features.expressions.api.gif.GifSendException
 import io.element.android.features.expressions.api.gif.GifSender
 import io.element.android.features.expressions.api.gif.RecentGifsStore
 import io.element.android.features.expressions.api.panel.ExpressionComposer
@@ -266,7 +267,12 @@ class DefaultExpressionPanelPresenter(
             if (preview?.isSending == true) return
             if (preview != null) overlay = preview.copy(isSending = true)
             sessionCoroutineScope.launch {
-                gifSender.sendCopy(gif.source, caption, composer.inReplyToEventId, composer.timelineMode)
+                val result = if (chatGifsPresenter.isStillThere(gif)) {
+                    gifSender.sendCopy(gif.source, caption, composer.inReplyToEventId, composer.timelineMode)
+                } else {
+                    Result.failure(GifSendException.MessageGone())
+                }
+                result
                     .onSuccess {
                         composer.onSent()
                         if ((overlay as? ExpressionOverlay.ChatGifPreview)?.gif == gif) overlay = null
