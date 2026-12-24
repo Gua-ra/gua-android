@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -89,7 +90,7 @@ internal fun ExpressionOverlaysView(
             onDismissRequest = dismiss,
             scrollable = true,
             // Half open, the sheet ends above its send button.
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         ) {
             GifPreviewContent(
                 item = overlay.item,
@@ -103,7 +104,7 @@ internal fun ExpressionOverlaysView(
         is ExpressionOverlay.ChatGifPreview -> ModalBottomSheet(
             onDismissRequest = dismiss,
             scrollable = true,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         ) {
             ChatGifPreviewContent(
                 gif = overlay.gif,
