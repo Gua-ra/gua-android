@@ -230,6 +230,17 @@ class DefaultSeenGifsTest {
     }
 
     @Test
+    fun `scrolling past many GIFs asks which providers there are at most once a minute`() = runTest {
+        val fixture = aFixture()
+        repeat(10) { fixture.see(FAMILY, "g$it") }
+        assertThat(fixture.providerRequests).isEqualTo(1)
+
+        fixture.clock.epochMillisResult += 60_000
+        fixture.see(FAMILY, "later")
+        assertThat(fixture.providerRequests).isEqualTo(2)
+    }
+
+    @Test
     fun `signing out leaves nothing, as everything is in the folder of the session`() = runTest {
         val directory = temporaryFolder.newFolder()
         val session = CoroutineScope(coroutineContext + SupervisorJob())

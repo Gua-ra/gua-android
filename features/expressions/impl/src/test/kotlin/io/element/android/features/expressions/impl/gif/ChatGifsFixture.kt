@@ -54,6 +54,7 @@ internal class ChatGifsFixture(
     val mediaPreviewConfig = MutableStateFlow(MediaPreviewConfig.DEFAULT)
     val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfig)
     val clock = FakeSystemClock()
+    var providerRequests = 0
 
     private val matrixClient = FakeMatrixClient(
         sessionPaths = SessionPaths(fileDirectory = sessionDirectory, cacheDirectory = sessionDirectory),
@@ -70,7 +71,7 @@ internal class ChatGifsFixture(
     val seenGifs = DefaultSeenGifs(
         matrixClient = matrixClient,
         store = ChatGifsStore(preferences),
-        gifProviders = FakeGifProviders(MutableStateFlow(providers)),
+        gifProviders = FakeGifProviders(MutableStateFlow(providers), preloadResult = { providerRequests++ }),
         featureFlagService = FakeFeatureFlagService(
             initialState = mapOf(FeatureFlags.StickersAndGifs.key to true, FeatureFlags.GifSearch.key to isGifSearchEnabled)
         ),

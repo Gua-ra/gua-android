@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.gif
 
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import io.element.android.features.expressions.api.gif.GifProviders
 import io.element.android.features.expressions.api.gif.SeenGif
 import io.element.android.features.expressions.api.gif.SeenGifs
@@ -30,6 +31,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.absoluteValue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 data class ChatGifsPage(
@@ -41,6 +44,7 @@ data class ChatGifsPage(
 )
 
 /** The GIFs the user has seen in their own chats. No GIF provider takes part in it. */
+@SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DefaultSeenGifs(
     private val matrixClient: MatrixClient,
@@ -49,6 +53,9 @@ class DefaultSeenGifs(
     private val featureFlagService: FeatureFlagService,
     private val systemClock: SystemClock,
 ) : SeenGifs {
+    @Volatile
+    private var providersAskedAt: Long? = null
+
     val content: Flow<RememberedGifs> = store.content
 
     override suspend fun remember(roomId: RoomId, gifs: List<SeenGif>) {
@@ -90,7 +97,13 @@ class DefaultSeenGifs(
     /** Without a GIF tab there is no place to see or clear the list, so nothing is remembered either. */
     private suspend fun hasGifTab(): Boolean {
         if (!featureFlagService.isFeatureEnabled(FeatureFlags.StickersAndGifs) || !featureFlagService.isFeatureEnabled(FeatureFlags.GifSearch)) return false
-        gifProviders.preload()
+        // After a failure each call is a new request, and this runs for every GIF that is scrolled past.
+        val now = systemClock.epochMillis()
+        val hasJustAsked = providersAskedAt?.let { (now - it).absoluteValue < PROVIDERS_INTERVAL.inWholeMilliseconds }.orFalse()
+        if (!hasJustAsked) {
+            providersAskedAt = now
+            gifProviders.preload()
+        }
         return withTimeoutOrNull(PROVIDERS_TIMEOUT) { gifProviders.providers.first { it.isNotEmpty() } } != null
     }
 
@@ -156,5 +169,6 @@ class DefaultSeenGifs(
     companion object {
         const val PAGE_SIZE = 30
         private val PROVIDERS_TIMEOUT = 10.seconds
+        private val PROVIDERS_INTERVAL = 1.minutes
     }
 }
