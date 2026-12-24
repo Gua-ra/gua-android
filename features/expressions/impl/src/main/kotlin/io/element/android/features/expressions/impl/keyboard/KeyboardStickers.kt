@@ -78,7 +78,7 @@ class KeyboardStickers(
     }
 
     private fun stickerFile(received: Received): StickerFile? {
-        val facts = imageFiles.facts(received.file, received.mimeType) ?: return null
+        val facts = imageFiles.facts(received.file) ?: return null
         if (received.route == KeyboardRoute.StickerIfTransparent && !KeyboardContentRules.isSticker(facts)) return null
         return if (KeyboardContentRules.needsReencoding(facts, received.file.length())) {
             imageFiles.decode(received.file, KeyboardContentRules.MAX_KEYBOARD_STICKER_SIDE)?.let { encoder.fit(it, StickerContent.DEFAULT_BODY) }

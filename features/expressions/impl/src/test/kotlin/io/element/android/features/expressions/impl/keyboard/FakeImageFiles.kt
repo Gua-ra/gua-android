@@ -14,7 +14,7 @@ import java.io.File
 class FakeImageFiles(
     private val mimeTypeResult: (Uri) -> String? = { null },
     private val copyResult: (Uri) -> File? = { null },
-    private val factsResult: (File, String) -> ImageFacts? = { _, _ -> null },
+    private val factsResult: (File) -> ImageFacts? = { null },
     private val decodeResult: (File, Int) -> Bitmap? = { _, _ -> null },
     private val writeFirstFrameResult: (File, File) -> Boolean = { _, target ->
         target.writeText("still")
@@ -25,7 +25,7 @@ class FakeImageFiles(
 
     override fun copy(uri: Uri): File? = copyResult(uri)
 
-    override fun facts(file: File, mimeType: String): ImageFacts? = factsResult(file, mimeType)
+    override fun facts(file: File): ImageFacts? = factsResult(file)
 
     override fun decode(file: File, maxSide: Int): Bitmap? = decodeResult(file, maxSide)
 

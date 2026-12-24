@@ -68,7 +68,7 @@ class KeyboardStickersTest {
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
                 copyResult = { file },
-                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = false, hasTransparency = true) },
+                factsResult = { ImageFacts(400, 300, isAnimated = false, hasTransparency = true) },
             ),
             stickerSender = FakeStickerSender(
                 uploadResult = {
@@ -98,7 +98,7 @@ class KeyboardStickersTest {
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
                 copyResult = { file },
-                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = false, hasTransparency = false) },
+                factsResult = { ImageFacts(400, 300, isAnimated = false, hasTransparency = false) },
             ),
         )
 
