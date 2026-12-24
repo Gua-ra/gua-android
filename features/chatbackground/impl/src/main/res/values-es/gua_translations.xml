@@ -50,7 +50,7 @@
   <string name="gua_chat_theme_photo_credit_licence">Foto: %1$s · %2$s</string>
   <string name="gua_chat_theme_photo_credits">Créditos de las fotos</string>
   <string name="gua_chat_theme_photo_source">Fuente</string>
-  <string name="gua_chat_theme_photo_changes">Recortadas y redimensionadas para móviles.</string>
+  <string name="gua_chat_theme_photo_changes">Recortadas y redimensionadas para teléfonos.</string>
   <string name="gua_chat_theme_photo_licence_notice_title">Licencia de la foto</string>
   <string name="gua_chat_theme_photo_licence_notice_bonfa">Gabriel Bonfa ha concedido a Gua una licencia para usar esta foto solo en las apps oficiales de Gua para iOS, Android y web. La foto no está cubierta por ninguna licencia de código abierto, incluidas las de las apps de Gua. No se puede usar ni redistribuir sin autorización.</string>
   <string name="gua_chat_theme_default_photo_uploaded_note">Una versión anterior subió esta foto a tu servidor. Cambiar tu fondo predeterminado no la quita del servidor.</string>
