@@ -18,6 +18,7 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.media.isPreviewEnabled
 import io.element.android.libraries.matrix.api.room.BaseRoom
@@ -31,6 +32,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -56,15 +58,29 @@ class DefaultSeenGifs(
     @Volatile
     private var providersAskedAt: Long? = null
 
+    /** The remembered GIFs that have not left the screen since: they must not come back when the list is cleared. */
+    private val onScreen = ConcurrentHashMap<RoomId, Set<EventId>>()
+
     val content: Flow<RememberedGifs> = store.content
 
-    override suspend fun remember(roomId: RoomId, gifs: List<SeenGif>) {
-        if (!hasGifTab()) return
-        val now = systemClock.epochMillis()
-        store.remember(gifs.map { ChatGifEntry(roomId = roomId, eventId = it.eventId, lastSeen = now, width = it.width, height = it.height) })
+    override suspend fun setOnScreen(roomId: RoomId, gifs: List<SeenGif>) {
+        val eventIds = gifs.mapTo(mutableSetOf()) { it.eventId }
+        val before = onScreen.put(roomId, eventIds).orEmpty()
+        val newGifs = gifs.filterNot { it.eventId in before }
+        if (newGifs.isEmpty()) return
+        val isRemembered = remember(roomId, newGifs)
+        // They count as new again the next time, for example once their chat is no longer hidden.
+        if (!isRemembered) onScreen.computeIfPresent(roomId) { _, current -> current - (eventIds - before) }
     }
 
-    suspend fun hideRoom(roomId: RoomId): Result<Unit> = store.hideRoom(roomId)
+    private suspend fun remember(roomId: RoomId, gifs: List<SeenGif>): Boolean {
+        if (!hasGifTab() || roomId in store.content.first().hiddenRooms) return false
+        val now = systemClock.epochMillis()
+        val entries = gifs.map { ChatGifEntry(roomId = roomId, eventId = it.eventId, lastSeen = now, width = it.width, height = it.height) }
+        return store.remember(entries).isSuccess
+    }
+
+    suspend fun hideRoom(roomId: RoomId): Result<Unit> = store.hideRoom(roomId).onSuccess { onScreen.remove(roomId) }
 
     suspend fun showHiddenRooms(): Result<Unit> = store.showHiddenRooms()
 

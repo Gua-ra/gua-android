@@ -10,9 +10,13 @@ package io.element.android.features.messages.impl.timeline
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -30,39 +34,58 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Reports the GIFs that stay on the user's screen, and not the ones that only arrive, scroll past or are under another screen. */
+/**
+ * Reports all the GIFs that are on the user's screen: the ones that stay there, not the ones that only arrive, scroll past or are under another screen.
+ * One is reported until its message is out of view, but not when only the keyboard or the panel pushed it out: it comes back without the user looking for it.
+ */
 @Composable
 internal fun SeenGifsHelper(
     lazyListState: LazyListState,
     timelineItems: ImmutableList<TimelineItem>,
     isCovered: Boolean,
-    onSeeGifs: (List<SeenGif>) -> Unit,
+    isPushedUp: Boolean,
+    onGifsOnScreen: (List<SeenGif>) -> Unit,
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     // The media viewer leaves the chat under it resumed.
     val isUnderOverlay = LocalLiveWallpaperHidden.current
     val isOnScreen = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !isCovered && !isUnderOverlay
     val currentTimelineItems by rememberUpdatedState(timelineItems)
-    val currentOnSeeGifs by rememberUpdatedState(onSeeGifs)
+    val currentIsPushedUp by rememberUpdatedState(isPushedUp)
+    val currentOnGifsOnScreen by rememberUpdatedState(onGifsOnScreen)
     val minVisibleHeight = with(LocalDensity.current) { MIN_VISIBLE_HEIGHT.roundToPx() }
+    var gifsOnScreen by remember { mutableStateOf(emptyList<SeenGif>()) }
     LaunchedEffect(lazyListState, isOnScreen, minVisibleHeight) {
         if (!isOnScreen) return@LaunchedEffect
-        snapshotFlow { lazyListState.layoutInfo.gifsOnScreen(currentTimelineItems, minVisibleHeight) }
-            .collectLatest { gifs ->
-                if (gifs.isEmpty()) return@collectLatest
+        snapshotFlow { lazyListState.layoutInfo.visibleGifs(currentTimelineItems, minVisibleHeight) to currentIsPushedUp }
+            .collectLatest { (visibleGifs, areOthersPushedOut) ->
                 delay(SEEN_DELAY)
-                currentOnSeeGifs(gifs)
+                val stillThere = gifsOnScreen.filter { gif -> areOthersPushedOut || visibleGifs.any { it.gif.eventId == gif.eventId } }
+                val gifs = (visibleGifs.filter { it.isInView }.map { it.gif } + stillThere).distinctBy { it.eventId }
+                if (gifs.isEmpty() && gifsOnScreen.isEmpty()) return@collectLatest
+                gifsOnScreen = gifs
+                // Also without a change: a GIF was not remembered if its chat was hidden, and it may not be any more.
+                currentOnGifsOnScreen(gifs)
             }
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (gifsOnScreen.isNotEmpty()) currentOnGifsOnScreen(emptyList()) }
     }
 }
 
-/** The newest message comes first. A row counts when half of it, or [minVisibleHeight] of a tall one, is visible. */
-internal fun LazyListLayoutInfo.gifsOnScreen(timelineItems: List<TimelineItem>, minVisibleHeight: Int): List<SeenGif> {
+private data class VisibleGif(
+    val gif: SeenGif,
+    val isInView: Boolean,
+)
+
+/** The newest message comes first. A row is in view when half of it, or [minVisibleHeight] of a tall one, is visible. */
+private fun LazyListLayoutInfo.visibleGifs(timelineItems: List<TimelineItem>, minVisibleHeight: Int): List<VisibleGif> {
     return visibleItemsInfo.mapNotNull { info ->
         val visibleHeight = min(info.offset + info.size, viewportEndOffset) - max(info.offset, viewportStartOffset)
-        if (visibleHeight < min(info.size / 2, minVisibleHeight)) return@mapNotNull null
+        if (visibleHeight <= 0) return@mapNotNull null
         // The layout can be older than the items.
-        timelineItems.getOrNull(info.index)?.takeIf { it.identifier() == info.key }?.toSeenGif()
+        val gif = timelineItems.getOrNull(info.index)?.takeIf { it.identifier() == info.key }?.toSeenGif() ?: return@mapNotNull null
+        VisibleGif(gif, isInView = visibleHeight >= min(info.size / 2, minVisibleHeight))
     }
 }
 

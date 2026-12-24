@@ -146,6 +146,7 @@ fun TimelineView(
     nestedScrollConnection: NestedScrollConnection = rememberNestedScrollInteropConnection(),
     floatingDateTopOffset: Dp = 0.dp,
     isCovered: Boolean = false,
+    isPushedUp: Boolean = false,
 ) {
     fun clearFocusRequestState() {
         state.eventSink(TimelineEvent.ClearFocusRequestState)
@@ -278,7 +279,8 @@ fun TimelineView(
                         lazyListState = lazyListState,
                         timelineItems = state.timelineItems,
                         isCovered = isCovered,
-                        onSeeGifs = { state.eventSink(TimelineEvent.OnGifsSeen(it)) },
+                        isPushedUp = isPushedUp,
+                        onGifsOnScreen = { state.eventSink(TimelineEvent.OnGifsOnScreen(it)) },
                     )
                 }
 

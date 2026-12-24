@@ -281,8 +281,8 @@ class TimelinePresenter(
 
                     focusRequestState.value = focusRequestState.value.onFocusEventRender()
                 }
-                is TimelineEvent.OnGifsSeen -> sessionCoroutineScope.launch {
-                    seenGifs.remember(room.roomId, event.gifs)
+                is TimelineEvent.OnGifsOnScreen -> sessionCoroutineScope.launch {
+                    seenGifs.setOnScreen(room.roomId, event.gifs)
                 }
                 is TimelineEvent.ClearFocusRequestState -> {
                     focusRequestState.value = FocusRequestState.None

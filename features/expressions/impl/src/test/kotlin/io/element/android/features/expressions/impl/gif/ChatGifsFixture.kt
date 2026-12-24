@@ -58,6 +58,7 @@ internal class ChatGifsFixture(
     val mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfig)
     val ignoredUsers = MutableStateFlow(persistentListOf<UserId>())
     val clock = FakeSystemClock()
+    val gifProviders = MutableStateFlow(providers)
     var providerRequests = 0
 
     private val matrixClient = FakeMatrixClient(
@@ -76,7 +77,7 @@ internal class ChatGifsFixture(
     val seenGifs = DefaultSeenGifs(
         matrixClient = matrixClient,
         store = ChatGifsStore(preferences),
-        gifProviders = FakeGifProviders(MutableStateFlow(providers), preloadResult = { providerRequests++ }),
+        gifProviders = FakeGifProviders(gifProviders, preloadResult = { providerRequests++ }),
         featureFlagService = FakeFeatureFlagService(
             initialState = mapOf(FeatureFlags.StickersAndGifs.key to true, FeatureFlags.GifSearch.key to isGifSearchEnabled)
         ),
@@ -85,9 +86,15 @@ internal class ChatGifsFixture(
 
     /** Each name is a message with a GIF of its own. */
     suspend fun see(roomId: RoomId, vararg names: String) {
+        show(roomId, *names)
+        show(roomId)
+    }
+
+    /** These GIFs are on screen in the chat until the next call for it. */
+    suspend fun show(roomId: RoomId, vararg names: String) {
         names.forEach { messages.getOrPut(eventId(it)) { Result.success(aGifMessage(it)) } }
         clock.epochMillisResult++
-        seenGifs.remember(roomId, names.map { SeenGif(eventId(it), width = 200, height = 100) })
+        seenGifs.setOnScreen(roomId, names.map { SeenGif(eventId(it), width = 200, height = 100) })
     }
 
     fun hideMedia(value: MediaPreviewValue) {

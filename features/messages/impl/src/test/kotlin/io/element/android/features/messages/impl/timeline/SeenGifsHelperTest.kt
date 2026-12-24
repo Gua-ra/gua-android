@@ -39,10 +39,13 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class SeenGifsHelperTest : RobolectricTest() {
-    private val seen = mutableListOf<List<SeenGif>>()
+    private val reports = mutableListOf<List<SeenGif>>()
     private val timelineItems = mutableStateOf(persistentListOf<TimelineItem>())
     private val isCovered = mutableStateOf(false)
     private val isUnderMediaViewer = mutableStateOf(false)
+    private val isPushedUp = mutableStateOf(false)
+    private val isChatOpen = mutableStateOf(true)
+    private val listHeight = mutableStateOf(LIST_HEIGHT)
     private val lifecycleOwner = FakeLifecycleOwner(Lifecycle.State.RESUMED)
     private val lazyListState = LazyListState()
 
@@ -50,27 +53,27 @@ class SeenGifsHelperTest : RobolectricTest() {
     fun `a GIF that stays on screen is seen once, a picture is not`() = runAndroidComposeUiTest {
         show(aGif("a"), anEvent("picture", isAnimated = false), aGif("b"))
         advanceTimeBy(400)
-        assertThat(seen).isEmpty()
+        assertThat(reports).isEmpty()
 
         advanceTimeBy(2_000)
 
-        assertThat(seen).containsExactly(listOf(aSeenGif("a"), aSeenGif("b")))
+        assertThat(reports).containsExactly(listOf(aSeenGif("a"), aSeenGif("b")))
     }
 
     @Test
     fun `a GIF that is only passed or is barely visible is not seen`() = runAndroidComposeUiTest {
-        // The list is 280 dp high, the newest message is at the bottom.
+        // The newest message is at the bottom of the list.
         val older = Array(9) { anEvent("$it", isAnimated = false) }
         show(aGif("newest"), anEvent("picture", isAnimated = false), aGif("cut", height = 260), aGif("passed"), *older)
         advanceTimeBy(1_000)
-        assertThat(seen.last()).containsExactly(aSeenGif("newest"))
+        assertThat(reports.last()).containsExactly(aSeenGif("newest"))
 
         runOnIdle { runBlocking { lazyListState.scrollToItem(3) } }
         advanceTimeBy(300)
         runOnIdle { runBlocking { lazyListState.scrollToItem(6) } }
         advanceTimeBy(1_000)
 
-        assertThat(seen.flatten().toSet()).containsExactly(aSeenGif("newest"))
+        assertThat(reports.flatten().toSet()).containsExactly(aSeenGif("newest"))
     }
 
     @Test
@@ -88,12 +91,70 @@ class SeenGifsHelperTest : RobolectricTest() {
             isUnderMediaViewer.value = false
         }
         advanceTimeBy(1_000)
-        assertThat(seen).isEmpty()
+        assertThat(reports).isEmpty()
 
         runOnIdle { lifecycleOwner.givenState(Lifecycle.State.RESUMED) }
         advanceTimeBy(1_000)
 
-        assertThat(seen).containsExactly(listOf(aSeenGif("a")))
+        assertThat(reports).containsExactly(listOf(aSeenGif("a")))
+    }
+
+    @Test
+    fun `a GIF is on screen until its message is out of view`() = runAndroidComposeUiTest {
+        val older = Array(9) { anEvent("$it", isAnimated = false) }
+        show(aGif("a"), *older)
+        advanceTimeBy(1_000)
+
+        scrollTo(0, offset = HEIGHT - 10)
+        assertThat(reports.last()).containsExactly(aSeenGif("a"))
+        scrollTo(2)
+        assertThat(reports.last()).isEmpty()
+        scrollTo(0)
+        assertThat(reports.last()).containsExactly(aSeenGif("a"))
+    }
+
+    @Test
+    fun `a GIF that the keyboard or the panel pushes out of view stays on screen`() = runAndroidComposeUiTest {
+        show(aGif("a"), anEvent("picture", isAnimated = false), aGif("b"))
+        advanceTimeBy(1_000)
+
+        runOnIdle {
+            isPushedUp.value = true
+            listHeight.value = HEIGHT
+        }
+        advanceTimeBy(1_000)
+        runOnIdle {
+            isPushedUp.value = false
+            listHeight.value = LIST_HEIGHT
+        }
+        advanceTimeBy(1_000)
+
+        assertThat(reports.distinct()).containsExactly(listOf(aSeenGif("a"), aSeenGif("b")))
+    }
+
+    @Test
+    fun `a GIF stays on screen while another screen is over the chat, and is reported again after that`() = runAndroidComposeUiTest {
+        show(aGif("a"))
+        advanceTimeBy(1_000)
+
+        runOnIdle { isUnderMediaViewer.value = true }
+        advanceTimeBy(1_000)
+        assertThat(reports).hasSize(1)
+        runOnIdle { isUnderMediaViewer.value = false }
+        advanceTimeBy(1_000)
+
+        assertThat(reports).containsExactly(listOf(aSeenGif("a")), listOf(aSeenGif("a")))
+    }
+
+    @Test
+    fun `no GIF is on screen once the chat is closed`() = runAndroidComposeUiTest {
+        show(aGif("a"))
+        advanceTimeBy(1_000)
+
+        runOnIdle { isChatOpen.value = false }
+        advanceTimeBy(100)
+
+        assertThat(reports.last()).isEmpty()
     }
 
     @Test
@@ -101,12 +162,12 @@ class SeenGifsHelperTest : RobolectricTest() {
         val sending = aGif("a").copy(eventId = null)
         show(sending)
         advanceTimeBy(1_000)
-        assertThat(seen).isEmpty()
+        assertThat(reports).isEmpty()
 
         runOnIdle { timelineItems.value = persistentListOf(sending.copy(eventId = EventId("\$a"))) }
         advanceTimeBy(1_000)
 
-        assertThat(seen).containsExactly(listOf(aSeenGif("a")))
+        assertThat(reports).containsExactly(listOf(aSeenGif("a")))
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.show(vararg events: TimelineItem.Event) {
@@ -117,18 +178,21 @@ class SeenGifsHelperTest : RobolectricTest() {
                 LocalLifecycleOwner provides lifecycleOwner,
                 LocalLiveWallpaperHidden provides isUnderMediaViewer.value,
             ) {
-                LazyColumn(modifier = Modifier.height(280.dp), state = lazyListState, reverseLayout = true) {
+                LazyColumn(modifier = Modifier.height(listHeight.value.dp), state = lazyListState, reverseLayout = true) {
                     items(timelineItems.value, key = { it.identifier() }) { item ->
                         val image = (item as TimelineItem.Event).content as TimelineItemImageContent
                         Spacer(Modifier.fillMaxWidth().height(image.height!!.dp))
                     }
                 }
-                SeenGifsHelper(
-                    lazyListState = lazyListState,
-                    timelineItems = timelineItems.value,
-                    isCovered = isCovered.value,
-                    onSeeGifs = { seen += it },
-                )
+                if (isChatOpen.value) {
+                    SeenGifsHelper(
+                        lazyListState = lazyListState,
+                        timelineItems = timelineItems.value,
+                        isCovered = isCovered.value,
+                        isPushedUp = isPushedUp.value,
+                        onGifsOnScreen = { reports += it },
+                    )
+                }
             }
         }
     }
@@ -143,6 +207,12 @@ class SeenGifsHelperTest : RobolectricTest() {
         waitForIdle()
     }
 
+    private fun AndroidComposeUiTest<ComponentActivity>.scrollTo(index: Int, offset: Int = 0) {
+        val scrollOffset = with(density) { offset.dp.roundToPx() }
+        runOnIdle { runBlocking { lazyListState.scrollToItem(index, scrollOffset) } }
+        advanceTimeBy(1_000)
+    }
+
     private fun aGif(name: String, height: Int = HEIGHT) = anEvent(name, isAnimated = true, height = height)
 
     private fun anEvent(name: String, isAnimated: Boolean, height: Int = HEIGHT) = aTimelineItemEvent(
@@ -153,4 +223,5 @@ class SeenGifsHelperTest : RobolectricTest() {
     private fun aSeenGif(name: String) = SeenGif(eventId = EventId("\$$name"), width = 200, height = HEIGHT)
 }
 
+private const val LIST_HEIGHT = 280
 private const val HEIGHT = 90

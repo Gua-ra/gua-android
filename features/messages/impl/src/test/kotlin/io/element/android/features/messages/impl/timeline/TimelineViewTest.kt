@@ -328,8 +328,8 @@ class TimelineViewTest : RobolectricTest() {
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
 
-        val seen = TimelineEvent.OnGifsSeen(listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100)))
-        assertThat(events.filterIsInstance<TimelineEvent.OnGifsSeen>()).isEqualTo(if (isSeen) listOf(seen) else emptyList())
+        val seen = TimelineEvent.OnGifsOnScreen(listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100)))
+        assertThat(events.filterIsInstance<TimelineEvent.OnGifsOnScreen>()).isEqualTo(if (isSeen) listOf(seen) else emptyList())
     }
 
     // One event per test: a taller item first would push the others off Robolectric's small screen.

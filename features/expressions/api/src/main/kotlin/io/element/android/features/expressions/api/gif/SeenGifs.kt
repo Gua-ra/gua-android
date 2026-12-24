@@ -18,6 +18,9 @@ data class SeenGif(
 
 /** Which GIFs of the chats the user has seen. It is kept on this device only, and nothing about it is ever logged. */
 interface SeenGifs {
-    /** Only for GIFs that were on the user's screen in an open chat whose media the media previews setting shows. The newest comes first. */
-    suspend fun remember(roomId: RoomId, gifs: List<SeenGif>)
+    /**
+     * Takes all the GIFs that are on the user's screen in an open chat now, the newest first, and remembers the ones that were not there before.
+     * Only for a chat whose media the media previews setting shows.
+     */
+    suspend fun setOnScreen(roomId: RoomId, gifs: List<SeenGif>)
 }

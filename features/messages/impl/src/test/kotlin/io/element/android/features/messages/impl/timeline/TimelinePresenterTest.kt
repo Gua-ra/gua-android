@@ -2013,12 +2013,12 @@ class TimelinePresenterTest {
     }
 
     @Test
-    fun `present - GIFs that were on screen are remembered with their room`() = runTest {
+    fun `present - the GIFs on screen are passed on with their room`() = runTest {
         val remembered = mutableListOf<Pair<RoomId, List<SeenGif>>>()
         val gifs = listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100))
         val presenter = createTimelinePresenter(seenGifs = FakeSeenGifs { roomId, seen -> remembered += roomId to seen })
         presenter.test {
-            awaitFirstItem().eventSink(TimelineEvent.OnGifsSeen(gifs))
+            awaitFirstItem().eventSink(TimelineEvent.OnGifsOnScreen(gifs))
             runCurrent()
             cancelAndIgnoreRemainingEvents()
         }
