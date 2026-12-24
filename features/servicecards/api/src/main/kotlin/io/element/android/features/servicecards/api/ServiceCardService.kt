@@ -36,6 +36,9 @@ interface ServiceCardService {
     /** Reads the card now, for when the payment sheet opens or closes. Joins a read of the same card that is already running. */
     suspend fun refresh(source: ServiceCardSource, ref: String)
 
+    /** A card of the service was seen, sent at [sentAt] on the homeserver's clock. Answers read before it may miss a change it reports. */
+    fun cardSeen(source: ServiceCardSource, sentAt: Long)
+
     suspend fun paymentOffer(source: ServiceCardSource, ref: String): ServiceAnswer<PaymentOffer>
 
     /** Asks for a code for [optionId]; [minor] is the amount the person saw. */

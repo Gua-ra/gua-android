@@ -392,6 +392,128 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
+    fun `a newer card reads the card on screen again, once`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 1_000_000)
+        api.cardResult = { _, _ -> aCardAnswer("New") }
+        val service = createService()
+        val states = show(service)
+        assertThat(api.cardRequests).isEmpty()
+
+        service.cardSeen(source, sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+        service.cardSeen(source, sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+
+        assertThat(api.cardRequests).containsExactly(A_CARD_REF)
+        assertThat(states.last()).isEqualTo(connected("New"))
+    }
+
+    @Test
+    fun `a card sent before the answer reads nothing`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 1_000_000)
+        val service = createService()
+        show(service)
+
+        service.cardSeen(source, sentAt = ANSWERED_AT - 3_600_000)
+        runCurrent()
+
+        assertThat(api.cardRequests).isEmpty()
+    }
+
+    @Test
+    fun `a service clock behind the homeserver still reads`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 1_000_000)
+        api.cardResult = { _, _ -> aCardAnswer("New") }
+        val service = createService()
+        show(service)
+
+        service.cardSeen(source, sentAt = ANSWERED_AT - 10_000)
+        runCurrent()
+
+        assertThat(api.cardRequests).containsExactly(A_CARD_REF)
+    }
+
+    @Test
+    fun `answers off screen are read when their card appears, however fresh they are`() = runTest {
+        val saved = StoredAnswer(receivedAt = 1_000_000, json = aCardJson("Saved"))
+        store.save(A_SESSION_ID, aStoredConnection(answers = listOf(A_CARD_REF, "drawing", "weaving").associateWith { saved }))
+        api.cardResult = { _, _ -> aCardAnswer("New") }
+        val service = createService()
+
+        service.cardSeen(source, sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+        assertThat(api.cardRequests).isEmpty()
+
+        assertThat(show(service, ref = "drawing").last()).isEqualTo(connected("New"))
+        assertThat(api.cardRequests).containsExactly("drawing")
+    }
+
+    @Test
+    fun `a newer card is not forgotten when its read fails`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 1_000_000)
+        api.cardResult = { _, _ -> ApiResult.Failed() }
+        val service = createService()
+        show(service)
+        service.cardSeen(source, sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+        assertThat(show(service).last()).isEqualTo(connected("Saved", hasFailed = true))
+        assertThat(api.cardRequests).hasSize(1)
+
+        clock.epochMillisResult += 10_000
+        api.cardResult = { _, _ -> aCardAnswer("New") }
+
+        assertThat(show(service).last()).isEqualTo(connected("New"))
+        assertThat(api.cardRequests).hasSize(2)
+    }
+
+    @Test
+    fun `an answer asked for before a newer card and received after it is read again`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 0)
+        val late = CompletableDeferred<ApiResult<CardAnswer>>()
+        api.cardResult = { _, _ -> if (api.cardRequests.size == 1) late.await() else aCardAnswer("New") }
+        val service = createService()
+        val states = show(service)
+        assertThat(api.cardRequests).hasSize(1)
+
+        service.cardSeen(source, sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+        assertThat(api.cardRequests).hasSize(1)
+        late.complete(aCardAnswer("Late"))
+        runCurrent()
+
+        assertThat(api.cardRequests).hasSize(2)
+        assertThat(states.last()).isEqualTo(connected("New"))
+    }
+
+    @Test
+    fun `a card dated far ahead does not hide the ones after it`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 1_000_000)
+        api.cardResult = { _, _ -> aCardAnswer("New") }
+        val service = createService()
+        show(service)
+
+        service.cardSeen(source, sentAt = Long.MAX_VALUE / 2)
+        runCurrent()
+        assertThat(api.cardRequests).hasSize(1)
+        service.cardSeen(source, sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+
+        assertThat(api.cardRequests).hasSize(2)
+    }
+
+    @Test
+    fun `a newer card of a source that is not approved reads nothing`() = runTest {
+        connectWithAnswer("Saved", receivedAt = 1_000_000)
+        val service = createService()
+        show(service)
+
+        service.cardSeen(source.copy(sender = UserId("@someone:example.org")), sentAt = ANSWERED_AT + 60_000)
+        runCurrent()
+
+        assertThat(api.cardRequests).isEmpty()
+    }
+
+    @Test
     fun `leaving the room ends the connection and tells the service`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val service = createService()
@@ -545,3 +667,6 @@ class DefaultServiceCardServiceTest {
         appCoroutineScope = backgroundScope,
     )
 }
+
+/** The service's time in [aCardJson]. */
+private const val ANSWERED_AT = 1_000L

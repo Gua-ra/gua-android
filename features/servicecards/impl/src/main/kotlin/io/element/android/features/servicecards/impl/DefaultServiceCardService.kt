@@ -95,6 +95,12 @@ class DefaultServiceCardService(
     /** Until when a service asked not to be read again. */
     private val pauses = ConcurrentHashMap<ServiceOrigin, Long>()
 
+    /** When the cards of each service were sent, on the homeserver's clock, in the order they were first seen. */
+    private val seenCards = ConcurrentHashMap<ServiceOrigin, List<Long>>()
+
+    /** How many of its service's [seenCards] there were when the read that gave each saved answer started. */
+    private val seenCardsAtRead = ConcurrentHashMap<CardKey, Int>()
+
     override fun start() {
         if (!isStarted.compareAndSet(false, true)) return
         sessionCoroutineScope.launch { removeUnapprovedConnections() }
@@ -133,6 +139,13 @@ class DefaultServiceCardService(
 
     override suspend fun refresh(source: ServiceCardSource, ref: String) {
         if (approvals.isApproved(source)) read(CardKey(source.service, ref))
+    }
+
+    override fun cardSeen(source: ServiceCardSource, sentAt: Long) {
+        if (!approvals.isApproved(source)) return
+        if (sentAt in seenCards[source.service].orEmpty()) return
+        seenCards.compute(source.service) { _, seen -> seen.orEmpty() + sentAt }
+        visibleCards.value.keys.filter { it.service == source.service }.forEach { key -> sessionCoroutineScope.launch { readIfOld(key) } }
     }
 
     override suspend fun paymentOffer(source: ServiceCardSource, ref: String): ServiceAnswer<PaymentOffer> {
@@ -189,15 +202,32 @@ class DefaultServiceCardService(
         if (storedSource !in connection.sources) {
             store.update(sessionId, key.service, connection.token) { it.copy(sources = it.sources + storedSource) }
         }
-        if (shouldRead(connection.answers[key.ref], readings.value[key])) read(key)
+        readIfOld(key)
     }
 
-    private fun shouldRead(answer: StoredAnswer?, reading: Reading?): Boolean {
+    private suspend fun readIfOld(key: CardKey) {
+        val answer = (connection(key.service) ?: return).answers[key.ref]
+        if (isOld(key, answer, readings.value[key])) read(key)
+    }
+
+    private fun isOld(key: CardKey, answer: StoredAnswer?, reading: Reading?): Boolean {
         val now = clock.epochMillis()
+        val hasJustEnded = reading?.endedAt?.isWithin(MIN_READ_INTERVAL_MILLIS, now) == true
         // A failed read is not repeated each time its card scrolls back into view.
-        if (reading?.endedAt?.isWithin(MIN_READ_INTERVAL_MILLIS, now) == true) return false
-        val card = answer?.card() ?: return true
-        return !answer.receivedAt.isWithin(card.refreshAfter.inWholeMilliseconds, now)
+        if (hasJustEnded && reading.hasFailed) return false
+        val card = answer?.card()
+        return when {
+            card != null && missesNewerCard(key, card) -> true
+            hasJustEnded -> false
+            else -> card == null || !answer.receivedAt.isWithin(card.refreshAfter.inWholeMilliseconds, now)
+        }
+    }
+
+    /** Whether a card seen since the answer was asked for may report a change. Server times only, as a phone's clock can be off. */
+    private fun missesNewerCard(key: CardKey, card: LiveCard): Boolean {
+        return seenCards[key.service].orEmpty()
+            .drop(seenCardsAtRead[key] ?: 0)
+            .any { sentAt -> card.asOf < sentAt + SERVICE_CLOCK_MARGIN_MILLIS }
     }
 
     /** One read per card at a time: a second caller waits for the read that is running. */
@@ -205,31 +235,48 @@ class DefaultServiceCardService(
         val read = CardRead(key, token = connection(key.service)?.token ?: return)
         val job = runningReadsLock.withLock {
             runningReads.values.retainAll { it.isActive }
-            runningReads.getOrPut(read) { sessionCoroutineScope.launch { readNow(key, read.token) } }
+            runningReads.getOrPut(read) {
+                sessionCoroutineScope.launch {
+                    do {
+                        val card = readNow(key, read.token)
+                    } while (card != null && missesNewerCard(key, card))
+                }
+            }
         }
         job.join()
     }
 
-    private suspend fun readNow(key: CardKey, token: String) {
+    /** The new values, or null when there are none. */
+    private suspend fun readNow(key: CardKey, token: String): LiveCard? {
         if (remainingPause(key.service) != null) {
             setReading(key) { it.copy(hasFailed = true) }
-            return
+            return null
         }
+        val seenBefore = seenCards[key.service].orEmpty().size
         setReading(key) { it.copy(isRunning = true) }
         val result = api.card(key.service, token, key.ref)
         // The connection may have ended or been replaced while the service was answering.
-        if (connection(key.service)?.token != token) return
-        when (result) {
+        if (connection(key.service)?.token != token) return null
+        return when (result) {
             is ApiResult.Success -> {
                 val answer = StoredAnswer(receivedAt = clock.epochMillis(), json = result.value.json)
                 store.update(sessionId, key.service, token) { it.withAnswer(key.ref, answer) }
+                seenCardsAtRead[key] = seenBefore
                 setReading(key) { Reading(endedAt = answer.receivedAt) }
+                result.value.card
             }
-            ApiResult.Unauthorized -> onUnauthorized(key.service, token)
-            ApiResult.NotFound -> onNotFound(key, token)
+            ApiResult.Unauthorized -> {
+                onUnauthorized(key.service, token)
+                null
+            }
+            ApiResult.NotFound -> {
+                onNotFound(key, token)
+                null
+            }
             is ApiResult.Failed -> {
                 pause(key.service, result.retryAfter)
                 setReading(key) { it.copy(isRunning = false, hasFailed = true, endedAt = clock.epochMillis()) }
+                null
             }
         }
     }
@@ -354,6 +401,9 @@ class DefaultServiceCardService(
 
     private companion object {
         const val MIN_READ_INTERVAL_MILLIS = 10_000L
+
+        /** A service's clock may run this far behind its homeserver's. */
+        const val SERVICE_CLOCK_MARGIN_MILLIS = 30_000L
     }
 }
 

@@ -212,6 +212,18 @@ class ServiceCardPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `a card without a ref is seen too, as it can report a change to another one`() = runTest {
+        val seen = mutableListOf<Pair<ServiceCardSource, Long>>()
+        val service = FakeServiceCardService(cardSeenResult = { source, sentAt -> seen += source to sentAt })
+        val confirmation = aContentWithServiceCard(card = aServiceCard(ref = null), sentAt = sentAt)
+
+        createPresenter(confirmation, service).test {
+            awaitItem()
+            assertThat(seen).containsExactly(confirmation.serviceCard!!.source to sentAt)
+        }
+    }
+
     private fun createPresenter(
         content: TimelineItemTextContent = this.content,
         service: ServiceCardService = this.service,

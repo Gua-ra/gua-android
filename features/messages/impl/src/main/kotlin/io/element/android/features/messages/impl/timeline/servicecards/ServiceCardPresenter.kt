@@ -9,6 +9,7 @@ package io.element.android.features.messages.impl.timeline.servicecards
 
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -61,6 +62,8 @@ class ServiceCardPresenter(
     override fun present(): ServiceCardViewState {
         val scope = rememberCoroutineScope()
         val liveCard = card.ref?.let { ref -> liveCard(ref) } ?: LiveCardState.NotConnected
+        // Cards without a ref too: a confirmation has none, yet it reports a change.
+        LaunchedEffect(message.source, message.sentAt) { service.cardSeen(message.source, message.sentAt) }
 
         fun handleEvent(event: ServiceCardViewEvent) {
             when (event) {

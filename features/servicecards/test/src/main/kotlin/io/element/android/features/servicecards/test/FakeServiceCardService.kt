@@ -24,6 +24,7 @@ class FakeServiceCardService(
     private val startResult: () -> Unit = {},
     private val liveCardResult: ((ServiceCardSource, String) -> Flow<LiveCardState>)? = null,
     private val refreshResult: suspend (ServiceCardSource, String) -> Unit = { _, _ -> },
+    private val cardSeenResult: (ServiceCardSource, Long) -> Unit = { _, _ -> },
     private val paymentOfferResult: suspend (ServiceCardSource, String) -> ServiceAnswer<PaymentOffer> = { _, _ -> lambdaError() },
     private val paymentCodeResult: suspend (ServiceCardSource, String, String, Long) -> ServiceAnswer<PaymentCodeAnswer> = { _, _, _, _ -> lambdaError() },
     private val paymentSheetResult: suspend (ServiceCardSource) -> ServiceAnswer<PaymentSheet> = { lambdaError() },
@@ -42,6 +43,8 @@ class FakeServiceCardService(
     override fun lastLiveCard(source: ServiceCardSource, ref: String): LiveCardState = lastLiveCards[ref] ?: LiveCardState.NotConnected
 
     override suspend fun refresh(source: ServiceCardSource, ref: String) = refreshResult(source, ref)
+
+    override fun cardSeen(source: ServiceCardSource, sentAt: Long) = cardSeenResult(source, sentAt)
 
     override suspend fun paymentOffer(source: ServiceCardSource, ref: String): ServiceAnswer<PaymentOffer> = paymentOfferResult(source, ref)
 
