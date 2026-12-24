@@ -175,7 +175,7 @@ class RoomListPresenter(
                     isFinishingEncryptionSetup = true
                     coroutineScope.launch {
                         try {
-                            // GUA FORK: a reset that was started but never approved leaves an identity in the
+                            // GUA FORK: a reset that was started but never uploaded leaves an identity in the
                             // local store that the server has never seen. Every repair below would export it
                             // into new key storage and call the account healthy. Only finishing the reset can
                             // put it right.

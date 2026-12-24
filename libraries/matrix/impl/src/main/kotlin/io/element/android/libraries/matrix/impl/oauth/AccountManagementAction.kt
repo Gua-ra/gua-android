@@ -17,5 +17,6 @@ fun AccountManagementAction.toRustAction(): RustAccountManagementAction {
         is AccountManagementAction.DeviceDelete -> RustAccountManagementAction.DeviceDelete(deviceId.value)
         is AccountManagementAction.DeviceView -> RustAccountManagementAction.DeviceView(deviceId.value)
         AccountManagementAction.DevicesList -> RustAccountManagementAction.DevicesList
+        AccountManagementAction.CrossSigningReset -> RustAccountManagementAction.CrossSigningReset
     }
 }

@@ -15,7 +15,9 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.securebackup.impl.R
+import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
+import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.pressBack
@@ -49,17 +51,47 @@ class ResetIdentityRootViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "h720dp")
-    fun `clicking the reset button goes straight through`() = runAndroidComposeUiTest {
-        // GUA FORK: no second confirmation. This screen already names what is lost and its button
-        // is destructive, so the "are you sure you want to reset your digital identity?" dialog
-        // that used to sit in between was jargon on top of a confirmation the user had just given.
+    fun `clicking the reset button asks for a confirmation`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<ResetIdentityRootEvent>()
+        setResetRootView(
+            ResetIdentityRootState(displayConfirmationDialog = false, canRecoverFromOtherDevice = false, eventSink = eventsRecorder),
+        )
+        clickOn(R.string.gua_encryption_reset_required_action)
+        eventsRecorder.assertSingle(ResetIdentityRootEvent.Continue)
+    }
+
+    @Test
+    @Config(qualifiers = "h720dp")
+    fun `clicking the reset button next to the other device option asks for a confirmation`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<ResetIdentityRootEvent>()
+        setResetRootView(
+            ResetIdentityRootState(displayConfirmationDialog = false, canRecoverFromOtherDevice = true, eventSink = eventsRecorder),
+        )
+        clickOn(R.string.gua_encryption_reset_required_action)
+        eventsRecorder.assertSingle(ResetIdentityRootEvent.Continue)
+    }
+
+    @Test
+    fun `confirming the dialog starts the reset`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<ResetIdentityRootEvent>()
         ensureCalledOnce {
             setResetRootView(
-                ResetIdentityRootState(displayConfirmationDialog = false, canRecoverFromOtherDevice = false, eventSink = {}),
+                ResetIdentityRootState(displayConfirmationDialog = true, canRecoverFromOtherDevice = false, eventSink = eventsRecorder),
                 onContinue = it,
             )
-            clickOn(R.string.gua_encryption_reset_required_action)
+            clickOn(R.string.gua_encryption_reset_confirmation_action)
         }
+        eventsRecorder.assertSingle(ResetIdentityRootEvent.DismissDialog)
+    }
+
+    @Test
+    fun `dismissing the dialog does not start the reset`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<ResetIdentityRootEvent>()
+        setResetRootView(
+            ResetIdentityRootState(displayConfirmationDialog = true, canRecoverFromOtherDevice = false, eventSink = eventsRecorder),
+        )
+        clickOn(CommonStrings.action_cancel)
+        eventsRecorder.assertSingle(ResetIdentityRootEvent.DismissDialog)
     }
 
     // GUA FORK: the recovery option appears only when the state says another device holds the keys.
