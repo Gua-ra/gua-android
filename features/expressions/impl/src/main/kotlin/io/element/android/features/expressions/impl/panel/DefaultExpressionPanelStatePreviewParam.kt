@@ -18,7 +18,13 @@ import io.element.android.features.expressions.api.gif.GifRendition
 import io.element.android.features.expressions.api.gif.GifSearchPlaceholder
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.api.sticker.StickerImage
+import io.element.android.features.expressions.impl.gif.ChatGif
+import io.element.android.features.expressions.impl.gif.ChatGifEntry
 import io.element.android.features.expressions.impl.gif.KlipyGifProvider
+import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.media.MediaSource
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
@@ -36,6 +42,15 @@ open class DefaultExpressionPanelStatePreviewParam : PreviewParameterProvider<De
                 gifCategories = listOf("Greetings", "Laughing", "Love").map { GifCategory(it, it, GifFile("https://gifs.example.org/$it.jpg", 120, 90, 4000)) },
                 gifBrowse = GifBrowse.Category("Laughing"),
             ),
+            aDefaultExpressionPanelState(
+                tab = ExpressionTab.Gif,
+                gifBrowse = GifBrowse.FromChats,
+                chatGifs = aChatGifsState(
+                    items = listOf(aChatGif("a"), aChatGif("b", height = 280), aChatGif("c", width = 300), aChatGif("d")),
+                    hiddenChatCount = 2,
+                ),
+            ),
+            aDefaultExpressionPanelState(tab = ExpressionTab.Gif, gifBrowse = GifBrowse.FromChats),
             aDefaultExpressionPanelState(tab = ExpressionTab.Emoji),
         )
 }
@@ -63,6 +78,30 @@ internal fun aGifItem(id: String, width: Int = 200, height: Int = 150) = GifItem
     ),
 )
 
+internal fun aChatGif(name: String, width: Int = 200, height: Int = 150) = ChatGif(
+    entry = ChatGifEntry(
+        roomId = RoomId("!family:gua.global"),
+        eventId = EventId("\$$name"),
+        lastSeen = 0,
+        width = width,
+        height = height,
+    ),
+    roomName = "Family",
+    source = MediaSource("mxc://gua.global/$name"),
+    mimeType = MimeTypes.WebP,
+    fileSize = 400_000,
+)
+
+internal fun aChatGifsState(
+    items: List<ChatGif> = emptyList(),
+    hiddenChatCount: Int = 0,
+) = ChatGifsState(
+    content = ChatGifsContent.Loaded(items.toImmutableList(), hasNext = false, isLoadingMore = false),
+    hasEntries = items.isNotEmpty(),
+    hiddenChatCount = hiddenChatCount,
+    eventSink = {},
+)
+
 internal fun aDefaultExpressionPanelState(
     tab: ExpressionTab = ExpressionTab.Stickers,
     gifProviders: List<GifProviderDescription> = listOf(KlipyGifProvider.DESCRIPTION),
@@ -84,6 +123,7 @@ internal fun aDefaultExpressionPanelState(
         hasNext = true,
         isLoadingMore = false,
     ),
+    chatGifs: ChatGifsState = aChatGifsState(),
 ) = DefaultExpressionPanelState(
     isEnabled = true,
     isOpen = true,
@@ -100,6 +140,7 @@ internal fun aDefaultExpressionPanelState(
     gifCategories = gifCategories.toImmutableList(),
     gifBrowse = gifBrowse,
     gifContent = gifContent,
+    chatGifs = chatGifs,
     favouriteGifs = persistentSetOf(GifFavourite(id = "b", provider = gifProviders.first().id)),
     overlay = null,
     panelSink = {},

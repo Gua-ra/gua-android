@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.sticker.StickerImage
+import io.element.android.features.expressions.impl.gif.ChatGif
 import kotlinx.collections.immutable.ImmutableList
 
 enum class ExpressionTab {
@@ -21,6 +22,9 @@ enum class ExpressionTab {
 
 @Immutable
 sealed interface GifBrowse {
+    /** The GIFs the user has seen in their own chats. No provider is asked for them. */
+    data object FromChats : GifBrowse
+
     data object Trending : GifBrowse
 
     data object Recent : GifBrowse
@@ -50,6 +54,12 @@ sealed interface ExpressionOverlay {
     data class ConfirmDelete(val shortcode: String) : ExpressionOverlay
 
     data class GifPreview(val item: GifItem, val isSending: Boolean) : ExpressionOverlay
+
+    data class ChatGifPreview(val gif: ChatGif, val isSending: Boolean) : ExpressionOverlay
+
+    data class ChatGifActions(val gif: ChatGif) : ExpressionOverlay
+
+    data object ConfirmClearChatGifs : ExpressionOverlay
 
     data class Editor(val editor: StickerEditorState) : ExpressionOverlay
 

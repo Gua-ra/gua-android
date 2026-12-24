@@ -19,8 +19,10 @@ import androidx.compose.ui.res.painterResource
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import io.element.android.features.expressions.api.gif.GifFile
+import io.element.android.features.expressions.api.gif.GifRenditions
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.impl.R
+import io.element.android.features.expressions.impl.gif.ChatGif
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrixmedia.api.LocalPlayGifsAutomatically
@@ -48,6 +50,29 @@ internal fun StickerImageView(
         context.animatedImageModel(data, play)
     }
     AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier, contentScale = ContentScale.Fit)
+}
+
+/** A GIF of a chat loads as it does in the chat: through the app's own image loader, which decrypts it. */
+@Composable
+internal fun ChatGifImageView(
+    gif: ChatGif,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+) {
+    if (LocalInspectionMode.current) {
+        Image(painterResource(previewDrawable(gif.source.safeUrl)), contentDescription, modifier, contentScale = ContentScale.Fit)
+        return
+    }
+    val context = LocalContext.current
+    val play = LocalPlayGifsAutomatically.current
+    val model = remember(gif.source, play) {
+        val data = MediaRequestData(
+            source = gif.source,
+            kind = MediaRequestData.Kind.File(fileName = GifRenditions.DEFAULT_BODY, mimeType = gif.mimeType ?: MimeTypes.Gif),
+        )
+        context.animatedImageModel(data, play)
+    }
+    AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier, contentScale = ContentScale.Crop)
 }
 
 /**

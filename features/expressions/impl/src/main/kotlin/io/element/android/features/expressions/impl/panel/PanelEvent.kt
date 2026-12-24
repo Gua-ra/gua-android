@@ -11,6 +11,8 @@ import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.impl.editor.EditorFrame
+import io.element.android.features.expressions.impl.gif.ChatGif
+import io.element.android.libraries.matrix.api.core.RoomId
 
 sealed interface PanelEvent {
     data class SelectTab(val tab: ExpressionTab) : PanelEvent
@@ -46,6 +48,18 @@ sealed interface PanelEvent {
     data class ToggleGifFavourite(val item: GifItem) : PanelEvent
 
     data class SendGif(val item: GifItem, val caption: String) : PanelEvent
+
+    data class OpenChatGif(val gif: ChatGif) : PanelEvent
+
+    data class ShowChatGifActions(val gif: ChatGif) : PanelEvent
+
+    data class SendChatGif(val gif: ChatGif, val caption: String) : PanelEvent
+
+    data class HideGifsFromChat(val roomId: RoomId) : PanelEvent
+
+    data object RequestClearChatGifs : PanelEvent
+
+    data object ConfirmClearChatGifs : PanelEvent
 
     data object CreateSticker : PanelEvent
 

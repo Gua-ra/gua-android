@@ -38,4 +38,16 @@
     <string name="gua_a11y_expressions_open_no_gifs">Emojis e figurinhas</string>
     <string name="gua_a11y_expressions_keyboard">Teclado</string>
     <string name="gua_a11y_gif_source">Fonte dos GIFs: %1$s</string>
+    <string name="gua_gifs_chats">Das suas conversas</string>
+    <string name="gua_gifs_chats_empty">Os GIFs que você vir nas suas conversas vão aparecer aqui. A lista fica só neste dispositivo.</string>
+    <string name="gua_gifs_chats_from">GIF de %1$s</string>
+    <string name="gua_gifs_chats_hide">Ocultar os GIFs desta conversa</string>
+    <plurals name="gua_gifs_chats_hidden_plural">
+        <item quantity="one">%1$d conversa oculta</item>
+        <item quantity="other">%1$d conversas ocultas</item>
+    </plurals>
+    <string name="gua_gifs_chats_show_again">Mostrar novamente</string>
+    <string name="gua_gifs_chats_clear_title">Limpar esta lista de GIFs?</string>
+    <string name="gua_gifs_chats_clear_message">Nada será apagado das suas conversas. As conversas ocultas continuam ocultas.</string>
+    <string name="gua_a11y_gifs_chats_menu">Mais opções</string>
 </resources>

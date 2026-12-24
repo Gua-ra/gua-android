@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.expressions.api.gif.GifAttribution
-import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifImageLoader
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifRenditions
@@ -67,7 +66,7 @@ import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.SegmentedButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import io.element.android.features.expressions.api.R as ApiR
@@ -79,22 +78,38 @@ internal fun GifsTabView(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            when (val content = state.gifContent) {
-                GifContent.Loading -> CircularProgressIndicator()
-                GifContent.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CentredMessage(R.string.gua_gifs_load_failed)
-                    Button(text = stringResource(CommonStrings.action_try_again), onClick = { state.panelSink(PanelEvent.RetryGifs) })
-                }
-                is GifContent.Loaded -> if (content.items.isEmpty()) {
-                    CentredMessage(R.string.gua_gifs_none_found)
-                } else {
-                    GifGrid(content, state.favouriteGifs, imageLoader, state.panelSink)
+        if (state.showsChatGifs) {
+            ChatGifsView(state.chatGifs, state.panelSink, Modifier.weight(1f).fillMaxWidth())
+        } else {
+            ProviderGifs(state, imageLoader, Modifier.weight(1f).fillMaxWidth())
+            state.gifProvider?.attribution?.let { ProviderAttribution(it) }
+        }
+        GifsBottomBar(state, imageLoader)
+    }
+}
+
+@Composable
+private fun ProviderGifs(state: DefaultExpressionPanelState, imageLoader: GifImageLoader, modifier: Modifier = Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        when (val content = state.gifContent) {
+            GifContent.Loading -> CircularProgressIndicator()
+            GifContent.Error -> GifsLoadFailed(onRetry = { state.panelSink(PanelEvent.RetryGifs) })
+            is GifContent.Loaded -> if (content.items.isEmpty()) {
+                CentredMessage(R.string.gua_gifs_none_found)
+            } else {
+                GifGrid(content.items, key = { it.id }, onLoadMore = { state.panelSink(PanelEvent.LoadMoreGifs) }) { item ->
+                    GifTile(item = item, isFavourite = item.favourite in state.favouriteGifs, imageLoader = imageLoader, eventSink = state.panelSink)
                 }
             }
         }
-        state.gifProvider?.attribution?.let { ProviderAttribution(it) }
-        GifsBottomBar(state, imageLoader)
+    }
+}
+
+@Composable
+internal fun GifsLoadFailed(onRetry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CentredMessage(R.string.gua_gifs_load_failed)
+        Button(text = stringResource(CommonStrings.action_try_again), onClick = onRetry)
     }
 }
 
@@ -133,7 +148,7 @@ private fun ProviderAttribution(attribution: GifAttribution) {
 }
 
 @Composable
-private fun CentredMessage(@StringRes message: Int) {
+internal fun CentredMessage(@StringRes message: Int) {
     Text(
         text = stringResource(message),
         modifier = Modifier.padding(16.dp),
@@ -144,20 +159,20 @@ private fun CentredMessage(@StringRes message: Int) {
 }
 
 @Composable
-private fun GifGrid(
-    content: GifContent.Loaded,
-    favourites: ImmutableSet<GifFavourite>,
-    imageLoader: GifImageLoader,
-    eventSink: (PanelEvent) -> Unit,
+internal fun <T> GifGrid(
+    items: ImmutableList<T>,
+    key: (T) -> String,
+    onLoadMore: () -> Unit,
+    tile: @Composable (T) -> Unit,
 ) {
     val gridState = rememberLazyStaggeredGridState()
-    val currentContent by rememberUpdatedState(content)
-    val currentEventSink by rememberUpdatedState(eventSink)
+    val currentItems by rememberUpdatedState(items)
+    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .distinctUntilChanged()
-            .filter { it >= currentContent.items.size - LOAD_MORE_THRESHOLD }
-            .collect { currentEventSink(PanelEvent.LoadMoreGifs) }
+            .filter { it >= currentItems.size - LOAD_MORE_THRESHOLD }
+            .collect { currentOnLoadMore() }
     }
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
@@ -167,9 +182,7 @@ private fun GifGrid(
         verticalItemSpacing = 4.dp,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        itemsIndexed(content.items, key = { index, item -> "$index:${item.id}" }) { _, item ->
-            GifTile(item = item, isFavourite = item.favourite in favourites, imageLoader = imageLoader, eventSink = eventSink)
-        }
+        itemsIndexed(items, key = { index, item -> "$index:${key(item)}" }) { _, item -> tile(item) }
     }
 }
 
@@ -224,6 +237,7 @@ private fun GifsBottomBar(state: DefaultExpressionPanelState, imageLoader: GifIm
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        BrowseButton(GifBrowse.FromChats, stringResource(R.string.gua_gifs_chats), state) { BrowseIcon(CompoundIcons.Chat(), it) }
         BrowseButton(GifBrowse.Recent, stringResource(R.string.gua_stickers_section_recent), state) { BrowseIcon(CompoundIcons.Time(), it) }
         BrowseButton(GifBrowse.Favourites, stringResource(R.string.gua_stickers_section_favourites), state) { BrowseIcon(CompoundIcons.Favourite(), it) }
         BrowseButton(GifBrowse.Trending, stringResource(R.string.gua_gifs_trending), state) { BrowseIcon(CompoundIcons.Chart(), it) }
