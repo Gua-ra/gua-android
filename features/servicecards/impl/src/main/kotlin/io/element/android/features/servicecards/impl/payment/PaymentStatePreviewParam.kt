@@ -111,6 +111,7 @@ internal class LargeTextPaymentStatePreviewParam : PreviewParameterProvider<Paym
             aPaymentStateToPay().copy(step = PaymentStep.Return),
             aSmallerPaymentState(),
             aSmallerPaymentState().copy(step = PaymentStep.OtherDevice),
+            aSmallerPaymentState().copy(amountNotice = AmountNotice.SelectedOther, lastAppId = "app4"),
         )
 }
 
