@@ -21,6 +21,9 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.room.FakeBaseRoom
+import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -91,6 +94,19 @@ class KeyboardStickersTest {
         assertThat(sends).containsExactly(StickerRelation.None)
         assertThat(composer.sentCount).isEqualTo(1)
         assertThat(file.exists()).isFalse()
+    }
+
+    @Test
+    fun `no keyboard picture becomes a sticker in an encrypted chat, or in one that may be encrypted`() = runTest {
+        val file = temporaryFolder.newFile()
+        listOf(true, null).forEach { isEncrypted ->
+            val stickers = createKeyboardStickers(isEncrypted = isEncrypted, imageFiles = FakeImageFiles(copyResult = { file }))
+
+            assertThat(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))).isNull()
+            assertThat(stickers.take(KeyboardContent(uri, "image/webp.wasticker", isFromInputMethod = false))).isNull()
+            // Sent as media of the chat, which is encrypted there.
+            assertThat(stickers.take(KeyboardContent(uri, "image/gif", isFromInputMethod = true))?.route).isEqualTo(KeyboardRoute.Gif)
+        }
     }
 
     @Test
@@ -190,10 +206,12 @@ class KeyboardStickersTest {
     }
 
     private fun TestScope.createKeyboardStickers(
+        isEncrypted: Boolean? = false,
         imageFiles: FakeImageFiles = FakeImageFiles(),
         stickerSender: FakeStickerSender = FakeStickerSender(),
         gifSender: FakeGifSender = FakeGifSender(),
     ) = KeyboardStickers(
+        room = FakeJoinedRoom(baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo().copy(isEncrypted = isEncrypted))),
         imageFiles = imageFiles,
         stickerSender = stickerSender,
         gifSender = gifSender,

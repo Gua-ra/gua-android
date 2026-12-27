@@ -18,12 +18,14 @@ import io.element.android.features.expressions.api.sticker.StickerSender
 import io.element.android.features.expressions.impl.sticker.StickerImageEncoder
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.flatMap
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 
 @Inject
 class KeyboardStickers(
+    private val room: JoinedRoom,
     private val imageFiles: ImageFiles,
     private val stickerSender: StickerSender,
     private val gifSender: GifSender,
@@ -47,6 +49,8 @@ class KeyboardStickers(
         val mimeType = content.mimeType ?: imageFiles.mimeType(content.uri) ?: return null
         val route = KeyboardContentRules.route(mimeType, content.isFromInputMethod)
         if (route == KeyboardRoute.Unchanged) return null
+        // A sticker's file is stored unencrypted, so a picture becomes one only in a chat that is known not to be encrypted.
+        if (route != KeyboardRoute.Gif && room.info().isEncrypted != false) return null
         val file = imageFiles.copy(content.uri) ?: return null
         return Received(file, mimeType, route)
     }

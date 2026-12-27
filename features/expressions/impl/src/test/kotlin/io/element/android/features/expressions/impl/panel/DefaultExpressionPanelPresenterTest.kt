@@ -826,6 +826,7 @@ class DefaultExpressionPanelPresenterTest {
         pickerProvider = pickerProvider,
         editorEngine = editorEngine,
         keyboardStickers = KeyboardStickers(
+            room = FakeJoinedRoom(),
             imageFiles = imageFiles,
             stickerSender = stickerSender,
             gifSender = gifSender,
