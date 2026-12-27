@@ -120,6 +120,7 @@ class DefaultExpressionPanelPresenter(
         var gifReload by remember { mutableIntStateOf(0) }
         var nextGifPage by remember { mutableIntStateOf(2) }
         var packs by remember { mutableStateOf<List<StickerPack>>(emptyList()) }
+        var hasLoadedPacks by remember { mutableStateOf(false) }
         var sendingStickerUrls by remember { mutableStateOf(emptySet<String>()) }
         var overlay by remember { mutableStateOf<ExpressionOverlay?>(null) }
         var editorId by remember { mutableIntStateOf(0) }
@@ -136,11 +137,15 @@ class DefaultExpressionPanelPresenter(
         }
 
         suspend fun loadPacks() {
-            stickerPackReader.packs(room.roomId, roomInfo.name.orEmpty(), roomInfo.avatarUrl).onSuccess { packs = it }
+            stickerPackReader.packs(room.roomId, roomInfo.name.orEmpty(), roomInfo.avatarUrl).onSuccess {
+                packs = it
+                hasLoadedPacks = true
+            }
         }
 
-        LaunchedEffect(hasOpened) {
-            if (hasOpened) loadPacks()
+        // Every opening tries again until the packs were read once.
+        LaunchedEffect(isOpen) {
+            if (isOpen && !hasLoadedPacks) loadPacks()
         }
 
         val favouriteGifIds = gifLibrary.favourites.filter { it.provider == gifProvider.id }.map { it.id }
@@ -422,7 +427,7 @@ class DefaultExpressionPanelPresenter(
                 ExpressionPanelEvent.Close -> isOpen = false
                 is ExpressionPanelEvent.ShowTimelineSticker -> {
                     overlay = ExpressionOverlay.TimelineSticker(event.image, packName = packs.packNameOf(event.image.url))
-                    if (!hasOpened) {
+                    if (!hasLoadedPacks) {
                         coroutineScope.launch {
                             loadPacks()
                             (overlay as? ExpressionOverlay.TimelineSticker)?.let { current ->

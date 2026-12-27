@@ -341,6 +341,28 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `the chat's packs that could not be read are read when the panel opens again, and then no more`() = runTest {
+        val results = ArrayDeque<Result<List<StickerPack>>>(listOf(Result.failure(Exception("offline")), Result.success(listOf(pack))))
+        createPresenter(packsResult = { results.removeFirst() }).test {
+            val state = awaitEnabled()
+            state.eventSink(ExpressionPanelEvent.Open)
+            assertThat(consumeItemsUntilTimeout().last().asDefault().stickerSections.any { it.kind is StickerSectionKind.Pack }).isFalse()
+
+            state.eventSink(ExpressionPanelEvent.Close)
+            consumeItemsUntilPredicate { !it.isOpen }
+            state.eventSink(ExpressionPanelEvent.Open)
+            consumeItemsUntilPredicate { open -> open.asDefault().stickerSections.any { it.kind is StickerSectionKind.Pack } }
+
+            // A third read would find no result left.
+            state.eventSink(ExpressionPanelEvent.Close)
+            consumeItemsUntilPredicate { !it.isOpen }
+            state.eventSink(ExpressionPanelEvent.Open)
+            consumeItemsUntilTimeout()
+            assertThat(results).isEmpty()
+        }
+    }
+
+    @Test
     fun `the timeline sticker sheet names the chat pack and saves the sticker`() = runTest {
         val added = mutableListOf<StickerImage>()
         createPresenter(
@@ -864,6 +886,7 @@ class DefaultExpressionPanelPresenterTest {
         recents: List<StickerImage> = emptyList(),
         library: StickerLibrary = StickerLibrary.EMPTY,
         packs: List<StickerPack> = emptyList(),
+        packsResult: () -> Result<List<StickerPack>> = { Result.success(packs) },
         recentStickersStore: FakeRecentStickersStore = FakeRecentStickersStore(MutableStateFlow(recents)),
         recentGifsStore: FakeRecentGifsStore = FakeRecentGifsStore(),
         stickerLibrarySetting: FakeStickerLibrarySetting = FakeStickerLibrarySetting(library = MutableStateFlow(library)),
@@ -888,7 +911,7 @@ class DefaultExpressionPanelPresenterTest {
         stickerSender = stickerSender,
         gifSender = gifSender,
         gifProvider = gifProvider,
-        stickerPackReader = FakeStickerPackReader { Result.success(packs) },
+        stickerPackReader = FakeStickerPackReader { packsResult() },
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = { Result.success(kotlinx.collections.immutable.persistentListOf()) },
         addRecentEmoji = { Result.success(Unit) },
