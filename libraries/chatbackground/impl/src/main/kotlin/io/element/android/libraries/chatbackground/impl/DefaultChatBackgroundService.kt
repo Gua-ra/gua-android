@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,7 +52,7 @@ import java.util.concurrent.ConcurrentHashMap
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DefaultChatBackgroundService(
-    matrixClient: MatrixClient,
+    private val matrixClient: MatrixClient,
     private val roomStateClient: RoomStateClient,
     private val cache: ChatBackgroundCache,
     private val appForegroundStateService: AppForegroundStateService,
@@ -131,7 +132,7 @@ class DefaultChatBackgroundService(
         if (!ChatThemeContent.isWritable(content)) {
             return Result.failure(IllegalArgumentException("Only an uploaded photo can be a chat theme"))
         }
-        return room.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content)
+        return send(room, content)
             .onFailure { Timber.e(it, "Failed to send the chat theme of ${room.roomId}") }
             .map { eventId ->
                 update(room.roomId) { current ->
@@ -140,6 +141,13 @@ class DefaultChatBackgroundService(
                     Slot(StoredChatBackground(content, eventId.value, timestamp), current.localRevision + 1, pendingEventId = eventId.value)
                 }
             }
+    }
+
+    private suspend fun send(room: JoinedRoom, content: String): Result<EventId> {
+        if (room.roomCoroutineScope.isActive) return room.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content)
+        // The screen's room closes with the screen, which can be left while a photo uploads.
+        return matrixClient.getJoinedRoom(room.roomId)?.use { it.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content) }
+            ?: Result.failure(IllegalStateException("The room ${room.roomId} could not be opened"))
     }
 
     /** Whether the server could be read. */

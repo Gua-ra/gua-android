@@ -28,6 +28,8 @@ import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.libraries.matrix.test.sync.FakeSyncService
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -349,6 +351,29 @@ class DefaultChatBackgroundServiceTest {
             assertThat(service.set(room, ChatThemeEdit.Theme(preset(ChatBackgroundPreset.Night)), noDefault).isFailure).isTrue()
             expectNoEvents()
         }
+    }
+
+    @Test
+    fun `a change whose room was closed meanwhile is sent through a room of its own, which is closed again`() = runTest {
+        val sent = mutableListOf<String>()
+        val closedRoom = FakeJoinedRoom(roomCoroutineScope = CoroutineScope(Job().apply { cancel() }))
+        val ownRoom = FakeJoinedRoom(
+            sendStateEventRawResult = { _, _, content ->
+                sent += content
+                Result.success(EventId("\$sent"))
+            },
+        )
+        val matrixClient = FakeMatrixClient()
+        val service = createService(matrixClient = matrixClient)
+        val edit = ChatThemeEdit.Theme(preset(ChatBackgroundPreset.Night))
+
+        assertThat(service.set(closedRoom, edit, noDefault).isFailure).isTrue()
+        matrixClient.givenGetRoomResult(A_ROOM_ID, ownRoom)
+        assertThat(service.set(closedRoom, edit, noDefault).isSuccess).isTrue()
+
+        assertThat(sent).containsExactly(contentOf("night"))
+        assertThat(service.currentTheme(A_ROOM_ID)).isEqualTo(preset(ChatBackgroundPreset.Night))
+        ownRoom.baseRoom.assertDestroyed()
     }
 
     @Test
