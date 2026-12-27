@@ -729,6 +729,59 @@ class DefaultExpressionPanelPresenterTest {
         }
     }
 
+    @Test
+    fun `a sticker that is tried again keeps its reply and leaves one started since then open`() = runTest {
+        listOf(null, AN_EVENT_ID).forEach { answered ->
+            val composer = RecordingComposer(inReplyToEventId = answered)
+            val snackbarDispatcher = SnackbarDispatcher()
+            val relations = mutableListOf<StickerRelation>()
+            createPresenter(
+                composer = composer,
+                snackbarDispatcher = snackbarDispatcher,
+                stickerSender = FakeStickerSender(sendResult = { _, relation ->
+                    relations += relation
+                    if (relations.size == 1) Result.failure(Exception("offline")) else Result.success(AN_EVENT_ID)
+                }),
+            ).test {
+                awaitEnabled().panelSink(PanelEvent.SendSticker(cat))
+                val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                message.action()
+                consumeItemsUntilTimeout()
+
+                val relation = answered?.let(StickerRelation::Reply) ?: StickerRelation.None
+                assertThat(relations).isEqualTo(listOf(relation, relation))
+                assertThat(composer.answered).isEqualTo(listOf(answered))
+            }
+        }
+    }
+
+    @Test
+    fun `a GIF that is tried again keeps its reply and leaves one started since then open`() = runTest {
+        listOf(null, AN_EVENT_ID).forEach { answered ->
+            val composer = RecordingComposer(inReplyToEventId = answered)
+            val snackbarDispatcher = SnackbarDispatcher()
+            val repliesTo = mutableListOf<EventId?>()
+            createPresenter(
+                composer = composer,
+                snackbarDispatcher = snackbarDispatcher,
+                gifSender = FakeGifSender(sendResult = { _, _, inReplyTo, _ ->
+                    repliesTo += inReplyTo
+                    if (repliesTo.size == 1) Result.failure(Exception("offline")) else Result.success(Unit)
+                }),
+            ).test {
+                awaitEnabled().panelSink(PanelEvent.SendGif(aGif("g1"), caption = ""))
+                val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                message.action()
+                consumeItemsUntilTimeout()
+
+                assertThat(repliesTo).isEqualTo(listOf(answered, answered))
+                assertThat(composer.answered).isEqualTo(listOf(answered))
+            }
+        }
+    }
+
     private fun aPickerProvider() = FakePickerProvider().apply { givenResult(Uri.parse("content://gallery/1")) }
 
     private fun anEditorEngine() = FakeStickerEditorEngine(

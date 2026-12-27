@@ -39,6 +39,7 @@ import io.element.android.features.expressions.api.sticker.StickerLibrarySetting
 import io.element.android.features.expressions.api.sticker.StickerLimitReachedException
 import io.element.android.features.expressions.api.sticker.StickerPack
 import io.element.android.features.expressions.api.sticker.StickerPackReader
+import io.element.android.features.expressions.api.sticker.StickerRelation
 import io.element.android.features.expressions.api.sticker.StickerSender
 import io.element.android.features.expressions.impl.R
 import io.element.android.features.expressions.impl.editor.EditorFrame
@@ -56,6 +57,7 @@ import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -67,6 +69,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+
+private data class StickerReply(val answered: EventId?, val relation: StickerRelation)
 
 @AssistedInject
 class DefaultExpressionPanelPresenter(
@@ -197,27 +201,27 @@ class DefaultExpressionPanelPresenter(
             )
         }
 
-        fun sendSticker(image: StickerImage) {
+        /** A retry passes [firstReply], the reply of the first attempt: another one can be open by then. */
+        fun sendSticker(image: StickerImage, firstReply: StickerReply? = null) {
             if (image.url in sendingStickerUrls) return
             sendingStickerUrls = sendingStickerUrls + image.url
             sessionCoroutineScope.launch {
-                val answered = composer.inReplyToEventId
-                stickerSender.send(image, composer.stickerRelation())
+                val reply = firstReply ?: StickerReply(composer.inReplyToEventId, composer.stickerRelation())
+                stickerSender.send(image, reply.relation)
                     .onSuccess {
                         recentStickersStore.add(image)
-                        composer.onSent(answered)
+                        composer.onSent(reply.answered)
                     }
-                    .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image) } }
+                    .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image, reply) } }
                 sendingStickerUrls = sendingStickerUrls - image.url
             }
         }
 
-        fun sendGif(item: GifItem, caption: String) {
+        fun sendGif(item: GifItem, caption: String, answered: EventId?) {
             val preview = overlay as? ExpressionOverlay.GifPreview
             if (preview?.isSending == true) return
             if (preview != null) overlay = preview.copy(isSending = true)
             sessionCoroutineScope.launch {
-                val answered = composer.inReplyToEventId
                 gifSender.send(item, caption, answered, composer.timelineMode)
                     .onSuccess {
                         recentGifsStore.add(item.id)
@@ -226,7 +230,7 @@ class DefaultExpressionPanelPresenter(
                     }
                     .onFailure {
                         (overlay as? ExpressionOverlay.GifPreview)?.let { current -> overlay = current.copy(isSending = false) }
-                        showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption) }
+                        showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption, answered) }
                     }
             }
         }
@@ -377,7 +381,7 @@ class DefaultExpressionPanelPresenter(
                         }
                     }
                 }
-                is PanelEvent.SendGif -> sendGif(event.item, event.caption)
+                is PanelEvent.SendGif -> sendGif(event.item, event.caption, composer.inReplyToEventId)
                 PanelEvent.CreateSticker -> imagePicker.launch()
                 is PanelEvent.SetCutOut -> updateEditor(editorId) { it.copy(isCutOutOn = event.isOn && it.cutOut != null) }
                 is PanelEvent.UpdateStickerText -> updateEditor(editorId) { it.copy(text = EditorGeometry.limitText(event.text)) }
