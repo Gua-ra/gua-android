@@ -247,6 +247,7 @@ Compose:
       - LocalOutgoingBubbleColor
       - LocalLiveWallpaperHidden
       - LocalUnavailableArtworks
+      - LocalChatPhotoRetries
       - LocalIsInIncomingBubble
       - LocalMessageBubbleIsMine
   CompositionLocalNaming:
