@@ -75,7 +75,8 @@ class DefaultStickerPushRules(
             notificationSettingsService.getDefaultRoomNotificationMode(isEncrypted, rule.isOneToOne).getOrThrow() == RoomNotificationMode.ALL_MESSAGES
         }
         val rawPushRules = notificationSettingsService.getRawPushRules().getOrThrow()
-        if (isStored(rawPushRules, rule, isNotifying) && (written[rule] ?: isNotifying) == isNotifying) return
+        val lastWritten = written[rule] ?: isNotifying
+        if (isStored(rawPushRules, rule, isNotifying) && lastWritten == isNotifying) return
         notificationSettingsService.setEventTypePushRule(rule.id, STICKER_EVENT_TYPE, rule.isOneToOne, isNotifying).getOrThrow()
         written[rule] = isNotifying
     }
