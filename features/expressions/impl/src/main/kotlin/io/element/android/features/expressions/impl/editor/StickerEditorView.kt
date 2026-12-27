@@ -7,7 +7,7 @@
 
 package io.element.android.features.expressions.impl.editor
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -36,8 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.expressions.impl.R
@@ -67,7 +65,6 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlin.math.roundToInt
 
 private val TEXT_OUTLINE_COLOR = Color(0xE6000000)
 private val SCREEN_PADDING = 16.dp
@@ -182,12 +179,11 @@ private fun EditorControls(
 }
 
 @Composable
-private fun EditorCanvas(
+internal fun EditorCanvas(
     editor: StickerEditorState,
     frame: EditorFrame,
     onFrameChange: (EditorFrame) -> Unit,
 ) {
-    val density = LocalDensity.current
     val currentFrame by rememberUpdatedState(frame)
     BoxWithConstraints(
         modifier = Modifier
@@ -200,15 +196,10 @@ private fun EditorCanvas(
         if (picture == null) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
         } else {
-            val bitmap = remember(picture) { picture.asImageBitmap() }
-            val destination = EditorGeometry.destination(picture.width, picture.height, side, frame)
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                modifier = Modifier
-                    .offset { IntOffset(destination.left.roundToInt(), destination.top.roundToInt()) }
-                    .size(with(density) { destination.width.toDp() }, with(density) { destination.height.toDp() }),
-            )
+            // Drawn rather than laid out: a layout keeps the picture within the canvas and mirrors it in right-to-left languages.
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawIntoCanvas { it.nativeCanvas.drawFramed(picture, side, frame) }
+            }
         }
         Box(
             modifier = Modifier
