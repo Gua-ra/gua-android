@@ -8,7 +8,7 @@
   <string name="gua_chat_background_dim">Escurecer no modo escuro</string>
   <string name="gua_chat_background_preview_light">Claro</string>
   <string name="gua_chat_background_preview_dark">Escuro</string>
-  <string name="gua_chat_background_preview_appearance_note">Acompanha sua configuração de Aparência. Aqui, Claro e Escuro só mudam esta prévia.</string>
+  <string name="gua_chat_background_preview_appearance_note">Apenas uma prévia. A conversa segue suas configurações de aparência.</string>
   <string name="gua_chat_background_position_hint">Arraste para posicionar a foto</string>
   <string name="gua_chat_background_error_generic">Não foi possível alterar o fundo. Tente novamente.</string>
   <string name="gua_chat_background_error_too_large">Esta foto é grande demais. Escolha outra.</string>
@@ -34,9 +34,9 @@
   <string name="gua_chat_theme_default_note">Escolha um tema padrão para suas conversas. Você pode alterá-lo em cada conversa.</string>
   <string name="gua_chat_theme_chat_note">Todos na conversa veem este tema.</string>
   <string name="gua_chat_theme_no_permission">Somente administradores e moderadores podem alterá-lo.</string>
-  <string name="gua_chat_theme_action_set_theme">Definir tema</string>
+  <string name="gua_chat_theme_action_set_theme">Aplicar tema</string>
   <string name="gua_chat_theme_action_set_default">Definir como padrão</string>
-  <string name="gua_chat_theme_action_set">Definir</string>
+  <string name="gua_chat_theme_action_set">Aplicar</string>
   <string name="gua_chat_theme_progress">Definindo tema…</string>
   <string name="gua_chat_theme_choose_photo">Escolher uma foto</string>
   <string name="gua_chat_theme_photo_caption_default">Este papel de parede só aparece neste dispositivo.</string>

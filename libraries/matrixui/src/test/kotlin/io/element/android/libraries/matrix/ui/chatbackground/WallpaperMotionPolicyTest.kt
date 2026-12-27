@@ -17,7 +17,7 @@ class WallpaperMotionPolicyTest {
         isCovered = false,
         animationsEnabled = true,
         isPowerSaveMode = false,
-        thermalStatus = PowerManager.THERMAL_STATUS_NONE,
+        isThermalThrottled = false,
         isOverFrameBudget = false,
     )
 
@@ -47,8 +47,9 @@ class WallpaperMotionPolicyTest {
     }
 
     @Test
-    fun `a thermal status of moderate or worse shows the still`() {
-        assertThat(animating.copy(thermalStatus = PowerManager.THERMAL_STATUS_LIGHT).motion).isEqualTo(WallpaperMotion.Animating)
+    fun `a thermal status of moderate or worse throttles`() {
+        assertThat(isThermalThrottling(PowerManager.THERMAL_STATUS_NONE)).isFalse()
+        assertThat(isThermalThrottling(PowerManager.THERMAL_STATUS_LIGHT)).isFalse()
         listOf(
             PowerManager.THERMAL_STATUS_MODERATE,
             PowerManager.THERMAL_STATUS_SEVERE,
@@ -56,8 +57,13 @@ class WallpaperMotionPolicyTest {
             PowerManager.THERMAL_STATUS_EMERGENCY,
             PowerManager.THERMAL_STATUS_SHUTDOWN,
         ).forEach { status ->
-            assertThat(animating.copy(thermalStatus = status).motion).isEqualTo(WallpaperMotion.Still)
+            assertThat(isThermalThrottling(status)).isTrue()
         }
+    }
+
+    @Test
+    fun `a thermally throttled device shows the still`() {
+        assertThat(animating.copy(isThermalThrottled = true).motion).isEqualTo(WallpaperMotion.Still)
     }
 
     @Test
@@ -79,5 +85,6 @@ class WallpaperMotionPolicyTest {
         assertThat(liveArtShowsStill(WallpaperMotion.Paused, hasDrawn = true)).isFalse()
         assertThat(liveArtShowsStill(WallpaperMotion.Still, hasDrawn = true)).isTrue()
         assertThat(liveArtShowsStill(WallpaperMotion.Animating, hasDrawn = true, isNearRestart = true)).isTrue()
+        assertThat(liveArtShowsStill(WallpaperMotion.Animating, hasDrawn = true, isFading = true)).isTrue()
     }
 }
