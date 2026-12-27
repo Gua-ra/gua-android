@@ -70,9 +70,10 @@ class DefaultStickerPushRules(
     }
 
     private suspend fun updateRule(rule: StickerPushRule) {
-        // A sticker in an encrypted chat needs a push for the encrypted event first, which has its own default.
-        val mode = notificationSettingsService.getDefaultRoomNotificationMode(isEncrypted = false, isOneToOne = rule.isOneToOne).getOrThrow()
-        val isNotifying = mode == RoomNotificationMode.ALL_MESSAGES
+        // The defaults for encrypted and other chats can differ. Gua's iPhone app decides in the same way, or each app would undo the other's rule.
+        val isNotifying = listOf(true, false).any { isEncrypted ->
+            notificationSettingsService.getDefaultRoomNotificationMode(isEncrypted, rule.isOneToOne).getOrThrow() == RoomNotificationMode.ALL_MESSAGES
+        }
         val rawPushRules = notificationSettingsService.getRawPushRules().getOrThrow()
         if (isStored(rawPushRules, rule, isNotifying) && (written[rule] ?: isNotifying) == isNotifying) return
         notificationSettingsService.setEventTypePushRule(rule.id, STICKER_EVENT_TYPE, rule.isOneToOne, isNotifying).getOrThrow()

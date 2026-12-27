@@ -10,6 +10,7 @@
 package io.element.android.libraries.push.impl.notifications
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
@@ -92,12 +93,34 @@ class DefaultStickerPushRulesTest {
         val stickerPushRules = createStickerPushRules()
 
         listOf(RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY, RoomNotificationMode.ALL_MESSAGES, RoomNotificationMode.ALL_MESSAGES).forEach { mode ->
-            notificationSettingsService.setDefaultRoomNotificationMode(isEncrypted = false, mode = mode, isDM = true)
+            setOneToOneDefaults(encrypted = mode, unencrypted = mode)
             stickerPushRules.update()
             runCurrent()
         }
 
         assertThat(written).containsExactly(oneToOneNotifying.copy(isNotifying = false), oneToOneNotifying).inOrder()
+    }
+
+    @Test
+    fun `a rule notifies when encrypted chats, other chats or both notify about all messages`() = runTest {
+        val all = RoomNotificationMode.ALL_MESSAGES
+        val mentions = RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY
+        listOf(
+            Triple(all, all, true),
+            Triple(all, mentions, true),
+            Triple(mentions, all, true),
+            Triple(mentions, mentions, false),
+        ).forEach { (encrypted, unencrypted, isNotifying) ->
+            written.clear()
+            setOneToOneDefaults(encrypted, unencrypted)
+
+            createStickerPushRules().update()
+            runCurrent()
+
+            assertWithMessage("encrypted $encrypted, unencrypted $unencrypted")
+                .that(written)
+                .containsExactly(oneToOneNotifying.copy(isNotifying = isNotifying), groupSilent)
+        }
     }
 
     @Test
@@ -133,6 +156,11 @@ class DefaultStickerPushRulesTest {
         stickerPushRules.update()
         runCurrent()
         assertThat(written).containsExactly(oneToOneNotifying, groupSilent)
+    }
+
+    private suspend fun setOneToOneDefaults(encrypted: RoomNotificationMode, unencrypted: RoomNotificationMode) {
+        notificationSettingsService.setDefaultRoomNotificationMode(isEncrypted = true, mode = encrypted, isDM = true)
+        notificationSettingsService.setDefaultRoomNotificationMode(isEncrypted = false, mode = unencrypted, isDM = true)
     }
 
     private suspend fun TestScope.createStickerPushRules(
