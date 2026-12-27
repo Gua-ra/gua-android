@@ -98,7 +98,7 @@ internal fun ChatThemeSectionTitle(
 }
 
 /** Where a screen with a row of tiles per section is scrolled. */
-internal class ChatThemeTilesScrollState(val screen: ScrollState, val rows: Map<ChatThemeSection, LazyListState>) {
+internal data class ChatThemeTilesScrollState(val screen: ScrollState, val rows: Map<ChatThemeSection, LazyListState>) {
     val isScrollInProgress: Boolean
         get() = screen.isScrollInProgress || rows.values.any { it.isScrollInProgress }
 }

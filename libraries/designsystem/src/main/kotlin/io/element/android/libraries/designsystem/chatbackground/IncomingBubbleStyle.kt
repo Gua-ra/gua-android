@@ -122,7 +122,7 @@ private fun DrawScope.drawStretchedShadow(painter: Painter) {
     }
 }
 
-private class ShadowBand(val start: Float, val end: Float, val offset: Float, val scale: Float)
+private data class ShadowBand(val start: Float, val end: Float, val offset: Float, val scale: Float)
 
 private fun DrawScope.shadowBands(length: Float): List<ShadowBand> {
     val tile = SHADOW_TILE_SIZE.roundToPx().toFloat()
