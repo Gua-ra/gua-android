@@ -144,18 +144,16 @@ class DefaultExpressionPanelPresenterTest {
                 .last()
                 .asDefault()
             assertThat(searched.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
-                StickerSectionKind.Recent to 0,
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null) to 1,
-            ).inOrder()
+            )
 
             searched.stickerSearch.setTextAndPlaceCursorAtEnd("sdog")
             val byShortcode = consumeItemsUntilPredicate { state -> state.asDefault().stickerSections.any { it.kind == StickerSectionKind.Mine } }
                 .last()
                 .asDefault()
             assertThat(byShortcode.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
-                StickerSectionKind.Recent to 0,
                 StickerSectionKind.Mine to 1,
-            ).inOrder()
+            )
         }
     }
 

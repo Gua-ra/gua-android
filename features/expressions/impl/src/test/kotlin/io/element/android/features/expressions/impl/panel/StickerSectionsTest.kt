@@ -17,7 +17,7 @@ class StickerSectionsTest {
     private val cat = StickerImage(url = "mxc://gua.global/cat", body = "Gato Feliz", info = null)
 
     @Test
-    fun `Recent always shows, for its Create sticker tile, while empty sections are left out`() {
+    fun `without a search Recent always shows, for its Create sticker tile, while other empty sections are left out`() {
         val sections = StickerSections.build(recents = emptyList(), library = StickerLibrary.EMPTY, packs = emptyList(), query = "")
 
         assertThat(sections.map { it.kind }).containsExactly(StickerSectionKind.Recent)
@@ -31,6 +31,15 @@ class StickerSectionsTest {
 
         assertThat(sections.map { it.kind }).containsExactly(StickerSectionKind.Recent, StickerSectionKind.Favourites, StickerSectionKind.Mine).inOrder()
         assertThat(sections.last().tiles.single().shortcode).isEqualTo("s1")
+    }
+
+    @Test
+    fun `a search leaves out Recent too when nothing in it matches`() {
+        val library = StickerLibrary(favourites = emptyList(), stickers = listOf(OwnSticker("s1", cat, 1)))
+
+        val sections = StickerSections.build(recents = emptyList(), library = library, packs = emptyList(), query = "gato")
+
+        assertThat(sections.map { it.kind }).containsExactly(StickerSectionKind.Mine)
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -70,6 +71,7 @@ internal fun ExpressionPanelView(
     val searchInteractionSource = remember { MutableInteractionSource() }
     val isSearchFocused by searchInteractionSource.collectIsFocusedAsState()
     val isImeVisible = WindowInsets.isImeVisible
+    val isSearchKeyboardOpen = isSearchFocused && isImeVisible
     var wasImeVisible by remember { mutableStateOf(isImeVisible) }
     // The keyboard coming back for the composer, not for the panel's own search, means the user went back to typing.
     LaunchedEffect(isImeVisible) {
@@ -96,7 +98,11 @@ internal fun ExpressionPanelView(
                 },
             ),
         )
-        ExpressionTabs(selected = state.tab, showsGifs = state.showsGifs, onSelect = { state.panelSink(PanelEvent.SelectTab(it)) })
+        BoxWithConstraints {
+            if (state.tab != ExpressionTab.Stickers || !isSearchKeyboardOpen || StickerTabRows.hasRoomForTabs(maxHeight)) {
+                ExpressionTabs(selected = state.tab, showsGifs = state.showsGifs, onSelect = { state.panelSink(PanelEvent.SelectTab(it)) })
+            }
+        }
         when (state.tab) {
             ExpressionTab.Emoji -> state.emojiPickerState?.let { emojiPickerState ->
                 emojiPickerRenderer.Render(
@@ -116,7 +122,7 @@ internal fun ExpressionPanelView(
                 key(ExpressionTab.Stickers) {
                     SearchHeader(state.stickerSearch, stringResource(R.string.gua_expressions_search_stickers), searchInteractionSource)
                 }
-                StickersTabView(state, Modifier.weight(1f))
+                StickersTabView(state, isSearchKeyboardOpen = isSearchKeyboardOpen, modifier = Modifier.weight(1f))
             }
         }
     }

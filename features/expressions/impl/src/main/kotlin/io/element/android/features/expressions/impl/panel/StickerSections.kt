@@ -38,7 +38,7 @@ data class StickerSection(
 )
 
 internal object StickerSections {
-    /** Recent always shows, for its Create sticker tile; other sections show only with stickers in them. */
+    /** Without a search Recent always shows, for its Create sticker tile. Everything else shows only with stickers in it. */
     fun build(
         recents: List<StickerImage>,
         library: StickerLibrary,
@@ -64,7 +64,7 @@ internal object StickerSections {
                 add(StickerSection(kind, pack.stickers.filter { matches(it.image, it.shortcode) }.map { StickerTile(it.image, null) }.toImmutableList()))
             }
         }
-        return (listOf(recent) + others.filter { it.tiles.isNotEmpty() }).toImmutableList()
+        return (listOf(recent) + others).filter { it.tiles.isNotEmpty() || it.kind == StickerSectionKind.Recent && query.isBlank() }.toImmutableList()
     }
 
     fun normalise(text: String): String = Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
