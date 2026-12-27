@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -57,6 +59,9 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -65,6 +70,21 @@ private const val CROSSFADE_DURATION_MS = 200
 internal const val MAX_DECODED_EDGE_PX = 2048
 private const val MAX_SOURCE_EDGE_PX = 4096
 private const val FILE_URL_PREFIX = "file://"
+
+/** Emits when a photo that failed to load may be tried again. */
+val LocalChatPhotoRetries = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+
+private enum class PhotoLoad {
+    Loading,
+    Loaded,
+    Failed,
+
+    /** Shows as [Failed] does, so the blurhash does not flash at every attempt. */
+    Retrying,
+
+    /** The file arrived but is too large or not an image, so another download would end the same. */
+    Refused,
+}
 
 @Composable
 fun ChatBackgroundService.collectThemeAsState(room: JoinedRoom): State<ChatTheme> {
@@ -177,19 +197,24 @@ private fun DrawScope.offsetOf(point: UnitPoint) = Offset(point.x * size.width, 
 
 @Composable
 private fun PhotoBackground(photo: ChatBackground.Photo) {
-    var isLoaded by remember(photo.url) { mutableStateOf(false) }
-    var hasFailed by remember(photo.url) { mutableStateOf(false) }
+    var load by remember(photo.url) { mutableStateOf(PhotoLoad.Loading) }
+    if (load == PhotoLoad.Failed) {
+        val retries = LocalChatPhotoRetries.current
+        LaunchedEffect(retries) {
+            if (retries.firstOrNull() != null) load = PhotoLoad.Retrying
+        }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.roundToInt().coerceIn(1, MAX_DECODED_EDGE_PX)
         val heightPx = with(density) { maxHeight.toPx() }.roundToInt().coerceIn(1, MAX_DECODED_EDGE_PX)
-        if (!isLoaded) {
+        if (load != PhotoLoad.Loaded) {
             Box(Modifier.fillMaxSize().background(ElementTheme.colors.bgCanvasDefault))
-            if (!hasFailed) {
-                ChatBackgroundBlurHash(photo.blurhash, photo.width, photo.height, photo.alignX, photo.alignY)
-            }
         }
-        if (!hasFailed) {
+        if (load == PhotoLoad.Loading) {
+            ChatBackgroundBlurHash(photo.blurhash, photo.width, photo.height, photo.alignX, photo.alignY)
+        }
+        if (load != PhotoLoad.Failed && load != PhotoLoad.Refused) {
             val context = LocalContext.current
             val request = remember(photo.url, widthPx, heightPx) {
                 // Downloaded to a file, not into memory, so Coil decodes it downsampled; the declared size is not trusted.
@@ -218,9 +243,12 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
                 alignment = chatBackgroundPhotoAlignment(photo.alignX, photo.alignY),
-                onSuccess = { isLoaded = true },
-                onError = { hasFailed = true },
+                onSuccess = { load = PhotoLoad.Loaded },
+                // Thrown for a file over the limits or one that does not decode, never for a failed download.
+                onError = { load = if (it.result.throwable is IllegalStateException) PhotoLoad.Refused else PhotoLoad.Failed },
             )
+        }
+        if (load == PhotoLoad.Loading || load == PhotoLoad.Loaded) {
             ChatBackgroundScrim(photoDim = photo.dim)
         }
     }
