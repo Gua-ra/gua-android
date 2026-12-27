@@ -102,6 +102,7 @@ import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
 import io.element.android.libraries.matrix.ui.chatbackground.LocalChatPhotoRetries
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.push.api.notifications.StickerPushRules
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import io.element.android.libraries.ui.common.nodes.EmptyState
 import io.element.android.libraries.ui.common.nodes.emptyNode
@@ -168,6 +169,7 @@ class LoggedInFlowNode(
     private val newSignInMonitor: NewSignInMonitor,
     private val chatBackgroundService: ChatBackgroundService,
     private val chatThemeSetting: ChatThemeSetting,
+    private val stickerPushRules: StickerPushRules,
     private val stickerLibrarySetting: StickerLibrarySetting,
     private val gifLibrarySetting: GifLibrarySetting,
     private val serviceCardService: ServiceCardService,
@@ -236,6 +238,7 @@ class LoggedInFlowNode(
                 sessionCoroutineScope.launch {
                     // The flag can be turned on while the session runs.
                     featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }
+                    stickerPushRules.update()
                     stickerLibrarySetting.preload()
                     gifLibrarySetting.preload()
                 }

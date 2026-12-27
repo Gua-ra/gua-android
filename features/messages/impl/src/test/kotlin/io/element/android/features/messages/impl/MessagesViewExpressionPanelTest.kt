@@ -21,12 +21,16 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.panel.ExpressionPanelRenderer
 import io.element.android.features.expressions.api.panel.ExpressionPanelState
@@ -62,30 +66,80 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
         waitForIdle()
         assertThat(actionCount).isEqualTo(1)
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp")
+    fun `a message with an action shows over the expression panel once the expanded panel leaves the chat no height`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            checkMessageOverPanel(panelHeight = 777.dp, keyboardHeight = 0.dp)
+        }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp")
+    fun `a message with an action shows above the keyboard while the expression panel is searched`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            checkMessageOverPanel(panelHeight = 548.dp, keyboardHeight = 300.dp)
+        }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.checkMessageOverPanel(panelHeight: Dp, keyboardHeight: Dp) {
+        var actionCount = 0
+        val message = SnackbarMessage(CommonStrings.common_error, actionResId = CommonStrings.action_retry, action = { actionCount++ })
+        setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState, snackbarMessage = message), panelHeight)
+        showSystemBarsAndKeyboard(keyboardHeight)
+
+        val retry = onNodeWithText(activity!!.getString(CommonStrings.action_retry))
+        retry.assertIsDisplayed()
+        val bounds = retry.fetchSemanticsNode().boundsInRoot
+        val panel = onNodeWithTag(PANEL_TAG).fetchSemanticsNode().boundsInRoot
+        val window = onNode(isRoot()).fetchSemanticsNode().boundsInRoot
+        assertThat(bounds.top).isAtLeast(panel.top)
+        assertThat(bounds.bottom).isAtMost(window.bottom - with(density) { maxOf(keyboardHeight, NAVIGATION_BAR_HEIGHT).toPx() })
+        retry.performClick()
+        waitForIdle()
+        assertThat(actionCount).isEqualTo(1)
+    }
+}
+
+private fun AndroidComposeUiTest<ComponentActivity>.showSystemBarsAndKeyboard(keyboardHeight: Dp) {
+    fun Dp.px() = with(density) { roundToPx() }
+    runOnIdle {
+        ViewCompat.dispatchApplyWindowInsets(
+            activity!!.window.decorView,
+            WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, STATUS_BAR_HEIGHT.px(), 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, NAVIGATION_BAR_HEIGHT.px()))
+                .setVisible(WindowInsetsCompat.Type.ime(), keyboardHeight > 0.dp)
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboardHeight.px()))
+                .build()
+        )
+    }
+    waitForIdle()
 }
 
 private const val PANEL_TAG = "expression_panel"
 private val PANEL_HEIGHT = 300.dp
+private val STATUS_BAR_HEIGHT = 52.dp
+private val NAVIGATION_BAR_HEIGHT = 24.dp
 
 private object OpenPanelState : ExpressionPanelState by ExpressionPanelState.Disabled {
     override val isEnabled = true
     override val isOpen = true
 }
 
-private object FixedHeightPanelRenderer : ExpressionPanelRenderer {
+private class FixedHeightPanelRenderer(private val height: Dp) : ExpressionPanelRenderer {
     @Composable
     override fun ToggleButton(state: ExpressionPanelState, onClick: () -> Unit) = Unit
 
     @Composable
     override fun Panel(state: ExpressionPanelState, keyboardHeight: Dp, modifier: Modifier) {
-        if (state.isOpen) Box(modifier.height(PANEL_HEIGHT).testTag(PANEL_TAG))
+        if (state.isOpen) Box(modifier.height(height).testTag(PANEL_TAG))
     }
 
     @Composable
     override fun Overlays(state: ExpressionPanelState) = Unit
 }
 
-private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState) {
+private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState, panelHeight: Dp = PANEL_HEIGHT) {
     setSafeContent {
         // The rich text editor cannot run here.
         CompositionLocalProvider(LocalInspectionMode provides true) {
@@ -103,7 +157,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: Messa
                 onViewAllPinnedMessagesClick = {},
                 onThreadsListClick = {},
                 knockRequestsBannerView = {},
-                expressionPanelRenderer = FixedHeightPanelRenderer,
+                expressionPanelRenderer = FixedHeightPanelRenderer(panelHeight),
                 customReactionBottomSheet = {},
             )
         }

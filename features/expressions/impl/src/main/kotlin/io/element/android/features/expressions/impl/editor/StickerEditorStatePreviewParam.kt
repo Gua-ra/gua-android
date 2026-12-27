@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.annotation.StringRes
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.expressions.impl.panel.StickerEditorState
 
@@ -19,9 +20,9 @@ open class StickerEditorStatePreviewParam : PreviewParameterProvider<StickerEdit
         get() {
             val picture = aPreviewPicture()
             return sequenceOf(
-                StickerEditorState(picture = picture, cutOut = picture, isCutOutOn = true, text = "Good morning", isSaving = false, showsNote = true),
-                StickerEditorState(picture = picture, cutOut = null, isCutOutOn = false, text = "", isSaving = true, showsNote = false),
-                StickerEditorState(picture = null, cutOut = null, isCutOutOn = false, text = "", isSaving = false, showsNote = true),
+                aStickerEditorState(picture = picture, cutOut = picture, isCutOutOn = true, text = "Good morning", showsNote = true),
+                aStickerEditorState(picture = picture, isSaving = true),
+                aStickerEditorState(picture = null, showsNote = true),
             )
         }
 
@@ -34,3 +35,21 @@ open class StickerEditorStatePreviewParam : PreviewParameterProvider<StickerEdit
         const val PICTURE_SIZE = 256
     }
 }
+
+internal fun aStickerEditorState(
+    picture: Bitmap?,
+    cutOut: Bitmap? = null,
+    isCutOutOn: Boolean = false,
+    text: String = "",
+    isSaving: Boolean = false,
+    showsNote: Boolean = false,
+    @StringRes errorResId: Int? = null,
+) = StickerEditorState(
+    picture = picture,
+    cutOut = cutOut,
+    isCutOutOn = isCutOutOn,
+    text = text,
+    isSaving = isSaving,
+    showsNote = showsNote,
+    errorResId = errorResId,
+)

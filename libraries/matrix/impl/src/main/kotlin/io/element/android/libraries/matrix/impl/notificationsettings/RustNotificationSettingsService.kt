@@ -21,9 +21,14 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
+import org.matrix.rustcomponents.sdk.Action
 import org.matrix.rustcomponents.sdk.Client
+import org.matrix.rustcomponents.sdk.ComparisonOperator
 import org.matrix.rustcomponents.sdk.NotificationSettingsDelegate
 import org.matrix.rustcomponents.sdk.NotificationSettingsException
+import org.matrix.rustcomponents.sdk.PushCondition
+import org.matrix.rustcomponents.sdk.RuleKind
+import org.matrix.rustcomponents.sdk.Tweak
 import timber.log.Timber
 
 class RustNotificationSettingsService(
@@ -143,5 +148,25 @@ class RustNotificationSettingsService(
 
     override suspend fun getRawPushRules(): Result<String?> = runCatchingExceptions {
         notificationSettings.await().getRawPushRules()
+    }
+
+    override suspend fun setEventTypePushRule(
+        ruleId: String,
+        eventType: String,
+        isOneToOne: Boolean,
+        isNotifying: Boolean,
+    ): Result<Unit> = withContext(dispatchers.io) {
+        runCatchingExceptions {
+            notificationSettings.await().setCustomPushRule(
+                ruleId = ruleId,
+                ruleKind = RuleKind.Underride,
+                // The actions that the SDK gives the default rules in setDefaultRoomNotificationMode.
+                actions = if (isNotifying) listOf(Action.Notify, Action.SetTweak(Tweak.Sound("default"))) else emptyList(),
+                conditions = listOf(
+                    PushCondition.EventMatch(key = "type", pattern = eventType),
+                    PushCondition.RoomMemberCount(prefix = if (isOneToOne) ComparisonOperator.EQ else ComparisonOperator.GT, count = 2uL),
+                ),
+            )
+        }
     }
 }

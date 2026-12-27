@@ -53,6 +53,7 @@ dependencies {
     implementation(projects.libraries.uiStrings)
     implementation(projects.services.toolbox.api)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.coil)

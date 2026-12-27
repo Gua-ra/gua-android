@@ -18,11 +18,13 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.features.expressions.api.sticker.StickerFile
 import io.element.android.features.expressions.api.sticker.SubjectCutout
 import io.element.android.features.expressions.impl.sticker.StickerImageEncoder
+import io.element.android.libraries.androidutils.bitmap.rotateToExifMetadataOrientation
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.di.annotations.ApplicationContext
@@ -55,11 +57,19 @@ class AndroidStickerEditorEngine(
             context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             var sampleSize = 1
             while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= MAX_PICTURE_SIDE) sampleSize *= 2
-            context.contentResolver.openInputStream(uri)?.use {
+            val stored = context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
             }
+            // BitmapFactory leaves out the rotation and mirroring that a photo carries in its metadata.
+            stored?.rotateToExifMetadataOrientation(orientation(uri))
         }
     }
+
+    private fun orientation(uri: Uri): Int = tryOrNull {
+        context.contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+        }
+    } ?: ExifInterface.ORIENTATION_UNDEFINED
 
     override suspend fun cutOut(picture: Bitmap): Bitmap? {
         val subject = subjectCutout.cutOut(picture) ?: return null
@@ -70,8 +80,7 @@ class AndroidStickerEditorEngine(
         val side = EditorGeometry.CANVAS_SIZE.toFloat()
         val output = Bitmap.createBitmap(EditorGeometry.CANVAS_SIZE, EditorGeometry.CANVAS_SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        val destination = EditorGeometry.destination(picture.width, picture.height, side, frame)
-        canvas.drawBitmap(picture, null, RectF(destination.left, destination.top, destination.right, destination.bottom), Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.drawFramed(picture, side, frame)
         if (text.isNotBlank()) drawText(canvas, text.trim(), side)
         output
     }
@@ -118,4 +127,10 @@ class AndroidStickerEditorEngine(
         const val OUTLINE_STEPS = 24
         const val TEXT_OUTLINE_COLOR = 0xE6000000.toInt()
     }
+}
+
+/** Draws the picture both in the editor and in the saved sticker, so that what is saved is what was shown. */
+internal fun Canvas.drawFramed(picture: Bitmap, side: Float, frame: EditorFrame) {
+    val destination = EditorGeometry.destination(picture.width, picture.height, side, frame)
+    drawBitmap(picture, null, RectF(destination.left, destination.top, destination.right, destination.bottom), Paint(Paint.FILTER_BITMAP_FLAG))
 }

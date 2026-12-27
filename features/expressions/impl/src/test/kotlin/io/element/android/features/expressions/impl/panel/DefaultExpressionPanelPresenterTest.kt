@@ -25,8 +25,10 @@ import io.element.android.features.expressions.api.sticker.PackSticker
 import io.element.android.features.expressions.api.sticker.StickerFile
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.api.sticker.StickerLibrary
+import io.element.android.features.expressions.api.sticker.StickerLimitReachedException
 import io.element.android.features.expressions.api.sticker.StickerPack
 import io.element.android.features.expressions.api.sticker.StickerRelation
+import io.element.android.features.expressions.api.sticker.StickerSendException
 import io.element.android.features.expressions.impl.R
 import io.element.android.features.expressions.impl.editor.EditorFrame
 import io.element.android.features.expressions.impl.keyboard.FakeImageFiles
@@ -47,6 +49,7 @@ import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.mediapickers.test.FakePickerProvider
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -56,6 +59,7 @@ import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -337,6 +341,28 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `the chat's packs that could not be read are read when the panel opens again, and then no more`() = runTest {
+        val results = ArrayDeque<Result<List<StickerPack>>>(listOf(Result.failure(Exception("offline")), Result.success(listOf(pack))))
+        createPresenter(packsResult = { results.removeFirst() }).test {
+            val state = awaitEnabled()
+            state.eventSink(ExpressionPanelEvent.Open)
+            assertThat(consumeItemsUntilTimeout().last().asDefault().stickerSections.any { it.kind is StickerSectionKind.Pack }).isFalse()
+
+            state.eventSink(ExpressionPanelEvent.Close)
+            consumeItemsUntilPredicate { !it.isOpen }
+            state.eventSink(ExpressionPanelEvent.Open)
+            consumeItemsUntilPredicate { open -> open.asDefault().stickerSections.any { it.kind is StickerSectionKind.Pack } }
+
+            // A third read would find no result left.
+            state.eventSink(ExpressionPanelEvent.Close)
+            consumeItemsUntilPredicate { !it.isOpen }
+            state.eventSink(ExpressionPanelEvent.Open)
+            consumeItemsUntilTimeout()
+            assertThat(results).isEmpty()
+        }
+    }
+
+    @Test
     fun `the timeline sticker sheet names the chat pack and saves the sticker`() = runTest {
         val added = mutableListOf<StickerImage>()
         createPresenter(
@@ -516,6 +542,323 @@ class DefaultExpressionPanelPresenterTest {
         }
     }
 
+    @Test
+    fun `cancelling while the new sticker uploads keeps it out of My stickers and the chat, and leaves the next sheet open`() = runTest {
+        val upload = CompletableDeferred<Result<StickerImage>>()
+        val added = mutableListOf<StickerImage>()
+        val sends = mutableListOf<StickerImage>()
+        createPresenter(
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerLibrarySetting = FakeStickerLibrarySetting(addResult = {
+                added += it
+                Result.success(Unit)
+            }),
+            stickerSender = FakeStickerSender(
+                uploadResult = { upload.await() },
+                sendResult = { image, _ ->
+                    sends += image
+                    Result.success(AN_EVENT_ID)
+                },
+            ),
+        ).test {
+            val saving = startSaving(send = true)
+            saving.panelSink(PanelEvent.DismissOverlay)
+            saving.eventSink(ExpressionPanelEvent.ShowTimelineSticker(wave))
+            val sheet = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.TimelineSticker }.last()
+
+            upload.complete(Result.success(cat))
+
+            val last = consumeItemsUntilTimeout().lastOrNull() ?: sheet
+            assertThat(last.asDefault().overlay).isInstanceOf(ExpressionOverlay.TimelineSticker::class.java)
+            assertThat(added).isEmpty()
+            assertThat(sends).isEmpty()
+        }
+    }
+
+    @Test
+    fun `cancelling while My stickers is written takes the new sticker out again and does not send it`() = runTest {
+        val library = MutableStateFlow(StickerLibrary.EMPTY)
+        val writeStarted = CompletableDeferred<Unit>()
+        val write = CompletableDeferred<Result<Unit>>()
+        val deleted = mutableListOf<String>()
+        val sends = mutableListOf<StickerImage>()
+        createPresenter(
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerLibrarySetting = FakeStickerLibrarySetting(
+                library = library,
+                addResult = {
+                    library.value = StickerLibrary(favourites = emptyList(), stickers = listOf(OwnSticker("sdog", dog, 1), OwnSticker("scat", it, 2)))
+                    writeStarted.complete(Unit)
+                    write.await()
+                },
+                deleteResult = {
+                    deleted += it
+                    Result.success(Unit)
+                },
+            ),
+            stickerSender = FakeStickerSender(
+                uploadResult = { Result.success(cat) },
+                sendResult = { image, _ ->
+                    sends += image
+                    Result.success(AN_EVENT_ID)
+                },
+            ),
+        ).test {
+            val saving = startSaving(send = true)
+            writeStarted.await()
+            saving.panelSink(PanelEvent.DismissOverlay)
+
+            write.complete(Result.success(Unit))
+
+            consumeItemsUntilTimeout()
+            assertThat(deleted).containsExactly("scat")
+            assertThat(sends).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a cut-out that ends after its editor was closed does not show in the next editor`() = runTest {
+        val firstPicture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        val nextPicture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        val nextUri = Uri.parse("content://gallery/2")
+        val lateCutOut = CompletableDeferred<Bitmap?>()
+        val pickerProvider = aPickerProvider()
+        createPresenter(
+            pickerProvider = pickerProvider,
+            editorEngine = FakeStickerEditorEngine(
+                loadResult = { if (it == nextUri) nextPicture else firstPicture },
+                cutOutResult = { if (it === firstPicture) lateCutOut.await() else awaitCancellation() },
+            ),
+        ).test {
+            openEditor(awaitEnabled()).panelSink(PanelEvent.DismissOverlay)
+            pickerProvider.givenResult(nextUri)
+            val next = openEditor(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().asDefault())
+            assertThat(next.editor()?.picture).isSameInstanceAs(nextPicture)
+
+            lateCutOut.complete(firstPicture)
+
+            val last = consumeItemsUntilTimeout().lastOrNull() ?: next
+            assertThat(last.editor()?.picture).isSameInstanceAs(nextPicture)
+            assertThat(last.editor()?.cutOut).isNull()
+        }
+    }
+
+    @Test
+    fun `without a connection the editor says that the sticker could not be sent, as it covers the chat's messages`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerSender = FakeStickerSender(uploadResult = { Result.failure(StickerSendException.UploadFailed(Exception("offline"))) }),
+        ).test {
+            openEditor(awaitEnabled()).panelSink(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = true))
+
+            val editor = consumeItemsUntilPredicate { it.editor()?.errorResId != null }.last().editor()
+            assertThat(editor?.errorResId).isEqualTo(R.string.gua_sticker_send_failed)
+            assertThat(editor?.isSaving).isFalse()
+            consumeItemsUntilTimeout()
+            assertThat(snackbarDispatcher.snackbarMessage.first()).isNull()
+        }
+    }
+
+    @Test
+    fun `without a connection, Save does not say that the sticker could not be sent`() = runTest {
+        createPresenter(
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerSender = FakeStickerSender(uploadResult = { Result.failure(StickerSendException.UploadFailed(Exception("offline"))) }),
+        ).test {
+            openEditor(awaitEnabled()).panelSink(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = false))
+
+            val editor = consumeItemsUntilPredicate { it.editor()?.errorResId != null }.last().editor()
+            assertThat(editor?.errorResId).isEqualTo(CommonStrings.error_unknown)
+            assertThat(editor?.isSaving).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `with My stickers full, Save says so in the editor`() = runTest {
+        createPresenter(
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerLibrarySetting = FakeStickerLibrarySetting(addResult = { Result.failure(StickerLimitReachedException()) }),
+            stickerSender = FakeStickerSender(uploadResult = { Result.success(cat) }),
+        ).test {
+            openEditor(awaitEnabled()).panelSink(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = false))
+
+            val editor = consumeItemsUntilPredicate { it.editor()?.errorResId != null }.last().editor()
+            assertThat(editor?.errorResId).isEqualTo(R.string.gua_sticker_limit_reached)
+            assertThat(editor?.isSaving).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `with My stickers full, Send still sends the sticker and the chat says that it was not kept`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val sends = mutableListOf<StickerImage>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerLibrarySetting = FakeStickerLibrarySetting(addResult = { Result.failure(StickerLimitReachedException()) }),
+            stickerSender = FakeStickerSender(
+                uploadResult = { Result.success(cat) },
+                sendResult = { image, _ ->
+                    sends += image
+                    Result.success(AN_EVENT_ID)
+                },
+            ),
+        ).test {
+            openEditor(awaitEnabled()).panelSink(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = true))
+
+            consumeItemsUntilPredicate { it.asDefault().overlay == null }
+            consumeItemsUntilTimeout()
+            assertThat(sends).containsExactly(cat)
+            assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.gua_sticker_limit_reached)
+        }
+    }
+
+    @Test
+    fun `a sticker that fails after leaving the room is reported without a retry`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val send = CompletableDeferred<Result<EventId>>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            stickerSender = FakeStickerSender(sendResult = { _, _ -> send.await() }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.SendSticker(cat))
+            consumeItemsUntilTimeout()
+        }
+
+        send.complete(Result.failure(Exception("offline")))
+        runCurrent()
+
+        val message = snackbarDispatcher.snackbarMessage.first()!!
+        assertThat(message.messageResId).isEqualTo(R.string.gua_sticker_send_failed)
+        assertThat(message.actionResId).isNull()
+    }
+
+    @Test
+    fun `a new sticker that fails after leaving the room is still reported`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val upload = CompletableDeferred<Result<StickerImage>>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerSender = FakeStickerSender(uploadResult = { upload.await() }),
+        ).test {
+            startSaving(send = true)
+            consumeItemsUntilTimeout()
+        }
+
+        upload.complete(Result.failure(StickerSendException.UploadFailed(Exception("offline"))))
+        runCurrent()
+
+        assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.gua_sticker_send_failed)
+    }
+
+    @Test
+    fun `a reply started while a sticker or a GIF is sent is not ended by it`() = runTest {
+        val composer = RecordingComposer()
+        createPresenter(
+            composer = composer,
+            stickerSender = FakeStickerSender(sendResult = { _, _ ->
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                Result.success(AN_EVENT_ID)
+            }),
+            gifSender = FakeGifSender(sendResult = { _, _, _, _ ->
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                Result.success(Unit)
+            }),
+        ).test {
+            val state = awaitEnabled()
+            listOf(PanelEvent.SendSticker(cat), PanelEvent.SendGif(aGif("g1"), caption = "")).forEach { event ->
+                composer.inReplyToEventId = AN_EVENT_ID
+                state.panelSink(event)
+                consumeItemsUntilTimeout()
+            }
+            assertThat(composer.answered).containsExactly(AN_EVENT_ID, AN_EVENT_ID)
+        }
+    }
+
+    @Test
+    fun `a sticker that is tried again keeps its reply and leaves one started since then open`() = runTest {
+        listOf(null, AN_EVENT_ID).forEach { answered ->
+            val composer = RecordingComposer(inReplyToEventId = answered)
+            val snackbarDispatcher = SnackbarDispatcher()
+            val relations = mutableListOf<StickerRelation>()
+            createPresenter(
+                composer = composer,
+                snackbarDispatcher = snackbarDispatcher,
+                stickerSender = FakeStickerSender(sendResult = { _, relation ->
+                    relations += relation
+                    if (relations.size == 1) Result.failure(Exception("offline")) else Result.success(AN_EVENT_ID)
+                }),
+            ).test {
+                awaitEnabled().panelSink(PanelEvent.SendSticker(cat))
+                val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                message.action()
+                consumeItemsUntilTimeout()
+
+                val relation = answered?.let(StickerRelation::Reply) ?: StickerRelation.None
+                assertThat(relations).isEqualTo(listOf(relation, relation))
+                assertThat(composer.answered).isEqualTo(listOf(answered))
+            }
+        }
+    }
+
+    @Test
+    fun `a GIF that is tried again keeps its reply and leaves one started since then open`() = runTest {
+        listOf(null, AN_EVENT_ID).forEach { answered ->
+            val composer = RecordingComposer(inReplyToEventId = answered)
+            val snackbarDispatcher = SnackbarDispatcher()
+            val repliesTo = mutableListOf<EventId?>()
+            createPresenter(
+                composer = composer,
+                snackbarDispatcher = snackbarDispatcher,
+                gifSender = FakeGifSender(sendResult = { _, _, inReplyTo, _ ->
+                    repliesTo += inReplyTo
+                    if (repliesTo.size == 1) Result.failure(Exception("offline")) else Result.success(Unit)
+                }),
+            ).test {
+                awaitEnabled().panelSink(PanelEvent.SendGif(aGif("g1"), caption = ""))
+                val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                message.action()
+                consumeItemsUntilTimeout()
+
+                assertThat(repliesTo).isEqualTo(listOf(answered, answered))
+                assertThat(composer.answered).isEqualTo(listOf(answered))
+            }
+        }
+    }
+
+    private fun aPickerProvider() = FakePickerProvider().apply { givenResult(Uri.parse("content://gallery/1")) }
+
+    private fun anEditorEngine() = FakeStickerEditorEngine(
+        loadResult = { Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888) },
+        encodeResult = { _, body -> StickerFile(byteArrayOf(1), "image/webp", 4, 4, body, isAnimated = false) },
+    )
+
+    private fun ExpressionPanelState.editor(): StickerEditorState? = (asDefault().overlay as? ExpressionOverlay.Editor)?.editor
+
+    private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.openEditor(state: DefaultExpressionPanelState): DefaultExpressionPanelState {
+        state.panelSink(PanelEvent.CreateSticker)
+        return consumeItemsUntilPredicate { it.editor()?.picture != null }.last().asDefault()
+    }
+
+    private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.startSaving(send: Boolean): DefaultExpressionPanelState {
+        openEditor(awaitEnabled()).panelSink(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send))
+        return consumeItemsUntilPredicate { it.editor()?.isSaving == true }.last().asDefault()
+    }
+
     private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.awaitEnabled(): DefaultExpressionPanelState =
         consumeItemsUntilPredicate { it.isEnabled }.last().asDefault()
 
@@ -539,9 +882,10 @@ class DefaultExpressionPanelPresenterTest {
         renditions = mapOf(GifSize.Sm to GifRendition(animated = GifFile("https://static.klipy.com/$id.webp", 200, 100, 1000), still = null)),
     )
 
-    private class RecordingComposer(override val inReplyToEventId: EventId? = null) : ExpressionComposer {
+    private class RecordingComposer(override var inReplyToEventId: EventId? = null) : ExpressionComposer {
         override val timelineMode: Timeline.Mode = Timeline.Mode.Live
-        var sentCount = 0
+        val answered = mutableListOf<EventId?>()
+        val sentCount get() = answered.size
         val inserted = mutableListOf<String>()
 
         override suspend fun stickerRelation(): StickerRelation = inReplyToEventId?.let(StickerRelation::Reply) ?: StickerRelation.None
@@ -550,8 +894,8 @@ class DefaultExpressionPanelPresenterTest {
             inserted += emoji
         }
 
-        override fun onSent() {
-            sentCount++
+        override fun onSent(answered: EventId?) {
+            this.answered += answered
         }
     }
 
@@ -562,6 +906,7 @@ class DefaultExpressionPanelPresenterTest {
         recents: List<StickerImage> = emptyList(),
         library: StickerLibrary = StickerLibrary.EMPTY,
         packs: List<StickerPack> = emptyList(),
+        packsResult: () -> Result<List<StickerPack>> = { Result.success(packs) },
         recentStickersStore: FakeRecentStickersStore = FakeRecentStickersStore(MutableStateFlow(recents)),
         recentGifsStore: FakeRecentGifsStore = FakeRecentGifsStore(),
         stickerLibrarySetting: FakeStickerLibrarySetting = FakeStickerLibrarySetting(library = MutableStateFlow(library)),
@@ -586,13 +931,14 @@ class DefaultExpressionPanelPresenterTest {
         stickerSender = stickerSender,
         gifSender = gifSender,
         gifProvider = gifProvider,
-        stickerPackReader = FakeStickerPackReader { Result.success(packs) },
+        stickerPackReader = FakeStickerPackReader { packsResult() },
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = { Result.success(kotlinx.collections.immutable.persistentListOf()) },
         addRecentEmoji = { Result.success(Unit) },
         pickerProvider = pickerProvider,
         editorEngine = editorEngine,
         keyboardStickers = KeyboardStickers(
+            room = FakeJoinedRoom(),
             imageFiles = imageFiles,
             stickerSender = stickerSender,
             gifSender = gifSender,

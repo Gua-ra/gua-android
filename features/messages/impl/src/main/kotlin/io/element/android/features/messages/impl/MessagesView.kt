@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -168,6 +169,7 @@ import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.LiveWallpaperVisibleArea
 import io.element.android.libraries.matrix.ui.chatbackground.isShowingBackground
 import io.element.android.libraries.matrix.ui.chatbackground.liveWallpaperChatArea
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColorOrNull
@@ -372,14 +374,10 @@ fun MessagesView(
     val isShowingChatBackground = chatBackgroundTransition.isShowingBackground
     var topBarHeight by remember { mutableStateOf(0.dp) }
     val chatArea = rememberLiveWallpaperVisibleArea()
-    val density = LocalDensity.current
-    val isChatHidden by remember(density) {
-        derivedStateOf {
-            val top = chatArea.top
-            val bottom = chatArea.bottom
-            top != null && bottom != null && bottom - top < with(density) { 4.dp.toPx() }
-        }
-    }
+    val isChatHidden by rememberIsLowerThan(chatArea, height = 4.dp)
+    val isChatTooLowForSnackbar by rememberIsLowerThan(chatArea, height = SNACKBAR_MIN_CHAT_HEIGHT)
+    // GUA FORK: an expanded or searching panel leaves the chat no height, and the snackbar at its bottom would not show.
+    val showsSnackbarOverPanel = expressionPanelState.isOpen && isChatTooLowForSnackbar
     MessageMenuHost(
         controller = messageMenuController,
         modifier = modifier,
@@ -546,10 +544,12 @@ fun MessagesView(
                         }
                     },
                     snackbarHost = {
-                        SnackbarHost(
-                            snackbarHostState,
-                            modifier = Modifier.navigationBarsPadding()
-                        )
+                        if (!showsSnackbarOverPanel) {
+                            SnackbarHost(
+                                snackbarHostState,
+                                modifier = Modifier.navigationBarsPadding()
+                            )
+                        }
                     },
                 )
             },
@@ -605,6 +605,17 @@ fun MessagesView(
             // The composer has no background of its own and would show the chat background through it.
             backgroundColor = if (isShowingChatBackground) ElementTheme.colors.bgCanvasDefault else Color.Transparent,
         )
+        if (showsSnackbarOverPanel) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .systemBarsPadding(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                SnackbarHost(snackbarHostState)
+            }
+        }
     }
 
     if (endPollConfirmingEvent != null) {
@@ -1082,6 +1093,21 @@ internal fun MessagesViewA11yPreview() = ElementPreview {
         customReactionBottomSheet = {},
     )
 }
+
+@Composable
+private fun rememberIsLowerThan(area: LiveWallpaperVisibleArea, height: Dp): State<Boolean> {
+    val density = LocalDensity.current
+    return remember(area, height, density) {
+        derivedStateOf {
+            val top = area.top
+            val bottom = area.bottom
+            top != null && bottom != null && bottom - top < with(density) { height.toPx() }
+        }
+    }
+}
+
+// A one line snackbar with its padding.
+private val SNACKBAR_MIN_CHAT_HEIGHT = 72.dp
 
 // Long enough for the keyboard's hide animation, short enough that a keyboard which never leaves cannot block the panel.
 private val KEYBOARD_HIDE_TIMEOUT = 1000.milliseconds

@@ -16,7 +16,7 @@ import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeStickerEditorEngine(
     private val loadResult: (Uri) -> Bitmap? = { lambdaError() },
-    private val cutOutResult: (Bitmap) -> Bitmap? = { null },
+    private val cutOutResult: suspend (Bitmap) -> Bitmap? = { null },
     private val renderResult: (Bitmap, EditorFrame, String) -> Bitmap = { picture, _, _ -> picture },
     private val encodeResult: (Bitmap, String) -> StickerFile? = { _, _ -> lambdaError() },
 ) : StickerEditorEngine {

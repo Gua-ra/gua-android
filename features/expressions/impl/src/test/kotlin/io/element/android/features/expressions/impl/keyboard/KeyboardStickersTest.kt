@@ -20,6 +20,10 @@ import io.element.android.features.expressions.test.FakeStickerSender
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.room.FakeBaseRoom
+import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -93,6 +97,19 @@ class KeyboardStickersTest {
     }
 
     @Test
+    fun `no keyboard picture becomes a sticker in an encrypted chat, or in one that may be encrypted`() = runTest {
+        val file = temporaryFolder.newFile()
+        listOf(true, null).forEach { isEncrypted ->
+            val stickers = createKeyboardStickers(isEncrypted = isEncrypted, imageFiles = FakeImageFiles(copyResult = { file }))
+
+            assertThat(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))).isNull()
+            assertThat(stickers.take(KeyboardContent(uri, "image/webp.wasticker", isFromInputMethod = false))).isNull()
+            // Sent as media of the chat, which is encrypted there.
+            assertThat(stickers.take(KeyboardContent(uri, "image/gif", isFromInputMethod = true))?.route).isEqualTo(KeyboardRoute.Gif)
+        }
+    }
+
+    @Test
     fun `an opaque keyboard photo goes back to the old path`() = runTest {
         val file = temporaryFolder.newFile()
         val stickers = createKeyboardStickers(
@@ -128,24 +145,73 @@ class KeyboardStickersTest {
         assertThat(composer.sentCount).isEqualTo(1)
     }
 
-    private class RecordingComposer(override val inReplyToEventId: EventId? = null) : ExpressionComposer {
+    @Test
+    fun `a reply started while a keyboard sticker uploads is neither used nor ended by it`() = runTest {
+        val file = temporaryFolder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val image = StickerImage(url = "mxc://gua.global/new", body = "Sticker", info = null)
+        val sends = mutableListOf<StickerRelation>()
+        val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
+        val stickers = createKeyboardStickers(
+            imageFiles = FakeImageFiles(
+                copyResult = { file },
+                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = false, hasTransparency = true) },
+            ),
+            stickerSender = FakeStickerSender(
+                uploadResult = {
+                    composer.inReplyToEventId = AN_EVENT_ID_2
+                    Result.success(image)
+                },
+                sendResult = { _, relation ->
+                    sends += relation
+                    Result.success(AN_EVENT_ID)
+                },
+            ),
+        )
+
+        stickers.send(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))!!, composer)
+
+        assertThat(sends).containsExactly(StickerRelation.Reply(AN_EVENT_ID))
+        assertThat(composer.answered).containsExactly(AN_EVENT_ID)
+    }
+
+    @Test
+    fun `a reply started while a keyboard GIF is sent is not ended by it`() = runTest {
+        val file = temporaryFolder.newFile()
+        val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
+        val stickers = createKeyboardStickers(
+            imageFiles = FakeImageFiles(copyResult = { file }),
+            gifSender = FakeGifSender(sendFileResult = { _, _, _ ->
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                Result.success(Unit)
+            }),
+        )
+
+        stickers.send(stickers.take(KeyboardContent(uri, "image/gif", isFromInputMethod = true))!!, composer)
+
+        assertThat(composer.answered).containsExactly(AN_EVENT_ID)
+    }
+
+    private class RecordingComposer(override var inReplyToEventId: EventId? = null) : ExpressionComposer {
         override val timelineMode: Timeline.Mode = Timeline.Mode.Live
-        var sentCount = 0
+        val answered = mutableListOf<EventId?>()
+        val sentCount get() = answered.size
 
         override suspend fun stickerRelation(): StickerRelation = inReplyToEventId?.let(StickerRelation::Reply) ?: StickerRelation.None
 
         override fun insertEmoji(emoji: String) = Unit
 
-        override fun onSent() {
-            sentCount++
+        override fun onSent(answered: EventId?) {
+            this.answered += answered
         }
     }
 
     private fun TestScope.createKeyboardStickers(
+        isEncrypted: Boolean? = false,
         imageFiles: FakeImageFiles = FakeImageFiles(),
         stickerSender: FakeStickerSender = FakeStickerSender(),
         gifSender: FakeGifSender = FakeGifSender(),
     ) = KeyboardStickers(
+        room = FakeJoinedRoom(baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo().copy(isEncrypted = isEncrypted))),
         imageFiles = imageFiles,
         stickerSender = stickerSender,
         gifSender = gifSender,

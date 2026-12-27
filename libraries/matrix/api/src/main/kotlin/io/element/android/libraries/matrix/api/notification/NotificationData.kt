@@ -84,7 +84,10 @@ sealed interface NotificationContent {
             val reason: String?,
         ) : MessageLike
 
-        data object Sticker : MessageLike
+        data class Sticker(
+            val senderId: UserId,
+        ) : MessageLike
+
         data class Poll(
             val senderId: UserId,
             val question: String,

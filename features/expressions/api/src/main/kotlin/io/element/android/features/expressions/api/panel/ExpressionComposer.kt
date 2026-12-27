@@ -19,5 +19,6 @@ interface ExpressionComposer {
 
     fun insertEmoji(emoji: String)
 
-    fun onSent()
+    /** Ends the reply to [answered], the message that the sent content replied to. A reply started while it was being sent stays. */
+    fun onSent(answered: EventId?)
 }

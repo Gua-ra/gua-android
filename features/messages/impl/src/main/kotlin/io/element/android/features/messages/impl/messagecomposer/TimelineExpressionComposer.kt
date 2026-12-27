@@ -66,7 +66,7 @@ internal class TimelineExpressionComposer(
         composerState().eventSink(MessageComposerEvent.InsertText(emoji))
     }
 
-    override fun onSent() {
-        if (composerState().mode is MessageComposerMode.Reply) composerState().eventSink(MessageComposerEvent.CloseSpecialMode)
+    override fun onSent(answered: EventId?) {
+        if (answered != null && answered == inReplyToEventId) composerState().eventSink(MessageComposerEvent.CloseSpecialMode)
     }
 }

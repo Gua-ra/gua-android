@@ -119,6 +119,17 @@ interface NotificationSettingsService {
     /** Whether the homeserver is able to push encrypted events to the device, which decides how much a notification can show before decryption. */
     suspend fun canHomeServerPushEncryptedEventsToDevice(): Result<Boolean>
 
-    /** The push rules as raw JSON, for debugging and bug reports; `null` when the server returned none. */
+    /** The push rules as raw JSON, as the last sync brought them; `null` when the server returned none. */
     suspend fun getRawPushRules(): Result<String?>
+
+    /**
+     * GUA FORK: creates or replaces the account's rule [ruleId] for an event type that the default rules do not cover.
+     * It is an underride rule, so muted rooms and the settings of a single room come before it.
+     *
+     * @param ruleId the id of the rule.
+     * @param eventType the type of the events that the rule is about.
+     * @param isOneToOne whether the rule is about rooms with two members or about rooms with more.
+     * @param isNotifying whether these events notify, with the sound of a normal message, or do nothing.
+     */
+    suspend fun setEventTypePushRule(ruleId: String, eventType: String, isOneToOne: Boolean, isNotifying: Boolean): Result<Unit>
 }

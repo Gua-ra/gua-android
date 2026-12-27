@@ -18,12 +18,14 @@ import io.element.android.features.expressions.api.sticker.StickerSender
 import io.element.android.features.expressions.impl.sticker.StickerImageEncoder
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.flatMap
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 
 @Inject
 class KeyboardStickers(
+    private val room: JoinedRoom,
     private val imageFiles: ImageFiles,
     private val stickerSender: StickerSender,
     private val gifSender: GifSender,
@@ -47,15 +49,18 @@ class KeyboardStickers(
         val mimeType = content.mimeType ?: imageFiles.mimeType(content.uri) ?: return null
         val route = KeyboardContentRules.route(mimeType, content.isFromInputMethod)
         if (route == KeyboardRoute.Unchanged) return null
+        // A sticker's file is stored unencrypted, so a picture becomes one only in a chat that is known not to be encrypted.
+        if (route != KeyboardRoute.Gif && room.info().isEncrypted != false) return null
         val file = imageFiles.copy(content.uri) ?: return null
         return Received(file, mimeType, route)
     }
 
     suspend fun send(received: Received, composer: ExpressionComposer): Outcome {
         if (received.route == KeyboardRoute.Gif) {
-            return gifSender.sendFile(received.file, composer.inReplyToEventId, composer.timelineMode).fold(
+            val answered = composer.inReplyToEventId
+            return gifSender.sendFile(received.file, answered, composer.timelineMode).fold(
                 onSuccess = {
-                    composer.onSent()
+                    composer.onSent(answered)
                     Outcome.SentGif
                 },
                 onFailure = { Outcome.Failed(it) },
@@ -63,11 +68,14 @@ class KeyboardStickers(
         }
         return try {
             val stickerFile = withContext(dispatchers.io) { stickerFile(received) } ?: return Outcome.NotOurs
+            // Both read before the upload: another reply can be started while it runs.
+            val answered = composer.inReplyToEventId
+            val relation = composer.stickerRelation()
             stickerSender.upload(stickerFile)
-                .flatMap { image -> stickerSender.send(image, composer.stickerRelation()).map { image } }
+                .flatMap { image -> stickerSender.send(image, relation).map { image } }
                 .fold(
                     onSuccess = { image ->
-                        composer.onSent()
+                        composer.onSent(answered)
                         Outcome.SentSticker(image)
                     },
                     onFailure = { Outcome.Failed(it) },
