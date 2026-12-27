@@ -567,11 +567,12 @@ class DefaultExpressionPanelPresenterTest {
 
             chatGifs.messages[ChatGifsFixture.eventId("a")] = Result.success(null)
             preview.panelSink(PanelEvent.SendChatGif(gif, ""))
-            consumeItemsUntilTimeout()
+            consumeItemsUntilPredicate { !it.asDefault().chatGifs.hasEntries }
 
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(R.string.gua_gif_send_failed)
             assertThat(sends).isEmpty()
-            assertThat(snackbarDispatcher.snackbarMessage.first()).isNotNull()
             assertThat(chatGifs.rememberedNames()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -596,8 +597,9 @@ class DefaultExpressionPanelPresenterTest {
             val confirming = consumeItemsUntilPredicate { it.asDefault().overlay == ExpressionOverlay.ConfirmClearChatGifs }.last().asDefault()
             assertThat(chatGifs.rememberedNames()).containsExactly("b")
             confirming.panelSink(PanelEvent.ConfirmClearChatGifs)
-            consumeItemsUntilTimeout()
+            consumeItemsUntilPredicate { !it.asDefault().chatGifs.hasEntries }
             assertThat(chatGifs.rememberedNames()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
