@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.keyboard
 
 import android.net.Uri
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.panel.ExpressionComposer
 import io.element.android.features.expressions.api.panel.KeyboardContent
@@ -32,6 +33,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class KeyboardStickersTest {
@@ -146,7 +148,24 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a reply started while a keyboard sticker uploads is neither used nor ended by it`() = runTest {
+    fun `a photo that is only called a GIF goes the old way, a real GIF does not`() = runTest {
+        val photo = Uri.parse("content://files/photo")
+        val gif = Uri.parse("content://files/gif")
+        val context = InstrumentationRegistry.getInstrumentation().context
+        shadowOf(context.contentResolver).apply {
+            registerInputStream(photo, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte()).inputStream())
+            registerInputStream(gif, "GIF89a and the rest".byteInputStream())
+        }
+        val copies = temporaryFolder.newFolder()
+        val stickers = createKeyboardStickers(imageFiles = AndroidImageFiles(context, copies))
+
+        assertThat(stickers.take(KeyboardContent(photo, "image/gif", isFromInputMethod = false))).isNull()
+        assertThat(copies.walk().filter { it.isFile }.toList()).isEmpty()
+        assertThat(stickers.take(KeyboardContent(gif, "image/gif", isFromInputMethod = false))?.route).isEqualTo(KeyboardRoute.Gif)
+    }
+
+    @Test
+    fun `a reply started while a keyboard sticker is prepared is neither used nor ended by it`() = runTest {
         val file = temporaryFolder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val image = StickerImage(url = "mxc://gua.global/new", body = "Sticker", info = null)
         val sends = mutableListOf<StickerRelation>()
@@ -154,13 +173,13 @@ class KeyboardStickersTest {
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
                 copyResult = { file },
-                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = false, hasTransparency = true) },
+                factsResult = { _, _ ->
+                    composer.inReplyToEventId = AN_EVENT_ID_2
+                    ImageFacts(400, 300, isAnimated = false, hasTransparency = true)
+                },
             ),
             stickerSender = FakeStickerSender(
-                uploadResult = {
-                    composer.inReplyToEventId = AN_EVENT_ID_2
-                    Result.success(image)
-                },
+                uploadResult = { Result.success(image) },
                 sendResult = { _, relation ->
                     sends += relation
                     Result.success(AN_EVENT_ID)
@@ -196,7 +215,7 @@ class KeyboardStickersTest {
         val answered = mutableListOf<EventId?>()
         val sentCount get() = answered.size
 
-        override suspend fun stickerRelation(): StickerRelation = inReplyToEventId?.let(StickerRelation::Reply) ?: StickerRelation.None
+        override suspend fun stickerRelation(replyTo: EventId?): StickerRelation = replyTo?.let(StickerRelation::Reply) ?: StickerRelation.None
 
         override fun insertEmoji(emoji: String) = Unit
 
@@ -207,7 +226,7 @@ class KeyboardStickersTest {
 
     private fun TestScope.createKeyboardStickers(
         isEncrypted: Boolean? = false,
-        imageFiles: FakeImageFiles = FakeImageFiles(),
+        imageFiles: ImageFiles = FakeImageFiles(),
         stickerSender: FakeStickerSender = FakeStickerSender(),
         gifSender: FakeGifSender = FakeGifSender(),
     ) = KeyboardStickers(

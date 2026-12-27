@@ -513,6 +513,31 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `of a GIF and a photo dropped together only the GIF is sent as a GIF`() = runTest {
+        val gif = Uri.parse("content://files/gif")
+        val photo = Uri.parse("content://files/photo")
+        val keptOldPath = mutableListOf<Uri>()
+        val sentFiles = mutableListOf<File>()
+        val copy = File.createTempFile("dropped", ".gif")
+        createPresenter(
+            imageFiles = FakeImageFiles(mimeTypeResult = { if (it == gif) "image/gif" else "image/jpeg" }, copyResult = { copy }),
+            gifSender = FakeGifSender(sendFileResult = { file, _, _ ->
+                sentFiles += file
+                Result.success(Unit)
+            }),
+        ).test {
+            val state = awaitEnabled()
+            listOf(gif, photo).forEach { uri ->
+                val content = KeyboardContent(uri, mimeType = null, isFromInputMethod = false)
+                state.eventSink(ExpressionPanelEvent.ReceiveKeyboardContent(content) { keptOldPath += uri })
+            }
+            consumeItemsUntilTimeout()
+            assertThat(sentFiles).containsExactly(copy)
+            assertThat(keptOldPath).containsExactly(photo)
+        }
+    }
+
+    @Test
     fun `Save and send sends the sticker made in the editor`() = runTest {
         val made = StickerImage(url = "mxc://gua.global/made", body = "Sticker", info = null)
         val sends = mutableListOf<StickerImage>()
@@ -913,7 +938,7 @@ class DefaultExpressionPanelPresenterTest {
         val sentCount get() = answered.size
         val inserted = mutableListOf<String>()
 
-        override suspend fun stickerRelation(): StickerRelation = inReplyToEventId?.let(StickerRelation::Reply) ?: StickerRelation.None
+        override suspend fun stickerRelation(replyTo: EventId?): StickerRelation = replyTo?.let(StickerRelation::Reply) ?: StickerRelation.None
 
         override fun insertEmoji(emoji: String) {
             inserted += emoji

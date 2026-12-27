@@ -67,7 +67,8 @@ fun MarkdownTextInput(
 
             if (uriContent != null) {
                 val clip: ClipData = uriContent.clip
-                val mimeType = clip.description.takeIf { it.mimeTypeCount > 0 }?.getMimeType(0)
+                // GUA FORK: the types are those of the whole clip, so they say nothing about one of several items.
+                val mimeType = clip.description.takeIf { payload.clip.itemCount == 1 && it.mimeTypeCount > 0 }?.getMimeType(0)
                 for (i in 0 until clip.itemCount) {
                     val uri = clip.getItemAt(i).uri
                     onContent(RichContent(uri, mimeType, isFromInputMethod = uriContent.source == ContentInfoCompat.SOURCE_INPUT_METHOD))

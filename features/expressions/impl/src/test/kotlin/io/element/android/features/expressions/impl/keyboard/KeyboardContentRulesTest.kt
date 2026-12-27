@@ -44,6 +44,14 @@ class KeyboardContentRulesTest {
     }
 
     @Test
+    fun `a GIF is recognised by its first bytes`() {
+        assertThat(ImageHeaders.isGif("GIF89a and the rest".toByteArray())).isTrue()
+        assertThat(ImageHeaders.isGif("GIF87a and the rest".toByteArray())).isTrue()
+        assertThat(ImageHeaders.isGif(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))).isFalse()
+        assertThat(ImageHeaders.isGif(byteArrayOf())).isFalse()
+    }
+
+    @Test
     fun `animation is read from the WebP header`() {
         val animated = "RIFF".toByteArray() + ByteArray(4) + "WEBPVP8X".toByteArray() + ByteArray(4) + byteArrayOf(0x12) + ByteArray(11)
         val still = animated.copyOf().also { it[20] = 0x10 }

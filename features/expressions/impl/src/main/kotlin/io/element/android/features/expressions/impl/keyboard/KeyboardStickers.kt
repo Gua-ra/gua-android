@@ -52,6 +52,11 @@ class KeyboardStickers(
         // A sticker's file is stored unencrypted, so a picture becomes one only in a chat that is known not to be encrypted.
         if (route != KeyboardRoute.Gif && room.info().isEncrypted != false) return null
         val file = imageFiles.copy(content.uri) ?: return null
+        // A GIF is sent byte for byte, so a photo with the wrong type would keep the location stored in it.
+        if (route == KeyboardRoute.Gif && !imageFiles.isGif(file)) {
+            file.delete()
+            return null
+        }
         return Received(file, mimeType, route)
     }
 
@@ -67,10 +72,10 @@ class KeyboardStickers(
             )
         }
         return try {
-            val stickerFile = withContext(dispatchers.io) { stickerFile(received) } ?: return Outcome.NotOurs
-            // Both read before the upload: another reply can be started while it runs.
+            // Read first: another reply can be started while the sticker is prepared and uploaded.
             val answered = composer.inReplyToEventId
-            val relation = composer.stickerRelation()
+            val stickerFile = withContext(dispatchers.io) { stickerFile(received) } ?: return Outcome.NotOurs
+            val relation = composer.stickerRelation(answered)
             stickerSender.upload(stickerFile)
                 .flatMap { image -> stickerSender.send(image, relation).map { image } }
                 .fold(

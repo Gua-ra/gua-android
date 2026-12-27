@@ -36,6 +36,8 @@ interface ImageFiles {
     /** Copies the content now: a keyboard's uri may stop being readable once the callback returns. */
     fun copy(uri: Uri): File?
 
+    fun isGif(file: File): Boolean
+
     fun facts(file: File, mimeType: String): ImageFacts?
 
     fun decode(file: File, maxSide: Int): Bitmap?
@@ -59,15 +61,16 @@ class AndroidImageFiles(
         return target.takeIf { isComplete }
     }
 
+    override fun isGif(file: File): Boolean = tryOrNull { ImageHeaders.isGif(file.header()) } == true
+
     override fun facts(file: File, mimeType: String): ImageFacts? = tryOrNull {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@tryOrNull null
-        val header = ByteArray(ImageHeaders.HEADER_SIZE).also { header -> file.inputStream().use { it.read(header) } }
         ImageFacts(
             width = bounds.outWidth,
             height = bounds.outHeight,
-            isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(header),
+            isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(file.header()),
             hasTransparency = decode(file, TRANSPARENCY_SAMPLE_SIDE)?.let { bitmap -> bitmap.hasTransparentPixels().also { bitmap.recycle() } } == true,
         )
     }
@@ -86,6 +89,8 @@ class AndroidImageFiles(
         bitmap.recycle()
         true
     } == true
+
+    private fun File.header() = ByteArray(ImageHeaders.HEADER_SIZE).also { header -> inputStream().use { it.read(header) } }
 
     private fun Bitmap.hasTransparentPixels(): Boolean {
         if (!hasAlpha()) return false
@@ -119,6 +124,8 @@ internal object ImageHeaders {
     const val HEADER_SIZE = 32
     private const val VP8X_FLAGS_OFFSET = 20
     private const val ANIMATION_FLAG = 0x02
+
+    fun isGif(header: ByteArray): Boolean = String(header, Charsets.US_ASCII).let { it.startsWith("GIF87a") || it.startsWith("GIF89a") }
 
     /** Extended WebP files announce animation in the VP8X chunk's flags. */
     fun isAnimatedWebp(header: ByteArray): Boolean {

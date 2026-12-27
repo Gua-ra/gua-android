@@ -24,8 +24,10 @@ import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.api.timeline.voicemessages.composer.aVoiceMessageComposerState
+import io.element.android.features.messages.api.timeline.voicemessages.composer.aVoiceMessagePreviewState
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.textcomposer.model.RichContent
+import io.element.android.libraries.textcomposer.model.VoiceMessageState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
@@ -35,6 +37,7 @@ class MessageComposerViewTest : RobolectricTest() {
     private val received = mutableListOf<RichContent>()
     private val sentUris = mutableListOf<Uri>()
     private var onReceiveContent by mutableStateOf<((RichContent) -> Unit)?>(null)
+    private var voiceMessageState by mutableStateOf<VoiceMessageState>(VoiceMessageState.Idle)
 
     @Test
     fun `inserted content goes to the callback that came after the text field`() = runAndroidComposeUiTest<ComponentActivity> {
@@ -72,6 +75,21 @@ class MessageComposerViewTest : RobolectricTest() {
         assertThat(sentUris).containsExactly(CONTENT)
     }
 
+    @Test
+    fun `inserted content goes to the callback after a voice message was deleted`() = runAndroidComposeUiTest<ComponentActivity> {
+        setComposer()
+        onReceiveContent = { received += it }
+        waitForIdle()
+        voiceMessageState = aVoiceMessagePreviewState()
+        waitForIdle()
+        voiceMessageState = VoiceMessageState.Idle
+        waitForIdle()
+
+        insertContent(CONTENT)
+
+        assertThat(received.map { it.uri }).containsExactly(CONTENT)
+    }
+
     private fun AndroidComposeUiTest<ComponentActivity>.setComposer() {
         val state = aMessageComposerState(
             textEditorState = aTextEditorStateMarkdown(),
@@ -80,7 +98,7 @@ class MessageComposerViewTest : RobolectricTest() {
         setSafeContent {
             MessageComposerView(
                 state = state,
-                voiceMessageState = aVoiceMessageComposerState(),
+                voiceMessageState = aVoiceMessageComposerState(voiceMessageState = voiceMessageState),
                 onReceiveContent = onReceiveContent,
             )
         }

@@ -29,8 +29,7 @@ internal class TimelineExpressionComposer(
 
     override val inReplyToEventId: EventId? get() = (composerState().mode as? MessageComposerMode.Reply)?.eventId
 
-    override suspend fun stickerRelation(): StickerRelation {
-        val replyTo = inReplyToEventId
+    override suspend fun stickerRelation(replyTo: EventId?): StickerRelation {
         val threadRoot = (timelineMode as? Timeline.Mode.Thread)?.threadRootId
         return when {
             threadRoot != null && replyTo != null -> StickerRelation.ThreadReply(rootId = threadRoot, eventId = replyTo)
