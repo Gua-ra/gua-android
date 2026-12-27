@@ -1187,6 +1187,41 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun `the gallery and the wallpaper picker come back from a preview scrolled where they were, and a reopened picker starts at the top`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val gallery = aChatThemeState(eventSink = EventsRecorder(expectEvents = false))
+            val picker = gallery.copy(page = ChatThemePage.WallpaperPicker)
+            val mint = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Mint))
+            var state by mutableStateOf(gallery)
+            setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+            val screen = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            val rows = hasScrollToIndexAction()
+            fun positions() = listOf(
+                onNode(screen).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(),
+                onAllNodes(rows).onLast().fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value(),
+            )
+            val start = listOf(0f, 0f)
+            val scrolled = listOf(gallery, picker).map { opened ->
+                state = opened
+                assertThat(positions()).isEqualTo(start)
+                onNode(screen).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+                onAllNodes(rows).onLast().performScrollToIndex(3)
+                val before = positions()
+                before.forEach { assertThat(it).isGreaterThan(0f) }
+                state = opened.copy(preview = ChatThemePreview(shown = mint, saved = mint))
+                onAllNodes(rows).assertCountEquals(0)
+                state = opened
+                assertThat(positions()).isEqualTo(before)
+                before
+            }
+            state = gallery
+            assertThat(positions()).isEqualTo(scrolled.first())
+            state = picker
+            assertThat(positions()).isEqualTo(start)
+        }
+
+    @Test
     fun `the note under the light and dark toggle shows in the preview and the photo editor, and is read once with the toggle`() =
         runAndroidComposeUiTest<ComponentActivity> {
             var state by mutableStateOf(aChatThemeState(preview = ChatThemePreview(oceanTeal, oceanTeal)))
