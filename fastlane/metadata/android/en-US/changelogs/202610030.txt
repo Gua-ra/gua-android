@@ -1,1 +1,1 @@
-Choose a wallpaper and colors for each chat. Send stickers, and make your own from a photo. Messages can have buttons that open a link. Resetting your encryption keeps your message backup until you approve the reset.
+Your message backup is now kept until you approve a reset. If you cancel or close the reset, nothing changes. Thanks for helping us test Gua.
