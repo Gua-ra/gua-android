@@ -15,4 +15,5 @@ sealed interface AccountManagementAction {
     data object DevicesList : AccountManagementAction
     data class DeviceView(val deviceId: DeviceId) : AccountManagementAction
     data class DeviceDelete(val deviceId: DeviceId) : AccountManagementAction
+    data object CrossSigningReset : AccountManagementAction
 }
