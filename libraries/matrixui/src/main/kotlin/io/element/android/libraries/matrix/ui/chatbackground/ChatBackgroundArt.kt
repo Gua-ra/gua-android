@@ -182,7 +182,8 @@ private fun LoadedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int, lo
         alignment = chatBackgroundAlignment(artwork.anchor),
         onSuccess = { isLoaded = true },
     )
-    if (loadsBothAppearances && artwork.isPhotoPair) {
+    // A live artwork's still can show at any time under its live view, also right after a change of appearance.
+    if (loadsBothAppearances && (artwork.isPhotoPair || artwork.isLive)) {
         val other = artwork.file(!isLight)
         // Never drawn: it keeps the other file in memory, decoded as the image above decodes it.
         rememberAsyncImagePainter(
@@ -213,11 +214,17 @@ private fun InspectedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int)
 }
 
 @OptIn(ExperimentalCoilApi::class)
-internal fun wallpaperStillRequest(context: Context, file: String, widthPx: Int, heightPx: Int): ImageRequest = ImageRequest.Builder(context)
-    .data("file:///android_asset/${wallpaperAssetPath(file)}")
-    .size(widthPx, heightPx)
-    .useExistingImageAsPlaceholder(true)
-    .build()
+internal fun wallpaperStillRequest(context: Context, file: String, widthPx: Int, heightPx: Int): ImageRequest {
+    val data = "file:///android_asset/${wallpaperAssetPath(file)}"
+    return ImageRequest.Builder(context)
+        .data(data)
+        .size(widthPx, heightPx)
+        // Coil keeps one decode of a file in memory, keyed by its address alone. Until this size has decoded, a smaller decode of the same
+        // picture, such as a gallery tile's, shows rather than the fallback.
+        .placeholderMemoryCacheKey(data)
+        .useExistingImageAsPlaceholder(true)
+        .build()
+}
 
 /** Decodes on the calling thread; null if the asset cannot be read. */
 internal fun decodeWallpaperStill(context: Context, file: String, widthPx: Int, heightPx: Int): ImageBitmap? = runCatchingExceptions {

@@ -7,7 +7,7 @@
  */
 
 // Bakes the chat wallpaper stills, the grain tile and manifest.json from the Lab modules in lab/, and with --photos
-// the photo wallpapers in photos.json. Usage: README.md.
+// the photo wallpapers in photos.json. --credits rewrites only the photo credits of manifest.json. Usage: README.md.
 
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -502,7 +502,8 @@ function xmlText(s) {
 }
 
 export function photoXmp(photo) {
-  const rights = `${photo.credit_text || `Photo: ${photo.author}`}. ${photo.licence}, ${photo.licence_url}. Cropped and resized.`;
+  const licence = photo.licence_url ? `${photo.licence}, ${photo.licence_url}` : photo.licence;
+  const rights = `${photo.credit_text || `Photo: ${photo.author}`}. ${licence}. Cropped and resized.`;
   return [
     '<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>',
     '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
@@ -510,7 +511,7 @@ export function photoXmp(photo) {
     '  <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/">',
     `   <dc:creator><rdf:Seq><rdf:li>${xmlText(photo.author)}</rdf:li></rdf:Seq></dc:creator>`,
     `   <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">${xmlText(rights)}</rdf:li></rdf:Alt></dc:rights>`,
-    `   <xmpRights:WebStatement>${xmlText(photo.licence_url)}</xmpRights:WebStatement>`,
+    ...(photo.licence_url ? [`   <xmpRights:WebStatement>${xmlText(photo.licence_url)}</xmpRights:WebStatement>`] : []),
     ...(photo.source_url ? [`   <dc:source>${xmlText(photo.source_url)}</dc:source>`] : []),
     '  </rdf:Description>',
     ' </rdf:RDF>',
@@ -650,6 +651,7 @@ function photoCredit(photo) {
     ...(photo.credit_text ? { text: photo.credit_text } : {}),
     licence: photo.licence,
     licence_url: photo.licence_url,
+    ...(photo.licence_notice ? { licence_notice: photo.licence_notice } : {}),
     source_url: photo.source_url,
     modified: PHOTO_MODIFIED,
   };
@@ -674,6 +676,30 @@ export function photoEntry(photo, webps, fallback) {
   };
 }
 
+// Rewrites the credit and credit_dark of each photo entry from photos.json; every other value, files and sha256 included,
+// stays as baked. The XMP inside the files keeps the credit they were baked with.
+export function withCredits(manifest, photos) {
+  const byId = new Map(photos.map((p) => [p.id, p]));
+  const listed = new Set(manifest.artworks.filter((e) => e.section === PHOTOS_SECTION).map((e) => e.id));
+  const unbaked = photos.filter((p) => !listed.has(p.id)).map((p) => p.id);
+  if (unbaked.length) throw new Error(`${unbaked.join(', ')} is not in manifest.json; bake it with --photos`);
+  const artworks = manifest.artworks.map((entry) => {
+    if (entry.section !== PHOTOS_SECTION) return entry;
+    const photo = byId.get(entry.id);
+    if (!photo) throw new Error(`${entry.id} is in manifest.json but not in photos.json; bake with --photos`);
+    const [light, dark = light] = photoVariants(photo);
+    if (entry.files.light !== light.file || entry.files.dark !== dark.file || Boolean(entry.restricted) !== Boolean(photo.restricted)) {
+      throw new Error(`${entry.id}: photos.json no longer matches its baked files; bake with --photos`);
+    }
+    return {
+      ...entry,
+      credit: photoCredit(light.source),
+      ...(dark === light ? {} : { credit_dark: photoCredit(dark.source) }),
+    };
+  });
+  return { ...manifest, artworks };
+}
+
 // Retired ids and the artwork shown in their place, so a theme chosen before still shows a close match.
 function checkedAliases(aliases, artworks) {
   const ids = new Set(artworks.map((e) => e.id));
@@ -695,6 +721,30 @@ function unlistedFiles(dir, isListed) {
   return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile() && !isListed(d.name)).map((d) => d.name);
 }
 
+function readManifests(args) {
+  const dirs = [path.join(args.ios, IOS_DIR), path.join(args.android, ANDROID_DIR)];
+  const [iosText, androidText] = dirs.map((d) => fs.readFileSync(path.join(d, 'manifest.json'), 'utf8'));
+  if (iosText !== androidText) throw new Error('manifest.json differs between the platforms');
+  const manifest = JSON.parse(androidText);
+  if (serializeManifest(manifest) !== androidText) throw new Error('manifest.json is not in the format the bake writes');
+  return { dirs, manifest };
+}
+
+function writeCredits(args) {
+  const { photos } = JSON.parse(fs.readFileSync(path.join(HERE, 'photos.json'), 'utf8'));
+  const { dirs, manifest } = readManifests(args);
+  const updated = withCredits(manifest, photos);
+  const changed = updated.artworks.filter((e, i) => JSON.stringify(e) !== JSON.stringify(manifest.artworks[i])).map((e) => e.id);
+  const bytes = Buffer.from(serializeManifest(updated));
+  for (const dir of dirs) fs.writeFileSync(path.join(dir, 'manifest.json'), bytes);
+  if (!changed.length) {
+    console.log('Every photo credit already matches photos.json.');
+    return;
+  }
+  console.log(`Rewrote the credits of ${changed.join(', ')} in ${dirs.join(' and ')}.`);
+  console.log('The XMP inside their files keeps the old credit until they are baked again with --photos.');
+}
+
 // Rewrites only the photo entries and the aliases; every art entry stays byte-identical.
 function bakePhotos(args) {
   const { photos } = JSON.parse(fs.readFileSync(path.join(HERE, 'photos.json'), 'utf8'));
@@ -704,11 +754,7 @@ function bakePhotos(args) {
     const version = cwebpVersion(bin);
     if (version !== PINNED.cwebp) throw new Error(`${name} ${version}; the outputs are pinned to libwebp ${PINNED.cwebp}`);
   }
-  const dirs = [path.join(args.ios, IOS_DIR), path.join(args.android, ANDROID_DIR)];
-  const [iosText, androidText] = dirs.map((d) => fs.readFileSync(path.join(d, 'manifest.json'), 'utf8'));
-  if (iosText !== androidText) throw new Error('manifest.json differs between the platforms');
-  let manifest = JSON.parse(androidText);
-  if (serializeManifest(manifest) !== androidText) throw new Error('manifest.json is not in the format the bake writes');
+  let { dirs, manifest } = readManifests(args);
   const restricted = photos.filter((p) => p.restricted).flatMap((p) => photoVariants(p).map((v) => v.file));
   if (restricted.length && !args.licensed) {
     throw new Error(`photos.json marks ${restricted.join(', ')} restricted; pass --licensed <store> or set ${LICENSED_ENV}. Nothing written.`);
@@ -771,7 +817,7 @@ function bakePhotos(args) {
 }
 
 function parseArgs(argv) {
-  const a = { android: null, ios: null, playwrightCore: null, cwebp: 'cwebp', png: null, only: null, imagesOnly: false, photos: null, licensed: process.env[LICENSED_ENV] || null };
+  const a = { android: null, ios: null, playwrightCore: null, cwebp: 'cwebp', png: null, only: null, imagesOnly: false, photos: null, credits: false, licensed: process.env[LICENSED_ENV] || null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === '--android') { a.android = v; i++; }
@@ -783,8 +829,10 @@ function parseArgs(argv) {
     else if (k === '--png') { a.png = v; i++; }
     else if (k === '--only') { a.only = v.split(','); i++; }
     else if (k === '--images-only') a.imagesOnly = true;
+    else if (k === '--credits') a.credits = true;
     else throw new Error(`Unknown argument ${k}. See README.md.`);
   }
+  if (a.credits && (a.photos || a.only || a.png || a.imagesOnly)) throw new Error('--credits rewrites only the photo credits of manifest.json and takes no bake options.');
   if (!a.only && (!a.android || !a.ios)) throw new Error('Pass --android <gua-android checkout> and --ios <gua-ios checkout>. See README.md.');
   if (a.only && !a.png) throw new Error('--only renders a subset for review and needs --png <dir>; it writes nothing else.');
   if (a.photos && (a.only || a.png || a.imagesOnly)) throw new Error('--photos bakes only the photos and takes no art options.');
@@ -821,6 +869,7 @@ function kb(n) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.credits) return writeCredits(args);
   const config = JSON.parse(fs.readFileSync(path.join(HERE, 'artworks.json'), 'utf8'));
   const artworks = args.only ? config.artworks.filter((a) => args.only.includes(a.id)) : config.artworks;
   if (args.only && artworks.length !== args.only.length) throw new Error(`Unknown id in --only ${args.only.join(',')}`);

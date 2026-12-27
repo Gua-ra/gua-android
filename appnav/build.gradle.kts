@@ -79,6 +79,7 @@ dependencies {
     testImplementation(projects.features.networkmonitor.test)
     testImplementation(projects.features.preferences.test)
     testImplementation(projects.features.rageshake.test)
+    testImplementation(projects.features.servicecards.test)
     testImplementation(projects.features.signedout.test)
     testImplementation(projects.services.apperror.test)
     testImplementation(projects.services.appnavstate.test)

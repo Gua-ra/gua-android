@@ -475,6 +475,8 @@ private fun VideoQualitySelectorDialog(
             }
         }
     }
+    // GUA FORK: resolved before the dialog's window, which takes the app language instead of the one the screen provides.
+    val presetTexts = videoSizeEstimations.associate { it.preset to (it.preset.title() to it.preset.subtitle()) }
     ListDialog(
         title = stringResource(CommonStrings.dialog_video_quality_selector_title),
         subtitle = subtitle,
@@ -490,7 +492,8 @@ private fun VideoQualitySelectorDialog(
                 contentType = preset,
             ) {
                 val estimationMb = sizeFormatter.format(videoEstimation.sizeInBytes, true)
-                val title = "${preset.title()} ($estimationMb)"
+                val (presetTitle, presetSubtitle) = presetTexts.getValue(preset)
+                val title = "$presetTitle ($estimationMb)"
                 ListItem(
                     content = {
                         Text(
@@ -500,7 +503,7 @@ private fun VideoQualitySelectorDialog(
                     },
                     supportingContent = {
                         Text(
-                            text = preset.subtitle(),
+                            text = presetSubtitle,
                             style = ElementTheme.typography.fontBodyMdRegular,
                             color = ElementTheme.colors.textSecondary,
                         )

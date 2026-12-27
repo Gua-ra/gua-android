@@ -77,6 +77,18 @@ class LiveWallpaperClockTest {
     }
 
     @Test
+    fun `a stall moves the time by a tenth of a second at most, so the scene goes on from where it stopped`() {
+        val clock = LiveWallpaperClock(stillTime = 48f)
+        clock.onFrame(0)
+        clock.onFrame(100 * MS)
+        assertThat(clock.time).isWithin(1e-4f).of(48.1f)
+        clock.onFrame(5_100 * MS)
+        assertThat(clock.time).isWithin(1e-4f).of(48.2f)
+        clock.onFrame(5_100 * MS + FRAME)
+        assertThat(clock.time).isWithin(1e-4f).of(48.2f + FRAME / 1e9f)
+    }
+
+    @Test
     fun `each drawn frame takes the device's tilt at its vsync`() {
         val clock = LiveWallpaperClock(stillTime = 0f)
         clock.onFrame(0, tilt = Offset(0.2f, -0.1f))

@@ -249,10 +249,27 @@ jobs:
         env:
           GUA_LICENSED_ASSETS_DIR: ${{ github.workspace }}/.licensed-store
         run: node tools/licensed-assets/stage.mjs --require
+      - name: Check the approved service cards
+        # The error never shows the list. The first check also keeps quotes and line breaks out of BuildConfig.
+        env:
+          SERVICE_CARD_APPROVALS: ${{ secrets.SERVICE_CARD_APPROVALS_DEV }}
+        run: |
+          set -euo pipefail
+          error="The approved service cards must be lower-case hex hashes separated by commas, each optionally followed by :en, :pt-BR, :es or :fr."
+          case "$SERVICE_CARD_APPROVALS" in
+            *[!0-9a-zA-Z:,-]*) echo "::error::$error"; exit 1 ;;
+          esac
+          # Without -q grep reads to the end, so a closed pipe cannot hide a bad entry from pipefail.
+          if printf '%s\n' "$SERVICE_CARD_APPROVALS" | tr ',' '\n' | grep -vxE '([0-9a-f]{64}(:(en|pt-BR|es|fr))?)?' >/dev/null; then
+            echo "::error::$error"
+            exit 1
+          fi
       # gua.versionCodeOffset is what makes a label usable more than once: Play rejects a
       # versionCode it has already accepted, and the CalVer code in Versions.kt only moves when the
       # release script bumps it. The run number is unique and always increasing, so every QA upload
       # is accepted and they sort in the order they were built.
+      # Kotlin compiles in its own Gradle call, so the Kotlin daemons have exited before R8 and lint-vital
+      # need the runner's memory. Both calls need the same env and flags, or the bundle compiles again.
       - name: Build release-signed App Bundle (QA)
         env:
           GUA_RELEASE_KEYSTORE: ${{ runner.temp }}/gua-upload.jks
@@ -262,11 +279,12 @@ jobs:
           # Both may be empty: the app then has no GIF search, or talks to KLIPY directly.
           KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
           GIF_PROXY_HOST: ${{ vars.GIF_PROXY_HOST }}
-        run: >-
-          ./gradlew bundleGplayRelease
-          -Pgua.deployment=dev
-          -Pgua.versionCodeOffset=${{ github.run_number }}
-          $CI_GRADLE_ARG_PROPERTIES
+          # The approved list of service cards. Empty: the app shows none.
+          SERVICE_CARD_APPROVALS: ${{ secrets.SERVICE_CARD_APPROVALS_DEV }}
+        run: |
+          args="-Pgua.deployment=dev -Pgua.versionCodeOffset=${{ github.run_number }} $CI_GRADLE_ARG_PROPERTIES"
+          ./gradlew :app:compileGplayReleaseKotlin $args
+          ./gradlew bundleGplayRelease $args
       # Pin to a commit SHA before relying on this in production.
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@935ef9c68bb393a8e6116b1575626a7f5be3a7fb # v1.1.3
@@ -438,9 +456,25 @@ jobs:
         env:
           GUA_LICENSED_ASSETS_DIR: ${{ github.workspace }}/.licensed-store
         run: node tools/licensed-assets/stage.mjs --require
+      - name: Check the approved service cards
+        # The error never shows the list. The first check also keeps quotes and line breaks out of BuildConfig.
+        env:
+          SERVICE_CARD_APPROVALS: ${{ secrets.SERVICE_CARD_APPROVALS }}
+        run: |
+          set -euo pipefail
+          error="The approved service cards must be lower-case hex hashes separated by commas, each optionally followed by :en, :pt-BR, :es or :fr."
+          case "$SERVICE_CARD_APPROVALS" in
+            *[!0-9a-zA-Z:,-]*) echo "::error::$error"; exit 1 ;;
+          esac
+          # Without -q grep reads to the end, so a closed pipe cannot hide a bad entry from pipefail.
+          if printf '%s\n' "$SERVICE_CARD_APPROVALS" | tr ',' '\n' | grep -vxE '([0-9a-f]{64}(:(en|pt-BR|es|fr))?)?' >/dev/null; then
+            echo "::error::$error"
+            exit 1
+          fi
       # No versionCode offset and no dev hosts: a production build is exactly the CalVer version in
       # Versions.kt, pointing at gua.global. If Play rejects the versionCode as already used, the
       # release number in Versions.kt needs bumping; that is the intended signal, not a CI bug.
+      # Two Gradle calls, for the same memory reason as the QA build.
       - name: Build release-signed App Bundle (prod)
         env:
           GUA_RELEASE_KEYSTORE: ${{ runner.temp }}/gua-upload.jks
@@ -449,7 +483,11 @@ jobs:
           GUA_RELEASE_KEY_PASSWORD: ${{ secrets.GUA_RELEASE_KEY_PASSWORD }}
           # No KLIPY_API_KEY or GIF_PROXY_HOST: production has no GIF search, even with the developer flag on,
           # until the GIF provider is settled. QA builds above keep both.
-        run: ./gradlew bundleGplayRelease $CI_GRADLE_ARG_PROPERTIES
+          # The approved list of service cards, separate from the QA one. Empty: the app shows none.
+          SERVICE_CARD_APPROVALS: ${{ secrets.SERVICE_CARD_APPROVALS }}
+        run: |
+          ./gradlew :app:compileGplayReleaseKotlin $CI_GRADLE_ARG_PROPERTIES
+          ./gradlew bundleGplayRelease $CI_GRADLE_ARG_PROPERTIES
       # Pin to a commit SHA before relying on this in production.
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@935ef9c68bb393a8e6116b1575626a7f5be3a7fb # v1.1.3

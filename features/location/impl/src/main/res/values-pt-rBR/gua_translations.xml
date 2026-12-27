@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<!-- GUA FORK: pt-rBR translations for this module's Gua strings. The English source of truth
+     lives in values/temporary.xml. -->
+<resources>
+    <string name="screen_share_location_live_location_disclaimer_title">"Seu histórico de localização em tempo real ficará armazenado na sala e visível para os membros depois que o compartilhamento terminar."</string>
+    <string name="screen_share_location_live_location_duration_picker_title">"Escolha por quanto tempo compartilhar sua localização em tempo real."</string>
+    <string name="screen_share_location_live_location_missing_permissions">"Você não tem permissão para compartilhar sua localização em tempo real nesta sala"</string>
+</resources>

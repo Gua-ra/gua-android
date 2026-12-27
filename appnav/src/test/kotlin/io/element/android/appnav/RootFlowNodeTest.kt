@@ -36,6 +36,8 @@ import io.element.android.features.login.test.FakeLoginIntentResolver
 import io.element.android.features.login.test.accesscontrol.FakeAccountProviderAccessControl
 import io.element.android.features.preferences.test.FakeCacheService
 import io.element.android.features.rageshake.test.FakeBugReportEntryPoint
+import io.element.android.features.servicecards.api.ServiceConnector
+import io.element.android.features.servicecards.test.FakeServiceConnector
 import io.element.android.features.share.api.ShareEntryPoint
 import io.element.android.features.share.test.FakeShareIntentHandler
 import io.element.android.features.signedout.test.FakeSignedOutEntryPoint
@@ -175,6 +177,21 @@ class RootFlowNodeTest : RobolectricTest() {
         assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(null))
     }
 
+    @Test
+    fun `given no session, when a service's page returns to the app, then the link goes nowhere else`() = runTest {
+        val handleReturnResult = lambdaRecorder<Intent, Boolean> { true }
+        val rootFlowNode = createRootFlowNode(
+            loginEntryPoint = FakeLoginEntryPoint { buildContext, _ -> node(buildContext) {} },
+            serviceConnector = FakeServiceConnector(handleReturnResult = handleReturnResult),
+        )
+        rootFlowNode.parentNodeTestHelper()
+        val intent = aLoginIntent()
+        rootFlowNode.handleIntent(intent)
+        runCurrent()
+        handleReturnResult.assertions().isCalledOnce().with(value(intent))
+        assertThat(rootFlowNode.backstack.activeElement).isEqualTo(RootFlowNode.NavTarget.NotLoggedInFlow(null))
+    }
+
     private fun aLoginIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(A_LOGIN_LINK))
 
     private fun TestScope.createRootFlowNode(
@@ -182,6 +199,7 @@ class RootFlowNodeTest : RobolectricTest() {
         sessionStore: SessionStore = InMemorySessionStore(),
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
         accountProviderAccessControl: AccountProviderAccessControl = FakeAccountProviderAccessControl { true },
+        serviceConnector: ServiceConnector = FakeServiceConnector(),
     ): RootFlowNode {
         val matrixSessionCache = MatrixSessionCache(
             authenticationService = FakeMatrixAuthenticationService(),
@@ -257,6 +275,7 @@ class RootFlowNodeTest : RobolectricTest() {
                     callback: ShareEntryPoint.Callback,
                 ): Node = lambdaError()
             },
+            serviceConnector = serviceConnector,
         )
     }
 }

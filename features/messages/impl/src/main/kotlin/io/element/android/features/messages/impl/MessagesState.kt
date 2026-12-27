@@ -23,6 +23,7 @@ import io.element.android.features.messages.impl.timeline.components.receipt.bot
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationState
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetState
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.chatbackground.api.ChatTheme
@@ -63,6 +64,7 @@ data class MessagesState(
     val dmUserVerificationState: IdentityState?,
     val dmUserStatus: DisplayedStatus?,
     val roomMemberModerationState: RoomMemberModerationState,
+    val serviceCardSheetState: ServiceCardSheetState,
     /** Type of "shared history" icon to show in the top bar. */
     val topBarSharedHistoryIcon: SharedHistoryIcon,
     val successorRoom: SuccessorRoom?,

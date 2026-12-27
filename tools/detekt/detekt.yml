@@ -249,6 +249,8 @@ Compose:
       - LocalPlayGifsAutomatically
       - LocalUnavailableArtworks
       - LocalIsInIncomingBubble
+      - LocalServiceCardSheetSink
+      - LocalServiceLocale
       - LocalMessageBubbleIsMine
   CompositionLocalNaming:
     active: true

@@ -13,4 +13,5 @@
     <string name="gua_verification_new_sign_in_title">Novo acesso à sua conta</string>
     <string name="gua_verification_new_sign_in_subtitle">Se foi você, confirme para que suas mensagens apareçam lá. Você vai comparar alguns emojis nas duas telas.</string>
     <string name="gua_verification_new_sign_in_complete_subtitle">Agora suas mensagens vão aparecer no seu outro dispositivo.</string>
+    <string name="screen_identity_confirmation_sign_out">"Sair"</string>
 </resources>

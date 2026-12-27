@@ -136,6 +136,7 @@ import io.element.android.features.messages.impl.topbars.ThreadTopBar
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessagePermissionRationaleDialog
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessageSendingFailedDialog
 import io.element.android.features.roomcall.api.RoomCallState
+import io.element.android.features.servicecards.api.sheet.LocalServiceCardSheetSink
 import io.element.android.libraries.androidutils.ui.hideKeyboard
 import io.element.android.libraries.androidutils.ui.showKeyboard
 import io.element.android.libraries.chatbackground.api.ChatBackground
@@ -801,6 +802,7 @@ private fun MessagesViewContent(
             CompositionLocalProvider(
                 LocalChatBackgroundActive provides (state.chatTheme.background != ChatBackground.None),
                 LocalOutgoingBubbleColor provides state.chatTheme.outgoingBubbleColorOrNull(),
+                LocalServiceCardSheetSink provides state.serviceCardSheetState.eventSink,
             ) {
                 TimelineView(
                     state = state.timelineState,

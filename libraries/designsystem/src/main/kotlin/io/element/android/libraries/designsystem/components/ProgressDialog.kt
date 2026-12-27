@@ -66,6 +66,8 @@ fun ProgressDialog(
             Timber.v("OnDispose progressDialog")
         }
     }
+    // GUA FORK: resolved before the dialog's window, which takes the app language instead of the one the screen provides.
+    val cancelText = stringResource(id = CommonStrings.action_cancel)
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
@@ -74,6 +76,7 @@ fun ProgressDialog(
             modifier = modifier,
             text = text,
             showCancelButton = showCancelButton,
+            cancelText = cancelText,
             onCancelClick = onDismissRequest,
             progressIndicator = {
                 when (type) {
@@ -106,6 +109,7 @@ private fun ProgressDialogContent(
     modifier: Modifier = Modifier,
     text: String? = null,
     showCancelButton: Boolean = false,
+    cancelText: String = stringResource(id = CommonStrings.action_cancel),
     onCancelClick: () -> Unit = {},
     progressIndicator: @Composable () -> Unit = {
         CircularProgressIndicator(
@@ -142,7 +146,7 @@ private fun ProgressDialogContent(
                     contentAlignment = Alignment.BottomEnd
                 ) {
                     TextButton(
-                        text = stringResource(id = CommonStrings.action_cancel),
+                        text = cancelText,
                         onClick = onCancelClick,
                     )
                 }

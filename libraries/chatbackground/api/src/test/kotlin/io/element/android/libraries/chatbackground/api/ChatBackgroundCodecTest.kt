@@ -10,6 +10,7 @@ package io.element.android.libraries.chatbackground.api
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -176,20 +177,46 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `the photo licences carry their own names and deed links`() {
+    fun `the open photo licences carry their own names and deed links, and all rights reserved has no link`() {
         assertThat(ChatPhotoLicence.entries.map { it.manifestName to it.deedUrl }).containsExactly(
             "CC0 1.0" to "https://creativecommons.org/publicdomain/zero/1.0/",
             "CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/",
-            "All rights reserved" to "https://github.com/Gua-ra/gua-android/blob/develop/tools/wallpapers/licenses/LicenseRef-Gabriel-Bonfa-Photo.txt",
+            "All rights reserved" to null,
         ).inOrder()
         assertThat(ChatPhotoLicence.entries.filter { it.nameRes != null }).containsExactly(ChatPhotoLicence.AllRightsReserved)
     }
 
     @Test
-    fun `only the smiling maned wolf has a credit worded by its licence`() {
+    fun `only the smiling maned wolf has a credit worded by its licence, and its bundled notice`() {
         listOf(true, false).forEach { isLight ->
             assertThat(ChatArtwork.photos.filter { it.credit(isLight)?.text != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
+            assertThat(ChatArtwork.photos.filter { it.credit(isLight)?.notice != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
             assertThat(ChatArtwork.PhotoManedWolfSmiling.credit(isLight)?.text).isEqualTo("Foto: Gabriel Bonfa")
+            assertThat(ChatArtwork.PhotoManedWolfSmiling.credit(isLight)?.notice).isEqualTo(ChatPhotoLicenceNotice.GabrielBonfaPhoto)
+        }
+        assertThat(ChatPhotoLicenceNotice.GabrielBonfaPhoto.manifestId).isEqualTo("LicenseRef-Gabriel-Bonfa-Photo")
+        assertThat(ChatPhotoLicenceNotice.GabrielBonfaPhoto.copyright).isEqualTo("Copyright 2025 Gabriel Bonfa")
+    }
+
+    @Test
+    fun `neither a chat's theme nor the saved default holds an appearance, whatever its content`() {
+        val photo = aPhoto().copy(blurhash = "LKO2?U%2Tw=w]~RBVZRi};RPxuwH", dim = 60, alignX = 250, alignY = 1000)
+        val themes = listOf(
+            ChatTheme(bubble = ChatBubbleColor.Green, bubbleDark = ChatBubbleColor.Pink),
+            ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora), ChatBubbleColor.Teal, ChatBubbleColor.Blue),
+            ChatTheme(ChatBackground.Art(ChatArtwork.GlassDrops), ChatBubbleColor.Purple, ChatBubbleColor.Pink),
+            ChatTheme(photo, ChatBubbleColor.Blue, ChatBubbleColor.Orange),
+        )
+        val chatContents = themes.map(ChatBackgroundCodec::encode)
+        val defaultContents = themes.flatMap { theme ->
+            listOf(ChatThemeEdit.Theme(theme), ChatThemeEdit.Wallpaper(theme.background), ChatThemeEdit.Bubbles(theme.bubble, theme.bubbleDark))
+                .map { edit -> ChatThemeContent.applyEdit(null as String?, edit, ChatThemeEditTarget.AccountData) }
+        }
+        val contents = (chatContents + defaultContents).map { Json.parseToJsonElement(it).jsonObject }
+        assertThat(contents.mapNotNull { it["kind"]?.jsonPrimitive?.content }.toSet()).containsExactly("none", "preset", "art", "photo")
+        assertThat(contents.first { it["kind"]?.jsonPrimitive?.content == "photo" }.keysAtAnyDepth()).containsAtLeast("dim", "bubble_dark")
+        contents.forEach { content ->
+            assertWithMessage(content.toString()).that(content.keysAtAnyDepth().filter { it.lowercase() in APPEARANCE_KEYS }).isEmpty()
         }
     }
 
@@ -264,6 +291,14 @@ class ChatBackgroundCodecTest {
         assertThat(ChatBubbleColor.Blue.color(isLight = true)).isEqualTo(0xFFDCE8FA)
         assertThat(ChatBubbleColor.Blue.color(isLight = false)).isEqualTo(0xFF18304F)
     }
+}
+
+private val APPEARANCE_KEYS = setOf("appearance", "color_scheme", "colour_scheme", "colorscheme", "mode", "theme_mode", "dark_mode", "light", "dark")
+
+private fun JsonElement.keysAtAnyDepth(): List<String> = when (this) {
+    is JsonObject -> keys.toList() + values.flatMap { it.keysAtAnyDepth() }
+    is JsonArray -> flatMap { it.keysAtAnyDepth() }
+    else -> emptyList()
 }
 
 private fun sharedFixtures() =

@@ -88,6 +88,20 @@
                 <data android:scheme="@string/login_redirect_scheme" />
             </intent-filter>
             <!--
+              GUA FORK: where the page that connects a service returns to. Only a verified address opens this app and no other.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="gua.global"
+                    android:path="/connect/return"
+                    android:scheme="https" />
+            </intent-filter>
+            <!--
               Conversation shortcuts offered in the Direct Share row of the system share sheet.
             -->
             <meta-data

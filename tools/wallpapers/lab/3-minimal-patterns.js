@@ -252,7 +252,7 @@
   (function () {
     var OPTS = [
       { id: 'cream', name: 'Cream', swatch: { light: '#F5E6D1', dark: '#1C1A17' }, bubble: { light: 'green', dark: 'green' },
-        light: { base: hex('#F5E6D1'), lit: hex('#FCF5E7'), shade: hex('#E9D2BB'), fl: '#FFFDF8', fd: '#D5C1A7', tooth: 6.5 },
+        light: { base: hex('#F1DFC5'), lit: hex('#F8ECD7'), shade: hex('#E0C6A6'), fl: '#FCF6E9', fd: '#C9AF8D', tooth: 6.5 },
         dark: { base: hex('#1C1A17'), lit: hex('#24211D'), shade: hex('#141210'), fl: '#3A352E', fd: '#0F0E0C', tooth: 3.6 } },
       { id: 'sage', name: 'Sage', swatch: { light: '#E8EDE3', dark: '#171B16' }, bubble: { light: 'pink', dark: 'pink' },
         light: { base: hex('#E8EDE3'), lit: hex('#F1F4ED'), shade: hex('#DAE1D4'), fl: '#FAFCF7', fd: '#C7D0C0', tooth: 6.5 },
@@ -716,6 +716,9 @@
     for (var i = 1; i <= steps; i++) c.lineTo(x0 + i * dx, y - Math.sin(i / steps * n * Math.PI * 2) * amp);
   }
 
+  // Fills a shape with the ink before the outlines are stroked; an inner shape stays open.
+  function solid(c, draw) { c.beginPath(); draw(); c.fill('evenodd'); c.beginPath(); }
+
   // --- Brazil ---
   // An elliptical arc from a0 to a1 as its own stroke.
   function ell(c, x, y, rx, ry, a0, a1) {
@@ -744,8 +747,8 @@
     c.closePath();
   }
   // Chimarrão: a porongo cuia (a flared lip, a narrow neck, a round belly), the erva-mate heaped on the left
-  // from inside the rim so the cova stays open on the right, and the metal bomba standing in the cova: a small
-  // bead on the shaft, a bend above it and a mouthpiece that flattens out, which a drinking straw does not have.
+  // from inside the rim so the cova stays open on the right, and the metal bomba standing in the cova: a
+  // straight shaft, a ring on its bend and a slim, plain end.
   function chimarrao(c) {
     var ax = -2.6, ry = -0.4, rr = 7.9, rh = 1.9;
     c.moveTo(ax - rr, ry);
@@ -759,11 +762,12 @@
     c.bezierCurveTo(ax - 4.6, ry - 4.4, ax - 1.6, ry - 5, ax + 0.4, ry - 2.4); c.quadraticCurveTo(ax + 1.5, ry - 0.7, ax + 2.9, ry + 0.3);
     ell(c, ax, ry, rr, rh, 5.55, 2 * Math.PI);
     var s1 = Math.sin(0.33), c1 = Math.cos(0.33), s2 = Math.sin(0.95), c2 = Math.cos(0.95);
-    var bx = ax + 3.3, by = ry + 0.3, kx = bx + s1 * 10.4, ky = by - c1 * 10.4, mx = kx + s2 * 4, my = ky - c2 * 4;
-    c.moveTo(bx, by); c.lineTo(kx - s1 * 1.6, ky + c1 * 1.6);
-    c.quadraticCurveTo(kx, ky, kx + s2 * 1.6, ky - c2 * 1.6); c.lineTo(kx + s2 * 7, ky - c2 * 7);
-    circle(c, bx + s1 * 4.2, by - c1 * 4.2, 0.75);
-    c.moveTo(mx, my); c.lineTo(mx + s2 * 3 + c2 * 0.7, my - c2 * 3 + s2 * 0.7); c.lineTo(mx + s2 * 3 - c2 * 0.7, my - c2 * 3 - s2 * 0.7); c.closePath();
+    var bx = ax + 3.3, by = ry + 0.3, kx = bx + s1 * 10.4, ky = by - c1 * 10.4;
+    c.moveTo(bx, by); c.lineTo(kx - s1 * 2.2, ky + c1 * 2.2);
+    c.quadraticCurveTo(kx, ky, kx + s2 * 2.2, ky - c2 * 2.2); c.lineTo(kx + s2 * 6.4, ky - c2 * 6.4);
+    // The ring sits on the bend, square to the tube.
+    var rx = kx + (s2 - s1) * 0.55, ry2 = ky + (c1 - c2) * 0.55, s3 = Math.sin(0.64), c3 = Math.cos(0.64);
+    c.moveTo(rx - c3 * 1.5, ry2 - s3 * 1.5); c.lineTo(rx + c3 * 1.5, ry2 + s3 * 1.5);
   }
   // The coconut as it first shipped: an open half shell with a bent straw.
   function coconut(c) {
@@ -786,24 +790,26 @@
       leaf(c, 2, -4.5, 1.6, -11.5, 5.6, -15, 2.7);
     },
     function toucan(c) {
-      // Perched, facing right, with the big banana beak, about as long as the body.
-      c.moveTo(1.5, -8); c.bezierCurveTo(-3.5, -12, -9, -9, -8.5, -3); c.bezierCurveTo(-8, 3, -6.5, 7, -8.5, 13.5);
-      c.moveTo(-8.5, 13.5); c.lineTo(-4.5, 10); c.bezierCurveTo(-1, 8, 2, 4, 2, -1);
-      c.moveTo(1.5, -8); c.bezierCurveTo(7.5, -12, 13.5, -10, 15.5, -2.5); c.bezierCurveTo(12, -3.2, 6.5, -2.2, 2, -1.5);
-      c.moveTo(2, -4.6); c.bezierCurveTo(6.5, -6.4, 11.5, -6.2, 15.2, -3);
-      circle(c, -2.5, -5.5, 1.3);
-      c.moveTo(-9, 9); c.lineTo(3, 9);
-      c.moveTo(-5.5, -1); c.bezierCurveTo(-5.5, 3, -4, 6, -2, 7.5);
+      // Toco toucan on a branch: a beak as long as the body with its black tip, and the pale bib.
+      solid(c, function () {
+        c.moveTo(12, -11.9); c.bezierCurveTo(14, -10.4, 15.2, -8.2, 15.4, -5); c.bezierCurveTo(14.2, -5.9, 12.6, -6.3, 10.8, -6.2); c.quadraticCurveTo(12.4, -8.4, 12, -11.9);
+      });
+      c.moveTo(-0.4, -11.4); c.bezierCurveTo(5, -15, 14.6, -13.6, 15.4, -5); c.bezierCurveTo(12, -7.2, 5.6, -5.4, 0.8, -4.2);
+      c.moveTo(-0.4, -11.4); c.bezierCurveTo(-4.6, -13.8, -9.4, -11, -9.6, -6); c.bezierCurveTo(-9.8, -1.4, -10.4, 3, -10.6, 8);
+      c.moveTo(0.8, -4.2); c.bezierCurveTo(2.6, 0, 1.8, 5.4, -2.8, 8);
+      c.moveTo(-9.8, 8); c.lineTo(-11.6, 14.6); c.lineTo(-7.4, 14.6); c.lineTo(-5.6, 8);
+      c.moveTo(-14.6, 9.4); c.quadraticCurveTo(-4, 7, 8.6, 8.4);
+      c.moveTo(0.8, -4.2); c.quadraticCurveTo(-1.6, 0.2, -6.6, -1.6); c.quadraticCurveTo(-8.6, -3.4, -8, -6.6);
+      circle(c, -3.6, -8, 1.3);
     },
     function caju(c) {
-      // Cashew apple with a stalk and a leaf, and the kidney-shaped nut hanging upright from its base, notch to the
-      // left. The leaf and the deep notch keep it from reading as a mushroom at chat scale.
-      c.moveTo(-1.6, -10.6); c.bezierCurveTo(1.8, -11, 3.8, -9.2, 4.6, -6.6); c.bezierCurveTo(5.4, -3.8, 7, -1.6, 6.4, 1);
-      c.bezierCurveTo(5.6, 4, 2, 4.4, -1.4, 4.4); c.bezierCurveTo(-5, 4.4, -8.6, 4, -9.4, 1);
-      c.bezierCurveTo(-10, -1.6, -8.4, -3.8, -7.6, -6.6); c.bezierCurveTo(-6.8, -9.2, -5, -11, -1.6, -10.6);
-      c.moveTo(-1.6, -10.6); c.quadraticCurveTo(-1.2, -13, -2.4, -14.6);
-      c.moveTo(-1.6, -11.2); c.bezierCurveTo(0.8, -15.2, 4.8, -15.6, 8, -14); c.bezierCurveTo(5.8, -11, 2.2, -9.8, -1.6, -11.2);
-      bean(c, 1.6, 10, 0.98, -1.35);
+      // Cashew apple: narrow at the stalk, broad and rounded at the base, with a leaf, and the kidney-shaped nut curled under it.
+      c.moveTo(-1, -9.6); c.bezierCurveTo(3, -10.8, 5.6, -8.6, 6.6, -5.6); c.bezierCurveTo(7.4, -3, 9.2, -1, 8.7, 1.8); c.bezierCurveTo(8.1, 4.8, 4, 5.4, 0, 5.4);
+      c.bezierCurveTo(-4.4, 5.4, -8.6, 4.6, -9, 1.6); c.bezierCurveTo(-9.4, -1.2, -7.6, -3, -6.8, -5.6); c.bezierCurveTo(-5.8, -8.6, -4, -10.4, -1, -9.6);
+      c.moveTo(-0.9, -9.6); c.quadraticCurveTo(-0.8, -12, -1.6, -14);
+      c.moveTo(-0.9, -11); c.bezierCurveTo(1.4, -15, 6.2, -15.4, 10.2, -13.2); c.bezierCurveTo(7.2, -10, 2.6, -9.2, -0.9, -11);
+      c.moveTo(-3.6, 5.6); c.bezierCurveTo(-7, 7.6, -6, 13.6, -0.4, 14); c.bezierCurveTo(4.6, 14.4, 8.2, 11.6, 7.2, 8.6); c.bezierCurveTo(6.4, 6.6, 4, 7.4, 2.8, 8.8); c.bezierCurveTo(1.6, 10, 0, 9.4, 0.2, 7.4); c.lineTo(0.1, 5.6);
+      c.moveTo(-5, -3.8); c.quadraticCurveTo(-6.2, -1.6, -5.6, 0.8);
     },
     function ipe(c) {
       // A bare twig tipped with three separate trumpet flowers, the way ipê blooms before its leaves.
@@ -904,20 +910,17 @@
       poly(c, [0, -14, -5.5, -5.5, -2.8, -5.5, -8.5, 2, -5, 2, -11, 9.5, 11, 9.5, 5, 2, 8.5, 2, 2.8, -5.5, 5.5, -5.5], true);
       c.moveTo(0, 9.5); c.lineTo(0, 13.5);
     },
-    function loon(c) {
-      // Common loon swimming low: a long body with a rounded rear at the waterline, thick neck, dagger bill,
-      // a necklace across the neck and a checkered back.
-      c.moveTo(4.6, -0.8); c.bezierCurveTo(0, -2.4, -8, -2.8, -12, -0.4); c.quadraticCurveTo(-14.6, 1.2, -13.6, 3.2);
-      c.quadraticCurveTo(-2, 5.4, 9.6, 4.4);
-      c.moveTo(4.6, -0.8); c.bezierCurveTo(5.6, -1.6, 5, -4.6, 6.2, -6.8);
-      c.bezierCurveTo(7, -8.8, 10, -9.4, 11.4, -6.8);
-      c.lineTo(16, -5.6); c.lineTo(11.3, -5.1);
-      c.bezierCurveTo(10.2, -3.2, 12.2, 0.6, 9.6, 4.4);
-      c.moveTo(5.6, -3.6); c.quadraticCurveTo(8, -2.8, 10.6, -3.6); c.moveTo(5.4, -1.2); c.quadraticCurveTo(8, -0.4, 11, -1.1);
-      dot(c, 9.3, -6.9);
-      for (var i = 0; i < 4; i++) { c.moveTo(-9.6 + i * 3.4, 0.6); c.lineTo(-8.6 + i * 3.4, 0.6); }
-      for (var j = 0; j < 3; j++) { c.moveTo(-7.9 + j * 3.4, 3); c.lineTo(-6.9 + j * 3.4, 3); }
-      c.moveTo(-16, 7.6); c.quadraticCurveTo(-13.5, 6.4, -11, 7.6); c.moveTo(11.4, 7.2); c.quadraticCurveTo(13.7, 6, 16, 7.2);
+    function goose(c) {
+      // Canada goose standing: a long black neck and head with the white chin strap, and a deep body.
+      function neck() {
+        c.moveTo(3.2, 1.6); c.bezierCurveTo(5.4, -1.6, 4.6, -6, 4.8, -9.6); c.bezierCurveTo(5, -13.8, 9, -15.4, 11, -12.8);
+        c.lineTo(14.8, -11.2); c.lineTo(11, -10.2); c.bezierCurveTo(9, -8.8, 8.6, -6, 9, -3); c.bezierCurveTo(9.3, -0.6, 9.9, 1, 9.6, 3); c.quadraticCurveTo(6, 4, 3.2, 1.6); c.closePath();
+      }
+      solid(c, function () { neck(); c.moveTo(6.4, -11.4); c.quadraticCurveTo(7.6, -12.4, 8.9, -11.2); c.quadraticCurveTo(8.6, -8.8, 7.1, -7.8); c.quadraticCurveTo(6, -9.2, 6.4, -11.4); });
+      neck();
+      c.moveTo(3.2, 1.6); c.bezierCurveTo(-2, -1.4, -8, -0.4, -14.6, 0.4); c.bezierCurveTo(-13, 5.2, -8, 9.8, -1, 9.8); c.bezierCurveTo(5, 9.8, 9.4, 7, 9.6, 3);
+      c.moveTo(-9, 3); c.bezierCurveTo(-5, 6.2, -1, 6.2, 2.4, 3.8);
+      c.moveTo(-2.6, 9.8); c.lineTo(-2.6, 13.8); c.lineTo(0.4, 13.8); c.moveTo(2.4, 9.4); c.lineTo(2.4, 13.8); c.lineTo(5.4, 13.8);
     },
     function snowflake(c) {
       for (var i = 0; i < 6; i++) {
@@ -939,12 +942,16 @@
       c.moveTo(7, -1); c.lineTo(10, -1); c.quadraticCurveTo(13, -1, 13, 2); c.lineTo(13, 4); c.quadraticCurveTo(13, 7.5, 7, 7.5);
       steam(c, -4.5, -7, 6); steam(c, 1.5, -7, 7);
     },
-    function moon(c) {
-      // A crescent whose outer and inner arcs meet exactly at both horns, and a sparkle.
-      var t = 1.16, hx = -1 + 12.5 * Math.cos(t), hy = 12.5 * Math.sin(t);
-      var cx = (hx * hx + hy * hy - 16) / (2 * hx + 8), a = Math.atan2(hy, hx - cx);
-      c.moveTo(hx, -hy); c.arc(-1, 0, 12.5, -t, t, true); c.arc(cx, 0, cx + 4, a, -a, false); c.closePath();
-      sparkle(c, 9, -4, 2.4);
+    function moose(c) {
+      // Bull moose from the front: antlers like open paddles with short points, ears, a long face and a heavy muzzle.
+      for (var s = -1; s <= 1; s += 2) {
+        c.moveTo(s * 2.4, -4.6); c.quadraticCurveTo(s * 4.6, -4.4, s * 5.8, -6.4); c.lineTo(s * 4.4, -10.4); c.lineTo(s * 7.2, -9); c.lineTo(s * 7.6, -13.4); c.lineTo(s * 10.2, -10);
+        c.lineTo(s * 12.2, -13.4); c.lineTo(s * 12.8, -9.4); c.lineTo(s * 15.4, -10.2); c.bezierCurveTo(s * 15.4, -4.6, s * 10.4, -0.8, s * 3.6, -2);
+        c.moveTo(s * 3.6, 0); c.quadraticCurveTo(s * 7.4, 0, s * 8.6, 2); c.quadraticCurveTo(s * 5.8, 3.4, s * 3.4, 2.2);
+        dot(c, s * 1.9, 1.8); c.moveTo(s * 1.8, 10); c.lineTo(s * 2, 10.7);
+      }
+      c.moveTo(-2.4, -4.6); c.quadraticCurveTo(0, -5.8, 2.4, -4.6); c.bezierCurveTo(3.9, -2.2, 3.5, 3, 3, 5.6); c.bezierCurveTo(5.2, 7.2, 5.4, 13.2, 0, 13.6);
+      c.bezierCurveTo(-5.4, 13.2, -5.2, 7.2, -3, 5.6); c.bezierCurveTo(-3.5, 3, -3.9, -2.2, -2.4, -4.6);
     },
     function inukshuk(c) {
       // Inuksuk of rough stones: two leg stones, a hip slab, a body stone, a long arm stone and a head stone.
@@ -956,6 +963,24 @@
       poly(c, [-2.8, -4.5, -3.2, -9.0, -0.6, -10.6, 2.8, -9.4, 2.6, -4.0]);
     }
   ];
+  function beaver(c) {
+    // Sitting up, with the flat cross-hatched tail and the two front teeth.
+    c.moveTo(-3.8, 11.6); c.bezierCurveTo(-7, 6, -5.4, -2.4, 0, -5.4); c.bezierCurveTo(-0.4, -9.2, 3.4, -12.2, 7.2, -10.8); c.bezierCurveTo(10.4, -9.8, 13.4, -7.6, 13, -5.4); c.quadraticCurveTo(12.4, -3.6, 9, -3.6);
+    c.bezierCurveTo(10.6, 1, 10.8, 7, 8.2, 11.6); c.closePath();
+    circle(c, 1.4, -10.6, 1.6); dot(c, 7, -7.6);
+    c.moveTo(9.6, -3.4); c.lineTo(9.6, -0.8); c.lineTo(12, -0.8); c.lineTo(12, -3.9);
+    c.moveTo(9.6, 2.6); c.quadraticCurveTo(6.4, 1.4, 4.6, 3);
+    c.moveTo(-4.6, 11.4); c.bezierCurveTo(-8, 13.6, -14.6, 12.4, -15, 8); c.bezierCurveTo(-15, 4.2, -9, 3.6, -5.6, 7.4);
+    c.moveTo(-12.4, 5.8); c.lineTo(-7.8, 12.2); c.moveTo(-14.4, 9.4); c.lineTo(-9.6, 5.2); c.moveTo(-11.6, 12.2); c.lineTo(-6.6, 6.8);
+  }
+  function hockey(c) {
+    // Two crossed sticks and a puck.
+    for (var s = -1; s <= 1; s += 2) {
+      c.moveTo(s * 9.6, -14); c.lineTo(-s * 6.4, 8.4); c.quadraticCurveTo(-s * 7.4, 9.8, -s * 9, 9.6); c.lineTo(-s * 14, 8.8); c.lineTo(-s * 14.4, 11.4); c.lineTo(-s * 8.4, 12.6);
+      c.quadraticCurveTo(-s * 5.8, 12.8, -s * 4.4, 10.8); c.lineTo(s * 11.8, -12.4); c.closePath();
+    }
+    ell(c, 0, 11.4, 3.6, 1.4, 0, 2 * Math.PI); c.moveTo(-3.6, 11.4); c.lineTo(-3.6, 13.6); c.ellipse(0, 13.6, 3.6, 1.4, 0, Math.PI, 0, true); c.lineTo(3.6, 11.4);
+  }
   var FILL_CANADA = [
     function (c) { circle(c, 0, 0, 2.2); },
     function (c) { for (var i = 0; i < 3; i++) { var a = i * Math.PI / 3; c.moveTo(Math.cos(a) * 4, Math.sin(a) * 4); c.lineTo(-Math.cos(a) * 4, -Math.sin(a) * 4); } },
@@ -1014,7 +1039,7 @@
         var pts = scatterCache[def.id] || (scatterCache[def.id] = twins(scatter(def.seed, T, def.nBig, def.dBig, def.dSmall, def.icons.length, def.fills.length), def.twins));
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = p.ink;
+        ctx.strokeStyle = ctx.fillStyle = p.ink;
         var tilePx = T * k, ox = def.offsetX * k;
         var nx = Math.ceil(w / tilePx) + 1, ny = Math.ceil(h / tilePx) + 1;
         for (var ty = -1; ty < ny; ty++) {
@@ -1041,27 +1066,28 @@
     id: 'doodle-brasil', name: 'Brasil', blurb: 'Ipê blossom, caju, jangadas, Sugarloaf and the waves of the calçadão.',
     bubble: { light: 'green', dark: 'green' },
     icons: BRAZIL, fills: FILL_BRAZIL, twins: BRASIL_CUP === 'both' ? { 9: coconut } : null,
-    // Pão de Açúcar tilts less than the other motifs, because a skyline only reads near level.
-    level: { 6: 0.3 },
+    // Pão de Açúcar and the toucan tilt less than the other motifs, because they only read near level.
+    level: { 1: 0.5, 6: 0.3 },
     seed: 5521, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 17,
     iconScale: 1.1, fillScale: 0.95, stroke: 1.5,
-    light: { top: hex('#EDF2E2'), bot: hex('#E5EFDC'), ink: '#C5D5BA' },
+    light: { top: hex('#D5E6C4'), bot: hex('#C2DCB6'), ink: '#9CBF92' },
     dark: { top: hex('#0F1A14'), bot: hex('#0D1712'), ink: '#2B4033' }
   });
 
   patternWallpaper({
-    id: 'doodle-canada', name: 'Canada', blurb: 'Maple leaves, canoes, loons, inukshuks and northern pines.',
+    id: 'doodle-canada', name: 'Canada', blurb: 'Maple leaves, geese, moose, beavers, hockey sticks and northern pines.',
     bubble: { light: 'blue', dark: 'blue' },
-    icons: CANADA, fills: FILL_CANADA, seed: 3137, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 31,
+    // Every other mountain is a beaver and every other mug a pair of hockey sticks. The animals stand near level.
+    icons: CANADA, fills: FILL_CANADA, twins: { 5: beaver, 6: hockey }, level: { 3: 0.35, 5: 0.35, 7: 0.5 }, seed: 3137, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 31,
     iconScale: 1.1, fillScale: 0.95, stroke: 1.5,
-    light: { top: hex('#F6EFE2'), bot: hex('#F6E9D8'), ink: '#DFC4B7' },
+    light: { top: hex('#F0DFC3'), bot: hex('#EED0B2'), ink: '#CC9F8B' },
     dark: { top: hex('#10141F'), bot: hex('#0E121C'), ink: '#2A3346' }
   });
 
   // Currents: quarter-arc truchet tiles that join into calm, endless curves.
   (function () {
     var P = {
-      light: { top: hex('#F4EFFD'), bot: hex('#ECEFFF'), ink: 'rgba(95, 75, 140, 0.12)' },
+      light: { top: hex('#DBCFF5'), bot: hex('#C6D1F8'), ink: 'rgba(84, 62, 150, 0.22)' },
       dark: { top: hex('#131118'), bot: hex('#121017'), ink: '#282536' }
     };
     REG.push({
@@ -1104,7 +1130,7 @@
   // Azulejo: an original blue-and-white tile with eightfold symmetry, glazed by hand, at whisper contrast.
   (function () {
     var P = {
-      light: { base: hex('#ECF7FD'), glazeHi: hex('#F8FCFE'), glazeLo: hex('#E3F2FA'), grout: '#DDEBF5', ink: '#C5DAF0', wash: '#E1F0F9' },
+      light: { base: hex('#BFD7EF'), glazeHi: hex('#D0E2F4'), glazeLo: hex('#B0CDEA'), grout: '#A0C0E1', ink: '#84AADA', wash: '#ABC9E8' },
       dark: { base: hex('#0D1322'), glazeHi: hex('#101829'), glazeLo: hex('#0B101D'), grout: '#080C16', ink: '#21304D', wash: '#141E33' }
     };
     var TILE = 100; // points
@@ -1195,7 +1221,7 @@
   // Calçadão: wave bands laid in small stones, the way Rio paves its beachfront, as a quiet repeat.
   (function () {
     var P = {
-      light: { a: hex('#F1ECE2'), b: hex('#E6DED0'), grout: hex('#E8E2D6'), j: 0.03 },
+      light: { a: hex('#ECE3D2'), b: hex('#D3C6AF'), grout: hex('#DDD2C0'), j: 0.04 },
       dark: { a: hex('#1A1C21'), b: hex('#121418'), grout: hex('#0D0E11'), j: 0.06 }
     };
     REG.push({

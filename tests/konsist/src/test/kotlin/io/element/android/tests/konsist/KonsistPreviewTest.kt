@@ -164,6 +164,7 @@ class KonsistPreviewTest {
         "TimelineItemEventRowWithManyReactionsPreview",
         "TimelineItemEventRowWithRRPreview",
         "TimelineItemEventRowWithReplyPreview",
+        "TimelineItemEventRowWithServiceCardPreview",
         "TimelineItemEventRowWithThreadSummaryPreview",
         "TimelineItemFileViewScanningContentPreview",
         "TimelineItemGalleryViewScanningContentFailedPreview",
