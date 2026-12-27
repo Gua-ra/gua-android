@@ -27,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import io.element.android.features.expressions.impl.panel.StickerEditorState
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
 import org.robolectric.annotation.GraphicsMode
@@ -50,11 +49,7 @@ class EditorCanvasTest : RobolectricTest() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 Box(modifier = Modifier.size(100.dp).testTag(CANVAS_TAG)) {
-                    EditorCanvas(
-                        editor = StickerEditorState(picture = picture, cutOut = null, isCutOutOn = false, text = "", isSaving = false, showsNote = false),
-                        frame = frame,
-                        onFrameChange = {},
-                    )
+                    EditorCanvas(editor = aStickerEditorState(picture = picture), frame = frame, onFrameChange = {})
                 }
             }
         }
