@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -45,6 +46,7 @@ import io.element.android.features.expressions.api.sticker.StickerContent
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.impl.R
 import io.element.android.features.expressions.impl.editor.StickerEditorView
+import io.element.android.features.expressions.impl.gif.ChatGif
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -99,6 +101,31 @@ internal fun ExpressionOverlaysView(
                 onSend = { caption -> state.panelSink(PanelEvent.SendGif(overlay.item, caption)) },
             )
         }
+        is ExpressionOverlay.ChatGifPreview -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            scrollable = true,
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        ) {
+            ChatGifPreviewContent(
+                gif = overlay.gif,
+                isSending = overlay.isSending,
+                onSend = { caption -> state.panelSink(PanelEvent.SendChatGif(overlay.gif, caption)) },
+            )
+        }
+        is ExpressionOverlay.ChatGifActions -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = false) {
+            ChatGifActionsContent(
+                gif = overlay.gif,
+                onHide = { state.panelSink(PanelEvent.HideGifsFromChat(overlay.gif.entry.roomId)) },
+            )
+        }
+        ExpressionOverlay.ConfirmClearChatGifs -> ConfirmationDialog(
+            title = stringResource(R.string.gua_gifs_chats_clear_title),
+            content = stringResource(R.string.gua_gifs_chats_clear_message),
+            submitText = stringResource(CommonStrings.action_clear),
+            destructiveSubmit = true,
+            onSubmitClick = { state.panelSink(PanelEvent.ConfirmClearChatGifs) },
+            onDismiss = dismiss,
+        )
         is ExpressionOverlay.TimelineSticker -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = false) {
             TimelineStickerSheetContent(
                 image = overlay.image,
@@ -189,26 +216,92 @@ internal fun GifPreviewContent(
     onToggleFavourite: () -> Unit,
     onSend: (String) -> Unit,
 ) {
-    var caption by rememberSaveable { mutableStateOf("") }
     val shown = GifRenditions.forSending(item)?.file ?: item.preview
+    GifPreviewLayout(
+        isSending = isSending,
+        onSend = onSend,
+        picture = {
+            if (shown != null) {
+                GifImageView(
+                    file = shown,
+                    imageLoader = imageLoader,
+                    contentDescription = stringResource(ApiR.string.gua_a11y_gif, item.title.ifBlank { GifRenditions.DEFAULT_BODY }),
+                    modifier = Modifier.previewPicture(shown.width.toFloat() / shown.height.coerceAtLeast(1)),
+                    play = true,
+                )
+            }
+        },
+        source = item.credit,
+        action = {
+            IconToggleButton(checked = isFavourite, onCheckedChange = { onToggleFavourite() }) {
+                Icon(
+                    imageVector = if (isFavourite) CompoundIcons.FavouriteSolid() else CompoundIcons.Favourite(),
+                    contentDescription = stringResource(if (isFavourite) R.string.gua_stickers_remove_favourite else R.string.gua_stickers_add_favourite),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+internal fun ChatGifPreviewContent(
+    gif: ChatGif,
+    isSending: Boolean,
+    onSend: (String) -> Unit,
+) {
+    GifPreviewLayout(
+        isSending = isSending,
+        onSend = onSend,
+        picture = { PlayingChatGif(gif, Modifier.previewPicture(gif.aspectRatio)) },
+        source = gif.label(),
+    )
+}
+
+@Composable
+internal fun ChatGifActionsContent(gif: ChatGif, onHide: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        PlayingChatGif(gif, Modifier.padding(16.dp).size(192.dp).clip(RoundedCornerShape(12.dp)))
+        Text(
+            text = gif.label(),
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        )
+        ListItem(
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VisibilityOff())),
+            onClick = onHide,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.gua_gifs_chats_hide)) }
+    }
+}
+
+@Composable
+private fun PlayingChatGif(gif: ChatGif, modifier: Modifier = Modifier) {
+    // Opening a GIF is a request to see it move, whatever the GIF autoplay switch says.
+    CompositionLocalProvider(LocalPlayGifsAutomatically provides true) {
+        ChatGifImageView(gif, contentDescription = GifRenditions.DEFAULT_BODY, modifier = modifier)
+    }
+}
+
+// Without fillMaxWidth, which makes a square or tall picture ignore the height limit and run under the caption.
+private fun Modifier.previewPicture(aspectRatio: Float) = heightIn(max = 320.dp)
+    .aspectRatio(aspectRatio)
+    .clip(RoundedCornerShape(12.dp))
+
+@Composable
+private fun GifPreviewLayout(
+    isSending: Boolean,
+    onSend: (String) -> Unit,
+    picture: @Composable () -> Unit,
+    source: String?,
+    action: @Composable () -> Unit = {},
+) {
+    var caption by rememberSaveable { mutableStateOf("") }
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (shown != null) {
-            GifImageView(
-                file = shown,
-                imageLoader = imageLoader,
-                contentDescription = stringResource(ApiR.string.gua_a11y_gif, item.title.ifBlank { GifRenditions.DEFAULT_BODY }),
-                // Without fillMaxWidth, which makes a square or tall picture ignore the height limit and run under the caption.
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .heightIn(max = 320.dp)
-                    .aspectRatio(shown.width.toFloat() / shown.height.coerceAtLeast(1))
-                    .clip(RoundedCornerShape(12.dp)),
-                play = true,
-            )
-        }
-        item.credit?.let { credit ->
+        Box(modifier = Modifier.align(Alignment.CenterHorizontally)) { picture() }
+        if (source != null) {
             Text(
-                text = credit,
+                text = source,
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = ElementTheme.colors.textSecondary,
             )
@@ -221,12 +314,7 @@ internal fun GifPreviewContent(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            IconToggleButton(checked = isFavourite, onCheckedChange = { onToggleFavourite() }) {
-                Icon(
-                    imageVector = if (isFavourite) CompoundIcons.FavouriteSolid() else CompoundIcons.Favourite(),
-                    contentDescription = stringResource(if (isFavourite) R.string.gua_stickers_remove_favourite else R.string.gua_stickers_add_favourite),
-                )
-            }
+            action()
         }
         Button(
             text = stringResource(CommonStrings.action_send),
@@ -250,6 +338,18 @@ internal fun GifPreviewContentPreview(@PreviewParameter(GifItemPreviewParam::cla
         onToggleFavourite = {},
         onSend = {},
     )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ChatGifPreviewContentPreview() = ElementPreview {
+    ChatGifPreviewContent(gif = aChatGif("party"), isSending = false, onSend = {})
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ChatGifActionsContentPreview() = ElementPreview {
+    ChatGifActionsContent(gif = aChatGif("party"), onHide = {})
 }
 
 @PreviewsDayNight

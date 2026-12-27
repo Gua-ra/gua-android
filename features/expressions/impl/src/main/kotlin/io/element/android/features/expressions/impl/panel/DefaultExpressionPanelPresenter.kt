@@ -31,6 +31,7 @@ import io.element.android.features.expressions.api.gif.GifLibrarySetting
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
 import io.element.android.features.expressions.api.gif.GifProviders
+import io.element.android.features.expressions.api.gif.GifSendException
 import io.element.android.features.expressions.api.gif.GifSender
 import io.element.android.features.expressions.api.gif.RecentGifsStore
 import io.element.android.features.expressions.api.panel.ExpressionComposer
@@ -49,6 +50,7 @@ import io.element.android.features.expressions.impl.editor.EditorFrame
 import io.element.android.features.expressions.impl.editor.EditorGeometry
 import io.element.android.features.expressions.impl.editor.StickerEditorEngine
 import io.element.android.features.expressions.impl.expressionErrorMessage
+import io.element.android.features.expressions.impl.gif.ChatGif
 import io.element.android.features.expressions.impl.keyboard.KeyboardStickers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -87,6 +89,7 @@ class DefaultExpressionPanelPresenter(
     private val stickerSender: StickerSender,
     private val gifSender: GifSender,
     private val gifProviders: GifProviders,
+    private val chatGifsPresenter: ChatGifsPresenter,
     private val stickerPackReader: StickerPackReader,
     private val emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     private val getRecentEmojis: GetRecentEmojis,
@@ -123,9 +126,12 @@ class DefaultExpressionPanelPresenter(
         // They start over with another provider, so that none is asked for what was typed or picked in another.
         val gifSearch = remember(gifProviderId) { TextFieldState() }
         val gifQuery = gifSearch.text.toString()
-        var gifBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
+        var providerBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
         var gifCategories by remember(gifProviderId) { mutableStateOf<ImmutableList<GifCategory>>(persistentListOf()) }
         var gifContent by remember(gifProviderId) { mutableStateOf<GifContent>(GifContent.Loading) }
+        // The user's chats belong to no provider, so they stay open when the provider changes.
+        var isBrowsingChats by remember { mutableStateOf(false) }
+        val gifBrowse = if (isBrowsingChats) GifBrowse.FromChats else providerBrowse
         var gifReload by remember { mutableIntStateOf(0) }
         var nextGifPage by remember { mutableIntStateOf(2) }
         var packs by remember { mutableStateOf<List<StickerPack>>(emptyList()) }
@@ -165,12 +171,17 @@ class DefaultExpressionPanelPresenter(
         suspend fun fetchGifs(provider: GifProvider, page: Int): Result<GifPage> {
             if (gifQuery.isNotBlank()) return provider.search(gifQuery.trim(), page)
             return when (val browse = gifBrowse) {
+                GifBrowse.FromChats -> Result.success(GifPage(items = emptyList(), page = page, hasNext = false))
                 GifBrowse.Trending -> provider.trending(page)
                 GifBrowse.Recent -> fetchGifs(provider, recentGifIds)
                 GifBrowse.Favourites -> fetchGifs(provider, favouriteGifIds)
                 is GifBrowse.Category -> provider.category(browse.id, page)
             }
         }
+
+        val isGifTabShown = isOpen && shownTab == ExpressionTab.Gif
+        val showsChatGifs = isBrowsingChats && gifQuery.isBlank()
+        val chatGifsState = chatGifsPresenter.present(isShown = isEnabled && isGifTabShown && showsChatGifs)
 
         val gifRequestKey: Any = when {
             gifQuery.isNotBlank() -> gifQuery.trim()
@@ -179,7 +190,7 @@ class DefaultExpressionPanelPresenter(
             else -> gifBrowse
         }
         LaunchedEffect(isOpen, shownTab, gifProvider, gifRequestKey, gifReload) {
-            if (!isOpen || shownTab != ExpressionTab.Gif || gifProvider == null) return@LaunchedEffect
+            if (!isGifTabShown || showsChatGifs || gifProvider == null) return@LaunchedEffect
             loadMoreJob?.cancel()
             gifContent = GifContent.Loading
             if (gifQuery.isNotBlank()) delay(SEARCH_DEBOUNCE)
@@ -190,8 +201,8 @@ class DefaultExpressionPanelPresenter(
             )
         }
 
-        LaunchedEffect(isOpen, shownTab, gifProvider, gifReload) {
-            if (!isOpen || shownTab != ExpressionTab.Gif || gifCategories.isNotEmpty()) return@LaunchedEffect
+        LaunchedEffect(isOpen, shownTab, showsChatGifs, gifProvider, gifReload) {
+            if (!isGifTabShown || showsChatGifs || gifCategories.isNotEmpty()) return@LaunchedEffect
             gifProvider?.categories()
                 ?.onSuccess { gifCategories = it.toImmutableList() }
                 ?.onFailure { Timber.w(it, "Showing GIFs without their categories") }
@@ -252,6 +263,28 @@ class DefaultExpressionPanelPresenter(
                         // The preview would cover the message. The retry keeps the caption.
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                         showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption) }
+                    }
+            }
+        }
+
+        fun sendChatGif(gif: ChatGif, caption: String) {
+            val preview = overlay as? ExpressionOverlay.ChatGifPreview
+            if (preview?.isSending == true) return
+            if (preview != null) overlay = preview.copy(isSending = true)
+            sessionCoroutineScope.launch {
+                val result = if (chatGifsPresenter.isStillThere(gif)) {
+                    gifSender.sendCopy(gif.source, caption, composer.inReplyToEventId, composer.timelineMode)
+                } else {
+                    Result.failure(GifSendException.MessageGone())
+                }
+                result
+                    .onSuccess {
+                        composer.onSent()
+                        if ((overlay as? ExpressionOverlay.ChatGifPreview)?.gif == gif) overlay = null
+                    }
+                    .onFailure {
+                        if ((overlay as? ExpressionOverlay.ChatGifPreview)?.gif == gif) overlay = null
+                        showError(it, R.string.gua_gif_send_failed) { sendChatGif(gif, caption) }
                     }
             }
         }
@@ -365,7 +398,8 @@ class DefaultExpressionPanelPresenter(
                 }
                 is PanelEvent.BrowseGifs -> {
                     gifSearch.clearText()
-                    gifBrowse = event.browse
+                    isBrowsingChats = event.browse == GifBrowse.FromChats
+                    if (!isBrowsingChats) providerBrowse = event.browse
                 }
                 PanelEvent.LoadMoreGifs -> loadMoreGifs()
                 PanelEvent.RetryGifs -> gifReload++
@@ -382,6 +416,18 @@ class DefaultExpressionPanelPresenter(
                     }
                 }
                 is PanelEvent.SendGif -> sendGif(event.item, event.caption)
+                is PanelEvent.OpenChatGif -> overlay = ExpressionOverlay.ChatGifPreview(event.gif, isSending = false)
+                is PanelEvent.ShowChatGifActions -> overlay = ExpressionOverlay.ChatGifActions(event.gif)
+                is PanelEvent.SendChatGif -> sendChatGif(event.gif, event.caption)
+                is PanelEvent.HideGifsFromChat -> {
+                    overlay = null
+                    chatGifsState.eventSink(ChatGifsEvent.HideChat(event.roomId))
+                }
+                PanelEvent.RequestClearChatGifs -> overlay = ExpressionOverlay.ConfirmClearChatGifs
+                PanelEvent.ConfirmClearChatGifs -> {
+                    overlay = null
+                    chatGifsState.eventSink(ChatGifsEvent.Clear)
+                }
                 PanelEvent.CreateSticker -> imagePicker.launch()
                 is PanelEvent.SetCutOut -> updateEditor { it.copy(isCutOutOn = event.isOn && it.cutOut != null) }
                 is PanelEvent.UpdateStickerText -> updateEditor { it.copy(text = EditorGeometry.limitText(event.text)) }
@@ -453,6 +499,7 @@ class DefaultExpressionPanelPresenter(
             gifCategories = gifCategories,
             gifBrowse = gifBrowse,
             gifContent = gifContent,
+            chatGifs = chatGifsState,
             favouriteGifs = gifLibrary.favourites.toImmutableSet(),
             overlay = overlay,
             panelSink = ::handlePanelEvent,
@@ -470,7 +517,13 @@ class DefaultExpressionPanelPresenter(
         PanelEvent.RetryGifs,
         is PanelEvent.OpenGif,
         is PanelEvent.ToggleGifFavourite,
-        is PanelEvent.SendGif -> true
+        is PanelEvent.SendGif,
+        is PanelEvent.OpenChatGif,
+        is PanelEvent.ShowChatGifActions,
+        is PanelEvent.SendChatGif,
+        is PanelEvent.HideGifsFromChat,
+        PanelEvent.RequestClearChatGifs,
+        PanelEvent.ConfirmClearChatGifs -> true
         is PanelEvent.InsertEmoji,
         is PanelEvent.SendSticker,
         is PanelEvent.ShowStickerActions,

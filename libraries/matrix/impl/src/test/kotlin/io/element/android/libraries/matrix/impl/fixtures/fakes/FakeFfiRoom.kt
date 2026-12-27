@@ -17,6 +17,7 @@ import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.RoomInfo
 import org.matrix.rustcomponents.sdk.RoomMembersIterator
+import org.matrix.rustcomponents.sdk.TimelineEvent
 import uniffi.matrix_sdk.RoomMemberRole
 
 class FakeFfiRoom(
@@ -26,6 +27,7 @@ class FakeFfiRoom(
     private val leaveLambda: () -> Unit = { lambdaError() },
     private val latestEventLambda: () -> LatestEventValue = { lambdaError() },
     private val suggestedRoleForUserLambda: (String) -> RoomMemberRole = { lambdaError() },
+    private val loadOrFetchEventLambda: (String) -> TimelineEvent = { lambdaError() },
     private val roomInfo: RoomInfo = aRustRoomInfo(id = roomId.value),
 ) : Room(NoHandle) {
     override fun id(): String {
@@ -54,6 +56,10 @@ class FakeFfiRoom(
 
     override suspend fun suggestedRoleForUser(userId: String): RoomMemberRole {
         return suggestedRoleForUserLambda(userId)
+    }
+
+    override suspend fun loadOrFetchEvent(eventId: String): TimelineEvent {
+        return loadOrFetchEventLambda(eventId)
     }
 
     override fun close() {

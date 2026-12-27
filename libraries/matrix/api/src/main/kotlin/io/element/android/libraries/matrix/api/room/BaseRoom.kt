@@ -256,6 +256,15 @@ interface BaseRoom : Closeable {
     suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?>
 
     /**
+     * Reads the message of the given event, fetching the event from the server if it is not cached locally.
+     *
+     * @param eventId the event to read.
+     * @return the message, or `null` if there is nothing to read any more: the event was redacted, cannot be decrypted, is not a message,
+     * or the server answers that it does not have it. A failure means that the event could not be fetched, and says nothing about it.
+     */
+    suspend fun messageForEvent(eventId: EventId): Result<EventMessage?>
+
+    /**
      * Destroy the room and release all resources associated to it.
      */
     fun destroy()

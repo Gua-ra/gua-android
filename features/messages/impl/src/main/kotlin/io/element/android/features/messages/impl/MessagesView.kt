@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -81,6 +83,7 @@ import io.element.android.features.messages.api.timeline.voicemessages.composer.
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListView
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
+import io.element.android.features.messages.impl.chatbackground.isTimelineCovered
 import io.element.android.features.messages.impl.chatbackground.liveWallpaperCues
 import io.element.android.features.messages.impl.crypto.identity.IdentityChangeStateView
 import io.element.android.features.messages.impl.link.LinkEvent
@@ -735,6 +738,7 @@ private fun ReinviteDialog(state: MessagesState) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MessagesViewContent(
     state: MessagesState,
@@ -817,6 +821,8 @@ private fun MessagesViewContent(
                     forceJumpToBottomVisibility = forceJumpToBottomVisibility,
                     nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                     floatingDateTopOffset = topBannersHeightDp,
+                    isCovered = state.isTimelineCovered(),
+                    isPushedUp = state.expressionPanelState.isOpen || WindowInsets.isImeVisible,
                 )
             }
 

@@ -21,10 +21,15 @@ import io.element.android.features.expressions.test.aGifProviderDescription
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.ImageInfo
+import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.matrix.api.media.MediaFile
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.media.ThumbnailInfo
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
+import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
+import io.element.android.libraries.matrix.test.media.FakeMediaFile
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
@@ -43,6 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.RandomAccessFile
 
 class DefaultGifSenderTest {
     @get:Rule
@@ -277,6 +283,80 @@ class DefaultGifSenderTest {
         assertThat(mediaSender.sent).isEmpty()
     }
 
+    @Test
+    fun `a GIF of an encrypted chat is sent as a new file that says nothing about that message`() = runTest {
+        val source = MediaSource(url = "mxc://gua.global/secret", json = """{"key":"the old key"}""")
+        val mediaLoader = RecordingMediaLoader(aTempFile(WEBP_BYTES))
+        val mediaSender = RecordingMediaSender()
+        val modes = mutableListOf<Timeline.Mode>()
+
+        createSender(mediaSender = mediaSender, modes = modes, mediaLoader = mediaLoader)
+            .sendCopy(source, caption = " ", inReplyToEventId = AN_EVENT_ID, timelineMode = Timeline.Mode.Thread(A_THREAD_ID))
+            .getOrThrow()
+
+        assertThat(mediaLoader.sources).containsExactly(source)
+        assertThat(mediaLoader.closedCount).isEqualTo(1)
+        assertThat(modes).containsExactly(Timeline.Mode.Thread(A_THREAD_ID))
+        val sent = mediaSender.sent.single()
+        assertThat(sent.fileName).isEqualTo("GIF.webp")
+        assertThat(sent.caption).isNull()
+        assertThat(sent.inReplyToEventId).isEqualTo(AN_EVENT_ID)
+        assertThat(sent.fileBytes).isEqualTo(WEBP_BYTES.toByteString())
+        assertThat(sent.thumbnailBytes).isEqualTo("still".toByteArray().toByteString())
+        assertThat(sent.imageInfo).isEqualTo(
+            ImageInfo(
+                height = 100,
+                width = 200,
+                mimetype = "image/webp",
+                size = WEBP_BYTES.size.toLong(),
+                thumbnailInfo = ThumbnailInfo(height = 100, width = 200, mimetype = "image/jpeg", size = 5),
+                thumbnailSource = null,
+                blurhash = "a-blurhash",
+                isAnimated = true,
+            )
+        )
+        assertThat(sent.toString()).doesNotContain("secret")
+        assertThat(server.requestCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `a GIF of a chat without encryption is uploaded again too, with only the user's own caption`() = runTest {
+        val mediaLoader = RecordingMediaLoader(aTempFile(GIF_BYTES))
+        val mediaSender = RecordingMediaSender()
+
+        createSender(mediaSender = mediaSender, mediaLoader = mediaLoader)
+            .sendCopy(MediaSource("mxc://gua.global/open"), caption = "Look! ", inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+            .getOrThrow()
+
+        val sent = mediaSender.sent.single()
+        assertThat(sent.fileName).isEqualTo("GIF.gif")
+        assertThat(sent.caption).isEqualTo("Look!")
+        assertThat(sent.imageInfo.mimetype).isEqualTo("image/gif")
+        assertThat(sent.fileBytes).isEqualTo(GIF_BYTES.toByteString())
+    }
+
+    @Test
+    fun `a file of a chat that is too large, not animated or not there is not sent`() = runTest {
+        val tooLarge = aTempFile(GIF_BYTES).also { file -> RandomAccessFile(file, "rw").use { it.setLength(10_000_001) } }
+        for ((file, failure) in listOf(
+            tooLarge to GifSendException.UnreadableFile::class.java,
+            aTempFile(JPEG_BYTES) to GifSendException.UnreadableFile::class.java,
+            null to GifSendException.DownloadFailed::class.java,
+        )) {
+            val mediaSender = RecordingMediaSender()
+            val cacheDir = temporaryFolder.newFolder()
+
+            val result = createSender(mediaSender = mediaSender, cacheDir = cacheDir, mediaLoader = RecordingMediaLoader(file))
+                .sendCopy(MediaSource("mxc://gua.global/file"), caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+
+            assertThat(result.exceptionOrNull()).isInstanceOf(failure)
+            assertThat(mediaSender.sent).isEmpty()
+            assertThat(cacheDir.walk().filter { it.isFile }.toList()).isEmpty()
+        }
+    }
+
+    private fun aTempFile(bytes: ByteArray) = temporaryFolder.newFile().apply { writeBytes(bytes) }
+
     private fun dispatcher(animated: ByteArray, still: ByteArray) = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest) =
             MockResponse().setBody(Buffer().write(if (request.path.orEmpty().endsWith(".webp")) animated else still))
@@ -302,9 +382,11 @@ class DefaultGifSenderTest {
         mediaSender: RecordingMediaSender = RecordingMediaSender(),
         modes: MutableList<Timeline.Mode> = mutableListOf(),
         cacheDir: File = temporaryFolder.newFolder(),
+        mediaLoader: MatrixMediaLoader = FakeMatrixMediaLoader(),
         facts: ImageFacts = SOME_FACTS,
     ) = DefaultGifSender(
         httpClients = GifHttpClients(KlipyConfig(apiKey = "", proxy = GifProxy.None)),
+        mediaLoader = mediaLoader,
         mediaSenderFactory = MediaSenderFactory { mode ->
             modes += mode
             mediaSender
@@ -314,6 +396,23 @@ class DefaultGifSenderTest {
         cacheDir = cacheDir,
         dispatchers = CoroutineDispatchers(io = Dispatchers.IO, computation = Dispatchers.Default, main = Dispatchers.Default),
     )
+
+    private class RecordingMediaLoader(private val file: File?) : MatrixMediaLoader by FakeMatrixMediaLoader() {
+        val sources = mutableListOf<MediaSource>()
+        var closedCount = 0
+
+        override suspend fun downloadMediaFile(source: MediaSource, mimeType: String?, filename: String?, useCache: Boolean): Result<MediaFile> {
+            sources += source
+            val path = file?.path ?: return Result.failure(Exception("offline"))
+            return Result.success(
+                object : MediaFile by FakeMediaFile(path) {
+                    override fun close() {
+                        closedCount++
+                    }
+                }
+            )
+        }
+    }
 
     private class RecordingMediaSender(private val result: Result<Unit> = Result.success(Unit)) : MediaSender {
         data class Sent(

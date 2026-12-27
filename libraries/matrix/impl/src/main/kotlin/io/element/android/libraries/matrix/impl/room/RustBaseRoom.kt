@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.EventMessage
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
@@ -35,6 +36,7 @@ import io.element.android.libraries.matrix.impl.room.powerlevels.RoomPowerLevels
 import io.element.android.libraries.matrix.impl.room.powerlevels.RustRoomPermissions
 import io.element.android.libraries.matrix.impl.room.tombstone.map
 import io.element.android.libraries.matrix.impl.roomdirectory.map
+import io.element.android.libraries.matrix.impl.timeline.item.event.EventMessageMapper
 import io.element.android.libraries.matrix.impl.timeline.toRustReceiptType
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +47,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import org.matrix.rustcomponents.sdk.CallDeclineListener
+import org.matrix.rustcomponents.sdk.ClientException
+import org.matrix.rustcomponents.sdk.ErrorKind
+import org.matrix.rustcomponents.sdk.MessageLikeEventContent
 import org.matrix.rustcomponents.sdk.RoomInfoListener
+import org.matrix.rustcomponents.sdk.TimelineEvent
+import org.matrix.rustcomponents.sdk.TimelineEventContent
 import org.matrix.rustcomponents.sdk.use
 import timber.log.Timber
 import uniffi.matrix_sdk_base.EncryptionState
@@ -291,6 +298,26 @@ class RustBaseRoom(
             innerRoom.loadOrFetchEvent(eventId.value).use {
                 it.threadRootEventId()?.let(::ThreadId)
             }
+        }
+    }
+
+    override suspend fun messageForEvent(eventId: EventId): Result<EventMessage?> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            val event = try {
+                innerRoom.loadOrFetchEvent(eventId.value)
+            } catch (e: ClientException.MatrixApi) {
+                if (e.kind == ErrorKind.NotFound || e.kind == ErrorKind.Forbidden) null else throw e
+            }
+            event?.use { it.message() }
+        }
+    }
+
+    private fun TimelineEvent.message(): EventMessage? {
+        // The SDK throws for a redacted event, as nothing of its content is left.
+        val content = runCatchingExceptions { content() }.getOrNull() ?: return null
+        return content.use {
+            val message = (it as? TimelineEventContent.MessageLike)?.content as? MessageLikeEventContent.RoomMessage
+            message?.let { EventMessage(senderId = UserId(senderId()), type = EventMessageMapper().mapMessageType(message.messageType)) }
         }
     }
 }

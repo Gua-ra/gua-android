@@ -33,6 +33,7 @@ data class DefaultExpressionPanelState(
     val gifCategories: ImmutableList<GifCategory>,
     val gifBrowse: GifBrowse,
     val gifContent: GifContent,
+    val chatGifs: ChatGifsState,
     val favouriteGifs: ImmutableSet<GifFavourite>,
     val overlay: ExpressionOverlay?,
     val panelSink: (PanelEvent) -> Unit,
@@ -43,6 +44,8 @@ data class DefaultExpressionPanelState(
     val stickerQuery: String get() = stickerSearch.text.toString()
 
     val gifQuery: String get() = gifSearch.text.toString()
+
+    val showsChatGifs: Boolean get() = gifBrowse == GifBrowse.FromChats && gifQuery.isBlank()
 
     // The renderer draws overlays only while the feature is enabled.
     override val isShowingOverlay: Boolean get() = isEnabled && overlay != null

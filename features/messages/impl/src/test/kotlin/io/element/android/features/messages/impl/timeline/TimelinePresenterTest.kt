@@ -10,6 +10,9 @@ package io.element.android.features.messages.impl.timeline
 
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.SeenGif
+import io.element.android.features.expressions.api.gif.SeenGifs
+import io.element.android.features.expressions.test.FakeSeenGifs
 import io.element.android.features.location.test.FakeActiveLiveLocationShareManager
 import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureEvent
@@ -2009,6 +2012,24 @@ class TimelinePresenterTest {
         }
     }
 
+    @Test
+    fun `present - the GIFs on screen are passed on with their room`() = runTest {
+        val remembered = mutableListOf<Pair<RoomId, List<SeenGif>>>()
+        val gifs = listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100))
+        val seenGifs = FakeSeenGifs { roomId, seen -> remembered += roomId to seen }
+        val presenter = createTimelinePresenter(seenGifs = seenGifs)
+        // Another screen over the chat ends its composition, and the chat is still the same one after that.
+        repeat(2) {
+            presenter.test {
+                awaitFirstItem().eventSink(TimelineEvent.OnGifsOnScreen(gifs))
+                runCurrent()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+        assertThat(remembered).containsExactly(A_ROOM_ID to gifs, A_ROOM_ID to gifs)
+        assertThat(seenGifs.openedChats).containsExactly(A_ROOM_ID)
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         return awaitItem()
     }
@@ -2084,6 +2105,7 @@ class TimelinePresenterTest {
         resolveVerifiedUserSendFailurePresenter: Presenter<ResolveVerifiedUserSendFailureState> = { aResolveVerifiedUserSendFailureState() },
         clipboardHelper: ClipboardHelper = FakeClipboardHelper(),
         toastHelper: ToastHelper = FakeToastHelper(),
+        seenGifs: SeenGifs = FakeSeenGifs(),
     ): TimelinePresenter {
         return TimelinePresenter(
             timelineItemsFactoryCreator = aTimelineItemsFactoryCreator(),
@@ -2113,6 +2135,7 @@ class TimelinePresenterTest {
             timelineProtectionPresenter = timelineProtectionPresenter,
             clipboardHelper = clipboardHelper,
             toastHelper = toastHelper,
+            seenGifs = seenGifs,
         )
     }
 }

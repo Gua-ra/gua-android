@@ -38,4 +38,16 @@
     <string name="gua_a11y_expressions_open_no_gifs">Émojis et autocollants</string>
     <string name="gua_a11y_expressions_keyboard">Clavier</string>
     <string name="gua_a11y_gif_source">Source des GIF : %1$s</string>
+    <string name="gua_gifs_chats">De vos conversations</string>
+    <string name="gua_gifs_chats_empty">Les GIF que vous voyez dans vos conversations apparaîtront ici. La liste reste uniquement sur cet appareil.</string>
+    <string name="gua_gifs_chats_from">GIF de %1$s</string>
+    <string name="gua_gifs_chats_hide">Masquer les GIF de cette conversation</string>
+    <plurals name="gua_gifs_chats_hidden_plural">
+        <item quantity="one">%1$d conversation masquée</item>
+        <item quantity="other">%1$d conversations masquées</item>
+    </plurals>
+    <string name="gua_gifs_chats_show_again">Les afficher à nouveau</string>
+    <string name="gua_gifs_chats_clear_title">Effacer cette liste de GIF ?</string>
+    <string name="gua_gifs_chats_clear_message">Rien n’est supprimé de vos conversations. Les conversations masquées le restent.</string>
+    <string name="gua_a11y_gifs_chats_menu">Plus d\'options</string>
 </resources>

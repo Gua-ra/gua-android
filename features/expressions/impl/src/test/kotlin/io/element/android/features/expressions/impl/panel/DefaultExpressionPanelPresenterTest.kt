@@ -9,6 +9,7 @@ package io.element.android.features.expressions.impl.panel
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
@@ -34,6 +35,7 @@ import io.element.android.features.expressions.api.sticker.StickerPack
 import io.element.android.features.expressions.api.sticker.StickerRelation
 import io.element.android.features.expressions.impl.R
 import io.element.android.features.expressions.impl.editor.EditorFrame
+import io.element.android.features.expressions.impl.gif.ChatGifsFixture
 import io.element.android.features.expressions.impl.keyboard.FakeImageFiles
 import io.element.android.features.expressions.impl.keyboard.KeyboardStickers
 import io.element.android.features.expressions.impl.sticker.StickerImageEncoder
@@ -52,6 +54,7 @@ import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
@@ -69,7 +72,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
@@ -77,6 +82,9 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultExpressionPanelPresenterTest {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
     private val cat = StickerImage(url = "mxc://gua.global/cat", body = "Cat", info = null)
     private val dog = StickerImage(url = "mxc://gua.global/dog", body = "Dog", info = null)
     private val wave = StickerImage(url = "mxc://gua.global/wave", body = "Waving café", info = null)
@@ -450,6 +458,152 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `the GIFs of the user's chats are shown without asking any provider for anything`() = runTest {
+        val requests = mutableListOf<String>()
+        val chatGifs = aChatGifsFixture()
+        chatGifs.see(ChatGifsFixture.FAMILY, "a")
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)), chatGifs = chatGifs).test {
+            openGifTab()
+            awaitGif("gua-trending").panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
+            val shown = awaitChatGif()
+            consumeItemsUntilTimeout()
+            requests.clear()
+
+            // The section belongs to no provider, so it stays open when the source changes.
+            shown.panelSink(PanelEvent.SelectGifSource(aGifProviderDescription("klipy")))
+            val switched = consumeItemsUntilPredicate { it.asDefault().gifProvider?.id == "klipy" }.last().asDefault()
+            assertThat(switched.gifBrowse).isEqualTo(GifBrowse.FromChats)
+            assertThat(switched.showsChatGifs).isTrue()
+            assertThat(switched.chatGifs.content).isEqualTo(shown.chatGifs.content)
+            consumeItemsUntilTimeout()
+            assertThat(requests).isEmpty()
+
+            switched.panelSink(PanelEvent.BrowseGifs(GifBrowse.Trending))
+            awaitGif("klipy-trending")
+            assertThat(requests).containsExactly("klipy trending")
+        }
+    }
+
+    @Test
+    fun `a search from the user's chats asks the provider, and clearing it shows the chats again`() = runTest {
+        val requests = mutableListOf<String>()
+        val chatGifs = aChatGifsFixture()
+        chatGifs.see(ChatGifsFixture.FAMILY, "a")
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua", requests)), chatGifs = chatGifs).test {
+            openGifTab()
+            awaitGif("gua-trending").panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
+            awaitChatGif().gifSearch.setTextAndPlaceCursorAtEnd("cat")
+            val searched = awaitGif("gua-cat")
+            assertThat(searched.showsChatGifs).isFalse()
+
+            searched.gifSearch.clearText()
+            assertThat(awaitChatGif().showsChatGifs).isTrue()
+            consumeItemsUntilTimeout()
+            assertThat(requests).containsExactly("gua trending", "gua search cat").inOrder()
+        }
+    }
+
+    @Test
+    fun `a GIF from a chat is sent as a copy and does not become a recent GIF`() = runTest {
+        val sends = mutableListOf<Triple<MediaSource, String?, EventId?>>()
+        val results = ArrayDeque(listOf(Result.failure(Exception("offline")), Result.success(Unit)))
+        val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
+        val recentGifsStore = FakeRecentGifsStore()
+        val snackbarDispatcher = SnackbarDispatcher()
+        val chatGifs = aChatGifsFixture()
+        chatGifs.see(ChatGifsFixture.FAMILY, "a")
+        createPresenter(
+            composer = composer,
+            gifProviders = gifProvidersOf(aRecordingProvider("gua")),
+            recentGifsStore = recentGifsStore,
+            snackbarDispatcher = snackbarDispatcher,
+            chatGifs = chatGifs,
+            gifSender = FakeGifSender(sendCopyResult = { source, caption, inReplyToEventId, _ ->
+                sends += Triple(source, caption, inReplyToEventId)
+                results.removeFirst()
+            }),
+        ).test {
+            openGifTab().panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
+            val shown = awaitChatGif()
+            val gif = (shown.chatGifs.content as ChatGifsContent.Loaded).items.single()
+            shown.panelSink(PanelEvent.OpenChatGif(gif))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.ChatGifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.SendChatGif(gif, "hey"))
+            // The preview would cover the message.
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            assertThat(composer.sentCount).isEqualTo(0)
+            snackbarDispatcher.snackbarMessage.filterNotNull().first().action.invoke()
+            runCurrent()
+            consumeItemsUntilTimeout()
+
+            val expected = Triple(MediaSource("mxc://gua.global/a"), "hey", AN_EVENT_ID)
+            assertThat(sends).containsExactly(expected, expected)
+            assertThat(composer.sentCount).isEqualTo(1)
+            assertThat(recentGifsStore.recents("gua").first()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a GIF whose message was deleted since the section opened is not sent`() = runTest {
+        val sends = mutableListOf<MediaSource>()
+        val snackbarDispatcher = SnackbarDispatcher()
+        val chatGifs = aChatGifsFixture()
+        chatGifs.see(ChatGifsFixture.FAMILY, "a")
+        createPresenter(
+            gifProviders = gifProvidersOf(aRecordingProvider("gua")),
+            snackbarDispatcher = snackbarDispatcher,
+            chatGifs = chatGifs,
+            gifSender = FakeGifSender(sendCopyResult = { source, _, _, _ ->
+                sends += source
+                Result.success(Unit)
+            }),
+        ).test {
+            openGifTab().panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
+            val shown = awaitChatGif()
+            val gif = (shown.chatGifs.content as ChatGifsContent.Loaded).items.single()
+            shown.panelSink(PanelEvent.OpenChatGif(gif))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.ChatGifPreview }.last().asDefault()
+
+            chatGifs.messages[ChatGifsFixture.eventId("a")] = Result.success(null)
+            preview.panelSink(PanelEvent.SendChatGif(gif, ""))
+            consumeItemsUntilPredicate { !it.asDefault().chatGifs.hasEntries }
+
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(R.string.gua_gif_send_failed)
+            assertThat(sends).isEmpty()
+            assertThat(chatGifs.rememberedNames()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a chat is hidden from the actions of its GIF, and clearing asks first`() = runTest {
+        val chatGifs = aChatGifsFixture()
+        chatGifs.see(ChatGifsFixture.OPEN_GROUP, "b")
+        chatGifs.see(ChatGifsFixture.FAMILY, "a")
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua")), chatGifs = chatGifs).test {
+            openGifTab().panelSink(PanelEvent.BrowseGifs(GifBrowse.FromChats))
+            val shown = awaitChatGif()
+            val gif = (shown.chatGifs.content as ChatGifsContent.Loaded).items.first()
+            shown.panelSink(PanelEvent.ShowChatGifActions(gif))
+            val actions = consumeItemsUntilPredicate { it.asDefault().overlay == ExpressionOverlay.ChatGifActions(gif) }.last().asDefault()
+
+            actions.panelSink(PanelEvent.HideGifsFromChat(ChatGifsFixture.FAMILY))
+            val hidden = consumeItemsUntilPredicate { it.asDefault().chatGifs.hiddenChatCount == 1 }.last().asDefault()
+            assertThat(hidden.overlay).isNull()
+            assertThat(chatGifs.rememberedNames()).containsExactly("b")
+
+            hidden.panelSink(PanelEvent.RequestClearChatGifs)
+            val confirming = consumeItemsUntilPredicate { it.asDefault().overlay == ExpressionOverlay.ConfirmClearChatGifs }.last().asDefault()
+            assertThat(chatGifs.rememberedNames()).containsExactly("b")
+            confirming.panelSink(PanelEvent.ConfirmClearChatGifs)
+            consumeItemsUntilPredicate { !it.asDefault().chatGifs.hasEntries }
+            assertThat(chatGifs.rememberedNames()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a GIF that fails to send closes the preview, which would cover the message, and the retry keeps the caption`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val captions = mutableListOf<String?>()
@@ -686,6 +840,11 @@ class DefaultExpressionPanelPresenterTest {
     private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.awaitGif(id: String): DefaultExpressionPanelState =
         consumeItemsUntilPredicate { state -> (state.asDefault().gifContent as? GifContent.Loaded)?.items?.any { it.id == id } == true }.last().asDefault()
 
+    private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.awaitChatGif(): DefaultExpressionPanelState =
+        consumeItemsUntilPredicate { state -> (state.asDefault().chatGifs.content as? ChatGifsContent.Loaded)?.items?.isNotEmpty() == true }.last().asDefault()
+
+    private fun TestScope.aChatGifsFixture() = ChatGifsFixture(temporaryFolder.newFolder(), backgroundScope)
+
     private fun ExpressionPanelState.asDefault() = this as DefaultExpressionPanelState
 
     private fun ExpressionPanelState.panelSinkOf() = asDefault().panelSink
@@ -752,6 +911,7 @@ class DefaultExpressionPanelPresenterTest {
         editorEngine: FakeStickerEditorEngine = FakeStickerEditorEngine(),
         panelStore: InMemoryExpressionPanelStore = InMemoryExpressionPanelStore(),
         snackbarDispatcher: SnackbarDispatcher = SnackbarDispatcher(),
+        chatGifs: ChatGifsFixture = aChatGifsFixture(),
     ) = DefaultExpressionPanelPresenter(
         composer = composer,
         room = FakeJoinedRoom(),
@@ -763,6 +923,12 @@ class DefaultExpressionPanelPresenterTest {
         stickerSender = stickerSender,
         gifSender = gifSender,
         gifProviders = gifProviders,
+        chatGifsPresenter = ChatGifsPresenter(
+            seenGifs = chatGifs.seenGifs,
+            mediaPreviewService = chatGifs.mediaPreviewService,
+            snackbarDispatcher = snackbarDispatcher,
+            sessionCoroutineScope = backgroundScope,
+        ),
         stickerPackReader = FakeStickerPackReader { Result.success(packs) },
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = { Result.success(kotlinx.collections.immutable.persistentListOf()) },

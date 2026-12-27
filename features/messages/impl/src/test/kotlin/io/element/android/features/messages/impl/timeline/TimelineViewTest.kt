@@ -22,6 +22,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.SeenGif
 import io.element.android.features.messages.impl.timeline.components.MessageShieldData
 import io.element.android.features.messages.impl.timeline.components.aCriticalShield
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -303,6 +305,32 @@ class TimelineViewTest : RobolectricTest() {
     @Test
     fun `with media previews off, a video from someone else stays behind a Show button`() =
         assertShowButton(aTimelineItemVideoContent(), isMine = false, shown = true)
+
+    @Test
+    fun `a GIF that is on screen is reported as seen`() = assertGifSeen(protectionState = ProtectionState.RenderAll, isSeen = true)
+
+    @Test
+    fun `with media previews off, a GIF is not reported as seen, whoever sent it`() {
+        assertGifSeen(protectionState = ProtectionState.RenderOnly(persistentSetOf()), isMine = true, isSeen = false)
+        assertGifSeen(protectionState = ProtectionState.RenderOnly(persistentSetOf(AN_EVENT_ID)), isSeen = false)
+    }
+
+    private fun assertGifSeen(protectionState: ProtectionState, isSeen: Boolean, isMine: Boolean = false) = runAndroidComposeUiTest {
+        val events = mutableListOf<TimelineEvent>()
+        val gif = aTimelineItemImageContent(aspectRatio = 2f, width = 200, height = 100).copy(isAnimated = true)
+        setTimelineView(
+            state = aTimelineState(
+                timelineItems = persistentListOf(aTimelineItemEvent(eventId = AN_EVENT_ID, isMine = isMine, content = gif)),
+                eventSink = { events += it },
+            ),
+            timelineProtectionState = aTimelineProtectionState(protectionState = protectionState),
+        )
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+
+        val seen = TimelineEvent.OnGifsOnScreen(listOf(SeenGif(AN_EVENT_ID, width = 200, height = 100)))
+        assertThat(events.filterIsInstance<TimelineEvent.OnGifsOnScreen>()).isEqualTo(if (isSeen) listOf(seen) else emptyList())
+    }
 
     // One event per test: a taller item first would push the others off Robolectric's small screen.
     private fun assertShowButton(content: TimelineItemEventContent, isMine: Boolean, shown: Boolean) = runAndroidComposeUiTest {
