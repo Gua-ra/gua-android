@@ -123,6 +123,9 @@ class DefaultChatBackgroundService(
     }
 
     override suspend fun set(room: JoinedRoom, edit: ChatThemeEdit, default: ChatThemeDefaultContent): Result<Unit> {
+        if (edit.keepsStoredContent && !refresh(room.roomId)) {
+            return Result.failure(IllegalStateException("The chat theme of ${room.roomId} could not be read"))
+        }
         val current = slot(room.roomId).value.stored?.contentJson
         val content = ChatThemeContent.applyEdit(current, edit, ChatThemeEditTarget.Room(default))
         if (!ChatThemeContent.isWritable(content)) {

@@ -9,6 +9,10 @@ package io.element.android.libraries.chatbackground.api
 
 /** Bubbles and wallpaper edits start from the stored content, so what this build cannot read survives them. */
 sealed interface ChatThemeEdit {
+    /** Such an edit must start from content that was read, or it erases the part it leaves alone. */
+    val keepsStoredContent: Boolean
+        get() = this is Bubbles || this is Wallpaper
+
     /** Null removes the key, which is the standard bubble. */
     data class Bubbles(val bubble: ChatBubbleColor?, val bubbleDark: ChatBubbleColor?) : ChatThemeEdit
 

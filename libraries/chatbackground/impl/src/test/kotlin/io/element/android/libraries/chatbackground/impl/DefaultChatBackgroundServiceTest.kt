@@ -260,6 +260,30 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
+    fun `an edit that keeps part of the theme starts from the server's, and sends nothing when that cannot be read`() = runTest {
+        val sent = mutableListOf<String>()
+        val room = FakeJoinedRoom(
+            sendStateEventRawResult = { _, _, content ->
+                sent += content
+                Result.success(EventId("\$sent"))
+            },
+        )
+        var reply: RoomStateResult = RoomStateResult.Failed(IllegalStateException("offline"))
+        val service = createService(
+            roomStateClient = FakeRoomStateClient { reply },
+            cache = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to stored("mint", "\$cached", 1_000))),
+        )
+
+        assertThat(service.set(room, ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null), noDefault).isFailure).isTrue()
+        assertThat(service.set(room, ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn)), noDefault).isFailure).isTrue()
+        assertThat(sent).isEmpty()
+
+        reply = RoomStateResult.Found(stored("sky", "\$server", 2_000))
+        assertThat(service.set(room, ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null), noDefault).isSuccess).isTrue()
+        assertThat(sent).containsExactly("""{"bubble":"pink","kind":"preset","preset":"sky","v":1}""")
+    }
+
+    @Test
     fun `a chat without a theme takes the default's bubbles but never its photo`() = runTest {
         val sent = mutableListOf<String>()
         val room = FakeJoinedRoom(

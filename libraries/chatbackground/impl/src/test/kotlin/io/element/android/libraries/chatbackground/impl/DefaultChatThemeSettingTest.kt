@@ -474,6 +474,37 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
+    fun `an edit that keeps part of the default fails until the default is read, then starts from it`() = runTest {
+        var stored: String? = null
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(cache = InMemoryChatBackgroundCache(defaultTheme = dawnBlueContent), stored = { stored }, writes = writes)
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isFailure).isTrue()
+        assertThat(setting.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn))).isFailure).isTrue()
+        assertThat(writes).isEmpty()
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+
+        stored = oceanTealContent
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isSuccess).isTrue()
+        assertThat(writes.single().second).isEqualTo("""{"bubble":"pink","kind":"preset","preset":"ocean","v":1}""")
+    }
+
+    @Test
+    fun `a failed first write leaves the default unread, so a bubble change still fails`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(writes = writes, writeResult = { Result.failure(Exception("offline")) })
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.set(ChatThemeEdit.Theme(oceanTeal)).isFailure).isTrue()
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isFailure).isTrue()
+
+        assertThat(writes.map { it.second }).containsExactly(oceanTealContent)
+    }
+
+    @Test
     fun `a photo that is not on the server is never written`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { oceanTealContent }, writes = writes)

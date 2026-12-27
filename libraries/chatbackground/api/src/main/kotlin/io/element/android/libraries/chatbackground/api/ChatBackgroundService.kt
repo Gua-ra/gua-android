@@ -31,6 +31,10 @@ interface ChatBackgroundService {
     /** Applies only if newer than the current theme, so old events reached by scrolling back are ignored. */
     fun onTimelineEvent(roomId: RoomId, eventId: EventId, timestamp: Long, contentJson: String?)
 
-    /** Edits the chat's stored content, or [default] when it has none, and applies it locally once the server accepts. A photo must be uploaded first. */
+    /**
+     * Edits the chat's stored content, or [default] when it has none, and applies it locally once the server accepts.
+     * An edit that keeps part of the stored content reads it from the server first, and fails without it.
+     * A photo must be uploaded first.
+     */
     suspend fun set(room: JoinedRoom, edit: ChatThemeEdit, default: ChatThemeDefaultContent): Result<Unit>
 }
