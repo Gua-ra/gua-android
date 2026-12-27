@@ -216,7 +216,7 @@ enum class FeatureFlags(
         key = "feature.stickers_and_gifs",
         title = "Stickers and GIFs",
         description = "Show the sticker and GIF panel in the composer.",
-        defaultValue = { buildMeta -> buildMeta.buildType != BuildType.RELEASE || buildMeta.applicationId.endsWith(".dev") },
+        defaultValue = { true },
         isFinished = false,
     ),
     GifSearch(
