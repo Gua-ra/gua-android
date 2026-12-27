@@ -33,6 +33,7 @@ import io.element.android.libraries.push.api.notifications.sound.NotificationSou
 import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.push.test.notifications.FakeNotificationSoundUpdater
 import io.element.android.libraries.push.test.notifications.FakeSoundDisplayNameResolver
+import io.element.android.libraries.push.test.notifications.FakeStickerPushRules
 import io.element.android.libraries.push.test.notifications.sound.FakeNotificationSoundCopier
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
@@ -145,6 +146,24 @@ class NotificationSettingsPresenterTest {
             }.last()
             val fixedMatrixState = fixedState.matrixSettings as? NotificationSettingsState.MatrixSettings.Valid
             assertThat(fixedMatrixState?.defaultGroupNotificationMode).isEqualTo(RoomNotificationMode.ALL_MESSAGES)
+        }
+    }
+
+    @Test
+    fun `present - fixing mismatched settings updates the push rules for stickers`() = runTest {
+        val update = lambdaRecorder<Unit> {}
+        val presenter = createNotificationSettingsPresenter(
+            notificationSettingsService = FakeNotificationSettingsService(
+                initialEncryptedGroupDefaultMode = RoomNotificationMode.ALL_MESSAGES,
+                initialGroupDefaultMode = RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY,
+            ),
+            stickerPushRules = FakeStickerPushRules(update),
+        )
+        presenter.test {
+            awaitItem().eventSink(NotificationSettingsEvent.FixConfigurationMismatch)
+            consumeItemsUntilPredicate { it.matrixSettings is NotificationSettingsState.MatrixSettings.Valid }
+            update.assertions().isCalledOnce()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -1255,6 +1274,7 @@ class NotificationSettingsPresenterTest {
         soundDisplayNameResolver: FakeSoundDisplayNameResolver = FakeSoundDisplayNameResolver(),
         buildMeta: BuildMeta = aBuildMeta(),
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
+        stickerPushRules: FakeStickerPushRules = FakeStickerPushRules(),
     ): NotificationSettingsPresenter {
         val matrixClient = FakeMatrixClient(notificationSettingsService = notificationSettingsService)
         return NotificationSettingsPresenter(
@@ -1273,6 +1293,7 @@ class NotificationSettingsPresenterTest {
             buildMeta = buildMeta,
             featureFlagService = featureFlagService,
             dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+            stickerPushRules = stickerPushRules,
         )
     }
 }

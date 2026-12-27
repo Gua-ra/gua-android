@@ -24,8 +24,9 @@ class FakeNotificationSettingsService(
     initialEncryptedGroupDefaultMode: RoomNotificationMode = RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY,
     initialOneToOneDefaultMode: RoomNotificationMode = RoomNotificationMode.ALL_MESSAGES,
     initialEncryptedOneToOneDefaultMode: RoomNotificationMode = RoomNotificationMode.ALL_MESSAGES,
-    private val getRawPushRulesResult: () -> Result<String> = { lambdaError() },
+    private val getRawPushRulesResult: () -> Result<String?> = { lambdaError() },
     private val getRoomsWithUserDefinedRulesResult: () -> Result<List<RoomId>> = { lambdaError() },
+    private val setEventTypePushRuleResult: (String, String, Boolean, Boolean) -> Result<Unit> = { _, _, _, _ -> lambdaError() },
 ) : NotificationSettingsService {
     private val notificationSettingsStateFlow = MutableStateFlow(Unit)
     private var defaultGroupRoomNotificationMode: RoomNotificationMode = initialGroupDefaultMode
@@ -184,5 +185,9 @@ class FakeNotificationSettingsService(
 
     override suspend fun getRawPushRules(): Result<String?> {
         return getRawPushRulesResult()
+    }
+
+    override suspend fun setEventTypePushRule(ruleId: String, eventType: String, isOneToOne: Boolean, isNotifying: Boolean): Result<Unit> {
+        return setEventTypePushRuleResult(ruleId, eventType, isOneToOne, isNotifying)
     }
 }

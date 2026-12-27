@@ -29,6 +29,7 @@ import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.ui.model.getAvatarData
+import io.element.android.libraries.push.api.notifications.StickerPushRules
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -44,6 +45,7 @@ class EditDefaultNotificationSettingPresenter(
     private val notificationSettingsService: NotificationSettingsService,
     @Assisted private val isDm: Boolean,
     private val roomListService: RoomListService,
+    private val stickerPushRules: StickerPushRules,
 ) : Presenter<EditDefaultNotificationSettingState> {
     @AssistedFactory
     interface Factory {
@@ -80,6 +82,8 @@ class EditDefaultNotificationSettingPresenter(
             when (event) {
                 is EditDefaultNotificationSettingStateEvent.SetNotificationMode -> {
                     localCoroutineScope.setDefaultNotificationMode(event.mode, changeNotificationSettingAction)
+                        // GUA FORK: also when leaving the screen cancels what is left to do, as the default can have changed by then.
+                        .invokeOnCompletion { stickerPushRules.update() }
                 }
                 EditDefaultNotificationSettingStateEvent.ClearError -> changeNotificationSettingAction.value = AsyncAction.Uninitialized
             }

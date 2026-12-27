@@ -147,6 +147,7 @@ class DefaultNotifiableEventResolver(
     private fun NotificationContent.senderIdOrNull(): UserId? = when (this) {
         is NotificationContent.MessageLike.RoomMessage -> senderId
         is NotificationContent.MessageLike.Poll -> senderId
+        is NotificationContent.MessageLike.Sticker -> senderId
         is NotificationContent.MessageLike.CallInvite -> senderId
         is NotificationContent.MessageLike.RtcNotification -> senderId
         is NotificationContent.Invite -> senderId
@@ -319,9 +320,24 @@ class DefaultNotifiableEventResolver(
                     )
                 }
             }
-            NotificationContent.MessageLike.Sticker -> {
-                Timber.tag(loggerTag.value).d("Ignoring notification for sticker")
-                throw NotificationResolverException.EventFilteredOut
+            is NotificationContent.MessageLike.Sticker -> {
+                val notifiableMessageEvent = buildNotifiableMessageEvent(
+                    sessionId = userId,
+                    senderId = content.senderId,
+                    roomId = roomId,
+                    eventId = eventId,
+                    threadId = threadId.takeIf { featureFlagService.isFeatureEnabled(FeatureFlags.Threads) },
+                    noisy = isNoisy,
+                    timestamp = this.timestamp,
+                    senderDisambiguatedDisplayName = getDisambiguatedDisplayName(content.senderId),
+                    body = stringProvider.getString(CommonStrings.common_sticker),
+                    roomName = roomDisplayName,
+                    roomIsDm = isDm,
+                    roomAvatarPath = roomAvatarUrl,
+                    senderAvatarPath = senderAvatarUrl,
+                    hasMentionOrReply = hasMention,
+                )
+                ResolvedPushEvent.Event(notifiableMessageEvent)
             }
             is NotificationContent.StateEvent.RoomMemberContent -> {
                 // MSC4506: the homeserver pushes knocks to users who can act on them.
