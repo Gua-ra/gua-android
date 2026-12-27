@@ -139,15 +139,23 @@ class DefaultExpressionPanelPresenterTest {
             ).inOrder()
 
             open.stickerSearch.setTextAndPlaceCursorAtEnd("CAFE")
-            val searched = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "CAFE" }.last().asDefault()
+            // Waiting for the query is not enough: it is read from the field, so a state from before the search has it too.
+            val searched = consumeItemsUntilPredicate { state -> state.asDefault().stickerSections.none { it.kind == StickerSectionKind.Mine } }
+                .last()
+                .asDefault()
             assertThat(searched.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
                 StickerSectionKind.Recent to 0,
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null) to 1,
             ).inOrder()
 
             searched.stickerSearch.setTextAndPlaceCursorAtEnd("sdog")
-            val byShortcode = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "sdog" }.last().asDefault()
-            assertThat(byShortcode.stickerSections.map { it.kind }).contains(StickerSectionKind.Mine)
+            val byShortcode = consumeItemsUntilPredicate { state -> state.asDefault().stickerSections.any { it.kind == StickerSectionKind.Mine } }
+                .last()
+                .asDefault()
+            assertThat(byShortcode.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
+                StickerSectionKind.Recent to 0,
+                StickerSectionKind.Mine to 1,
+            ).inOrder()
         }
     }
 
@@ -270,7 +278,8 @@ class DefaultExpressionPanelPresenterTest {
                 runCurrent()
                 assertThat(open.stickerSearch.text.toString()).isEqualTo(typed.take(letters))
             }
-            val searched = consumeItemsUntilPredicate { it.asDefault().stickerQuery == typed }.last().asDefault()
+            val searched = consumeItemsUntilTimeout().last().asDefault()
+            assertThat(searched.stickerQuery).isEqualTo(typed)
             assertThat(searched.stickerSearch).isSameInstanceAs(open.stickerSearch)
         }
     }
