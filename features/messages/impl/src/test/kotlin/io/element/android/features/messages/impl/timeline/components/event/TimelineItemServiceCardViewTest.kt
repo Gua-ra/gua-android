@@ -17,9 +17,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
@@ -39,7 +41,9 @@ import io.element.android.features.servicecards.api.ui.CardPayAction
 import io.element.android.features.servicecards.api.ui.aServiceCardViewState
 import io.element.android.features.servicecards.test.A_CARD_REF
 import io.element.android.features.servicecards.test.aServiceCardSource
+import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.EventsRecorder
+import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import io.element.android.wysiwyg.link.Link
@@ -97,6 +101,28 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
         setCard(CardPayAction.Connect)
         onNodeWithText(SEE_CURRENT_VALUES).performClick()
         sheetEvents.assertSingle(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.SeeCurrentValues))
+    }
+
+    @Test
+    fun `holding a button of the card is a long click on the message and opens nothing`() {
+        for (label in listOf(A_PAY_ACTION.label, A_DETAILS_ACTION.label, SEE_CURRENT_VALUES)) {
+            ensureCalledOnce { onLongClick ->
+                runAndroidComposeUiTest<ComponentActivity> {
+                    setCard(CardPayAction.Connect, onLongClick = onLongClick)
+                    onNodeWithText(label).performTouchInput { longClick() }
+                }
+            }
+        }
+        links.assertEmpty()
+        sheetEvents.assertEmpty()
+    }
+
+    @Test
+    fun `holding the card beside its buttons is left to the bubble`() = runAndroidComposeUiTest<ComponentActivity> {
+        setCard(CardPayAction.Connect, onLongClick = EnsureNeverCalled())
+        onNodeWithText(target.title, useUnmergedTree = true).performTouchInput { longClick() }
+        links.assertEmpty()
+        sheetEvents.assertEmpty()
     }
 
     /** The card and the sheet it opens follow the language of its approval, while the rest of the app keeps its own. */
@@ -166,6 +192,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
         hideActionsFromAccessibility: Boolean = false,
         locale: ServiceLocale? = null,
         senderDisplayName: String? = null,
+        onLongClick: () -> Unit = EnsureNeverCalled(),
     ) {
         val message = checkNotNull(content.serviceCard).copy(locale = locale, senderDisplayName = senderDisplayName)
         setSafeContent(clearAndroidUiDispatcher = true) {
@@ -176,6 +203,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
                     actions = content.actions,
                     onLinkClick = links,
                     onLinkLongClick = {},
+                    onLongClick = onLongClick,
                     hideActionsFromAccessibility = hideActionsFromAccessibility,
                 )
             }

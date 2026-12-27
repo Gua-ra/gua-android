@@ -47,6 +47,7 @@ fun TimelineItemServiceCardView(
     actions: ImmutableList<MessageAction>,
     onLinkClick: (Link) -> Unit,
     onLinkLongClick: (Link) -> Unit,
+    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     hideActionsFromAccessibility: Boolean = false,
 ) {
@@ -63,6 +64,7 @@ fun TimelineItemServiceCardView(
                 } else {
                     null
                 },
+                modifier = Modifier.longClickOverButtons(onLongClick),
                 hideActionFromAccessibility = hideActionsFromAccessibility,
             )
             ServiceCardButtons(
@@ -70,7 +72,9 @@ fun TimelineItemServiceCardView(
                 actions = actions,
                 onPayClick = sheetSink?.let { sink -> target?.let { state.payAction.sheetEvent(it) }?.let { event -> { sink(event) } } },
                 onLinkClick = onLinkClick,
-                modifier = if (hideActionsFromAccessibility) Modifier.semantics { hideFromAccessibility() } else Modifier,
+                modifier = Modifier
+                    .longClickOverButtons(onLongClick)
+                    .then(if (hideActionsFromAccessibility) Modifier.semantics { hideFromAccessibility() } else Modifier),
             )
         }
     }
