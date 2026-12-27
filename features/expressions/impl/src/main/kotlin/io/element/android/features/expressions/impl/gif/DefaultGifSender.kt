@@ -109,10 +109,9 @@ class DefaultGifSender(
                         if (it is GifRefusedException) throw it
                         Timber.w(it, "Sending a GIF without its still")
                     }
-                    .isSuccess
+                    .isSuccess && ImageHeaders.isJpeg(ImageHeaders.read(target))
             }
         }
-        if (stillFile != null && !ImageHeaders.isJpeg(ImageHeaders.read(stillFile))) throw GifRefusedException("The still is not a JPEG")
         return MediaUploadInfo.Image(
             file = file,
             imageInfo = imageInfo(file, selection.file.width, selection.file.height, mimeType, stillFile, isAnimated = true),

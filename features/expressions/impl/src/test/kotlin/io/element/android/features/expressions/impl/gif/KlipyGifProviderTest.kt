@@ -18,6 +18,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Test
+import java.util.Locale
 
 class KlipyGifProviderTest {
     private val server = MockWebServer()
@@ -28,7 +29,7 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `a search asks for one page of webp and jpg renditions in the device region`() = runTest {
+    fun `a search asks for one page of webp and jpg renditions in the language of the app`() = runTest {
         server.enqueue(MockResponse().setBody(A_SEARCH_RESPONSE))
 
         createProvider().search("good morning", page = 2).getOrThrow()
@@ -39,7 +40,7 @@ class KlipyGifProviderTest {
         assertThat(request.requestUrl!!.queryParameter("q")).isEqualTo("good morning")
         assertThat(request.requestUrl!!.queryParameter("page")).isEqualTo("2")
         assertThat(request.requestUrl!!.queryParameter("per_page")).isEqualTo("30")
-        assertThat(request.requestUrl!!.queryParameter("locale")).isEqualTo("br")
+        assertThat(request.requestUrl!!.queryParameter("locale")).isEqualTo("pt_BR")
         assertThat(request.requestUrl!!.queryParameter("content_filter")).isEqualTo("medium")
         assertThat(request.requestUrl!!.encodedQuery).contains("format_filter=webp,jpg")
         assertThat(request.requestUrl!!.queryParameterNames).doesNotContain("customer_id")
@@ -95,11 +96,27 @@ class KlipyGifProviderTest {
         assertThat(createProvider().trending(page = 1).isFailure).isTrue()
     }
 
+    @Test
+    fun `an answer without a result is a failure, not an empty page`() = runTest {
+        for (body in listOf("""{"result":false}""", """{"result":false,"data":{"data":[]}}""", "{}", "<html></html>", "")) {
+            server.enqueue(MockResponse().setBody(body))
+
+            assertThat(createProvider().trending(page = 1).isFailure).isTrue()
+        }
+    }
+
+    @Test
+    fun `the locale is the language of the app with a country`() {
+        val locales = listOf("pt-BR", "pt-CA", "fr-CA", "en-GB", "de-DE", "es-419", "fr").map { klipyLocale(Locale.forLanguageTag(it)) }
+
+        assertThat(locales).containsExactly("pt_BR", "pt_BR", "fr_CA", "en_GB", "en_DE", "es", "fr").inOrder()
+    }
+
     private fun createProvider() = KlipyGifProvider(
         apiKey = "a-key",
         httpClient = GifHttpClient { OkHttpClient() },
         ioDispatcher = Dispatchers.IO,
-        locale = { "br" },
+        locale = { "pt_BR" },
         baseUrl = server.url("/api/v1/"),
     )
 

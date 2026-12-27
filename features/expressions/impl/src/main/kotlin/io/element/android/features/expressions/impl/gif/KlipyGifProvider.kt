@@ -15,11 +15,15 @@ import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.gif.GifSearchPlaceholder
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.libraries.core.extensions.runCatchingExceptions
+import io.element.android.libraries.core.locale.UiLanguage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import timber.log.Timber
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -29,7 +33,7 @@ class KlipyGifProvider(
     private val apiKey: String,
     private val httpClient: GifHttpClient,
     private val ioDispatcher: CoroutineDispatcher,
-    private val locale: () -> String = ::deviceLocale,
+    private val locale: () -> String = { klipyLocale() },
     private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
 ) : GifProvider {
     override val description: GifProviderDescription = DESCRIPTION
@@ -69,8 +73,14 @@ class KlipyGifProvider(
     private suspend fun fetch(url: HttpUrl, requestedPage: Int): Result<GifPage> = withContext(ioDispatcher) {
         runCatchingExceptions {
             httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
-                if (!response.isSuccessful) throw IOException("KLIPY answered ${response.code}")
-                GifJson.page(parseJsonObject(response.body.string()), requestedPage, description)
+                if (!response.isSuccessful) {
+                    // Without the address, which holds the key.
+                    Timber.w("KLIPY answered ${response.code}")
+                    throw IOException("KLIPY answered ${response.code}")
+                }
+                val root = parseJsonObject(response.body.string())
+                if (root.primitive("result")?.booleanOrNull == false || root["data"] !is JsonObject) throw IOException("KLIPY answered without a result")
+                GifJson.page(root, requestedPage, description)
             }
         }
     }
@@ -102,7 +112,12 @@ private object KlipyHosts : GifHostRule {
         (host == "api.klipy.com" || staticHost.matches(host))
 }
 
-internal fun deviceLocale(): String {
-    val locale = Locale.getDefault()
-    return locale.country.lowercase(Locale.ROOT).ifEmpty { locale.language.lowercase(Locale.ROOT) }
+/**
+ * KLIPY asks for the language with a country, as in pt_BR. The app's language decides, so that Portuguese on a phone in
+ * Canada does not ask for Canadian GIFs.
+ */
+internal fun klipyLocale(locale: Locale = Locale.getDefault()): String {
+    val shown = Locale.forLanguageTag(UiLanguage.tag(locale))
+    val country = listOf(shown.country, locale.country).firstOrNull { it.length == 2 } ?: return shown.language
+    return "${shown.language}_$country"
 }
