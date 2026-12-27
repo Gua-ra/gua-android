@@ -76,9 +76,19 @@ fun ChatThemeView(
     val noticeCredit = state.licenceNoticeCredit
     val notice = noticeCredit?.notice
     val cancel = { state.eventSink(ChatThemeEvent.Cancel) }
-    // Held here so a screen that the notice covers comes back scrolled where it was; each starts at the top again once its screen closes.
+    // Held here so a screen that another one covers comes back scrolled where it was; each starts at the top again once its screen closes.
     val creditsListState = key(state.showsPhotoCredits) { rememberLazyListState() }
     val bubblePickerScrollState = key(page is ChatThemePage.BubblePicker) { rememberScrollState() }
+    val galleryScrollState = ChatThemeTilesScrollState(
+        screen = rememberScrollState(),
+        rows = ChatThemeSection.entries.associateWith { rememberLazyListState() },
+    )
+    val wallpaperPickerScrollState = key(page == ChatThemePage.WallpaperPicker) {
+        ChatThemeTilesScrollState(
+            screen = rememberScrollState(),
+            rows = ChatThemeSection.wallpaperSections.associateWith { rememberLazyListState() },
+        )
+    }
     when {
         noticeCredit != null && notice != null -> {
             BackHandler(onBack = cancel)
@@ -122,9 +132,9 @@ fun ChatThemeView(
         }
         page == ChatThemePage.WallpaperPicker -> {
             BackHandler(onBack = cancel)
-            ChatWallpaperPickerView(state = state, modifier = modifier)
+            ChatWallpaperPickerView(state = state, scrollState = wallpaperPickerScrollState, modifier = modifier)
         }
-        else -> ChatThemeGalleryView(state = state, onBackClick = onBackClick, modifier = modifier)
+        else -> ChatThemeGalleryView(state = state, scrollState = galleryScrollState, onBackClick = onBackClick, modifier = modifier)
     }
     AsyncActionView(
         async = state.action,
@@ -169,15 +179,14 @@ private fun screenTitle(mode: ChatThemeMode): String = when (mode) {
 @Composable
 private fun ChatThemeGalleryView(
     state: ChatThemeState,
+    scrollState: ChatThemeTilesScrollState,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val unavailable = rememberUnavailableArtworks()
-    val scrollState = rememberScrollState()
-    val rowStates = ChatThemeSection.entries.associateWith { rememberLazyListState() }
     val thumbnails = rememberLiveThumbnails(
         isCovered = state.isCovered,
-        isScrolling = { scrollState.isScrollInProgress || rowStates.values.any { it.isScrollInProgress } },
+        isScrolling = { scrollState.isScrollInProgress },
     )
     Scaffold(
         modifier = modifier,
@@ -193,7 +202,7 @@ private fun ChatThemeGalleryView(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .liveThumbnailViewport(thumbnails)
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState.screen)
                 .padding(bottom = 16.dp),
         ) {
             ChatThemeOptionsCard(state)
@@ -213,7 +222,7 @@ private fun ChatThemeGalleryView(
             }
             ChatThemeSection.entries.forEach { section ->
                 ChatThemeSectionTitle(section.titleRes, action = photoCreditsAction(section, state.eventSink))
-                ChatThemeTileRow(state = rowStates.getValue(section)) {
+                ChatThemeTileRow(state = scrollState.rows.getValue(section)) {
                     if (section == ChatThemeSection.Featured) {
                         item {
                             val photo = (state.defaultTile.background.resolved(unavailable) as? ChatBackground.Art)?.artwork?.takeIf { it.isPhoto }

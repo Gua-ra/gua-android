@@ -26,6 +26,7 @@ import io.element.android.libraries.chatbackground.test.FakeChatBackgroundServic
 import io.element.android.libraries.chatbackground.test.FakeChatThemeSetting
 import io.element.android.libraries.chatbackground.test.aChatBackgroundPhotoUpload
 import io.element.android.libraries.chatbackground.test.aLocalPhoto
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
@@ -44,13 +45,21 @@ import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatThemePresenterTest : RobolectricTest() {
     @get:Rule
     val warmUpRule = WarmUpRule()
@@ -927,7 +936,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     fun `sharing twice uploads and sets the photo once`() = runTest {
         val service = FakeChatBackgroundService()
         val matrixClient = PhotoUploadClient()
-        val presenter = createPhotoPresenter(service, matrixClient)
+        val presenter = createPhotoPresenter(service, matrixClient, sessionCoroutineScope = backgroundScope)
 
         // This dispatcher queues the upload, as the app's does, so the second tap comes before it starts.
         moleculeFlow(RecompositionMode.Immediate) { presenter.present() }.flowOn(StandardTestDispatcher(testScheduler)).test {
@@ -939,6 +948,42 @@ class ChatThemePresenterTest : RobolectricTest() {
         }
         assertThat(matrixClient.uploads).isEqualTo(1)
         assertThat(service.sentEdits).hasSize(1)
+    }
+
+    @Test
+    fun `a photo still uploading when the screen is left is set once it is uploaded`() = runTest {
+        val service = FakeChatBackgroundService()
+        val upload = CompletableDeferred<Unit>()
+        val snackbarDispatcher = SnackbarDispatcher()
+
+        createPhotoPresenter(service, PhotoUploadClient(upload = upload), snackbarDispatcher = snackbarDispatcher).test {
+            choosePhoto().eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.action.isConfirming() }.last().eventSink(ChatThemeEvent.SharePhoto)
+            consumeItemsUntilPredicate { it.action == AsyncAction.Loading }
+        }
+        assertThat(service.sentThemes).isEmpty()
+        upload.complete(Unit)
+        testScheduler.runCurrent()
+        assertThat(service.sentThemes.map { (it.background as ChatBackground.Photo).url }).containsExactly("mxc://gua.global/upload-1")
+        assertThat(snackbarDispatcher.snackbarMessage.first()).isNull()
+    }
+
+    @Test
+    fun `a change that fails after the screen is left is reported on the next screen`() = runTest {
+        val service = FakeChatBackgroundService()
+        val upload = CompletableDeferred<Unit>()
+        val snackbarDispatcher = SnackbarDispatcher()
+
+        createPhotoPresenter(service, PhotoUploadClient(isFailing = true, upload = upload), snackbarDispatcher = snackbarDispatcher).test {
+            choosePhoto().eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.action.isConfirming() }.last().eventSink(ChatThemeEvent.SharePhoto)
+            consumeItemsUntilPredicate { it.action == AsyncAction.Loading }
+        }
+        assertThat(snackbarDispatcher.snackbarMessage.first()).isNull()
+        upload.complete(Unit)
+        testScheduler.runCurrent()
+        assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.gua_chat_background_error_generic)
+        assertThat(service.sentThemes).isEmpty()
     }
 
     @Test
@@ -1008,7 +1053,11 @@ class ChatThemePresenterTest : RobolectricTest() {
 
     @Test
     fun `a failed save keeps the preview open with an error`() = runTest {
-        val presenter = createChatPresenter(service = FakeChatBackgroundService(setResult = { Result.failure(IllegalStateException("403")) }))
+        val snackbarDispatcher = SnackbarDispatcher()
+        val presenter = createChatPresenter(
+            service = FakeChatBackgroundService(setResult = { Result.failure(IllegalStateException("403")) }),
+            snackbarDispatcher = snackbarDispatcher,
+        )
 
         presenter.test {
             consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.SelectTheme(sunsetPink))
@@ -1018,6 +1067,7 @@ class ChatThemePresenterTest : RobolectricTest() {
             assertThat(failed.preview?.saved).isEqualTo(sunsetPink)
             assertThat(failed.current).isEqualTo(ChatTheme.STOCK)
         }
+        assertWithMessage("The dialog already shows the error").that(snackbarDispatcher.snackbarMessage.first()).isNull()
     }
 
     @Test
@@ -1081,7 +1131,7 @@ class ChatThemePresenterTest : RobolectricTest() {
         }
     }
 
-    private fun createChatPresenter(
+    private fun TestScope.createChatPresenter(
         service: FakeChatBackgroundService = FakeChatBackgroundService(),
         setting: FakeChatThemeSetting = FakeChatThemeSetting(),
         matrixClient: MatrixClient = FakeMatrixClient(),
@@ -1090,6 +1140,8 @@ class ChatThemePresenterTest : RobolectricTest() {
         canChange: () -> Boolean = { true },
         joinRule: JoinRule = JoinRule.Public,
         mediaPreviewConfig: MediaPreviewConfig = MediaPreviewConfig.DEFAULT,
+        snackbarDispatcher: SnackbarDispatcher = SnackbarDispatcher(),
+        sessionCoroutineScope: CoroutineScope = unconfinedSessionScope(),
     ) = ChatThemePresenter(
         target = RoomChatThemeTarget(
             room = FakeJoinedRoom(
@@ -1108,17 +1160,23 @@ class ChatThemePresenterTest : RobolectricTest() {
         matrixClient = matrixClient,
         photoProcessor = photoProcessor,
         mediaPickerProvider = pickerProvider,
+        snackbarDispatcher = snackbarDispatcher,
+        sessionCoroutineScope = sessionCoroutineScope,
     )
 
-    private fun createPhotoPresenter(
+    private fun TestScope.createPhotoPresenter(
         service: FakeChatBackgroundService,
         matrixClient: MatrixClient,
         canChange: () -> Boolean = { true },
+        snackbarDispatcher: SnackbarDispatcher = SnackbarDispatcher(),
+        sessionCoroutineScope: CoroutineScope = unconfinedSessionScope(),
     ) = createChatPresenter(
         service = service,
         matrixClient = matrixClient,
         pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
         canChange = canChange,
+        snackbarDispatcher = snackbarDispatcher,
+        sessionCoroutineScope = sessionCoroutineScope,
     )
 
     private suspend fun TurbineTestContext<ChatThemeState>.choosePhoto(from: ChatThemeState? = null): ChatThemeState {
@@ -1127,7 +1185,7 @@ class ChatThemePresenterTest : RobolectricTest() {
         return consumeItemsUntilPredicate { it.photoDraft != null && it.action == AsyncAction.Uninitialized }.last()
     }
 
-    private fun createDefaultPresenter(
+    private fun TestScope.createDefaultPresenter(
         setting: FakeChatThemeSetting = FakeChatThemeSetting(),
         matrixClient: FakeMatrixClient = FakeMatrixClient(),
         pickerProvider: FakePickerProvider = FakePickerProvider(),
@@ -1137,18 +1195,25 @@ class ChatThemePresenterTest : RobolectricTest() {
         matrixClient = matrixClient,
         photoProcessor = photoProcessor,
         mediaPickerProvider = pickerProvider,
+        snackbarDispatcher = SnackbarDispatcher(),
+        sessionCoroutineScope = unconfinedSessionScope(),
     )
+
+    /** Outlives the presenter. Unconfined like the presenter's own scope in a test, so that a save gives the same states. */
+    private fun TestScope.unconfinedSessionScope() = backgroundScope + UnconfinedTestDispatcher(testScheduler)
 }
 
 /** Gives each upload its own address. */
 private class PhotoUploadClient(
     private val isFailing: Boolean = false,
+    private val upload: CompletableDeferred<Unit> = CompletableDeferred(Unit),
 ) : MatrixClient by FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }) {
     var uploads = 0
         private set
 
     override suspend fun uploadMedia(mimeType: String, data: ByteArray): Result<String> {
         uploads++
+        upload.await()
         return if (isFailing) Result.failure(IllegalStateException("upload failed")) else Result.success("mxc://gua.global/upload-$uploads")
     }
 }

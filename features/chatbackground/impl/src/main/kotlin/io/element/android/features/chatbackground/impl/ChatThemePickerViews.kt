@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -180,13 +178,12 @@ private fun BubbleSwatch(
 @Composable
 internal fun ChatWallpaperPickerView(
     state: ChatThemeState,
+    scrollState: ChatThemeTilesScrollState,
     modifier: Modifier = Modifier,
 ) {
-    val scrollState = rememberScrollState()
-    val rowStates = ChatThemeSection.wallpaperSections.associateWith { rememberLazyListState() }
     val thumbnails = rememberLiveThumbnails(
         isCovered = state.isCovered,
-        isScrolling = { scrollState.isScrollInProgress || rowStates.values.any { it.isScrollInProgress } },
+        isScrolling = { scrollState.isScrollInProgress },
     )
     Scaffold(
         modifier = modifier,
@@ -202,7 +199,7 @@ internal fun ChatWallpaperPickerView(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .liveThumbnailViewport(thumbnails)
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState.screen)
                 .padding(bottom = 16.dp),
         ) {
             ChoosePhotoRow(
@@ -222,7 +219,7 @@ internal fun ChatWallpaperPickerView(
             val unavailable = rememberUnavailableArtworks()
             ChatThemeSection.wallpaperSections.forEach { section ->
                 ChatThemeSectionTitle(section.titleRes, action = photoCreditsAction(section, state.eventSink))
-                ChatThemeTileRow(state = rowStates.getValue(section)) {
+                ChatThemeTileRow(state = scrollState.rows.getValue(section)) {
                     items(section.themes.map { it.background }.filter { (it as? ChatBackground.Art)?.artwork !in unavailable }) { background ->
                         ChatThemeTile(
                             theme = ChatTheme(background),

@@ -92,6 +92,8 @@ class DefaultChatThemeSetting(
 
     /** One entry per write in flight that replaces the kept photo. */
     private val photosBeingReplaced = mutableListOf<String>()
+
+    /** Set by the first read or stored write. Until then the content shown is only the cached one, or none. */
     private var isKnown = false
 
     override fun preload() {
@@ -100,7 +102,7 @@ class DefaultChatThemeSetting(
             val cached = cache.loadDefaultTheme()
             loadedPhoto.await()
             synchronized(lock) {
-                if (!isKnown && cached != null) {
+                if (!isKnown && writesInFlight == 0 && cached != null) {
                     lastStored = cached
                     shownContent = cached
                 }
@@ -138,6 +140,9 @@ class DefaultChatThemeSetting(
 
     override suspend fun set(edit: ChatThemeEdit): Result<Unit> {
         loadedPhoto.await()
+        if (edit.keepsStoredContent && !hasContentToEdit()) {
+            return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
+        }
         val (request, content, replacedPhoto) = synchronized(lock) {
             // Any edit but bubbles drops the kept photo once its write succeeds.
             val replacedPhoto = localPhoto.takeIf { edit !is ChatThemeEdit.Bubbles }
@@ -145,7 +150,6 @@ class DefaultChatThemeSetting(
             val content = ChatThemeContent.applyEdit(shownContent, edit, ChatThemeEditTarget.AccountData)
             requestCount++
             writesInFlight++
-            isKnown = true
             shownContent = content
             showLocked()
             Triple(requestCount, content, replacedPhoto)
@@ -155,6 +159,10 @@ class DefaultChatThemeSetting(
 
     override suspend fun setLocalPhoto(photo: ChatBackgroundPhotoUpload, dim: Int, alignX: Int, alignY: Int): Result<Unit> {
         loadedPhoto.await()
+        // Without the wallpaper the photo replaces, the first read after a sync looks like a newer choice and drops the photo.
+        if (!hasContentToEdit()) {
+            return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
+        }
         return sessionCoroutineScope.async {
             photoMutex.withLock {
                 runCatchingExceptions { withContext(dispatchers.io) { photoFiles.write(photo.data) } }
@@ -205,6 +213,7 @@ class DefaultChatThemeSetting(
             replacedPhoto?.let { photosBeingReplaced -= it.fileName }
             result
                 .onSuccess {
+                    isKnown = true
                     unechoedWrite = content
                     restartedSinceWrite = false
                     isEchoOverdue = false
@@ -229,6 +238,13 @@ class DefaultChatThemeSetting(
         if (result.isSuccess) cache.saveDefaultTheme(content)
         droppedPhoto?.let { forgetPhoto(it) }
         result
+    }
+
+    /** Whether an edit or a local photo can start from the content: it was read, or is a whole theme this device is storing. */
+    private suspend fun hasContentToEdit(): Boolean {
+        if (synchronized(lock) { isKnown || writesInFlight > 0 }) return true
+        refresh(isAfterSync = synchronized(lock) { hasSynced })
+        return synchronized(lock) { isKnown || writesInFlight > 0 }
     }
 
     private suspend fun refresh(isAfterSync: Boolean) {
