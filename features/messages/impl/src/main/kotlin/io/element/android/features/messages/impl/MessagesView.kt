@@ -56,7 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -187,6 +189,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -223,6 +226,7 @@ fun MessagesView(
 
     var maxComposerHeightPx by remember { mutableIntStateOf(120) }
     var layoutHeightPx by remember { mutableIntStateOf(0) }
+    var heightAbovePanelPx by remember { mutableIntStateOf(0) }
 
     // This is needed because the composer is inside an AndroidView that can't be affected by the FocusManager in Compose
     val localView = LocalView.current
@@ -560,6 +564,7 @@ fun MessagesView(
                     keyboardHeight = keyboardHeight,
                     maxComposerHeightWithPanel = (maxComposerHeightPx / 2).toDp(),
                     onToggleExpressionPanel = ::toggleExpressionPanel,
+                    onHeightAbovePanelChange = { heightAbovePanelPx = it },
                     onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
                     onRoomSuccessorClick = { roomId ->
                         state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
@@ -602,6 +607,15 @@ fun MessagesView(
                 RectangleShape
             },
             maxBottomSheetContentHeight = (if (expressionPanelState.isOpen) layoutHeightPx else maxComposerHeightPx).toDp(),
+            minContentHeight = if (expressionPanelState.isOpen) {
+                topBarHeightWithPanel(
+                    layoutHeight = layoutHeightPx.toDp(),
+                    heightAbovePanel = heightAbovePanelPx.toDp(),
+                    keyboardHeight = imeInsets.getBottom(imeDensity).toDp(),
+                )
+            } else {
+                0.dp
+            },
             // The composer has no background of its own and would show the chat background through it.
             backgroundColor = if (isShowingChatBackground) ElementTheme.colors.bgCanvasDefault else Color.Transparent,
         )
@@ -872,6 +886,7 @@ private fun MessagesViewComposerBottomSheetContents(
     keyboardHeight: Dp,
     maxComposerHeightWithPanel: Dp,
     onToggleExpressionPanel: () -> Unit,
+    onHeightAbovePanelChange: (Int) -> Unit,
     onRoomSuccessorClick: (RoomId) -> Unit,
     onLinkClick: (String, Boolean) -> Unit,
 ) {
@@ -936,7 +951,13 @@ private fun MessagesViewComposerBottomSheetContents(
                         },
                         onComposerAction = { if (expressionPanelState.isOpen) expressionPanelState.eventSink(ExpressionPanelEvent.Close) },
                     )
-                    expressionPanelRenderer.Panel(expressionPanelState, keyboardHeight, Modifier.fillMaxWidth())
+                    expressionPanelRenderer.Panel(
+                        state = expressionPanelState,
+                        keyboardHeight = keyboardHeight,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPlaced { onHeightAbovePanelChange(it.positionInParent().y.roundToInt()) },
+                    )
                 }
             }
         }

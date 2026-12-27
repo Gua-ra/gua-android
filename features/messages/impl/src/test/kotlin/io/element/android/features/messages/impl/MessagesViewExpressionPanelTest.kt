@@ -22,6 +22,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,6 +35,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.panel.ExpressionPanelRenderer
 import io.element.android.features.expressions.api.panel.ExpressionPanelState
+import io.element.android.features.messages.impl.crypto.identity.aRoomMemberIdentityStateChange
+import io.element.android.features.messages.impl.crypto.identity.anIdentityChangeState
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -80,6 +83,62 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
         runAndroidComposeUiTest<ComponentActivity> {
             checkMessageOverPanel(panelHeight = 548.dp, keyboardHeight = 300.dp)
         }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp")
+    fun `the top bar and the composer stay in view while the expression panel is searched`() = runAndroidComposeUiTest<ComponentActivity> {
+        checkSearchedPanel(panelHeight = 548.dp, keyboardHeight = 300.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp")
+    fun `the top bar and the composer stay in view while the expanded expression panel is searched`() = runAndroidComposeUiTest<ComponentActivity> {
+        checkSearchedPanel(panelHeight = 777.dp, keyboardHeight = 300.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `the top bar and the composer stay in view on a small screen while the expression panel is searched`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            checkSearchedPanel(panelHeight = 384.dp, keyboardHeight = 260.dp)
+        }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `the search field stays in view on a small screen with a security notice above the composer`() = runAndroidComposeUiTest<ComponentActivity> {
+        val notice = anIdentityChangeState(roomMemberIdentityStateChanges = listOf(aRoomMemberIdentityStateChange()))
+        setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState, identityChangeState = notice), panelHeight = 384.dp)
+        showSystemBarsAndKeyboard(260.dp)
+
+        val composer = onNodeWithTag(TestTags.textEditor.value, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val panel = boundsOfPanel()
+        assertThat(panel.top).isAtLeast(composer.bottom)
+        assertThat(panel.height).isAtLeast(with(density) { 100.dp.toPx() })
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.checkSearchedPanel(panelHeight: Dp, keyboardHeight: Dp) {
+        setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState), panelHeight)
+        showSystemBarsAndKeyboard(0.dp)
+        val panelBefore = boundsOfPanel()
+
+        showSystemBarsAndKeyboard(keyboardHeight)
+        val backButton = onNodeWithContentDescription(activity!!.getString(CommonStrings.action_back)).fetchSemanticsNode().boundsInRoot
+        val composer = onNodeWithTag(TestTags.textEditor.value, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val panel = boundsOfPanel()
+        val window = onNode(isRoot()).fetchSemanticsNode().boundsInRoot
+        with(density) {
+            assertThat(backButton.top).isAtLeast(STATUS_BAR_HEIGHT.toPx())
+            assertThat(backButton.height).isAtLeast(40.dp.toPx())
+            assertThat(composer.top).isAtLeast(backButton.bottom)
+            assertThat(panel.top).isAtLeast(composer.bottom)
+            assertThat(panel.bottom).isWithin(1f).of(window.bottom - keyboardHeight.toPx())
+        }
+
+        showSystemBarsAndKeyboard(0.dp)
+        assertThat(boundsOfPanel()).isEqualTo(panelBefore)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.boundsOfPanel() = onNodeWithTag(PANEL_TAG).fetchSemanticsNode().boundsInRoot
 
     private fun AndroidComposeUiTest<ComponentActivity>.checkMessageOverPanel(panelHeight: Dp, keyboardHeight: Dp) {
         var actionCount = 0
