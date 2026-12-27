@@ -178,19 +178,23 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `files that are not an animated image and a JPEG are refused`() = runTest {
+    fun `a file that is not an animated image is refused`() = runTest {
         val stillWebp = WEBP_BYTES.copyOf().also { it[20] = 0 }
         val html = "<html></html>".toByteArray()
-        for ((animated, still) in listOf(
-            stillWebp to JPEG_BYTES,
-            JPEG_BYTES to JPEG_BYTES,
-            html to JPEG_BYTES,
-            byteArrayOf() to JPEG_BYTES,
-            WEBP_BYTES to WEBP_BYTES,
-            WEBP_BYTES to html,
-            WEBP_BYTES to byteArrayOf(),
-        )) {
-            assertRefused(animated, still)
+        for (animated in listOf(stillWebp, JPEG_BYTES, html, byteArrayOf())) {
+            assertRefused(animated, JPEG_BYTES)
+        }
+    }
+
+    @Test
+    fun `a still that is not a JPEG is left out`() = runTest {
+        for (still in listOf(WEBP_BYTES, "<html></html>".toByteArray(), byteArrayOf())) {
+            server.dispatcher = dispatcher(animated = WEBP_BYTES, still = still)
+            val mediaSender = RecordingMediaSender()
+
+            createSender(mediaSender = mediaSender).send(anItem(hdSize = 900_000), caption = null, inReplyToEventId = null, timelineMode = Timeline.Mode.Live)
+
+            assertThat(mediaSender.sent.single().thumbnailBytes).isNull()
         }
     }
 
