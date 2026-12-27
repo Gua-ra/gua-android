@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
+import io.element.android.features.servicecards.api.ui.ProvideServiceLocale
 import io.element.android.libraries.androidutils.ui.hideKeyboard
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -80,12 +81,15 @@ internal fun AttachmentsBottomSheet(
             onDismissRequest = { isVisible = false },
             scrollable = false,
         ) {
-            AttachmentSourcePickerMenu(
-                state = state,
-                enableTextFormatting = enableTextFormatting,
-                onSendLocationClick = onSendLocationClick,
-                onCreatePollClick = onCreatePollClick,
-            )
+            // GUA FORK: a sheet does not inherit the language of the card a receipt is for.
+            ProvideServiceLocale(state.receipt?.serviceLocale) {
+                AttachmentSourcePickerMenu(
+                    state = state,
+                    enableTextFormatting = enableTextFormatting,
+                    onSendLocationClick = onSendLocationClick,
+                    onCreatePollClick = onCreatePollClick,
+                )
+            }
         }
     }
 }
@@ -108,11 +112,15 @@ private fun AttachmentSourcePickerMenu(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TakePhoto())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_camera_photo)) },
         )
-        ListItem(
-            modifier = Modifier.clickable { state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCall())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_camera_video)) },
-        )
+        // GUA FORK: a receipt is a photo or a file.
+        val isReceipt = state.receipt != null
+        if (!isReceipt) {
+            ListItem(
+                modifier = Modifier.clickable { state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera) },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCall())),
+                content = { Text(stringResource(R.string.screen_room_attachment_source_camera_video)) },
+            )
+        }
         ListItem(
             modifier = Modifier.clickable { state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
@@ -123,7 +131,7 @@ private fun AttachmentSourcePickerMenu(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Attachment())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_files)) },
         )
-        if (state.canShareLocation) {
+        if (state.canShareLocation && !isReceipt) {
             ListItem(
                 modifier = Modifier.clickable {
                     state.eventSink(MessageComposerEvent.PickAttachmentSource.Location)
@@ -133,15 +141,17 @@ private fun AttachmentSourcePickerMenu(
                 content = { Text(stringResource(R.string.screen_room_attachment_source_location)) },
             )
         }
-        ListItem(
-            modifier = Modifier.clickable {
-                state.eventSink(MessageComposerEvent.PickAttachmentSource.Poll)
-                onCreatePollClick()
-            },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Polls())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_poll)) },
-        )
-        if (enableTextFormatting) {
+        if (!isReceipt) {
+            ListItem(
+                modifier = Modifier.clickable {
+                    state.eventSink(MessageComposerEvent.PickAttachmentSource.Poll)
+                    onCreatePollClick()
+                },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Polls())),
+                content = { Text(stringResource(R.string.screen_room_attachment_source_poll)) },
+            )
+        }
+        if (enableTextFormatting && !isReceipt) {
             ListItem(
                 modifier = Modifier.clickable { state.eventSink(MessageComposerEvent.ToggleTextFormatting(enabled = true)) },
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),

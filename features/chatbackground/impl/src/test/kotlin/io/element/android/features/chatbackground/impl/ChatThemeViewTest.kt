@@ -43,11 +43,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
@@ -93,6 +95,7 @@ import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.pressBack
+import io.element.android.tests.testutils.pressBackKey
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.mockk.every
 import io.mockk.mockkObject
@@ -1076,6 +1079,157 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `the licence of a photo with a bundled notice opens the notice in the app, not a link`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling
+        val eventsRecorder = EventsRecorder<ChatThemeEvent>()
+        setContent {
+            CompositionLocalProvider(LocalUnavailableArtworks provides emptySet()) {
+                ChatThemeView(
+                    state = aChatThemeState(showsPhotoCredits = true, eventSink = eventsRecorder),
+                    onBackClick = EnsureNeverCalled(),
+                    onOpenUrl = EnsureNeverCalledWithParam(),
+                )
+            }
+        }
+        val wolfName = activity!!.getString(wolf.nameRes)
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(wolfName))
+        onNodeWithContentDescription("$wolfName, All rights reserved")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
+        eventsRecorder.assertSingle(ChatThemeEvent.OpenLicenceNotice(requireNotNull(wolf.credit(isLight = true))))
+    }
+
+    @Test
+    fun `the credit line of a photo with a bundled notice opens the notice, in the preview and the bubble picker`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val wolf = ChatArtwork.PhotoManedWolfSmiling
+            val eventsRecorder = EventsRecorder<ChatThemeEvent>()
+            var state by mutableStateOf(aChatThemeState(current = oceanTeal, preview = ChatThemePreview(wolf.theme, wolf.theme), eventSink = eventsRecorder))
+            setContent {
+                CompositionLocalProvider(LocalUnavailableArtworks provides emptySet()) {
+                    ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+                }
+            }
+            val creditLine = hasText("Foto: Gabriel Bonfa · All rights reserved") and hasClickAction()
+            onNode(creditLine).performClick()
+            state = aChatThemeState(current = wolf.theme, page = ChatThemePage.BubblePicker(selection = ChatBubbleColor.Green), eventSink = eventsRecorder)
+            onNode(creditLine).performClick()
+            val opened = ChatThemeEvent.OpenLicenceNotice(requireNotNull(wolf.credit(isLight = true)))
+            eventsRecorder.assertList(listOf(opened, opened))
+        }
+
+    @Test
+    fun `the licence notice shows its heading, the credit, the copyright, the licence and its text, over the photo credits`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val credit = requireNotNull(ChatArtwork.PhotoManedWolfSmiling.credit(isLight = true))
+            setChatThemeView(aChatThemeState(showsPhotoCredits = true, licenceNoticeCredit = credit, eventSink = EventsRecorder(expectEvents = false)))
+            val context: Context = activity!!
+            val heading = onNode(hasText("Photo licence") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertIsDisplayed()
+            val body = listOf(
+                "Foto: Gabriel Bonfa",
+                "Copyright 2025 Gabriel Bonfa",
+                "All rights reserved",
+                context.getString(R.string.gua_chat_theme_photo_licence_notice_bonfa),
+            ).map { onNodeWithText(it).assertIsDisplayed() }
+            val tops = (listOf(heading) + body).map { it.getUnclippedBoundsInRoot().top }
+            assertThat(tops).isInStrictOrder()
+            onNodeWithText(context.getString(R.string.gua_chat_theme_photo_credits)).assertDoesNotExist()
+        }
+
+    @Test
+    fun `the licence notice closes with its close button and with back`() = runAndroidComposeUiTest<ComponentActivity> {
+        val eventsRecorder = EventsRecorder<ChatThemeEvent>()
+        val credit = requireNotNull(ChatArtwork.PhotoManedWolfSmiling.credit(isLight = true))
+        setChatThemeView(aChatThemeState(licenceNoticeCredit = credit, eventSink = eventsRecorder))
+        onNodeWithContentDescription(activity!!.getString(CommonStrings.action_close)).performClick()
+        pressBackKey()
+        eventsRecorder.assertList(listOf(ChatThemeEvent.Cancel, ChatThemeEvent.Cancel))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun `the photo credits and the bubble picker come back from the licence notice scrolled where they were`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling
+        val credit = requireNotNull(wolf.credit(isLight = true))
+        val credits = aChatThemeState(showsPhotoCredits = true, eventSink = EventsRecorder(expectEvents = false))
+        val picker = aChatThemeState(
+            current = wolf.theme,
+            page = ChatThemePage.BubblePicker(selection = ChatBubbleColor.Green),
+            eventSink = EventsRecorder(expectEvents = false),
+        )
+        var state by mutableStateOf(credits)
+        setContent {
+            CompositionLocalProvider(LocalUnavailableArtworks provides emptySet()) {
+                ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
+            }
+        }
+        val scroller = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        fun scrolled() = onNode(scroller).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val wolfLicence = hasContentDescription("${activity!!.getString(wolf.nameRes)}, All rights reserved")
+        val noticeHeading = hasText("Photo licence") and isHeading()
+        onNode(scroller).performScrollToNode(wolfLicence)
+        val creditsScrolled = scrolled()
+        assertThat(creditsScrolled).isGreaterThan(0f)
+        state = credits.copy(licenceNoticeCredit = credit)
+        onNode(noticeHeading).assertIsDisplayed()
+        state = credits
+        onNode(wolfLicence).assertIsDisplayed()
+        assertThat(scrolled()).isEqualTo(creditsScrolled)
+
+        state = picker
+        onNode(scroller).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        val pickerScrolled = scrolled()
+        assertThat(pickerScrolled).isGreaterThan(0f)
+        state = picker.copy(licenceNoticeCredit = credit)
+        onNode(noticeHeading).assertIsDisplayed()
+        state = picker
+        assertThat(scrolled()).isEqualTo(pickerScrolled)
+    }
+
+    @Test
+    fun `the note under the light and dark toggle shows in the preview and the photo editor, and is read once with the toggle`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var state by mutableStateOf(aChatThemeState(preview = ChatThemePreview(oceanTeal, oceanTeal)))
+            setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+            val context: Context = activity!!
+            val note = context.getString(R.string.gua_chat_background_preview_appearance_note)
+            listOf(aChatThemeState(preview = ChatThemePreview(oceanTeal, oceanTeal)), aChatThemeState(photoDraft = aChatBackgroundPhotoDraft())).forEach {
+                state = it
+                val shownNote = onNodeWithText(note).assertIsDisplayed().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+                val toggle = onNode(hasContentDescription(note))
+                    .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+                    .assert(hasAnyDescendant(hasText(context.getString(R.string.gua_chat_background_preview_light))))
+                    .assert(hasAnyDescendant(hasText(context.getString(R.string.gua_chat_background_preview_dark))))
+                assertThat(toggle.fetchSemanticsNode().config.isMergingSemanticsOfDescendants).isTrue()
+                assertThat(shownNote.getUnclippedBoundsInRoot().top).isAtLeast(toggle.getUnclippedBoundsInRoot().bottom)
+            }
+            val dim = onNodeWithText(context.getString(R.string.gua_chat_background_dim)).getUnclippedBoundsInRoot()
+            assertThat(onNodeWithText(note).getUnclippedBoundsInRoot().bottom).isAtMost(dim.top)
+        }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp", fontScale = 2f)
+    fun `with the largest text on a small phone the preview keeps Set and Cancel whole and part of the preview in view, and its note scrolls into view`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // The longest credit line of all the photos.
+            val wolf = ChatArtwork.PhotoManedWolfStanding.theme
+            setChatThemeView(aChatThemeState(preview = ChatThemePreview(wolf, wolf), eventSink = EventsRecorder(expectEvents = false)))
+            assertControlsFit(hasText("Gil Myers", substring = true), R.string.gua_chat_theme_action_set_theme, CommonStrings.action_cancel)
+        }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp", fontScale = 2f)
+    fun `with the largest text on a small phone the photo editor keeps Set whole and part of the photo in view, and its note scrolls into view`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val draft = aChatBackgroundPhotoDraft()
+            setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, photoDraft = draft, eventSink = EventsRecorder(expectEvents = false)))
+            val note = activity!!.getString(R.string.gua_chat_background_preview_appearance_note)
+            assertControlsFit(hasContentDescription(note), R.string.gua_chat_theme_action_set)
+        }
+
+    @Test
     fun `a failed save shows the existing error and dismissing it clears it`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(action = AsyncAction.Failure(IllegalStateException("403")), eventSink = eventsRecorder))
@@ -1158,6 +1312,32 @@ private fun AndroidComposeUiTest<ComponentActivity>.photosRow(): SemanticsNodeIn
     val names = ChatArtwork.photos.map { hasContentDescription(activity!!.getString(it.nameRes), substring = true) }
     return onNode(hasScrollToIndexAction() and hasAnyDescendant(names.reduce { any, name -> any or name }))
 }
+
+/**
+ * Asserts that [topControl], the first of the controls, leaves the top bar's title and back button and at least
+ * [MIN_FRAME_ABOVE_CONTROLS] of the preview above it, that the note scrolls into view, and that each button labelled in
+ * [buttonRes] stays whole on screen.
+ */
+private fun AndroidComposeUiTest<ComponentActivity>.assertControlsFit(topControl: SemanticsMatcher, @StringRes vararg buttonRes: Int) {
+    val context: Context = activity!!
+    val title = onNode(isHeading()).assertIsDisplayed().getUnclippedBoundsInRoot()
+    val back = onNodeWithContentDescription(context.getString(CommonStrings.action_back)).assertIsDisplayed().getUnclippedBoundsInRoot()
+    val topBarBottom = maxOf(title.bottom, back.bottom)
+    assertWithMessage("preview shown between the top bar and the controls")
+        .that(onNode(topControl).getUnclippedBoundsInRoot().top - topBarBottom)
+        .isAtLeast(MIN_FRAME_ABOVE_CONTROLS)
+    onNodeWithText(context.getString(R.string.gua_chat_background_preview_appearance_note)).performScrollTo().assertIsDisplayed()
+    buttonRes.forEach { res ->
+        val label = context.getString(res)
+        val button = onNode(hasText(label) and hasClickAction()).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertWithMessage(label).that(button.bottom).isAtMost(onRoot().getUnclippedBoundsInRoot().bottom)
+        assertWithMessage(label).that(button.height).isAtLeast(48.dp)
+    }
+}
+
+// The layout keeps 160 dp from the top bar's bottom edge to the controls' background; this is measured from the title or the
+// back button to the first control, which is a little further apart.
+private val MIN_FRAME_ABOVE_CONTROLS = 140.dp
 
 /** The bounds of the title and of its button. */
 private fun AndroidComposeUiTest<ComponentActivity>.photographyHeader(): Pair<Rect, Rect> {

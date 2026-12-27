@@ -48,6 +48,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.login.api.LoginParams
 import io.element.android.features.login.api.accesscontrol.AccountProviderAccessControl
 import io.element.android.features.rageshake.api.bugreport.BugReportEntryPoint
+import io.element.android.features.servicecards.api.ServiceConnector
 import io.element.android.features.share.api.ShareEntryPoint
 import io.element.android.features.share.api.ShareIntentData
 import io.element.android.features.signedout.api.SignedOutEntryPoint
@@ -115,6 +116,7 @@ class RootFlowNode(
     private val analyticsColdStartWatcher: AnalyticsColdStartWatcher,
     private val incomingVerificationRequestObserver: IncomingVerificationRequestObserver,
     private val shareEntryPoint: ShareEntryPoint,
+    private val serviceConnector: ServiceConnector,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : BaseFlowNode<RootFlowNode.NavTarget>(
     backstack = BackStack(
@@ -564,6 +566,8 @@ class RootFlowNode(
     }
 
     suspend fun handleIntent(intent: Intent) {
+        // GUA FORK: the return from a service's page is not a link to anything in the app.
+        if (serviceConnector.handleReturn(intent)) return
         val resolvedIntent = intentResolver.resolve(intent) ?: return
         when (resolvedIntent) {
             is ResolvedIntent.Navigation -> {

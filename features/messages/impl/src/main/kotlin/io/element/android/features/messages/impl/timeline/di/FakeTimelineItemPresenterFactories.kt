@@ -9,8 +9,11 @@
 package io.element.android.features.messages.impl.timeline.di
 
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLocationContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.ensureActiveLiveLocation
+import io.element.android.features.servicecards.api.ui.ServiceCardViewState
+import io.element.android.features.servicecards.api.ui.aServiceCardViewState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import io.element.android.libraries.voiceplayer.api.aVoiceMessageState
@@ -29,6 +32,12 @@ fun aFakeTimelineItemPresenterFactories() = TimelineItemPresenterFactories(
         Pair(
             TimelineItemVoiceContent::class,
             TimelineItemPresenterFactory<TimelineItemVoiceContent, VoiceMessageState> { Presenter { aVoiceMessageState() } },
+        ),
+        Pair(
+            TimelineItemTextContent::class,
+            TimelineItemPresenterFactory<TimelineItemTextContent, ServiceCardViewState> { content ->
+                Presenter { aServiceCardViewState(card = checkNotNull(content.serviceCard).card) }
+            },
         ),
     )
 )

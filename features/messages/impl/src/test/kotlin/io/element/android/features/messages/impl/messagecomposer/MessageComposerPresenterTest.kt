@@ -31,6 +31,7 @@ import io.element.android.features.messages.impl.messagecomposer.suggestions.Sug
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
+import io.element.android.features.servicecards.api.card.ServiceLocale
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -107,6 +108,7 @@ import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.tests.testutils.WarmUpRule
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.assert
 import io.element.android.tests.testutils.lambda.lambdaRecorder
@@ -732,6 +734,62 @@ class MessageComposerPresenterTest : RobolectricTest() {
             val initialState = awaitFirstItem()
             initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
             onPreviewAttachmentLambda.assertions().isCalledOnce()
+        }
+    }
+
+    @Test
+    fun `present - a receipt opens the attachments of a receipt in the language of its card`() = runTest {
+        val presenter = createPresenter()
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.AddReceipt(ServiceLocale.BrazilianPortuguese))
+            val receiptState = consumeItemsUntilPredicate { it.showAttachmentSourcePicker }.last()
+            assertThat(receiptState.receipt).isEqualTo(ComposerReceipt(ServiceLocale.BrazilianPortuguese))
+
+            receiptState.eventSink(MessageComposerEvent.AddAttachment)
+            assertThat(awaitItem().receipt).isNull()
+        }
+    }
+
+    @Test
+    fun `present - a receipt is previewed in the language of its card, and the next attachment in the app language`() = runTest {
+        val room = FakeJoinedRoom(
+            typingNoticeResult = { Result.success(Unit) }
+        )
+        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
+        val navigator = FakeMessagesNavigator(
+            onPreviewAttachmentLambda = onPreviewAttachmentLambda
+        )
+        val presenter = createPresenter(
+            room = room,
+            navigator = navigator,
+        )
+        pickerProvider.givenMimeType(MimeTypes.Images)
+        mediaPreProcessor.givenResult(
+            Result.success(
+                MediaUploadInfo.Image(
+                    file = File("/some/path"),
+                    imageInfo = ImageInfo(
+                        width = null,
+                        height = null,
+                        mimetype = null,
+                        size = null,
+                        thumbnailInfo = null,
+                        thumbnailSource = null,
+                        blurhash = null,
+                    ),
+                    thumbnailFile = File("/some/path")
+                )
+            )
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.AddReceipt(ServiceLocale.BrazilianPortuguese))
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            onPreviewAttachmentLambda.assertions().isCalledExactly(2)
+            assertThat(navigator.previewServiceLocales).containsExactly(ServiceLocale.BrazilianPortuguese, null).inOrder()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

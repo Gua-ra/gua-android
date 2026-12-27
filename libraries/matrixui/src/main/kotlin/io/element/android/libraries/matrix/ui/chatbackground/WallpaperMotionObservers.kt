@@ -13,15 +13,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.core.content.ContextCompat
@@ -30,6 +32,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.designsystem.utils.LocalUiTestMode
+
+/** How long the thermal status has to stay below moderate before the wallpapers move again. */
+private const val THERMAL_COOL_DOWN_MILLIS = 60_000L
 
 /** Whether [artwork] animates here once nothing covers or pauses it. */
 @Composable
@@ -53,14 +58,14 @@ internal fun rememberWallpaperMotion(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animationsEnabled by rememberAnimatorsEnabled()
     val isPowerSaveMode by rememberPowerSaveMode(context, powerManager)
-    val thermalStatus by rememberThermalStatus(powerManager)
+    val isThermalThrottled = rememberThermalThrottling(context)
     val isHidden = LocalLiveWallpaperHidden.current
     return WallpaperMotionPolicy(
         isOnScreen = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !isHidden,
         isCovered = isCovered,
         animationsEnabled = animationsEnabled,
         isPowerSaveMode = isPowerSaveMode,
-        thermalStatus = thermalStatus,
+        isThermalThrottled = isThermalThrottled,
         isOverFrameBudget = isOverFrameBudget,
     ).motion
 }
@@ -99,12 +104,50 @@ private fun rememberPowerSaveMode(context: Context, powerManager: PowerManager?)
 
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
-private fun rememberThermalStatus(powerManager: PowerManager?): State<Int> {
-    val thermalStatus = remember(powerManager) { mutableIntStateOf(powerManager?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE) }
-    DisposableEffect(powerManager) {
-        val listener = PowerManager.OnThermalStatusChangedListener { status -> thermalStatus.intValue = status }
-        powerManager?.addThermalStatusListener(listener)
-        onDispose { powerManager?.removeThermalStatusListener(listener) }
+private fun rememberThermalThrottling(context: Context): Boolean {
+    val throttling = remember(context) {
+        context.applicationContext.getSystemService(PowerManager::class.java)?.let(WallpaperThermalThrottling::of)
     }
-    return thermalStatus
+    return throttling?.isThrottled == true
+}
+
+/**
+ * Throttled from the moment the thermal status reaches moderate until it has stayed below for [THERMAL_COOL_DOWN_MILLIS]. Stopping the
+ * shader cools a warm phone and running it warms it again, so without the wait a phone near the limit would stop and start it over and over.
+ * One for the app, which follows the status from the first wallpaper on, so a wallpaper that opens during the wait also waits for the rest.
+ */
+@RequiresApi(Build.VERSION_CODES.Q)
+private class WallpaperThermalThrottling(private val powerManager: PowerManager) {
+    var isThrottled by mutableStateOf(isThermalThrottling(powerManager.currentThermalStatus))
+        private set
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val endCoolDown = Runnable { isThrottled = false }
+
+    init {
+        // Called on the main thread.
+        powerManager.addThermalStatusListener { status -> follow(status) }
+    }
+
+    /** Changes below moderate do not start the wait again. */
+    private fun follow(status: Int) {
+        if (isThermalThrottling(status)) {
+            handler.removeCallbacks(endCoolDown)
+            isThrottled = true
+        } else if (isThrottled && !handler.hasCallbacks(endCoolDown)) {
+            handler.postDelayed(endCoolDown, THERMAL_COOL_DOWN_MILLIS)
+        }
+    }
+
+    companion object {
+        private var current: WallpaperThermalThrottling? = null
+
+        /** Shared for the application's [powerManager]: its listener lasts as long as the app, so it must not hold a screen. Main thread only. */
+        fun of(powerManager: PowerManager): WallpaperThermalThrottling {
+            val shared = current?.takeIf { it.powerManager === powerManager }
+            // A missed callback would otherwise last until the status changes again.
+            shared?.follow(powerManager.currentThermalStatus)
+            return shared ?: WallpaperThermalThrottling(powerManager).also { current = it }
+        }
+    }
 }

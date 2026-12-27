@@ -77,6 +77,7 @@ import io.element.android.features.messages.impl.messagemenu.messageMenuBubble
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
+import io.element.android.features.messages.impl.timeline.actions.messageActions
 import io.element.android.features.messages.impl.timeline.components.event.TimelineItemEventContentView
 import io.element.android.features.messages.impl.timeline.components.receipt.ReadReceiptViewState
 import io.element.android.features.messages.impl.timeline.components.receipt.TimelineItemReadReceiptView
@@ -100,6 +101,7 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.ensureActiveLiveLocation
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.mustBeProtected
+import io.element.android.features.messages.impl.timeline.servicecards.serviceCard
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleReplyColor
 import io.element.android.libraries.designsystem.chatbackground.LocalIsInIncomingBubble
@@ -217,6 +219,7 @@ fun TimelineItemEventRow(
             eventSink = eventSink,
             modifier = contentModifier,
             onContentLayoutChange = onContentLayoutChange,
+            hideActionsFromAccessibility = selectionData.isSelectionModeActive && selectionData.canBeSelected,
         )
     },
 ) {
@@ -1031,6 +1034,9 @@ private fun MessageEventBubbleContent(
     val timestampPosition = if (needsInvalidContentLayout) {
         // The invalid content view will be displayed in all these cases, independent of the event content
         TimestampPosition.Aligned
+    } else if (event.content.messageActions.isNotEmpty() || event.content.serviceCard != null) {
+        // GUA FORK: like a poll, a message with actions or a card ends with buttons or a box, so its timestamp goes below them.
+        TimestampPosition.Below
     } else {
         when (val content = event.content) {
             is TimelineItemImageContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Overlay
@@ -1060,7 +1066,7 @@ private fun MessageEventBubbleContent(
             is TimelineItemAttachmentsContent -> ContentPadding.CaptionedMedia
             is TimelineItemStickerContent,
             is TimelineItemLocationContent -> ContentPadding.Media
-            else -> ContentPadding.Textual
+            else -> if (event.content.serviceCard != null) ContentPadding.CaptionedMedia else ContentPadding.Textual
         }
     }
     CommonLayout(

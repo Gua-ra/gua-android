@@ -14,6 +14,7 @@ import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoUpload
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
+import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
 import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.matrix.ui.chatbackground.aChatBackgroundPhoto
 
@@ -74,6 +75,7 @@ class ChatThemeStatePreviewParam : PreviewParameterProvider<ChatThemeState> {
             ),
             aChatThemeState(current = ChatArtwork.PhotoGrutaAzul.theme, page = ChatThemePage.WallpaperPicker),
             aChatThemeState(current = ChatArtwork.PhotoGrutaAzul.theme, showsPhotoCredits = true),
+            aChatThemeState(licenceNoticeCredit = ChatArtwork.PhotoManedWolfSmiling.credit(isLight = true)),
         )
 }
 
@@ -101,6 +103,7 @@ internal fun aChatThemeState(
     preview: ChatThemePreview? = null,
     photoDraft: ChatBackgroundPhotoDraft? = null,
     showsPhotoCredits: Boolean = false,
+    licenceNoticeCredit: ChatPhotoCredit? = null,
     operation: ChatThemeOperation = ChatThemeOperation.Save,
     action: AsyncAction<Unit> = AsyncAction.Uninitialized,
     eventSink: (ChatThemeEvent) -> Unit = {},
@@ -117,6 +120,7 @@ internal fun aChatThemeState(
     preview = preview,
     photoDraft = photoDraft,
     showsPhotoCredits = showsPhotoCredits,
+    licenceNoticeCredit = licenceNoticeCredit,
     operation = operation,
     action = action,
     eventSink = eventSink,

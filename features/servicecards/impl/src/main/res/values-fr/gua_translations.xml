@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+  <string name="gua_service_connect_title_values">Connectez-vous pour voir ici les montants actuels</string>
+  <string name="gua_service_connect_title_pay">Connectez-vous pour payer ici</string>
+  <string name="gua_service_connect_title_named">Se connecter à %1$s</string>
+  <string name="gua_service_connect_message">Ensuite, les montants actuels et les options de paiement apparaîtront dans cette conversation.</string>
+  <string name="gua_service_connect_message_pay">Connectez-vous pour consulter votre solde à jour et payer directement dans Gua.</string>
+  <string name="gua_service_connect_sign_in">Se connecter</string>
+  <string name="gua_service_connect_open_portal">Ouvrir le portail</string>
+  <string name="gua_service_connect_error">Impossible de se connecter. Veuillez réessayer.</string>
+  <string name="gua_service_payment_unavailable_title">Impossible d’obtenir le montant actuel</string>
+  <string name="gua_service_payment_unavailable_message">Veuillez réessayer dans quelques minutes.</string>
+</resources>

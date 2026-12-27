@@ -23,7 +23,7 @@
     <string name="gua_stickers_remove_favourite">Remover dos favoritos</string>
     <string name="gua_stickers_remove_recent">Remover dos recentes</string>
     <string name="gua_stickers_saved">Salva nas minhas figurinhas</string>
-    <string name="gua_stickers_delete_title">Apagar esta figurinha?</string>
+    <string name="gua_stickers_delete_title">Excluir esta figurinha?</string>
     <string name="gua_stickers_delete_message">Ela será removida de Minhas figurinhas em todos os seus dispositivos.</string>
     <string name="gua_stickers_from_pack">De %1$s</string>
     <string name="gua_stickers_none_found">Nenhuma figurinha encontrada</string>

@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Please see LICENSE files in the repository root for full details.
  *
- * Copied verbatim from the Gua Wallpaper Lab page, script 1 of 4 (the Live section).
- * Do not edit here: change the Lab, then copy the whole script again.
+ * The source of the Live section's shaders. ../README.md says how to bake a change into the apps.
  */
 
 // Gua live wallpapers (section 'live', kind 'webgl').
@@ -167,7 +166,7 @@ void main(){
     blurb: 'Rose glass beads rise and gently merge, bending the light behind them; each message buds a new bead from your bubble.',
     bubble: { light: 'purple', dark: 'pink' },
     frag: glass({
-      light: { b0: '#FBE0E4', b1: '#FDECE5', bs: '#F8D3D1', d0: '#F7C3B5', d1: '#EF8E80', rim: '#FFFFFF', glow: '#FBD9CC', pg: '#F6C2BB', ra: 0.75, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
+      light: { b0: '#F4BFCB', b1: '#FADACA', bs: '#EDAAB4', d0: '#F4A693', d1: '#D9655F', rim: '#FFF4EE', glow: '#FDD3BD', pg: '#EE9FA0', ra: 0.75, rimA: 0.8, bw: 0.55, ct: 0.40, sh: 0.10 },
       dark: { b0: '#130B19', b1: '#1E1026', bs: '#2A1531', d0: '#D9607F', d1: '#6B2A55', rim: '#FFB3C4', glow: '#F08AA0', pg: '#7A2C55', ra: 0.75, rimA: 0.5, bw: 0.6, ct: 0.55, sh: 0.0 }
     })
   });
@@ -177,7 +176,7 @@ void main(){
     blurb: 'The same glass beads in sea blue and ice; each message buds a new bead from your bubble.',
     bubble: { light: 'teal', dark: 'teal' },
     frag: glass({
-      light: { b0: '#D8EBF7', b1: '#E9F4FA', bs: '#C8E2F2', d0: '#BFE3F0', d1: '#5FA3CF', rim: '#FFFFFF', glow: '#CDEFF7', pg: '#B9DCF0', ra: 0.72, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
+      light: { b0: '#9CC9E8', b1: '#C9E5F3', bs: '#7DB6DE', d0: '#93D2E8', d1: '#2F7FB8', rim: '#F2FBFF', glow: '#BDEBF5', pg: '#86C2E4', ra: 0.72, rimA: 0.8, bw: 0.55, ct: 0.40, sh: 0.10 },
       dark: { b0: '#0C1420', b1: '#101C2C', bs: '#16263A', d0: '#7FD3E6', d1: '#2F6FA3', rim: '#CFF4FF', glow: '#8FE0F0', pg: '#1F5A80', ra: 0.75, rimA: 0.5, bw: 0.6, ct: 0.55, sh: 0.0 }
     })
   });
@@ -229,12 +228,12 @@ void main(){
   } else {
     // Slower hue drift than dark, so the stronger colours stay calm behind messages. 0.24 keeps the phase of the still.
     hc=fract(ph*0.035+q.x*0.35+q.y*0.25+t*0.15+0.24)*3.0;
-    vec3 s0=hex(0xFBCBDA.0),s1=hex(0xC0DCFA.0),s2=hex(0xC6EFDE.0);
+    vec3 s0=hex(0xF4ADC8.0),s1=hex(0x98C2F3.0),s2=hex(0x9FE0CB.0);
     vec3 sh=hc<1.0?mix(s0,s1,smoothstep(0.0,1.0,hc)):(hc<2.0?mix(s1,s2,smoothstep(1.0,2.0,hc)):mix(s2,s0,smoothstep(2.0,3.0,hc)));
-    col=hex(0xE7EEF7.0);
+    col=hex(0xCCD6EC.0);
     col=mix(col,sh,(0.25+0.75*lit)*0.9*k);
-    col=mix(col,hex(0xCDD5E8.0),shade*0.70*k);
-    col=mix(col,vec3(1.0),ridge*0.70);
+    col=mix(col,hex(0x98A3CF.0),shade*0.62*k);
+    col=mix(col,hex(0xFBF7FF.0),ridge*0.70);
     col=mix(col,hex(0xDCC8F0.0),clamp(sendGlow(q,o,asp)*0.7,0.0,1.0));
   }
   gl_FragColor=vec4(dither(clamp(col,0.0,1.0)),1.0);
@@ -422,7 +421,7 @@ void main(){
   float t=u_time;
   bool dk=u_dark>0.5;
   vec2 o=sendAt(asp);
-  float hz=0.15;
+  float hz=0.345;
   float s=clamp((q.y-hz)/(1.0-hz),0.0,1.0);
   vec3 col;
   if(dk) col=mix(mix(hex(0x0E2733.0),hex(0x061024.0),smoothstep(0.0,0.25,s)),hex(0x050A1C.0),smoothstep(0.25,0.6,s));
@@ -489,7 +488,7 @@ void main(){
       float sn=ih1(idx,floor(vrel*4.5+hh)+fl*9.0+40.0)/1019.0;
       tc=mix(tc,hex(0xF2F6FA.0),smoothstep(0.22,0.04,tier)*step(0.70,sn)*0.45*smoothstep(0.0,0.2,abs(fx)*2.0/max(w,0.001)-0.3));
       col=mix(col,tc,tree*(1.0-ground));
-      col=mix(col,mix(hex(0xFFFFFF.0),hex(0xEDF2F7.0),fl*0.6+(base-q.y)*3.0),ground);
+      col=mix(col,mix(hex(0xFFFFFF.0),hex(0xEDF2F7.0),min(fl*0.6+(base-q.y)*3.0,1.0)),ground);
     }
   }
   float sg=sendGlow(q,o,asp);
@@ -546,12 +545,14 @@ void main(){
     col+=hex(0xE9D7AE.0)*sheen*0.35*k;
     col+=hex(0x2F7A6A.0)*0.35*sg;
   } else {
-    vec3 lo=hex(0xC4D5C3.0), md=hex(0xDCE9DA.0), hi=hex(0xF4F9F4.0);
+    vec3 lo=hex(0x5BA48A.0), md=hex(0x8EC7AE.0), hi=hex(0xBCE3CF.0);
     col=mix(lo,md,smoothstep(0.0,0.6,body));
-    col=mix(col,hi,smoothstep(0.55,1.0,body));
+    col=mix(col,hi,smoothstep(0.5,1.0,body));
+    // The far side of a fold falls into shade, which is what gives the cloth its weight.
+    col=mix(col,hex(0x3F8A74.0),pow(max(cos(ph-3.4),0.0),3.0)*(0.55-0.35*s2)*0.45);
     col=mix(md,col,k);
-    col+=vec3(1.0)*sheen*0.05;
-    col=mix(col,hex(0xBFDCCB.0),clamp(sg*0.5,0.0,1.0));
+    col=mix(col,hex(0xE4F5E6.0),sheen*0.55);
+    col=mix(col,hex(0x7CC0A5.0),clamp(sg*0.5,0.0,1.0));
   }
   gl_FragColor=vec4(dither(clamp(col,0.0,1.0)),1.0);
 }`
@@ -599,11 +600,11 @@ void main(){
     col+=hex(0xA8F2EC.0)*sq(v)*0.05*k;
     col+=hex(0x7FE0E6.0)*(0.30*ring+0.16*sg);
   } else {
-    col=mix(hex(0xF2E5CE.0),hex(0xD9F2ED.0),smoothstep(0.18,0.62,q.y));
-    col=mix(col,hex(0xC8EBE7.0),smoothstep(0.55,1.0,q.y)*0.55);
-    float k=1.0-0.5*bb;
-    col=mix(col,col*hex(0xE7EEE6.0),(1.0-clamp(v,0.0,1.0))*0.35*k);
-    col=mix(col,vec3(1.0),clamp(v*0.35*k,0.0,1.0));
+    col=mix(hex(0xEBD3A4.0),hex(0xA5E0D6.0),smoothstep(0.10,0.50,q.y));
+    col=mix(col,hex(0x5FC3CC.0),smoothstep(0.42,1.0,q.y)*0.95);
+    float k=1.0-0.35*bb;
+    col=mix(col,col*hex(0xC4DCD6.0),(1.0-clamp(v,0.0,1.0))*0.45*k);
+    col=mix(col,hex(0xF6FFF2.0),clamp(v*0.50*k,0.0,1.0));
     col=mix(col,hex(0xA9DCDC.0),clamp(sg*0.55,0.0,1.0));
     col=mix(col,hex(0xFFFFFF.0),clamp(ring*0.85,0.0,1.0));
     col=mix(col,hex(0x8CCBCF.0),clamp(exp(-sq((d-ringR(asp)+0.02)/0.012))*sqrt(u_pulse)*0.35,0.0,1.0));
@@ -687,8 +688,8 @@ void main(){
   } else {
     // Shallow water seen at a low angle: deeper aqua at the top, pale over the sand below.
     float bb=bubbleBand(q.y);
-    col=mix(hex(0xE1F1EE.0),hex(0xC9ECEE.0),smoothstep(0.05,0.55,q.y));
-    col=mix(col,hex(0xB3DFE5.0),smoothstep(0.55,1.0,q.y));
+    col=mix(hex(0xCDEBDD.0),hex(0x93D9DC.0),smoothstep(0.02,0.50,q.y));
+    col=mix(col,hex(0x55B3CC.0),smoothstep(0.45,1.0,q.y));
     // Swell crests: thin bright lines that compress towards the top (perspective).
     float zy=1.0/(1.25-q.y);
     float cr=sin(zy*26.0+2.0*sin(q.x*5.0*zy*0.5+t*0.20)+1.2*sin(q.x*13.0-t*0.25)-t*0.55);
@@ -696,7 +697,7 @@ void main(){
     float crest=pow(max(cr,0.0),12.0)*brk;
     float trough=pow(max(-cr,0.0),3.0);
     float topk=smoothstep(0.35,0.85,q.y);
-    col=mix(col,hex(0xA9D6DC.0),trough*0.22*(0.25+0.75*topk)*(0.5+0.5*brk));
+    col=mix(col,hex(0x3F9DBB.0),trough*0.30*(0.30+0.70*topk)*(0.5+0.5*brk));
     col=mix(col,vec3(1.0),crest*0.75*(0.2+0.8*topk));
     // Crisp four-point glints that flash briefly, mostly up in the deeper water.
     float gl=0.0;
@@ -917,13 +918,13 @@ void main(){
     sk0=hex(0x141A33.0);sk1=hex(0x232546.0);bk=hex(0x0B0A14.0);
     bl0=hex(0x7A4F18.0);bl1=hex(0xD99E32.0);bl2=hex(0xFFD877.0);pt0=hex(0xC08A2C.0);pt1=hex(0xFFDB80.0);
   } else {
-    sk0=hex(0xFBE0CB.0);sk1=hex(0xC8E2F6.0);bk=hex(0x6A5560.0);
-    bl0=hex(0xC9668F.0);bl1=hex(0xE993B6.0);bl2=hex(0xFBD3E3.0);pt0=hex(0xE48AB0.0);pt1=hex(0xF9CFE0.0);
+    sk0=hex(0xF9CBAE.0);sk1=hex(0xA6CFF1.0);bk=hex(0x6A5560.0);
+    bl0=hex(0xC9668F.0);bl1=hex(0xE993B6.0);bl2=hex(0xFBD3E3.0);pt0=hex(0xDB6C9C.0);pt1=hex(0xF7BDD5.0);
   }
   vec3 col=mix(sk0,sk1,smoothstep(0.1,1.0,q.y));
   if(dk) col=mix(col,hex(0x3A2F55.0),exp(-sq((q.y-0.62)/0.22))*0.30);
   // Lilac between the peach and the blue: mixed directly they meet in grey.
-  else   col=mix(mix(mix(sk0,hex(0xFCE8D6.0),smoothstep(0.0,0.32,q.y)),hex(0xEEE8F7.0),smoothstep(0.39,0.66,q.y)),sk1,smoothstep(0.55,0.82,q.y));
+  else   col=mix(mix(mix(sk0,hex(0xFADABF.0),smoothstep(0.0,0.32,q.y)),hex(0xDDCFF1.0),smoothstep(0.39,0.66,q.y)),sk1,smoothstep(0.55,0.82,q.y));
   vec2 cp=q+u_tilt*0.010;
   // Canopy seen out of focus: soft blossom masses across the top, ragged towards 30%.
   float cn=vnoise(cp*vec2(3.2,4.0)+vec2(1.3,t*0.004))*0.6+vnoise(cp*vec2(7.0,8.0)+vec2(7.1,2.2+t*0.006))*0.4;
@@ -978,7 +979,8 @@ void main(){
 
   // ------------------------------------------------------------- Rain Glass
   // Looking out through a rainy window: a soft, defocused scene behind glass beaded with
-  // drops that refract it upside down, plus a few drops that slide down leaving clear trails.
+  // resting drops that refract it upside down. Now and then one creeps down, takes in the
+  // beads it meets and leaves a clear trail that mists over again.
   // Light: a green garden on a grey morning. Dark: city lights at night. The send wipes a
   // clear streak up the glass from the sent bubble.
   add({
@@ -987,72 +989,176 @@ void main(){
     blurb: 'Rain beads on the window over a soft garden by day and city lights at night; your message wipes a clear streak.',
     bubble: { light: 'green', dark: 'blue' },
     frag: `
+// Exact hashes: see Boreal's. Every place and every on or off below comes from them, so all GPUs draw the same glass.
+float ihm(float x){return x-1019.0*floor((x+0.5)*(1.0/1019.0));}
+float icube(float n){return ihm(ihm(n*n)*n);}
+float ih(vec2 c,float s){return icube(ihm(icube(ihm(c.x*19.0+c.y*56.0+s*211.0+101.0))+c.x*233.0+s*331.0+13.0));}
+vec2 ih2(float n){return fract(n*vec2(0.3271483,0.9194175));}
+
+vec3 disc(vec3 c,vec2 p,vec2 ct,float r,vec3 night,vec3 day,float a,bool dk){
+  float dd=length(p-ct)/r;
+  a*=smoothstep(1.0,0.70,dd)*(0.78+0.22*smoothstep(0.5,0.92,dd));
+  return dk?c+night*(a*0.50):mix(c,day,a*0.75);
+}
 vec3 scene(vec2 p,float asp,bool dk){
-  vec3 c;
-  if(dk) c=mix(hex(0x101826.0),hex(0x0B111C.0),smoothstep(0.3,1.0,p.y));
-  else   c=mix(hex(0xC0DBD7.0),hex(0xBAD6E1.0),smoothstep(0.3,1.0,p.y));
-  for(int i=0;i<7;i++){
-    float fi=float(i);
-    vec2 h=hash22(vec2(fi*3.1,7.7));
-    vec2 ct=vec2(asp*(0.06+0.88*h.x),0.60+0.30*h.y);
-    if(i>4) ct.y=0.22+0.18*h.y;
-    float r=mix(0.05,0.11,fract(h.x*7.3+h.y));
-    float dd=length(p-ct)/r;
-    float disc=smoothstep(1.0,0.70,dd)*(0.78+0.22*smoothstep(0.5,0.92,dd));
-    vec3 lc;
-    if(dk) lc=fi<2.0?hex(0xE2A55C.0):(fi<4.0?hex(0xC9607A.0):hex(0x3F9EB0.0));
-    else   lc=fi<3.0?hex(0x78A984.0):(fi<5.0?hex(0x9DC082.0):hex(0xA1C5B1.0));
-    float a=(i>4?0.45:0.85)*disc;
-    if(dk) c+=lc*a*0.50; else c=mix(c,lc,a*0.75);
-  }
+  float s=smoothstep(0.3,1.0,p.y);
+  vec3 c=dk?mix(hex(0x101826.0),hex(0x0B111C.0),s):mix(hex(0xC0DBD7.0),hex(0xBAD6E1.0),s);
+  c=disc(c,p,vec2(asp*0.4825,0.7335),0.1070,hex(0xE2A55C.0),hex(0x78A984.0),0.85,dk);
+  c=disc(c,p,vec2(asp*0.3805,0.8936),0.0882,hex(0xE2A55C.0),hex(0x78A984.0),0.85,dk);
+  c=disc(c,p,vec2(asp*0.4804,0.8218),0.0636,hex(0xC9607A.0),hex(0x78A984.0),0.85,dk);
+  c=disc(c,p,vec2(asp*0.1213,0.8403),0.0686,hex(0xC9607A.0),hex(0x9DC082.0),0.85,dk);
+  c=disc(c,p,vec2(asp*0.9201,0.7161),0.0813,hex(0x3F9EB0.0),hex(0x9DC082.0),0.85,dk);
+  c=disc(c,p,vec2(asp*0.5489,0.2382),0.0594,hex(0x3F9EB0.0),hex(0xA1C5B1.0),0.45,dk);
+  c=disc(c,p,vec2(asp*0.4562,0.3997),0.0671,hex(0x3F9EB0.0),hex(0xA1C5B1.0),0.45,dk);
   return c;
+}
+
+// Sliding drops: one lane has at most one, on a 60 s round. It swells for 6 s, creeps down in 4 steps for 22 s, rests
+// and has dried by 58 s. 1800 s holds 30 whole rounds, so nothing jumps where the time wraps. The 46 s put one drop
+// halfway down at the still's time and start a second just after it, so the picture is seen to move as soon as it opens.
+// x: seconds into the round, y: which round.
+vec2 turn(float lane){
+  float s=u_time+46.0+lane*23.0;
+  float n=floor(s/60.0);
+  return vec2(s-60.0*n,n-30.0*floor((n+0.5)/30.0));
+}
+// x: centre line, y: start height, z: how far it goes, w: its widest radius, 0 for no drop this round.
+vec4 dropOf(float lane,float n,float lw){
+  vec2 id=vec2(lane,n);
+  vec2 a=ih2(ih(id,63.0)); vec2 b=ih2(ih(id,65.0));
+  return vec4((lane+0.5)*lw+(a.x-0.5)*0.030,mix(0.52,1.00,a.y),mix(0.28,0.56,b.x),step(254.5,ih(id,61.0))*mix(0.0150,0.0210,b.y));
+}
+// The path depends on the height alone, so a trail stays where its drop went.
+float pathAt(vec4 d,float y){
+  return d.x+0.0055*sin(y*11.0+d.x*90.0)+0.0020*sin(y*29.0+d.x*170.0);
+}
+// x: height, y: share of the way gone, z: speed (0..1), w: size (0..1).
+vec4 rideOf(vec4 d,float s){
+  float k=clamp((s-6.0)/22.0,0.0,1.0)*4.0;
+  float i=min(floor(k),3.0);
+  float u=clamp((k-i-0.4)/0.6,0.0,1.0);
+  float v=(i+u*u*(3.0-2.0*u))*0.25;
+  return vec4(d.y-d.z*v*(0.6+0.4*v),v,4.0*u*(1.0-u),smoothstep(0.0,6.0,s)*(1.0-smoothstep(44.0,58.0,s))*(1.0-0.22*v));
+}
+// x: seconds since the drop went by this height, evened out over its steps, -1 where it has not been.
+// y: the share of the way it had gone by then.
+vec2 sinceDrop(vec4 d,float s,float yd,float y){
+  float w=(d.y-y)/d.z;
+  float v=(sqrt(0.36+1.6*clamp(w,0.0,1.0))-0.6)/0.8;
+  return vec2((y<yd||w<0.0||d.w<=0.0)?-1.0:max(s-6.0-22.0*v,0.0),v);
 }
 void main(){
   float asp=u_res.x/u_res.y;
-  vec2 q=gl_FragCoord.xy/u_res.y;
-  float t=u_time;
+  // The tilt moves the whole glass, as it moves the still. The sent bubble stays where it is on the screen.
+  vec2 q=gl_FragCoord.xy/u_res.y+u_tilt*0.015;
   bool dk=u_dark>0.5;
-  vec2 o=sendAt(asp);
+  vec2 o=sendAt(asp)+u_tilt*0.015;
   float sg=sendGlow(q,o,asp);
   float bb=bubbleBand(q.y);
   // Wipe: a clear vertical streak above the sent bubble that refills from the top.
   float wtop=o.y+0.75*sqrt(u_pulse);
   float wx=abs(q.x-o.x+0.03*(q.y-o.y));
-  float wipe=step(0.02,u_pulse)*smoothstep(0.085,0.045,wx)*smoothstep(o.y-0.02,o.y+0.01,q.y)*smoothstep(wtop,wtop-0.03,q.y);
+  float wiped=smoothstep(0.0,0.12,u_pulse);
+  float wipe=wiped*smoothstep(0.085,0.045,wx)*smoothstep(o.y-0.02,o.y+0.01,q.y)*smoothstep(wtop,wtop-0.03,q.y);
   vec2 off=vec2(0.0);
   float shade=0.0; float hi=0.0;
-  // Beaded drops: two grids.
+  // This pixel's lane and its drop. A drop never leaves its lane.
+  float lw=asp/5.0;
+  float lane=clamp(floor(q.x/lw),0.0,4.0);
+  vec2 tn=turn(lane);
+  vec4 d=dropOf(lane,tn.y,lw);
+  vec4 m=rideOf(d,tn.x);
+  vec2 dc=vec2(pathAt(d,m.x),m.x);
+  // Resting beads: two grids. A drop pulls in the beads it meets, and they form again as the glass dries.
   for(int i=0;i<2;i++){
     float fi=float(i);
     float sc=mix(16.0,34.0,fi);
-    vec2 gp=q*sc+vec2(fi*0.37,fi*0.71);
+    vec2 gs=vec2(fi*0.37,fi*0.71);
+    vec2 gp=q*sc+gs;
     vec2 id=floor(gp); vec2 f=fract(gp)-0.5;
-    float h=hash12(id+fi*41.0);
-    vec2 jo=(hash22(id+fi*9.0)-0.5)*0.55;
-    float r=mix(0.10,0.30,fract(h*13.1))*(1.0-0.25*fi);
-    float on=step(mix(0.35,0.20,fi)+0.25*bb,h)*(1.0-wipe);
-    vec2 v=(f-jo)/r;
-    float l=length(v*vec2(1.0,0.92));
-    float in_=smoothstep(1.0,0.86,l)*on;
-    off+=-v*in_*(r/sc)*2.6;
-    shade+=in_*smoothstep(0.55,1.0,l)*smoothstep(-0.2,0.6,-v.y);
-    hi+=in_*exp(-dot(v-vec2(-0.35,0.40),v-vec2(-0.35,0.40))*14.0);
+    vec2 key=id+vec2(fi*64.0,0.0);
+    float h=ih(key,17.0)/1019.0-mix(0.35,0.20,fi);
+    if(h>0.0){
+      // A wide bead sits nearer the middle of its cell, so the cell's edge never cuts it.
+      float wide=mix(0.10,0.30,ih2(ih(key,29.0)).x)*(1.0-0.25*fi);
+      vec2 jo=(ih2(ih(key,23.0))-0.5)*2.0*min(0.275,0.49-wide*1.1);
+      vec2 c=(id+0.5+jo-gs)/sc;
+      vec2 g=f-jo;
+      // 0.0075 is a little more than a drop ever pulls a bead.
+      if(dot(g,g)<sq(wide*1.09+0.0075*sc)&&h>0.25*bubbleBand(c.y)){
+        float bl=clamp(floor(c.x/lw),0.0,4.0);
+        vec2 btn=tn; vec4 bd=d; vec4 bm=m; vec2 bdc=dc;
+        if(abs(bl-lane)>0.5){ btn=turn(bl); bd=dropOf(bl,btn.y,lw); bm=rideOf(bd,btn.x); bdc=vec2(pathAt(bd,bm.x),bm.x); }
+        float grow=1.0; vec2 pull=vec2(0.0);
+        float dr=bd.w*bm.w;
+        if(dr>0.0){
+          vec2 to=bdc-c;
+          grow=smoothstep(0.8*dr,2.3*dr,length(to));
+          pull=(1.0-grow)*to;
+        }
+        vec2 ag=sinceDrop(bd,btn.x,bm.x,c.y);
+        if(ag.x>=0.0){
+          // The size the drop had as its middle went by, so the bead goes on from where it was.
+          float pr=bd.w*(1.0-0.22*ag.y);
+          float dx=pathAt(bd,c.y)-c.x;
+          float left=mix(smoothstep(0.8*pr,2.3*pr,abs(dx)),1.0,smoothstep(9.0,26.0,ag.x));
+          grow=min(grow,left); pull=vec2((1.0-left)*dx,0.0);
+        }
+        float r=wide*max(grow,0.05);
+        float lim=0.49-1.1*r;
+        vec2 v=(f-clamp(jo+pull*(0.35*sc),vec2(-lim),vec2(lim)))/r;
+        float l=length(v*vec2(1.0,0.92));
+        if(l<1.0){
+          float in_=smoothstep(1.0,0.86,l)*(1.0-wipe)*smoothstep(0.02,0.45,grow);
+          off+=-v*in_*(r/sc)*2.6;
+          shade+=in_*smoothstep(0.55,1.0,l)*smoothstep(-0.2,0.6,-v.y);
+          hi+=in_*exp(-dot(v-vec2(-0.35,0.40),v-vec2(-0.35,0.40))*14.0);
+        }
+      }
+    }
   }
-  // Sliding drops: one per column, each leaving a clear trail with a few beads.
-  float cw=asp/7.0;
-  float ci=floor(q.x/cw);
-  float ch=hash12(vec2(ci,3.3));
-  float per=11.0+9.0*ch;
-  float yd=1.15-fract(t/per+ch)*1.4;
-  float xd=(ci+0.5)*cw+cw*0.22*sin(yd*9.0+ch*6.0);
-  vec2 dv=(q-vec2(xd,yd))/vec2(0.020,0.026);
-  float run=smoothstep(1.0,0.85,length(dv))*step(0.35,ch)*(1.0-wipe);
-  off+=-dv*run*0.025;
-  shade+=run*smoothstep(0.5,1.0,length(dv))*smoothstep(-0.2,0.6,-dv.y);
-  hi+=run*exp(-dot(dv-vec2(-0.3,0.4),dv-vec2(-0.3,0.4))*12.0);
-  float trail=step(0.35,ch)*smoothstep(0.012,0.006,abs(q.x-xd))*step(yd,q.y)*smoothstep(yd+0.35,yd+0.02,q.y);
+  // The trail narrows and mists over with age, and leaves a few small beads.
+  float trail=0.0; float rin=0.0; float rr=1.0; vec2 rv=vec2(0.0);
+  float ago=sinceDrop(d,tn.x,m.x,q.y).x;
+  float px=ago>=0.0?pathAt(d,q.y):9.0;
+  if(abs(q.x-px)<0.016){
+    float dry=1.0-smoothstep(0.0,17.0,ago);
+    float w=d.w*0.62*(0.45+0.55*dry)*smoothstep(0.0,0.035,d.y-q.y);
+    float e=(q.x-px)/max(w,0.0001);
+    trail=smoothstep(1.0,0.35,abs(e))*dry*dry*0.85;
+    off.x+=-e*trail*0.0035;
+    float ry=floor(q.y*45.0);
+    vec2 key=vec2(lane*37.0+tn.y,ry);
+    if(ih(key,11.0)<470.5){
+      vec2 rh=ih2(ih(key,7.0));
+      float ty=(ry+0.5+(rh.x-0.5)*0.45)/45.0;
+      float ta=sinceDrop(d,tn.x,m.x,ty).x;
+      float rg=step(0.0,ta)*smoothstep(1.0,2.6,(ty-m.x)/max(d.w,0.0001))*smoothstep(0.01,0.04,d.y-ty)*(1.0-smoothstep(8.0,22.0,ta));
+      rr=mix(0.0022,0.0048,rh.y)*max(rg,0.05);
+      rv=(q-vec2(pathAt(d,ty)+(rh.y-0.5)*0.005,ty))/rr;
+      rin=smoothstep(1.0,0.80,length(rv))*smoothstep(0.05,0.3,rg);
+    }
+  }
+  // The drop itself: round at rest, longer and narrower at the top while it moves.
+  float R=max(d.w*m.w,0.0001);
+  vec2 dv=(q-dc)/(R*vec2(1.0,1.12+0.22*m.z));
+  dv.x*=1.0+(0.12+0.30*m.z)*clamp(dv.y,0.0,1.0);
+  float dl=length(dv);
+  if(dl<1.0){
+    float run=smoothstep(1.0,0.87,dl)*smoothstep(0.0005,0.004,d.w*m.w)*(1.0-wipe);
+    off=mix(off,-dv*R*1.35,run);
+    shade=mix(shade,smoothstep(0.5,1.0,dl)*smoothstep(-0.2,0.6,-dv.y),run);
+    hi=mix(hi,exp(-dot(dv-vec2(-0.32,0.40),dv-vec2(-0.32,0.40))*13.0),run);
+    trail=max(trail*(1.0-run),run*0.75);
+    rin*=1.0-run;
+  }
+  if(rin>0.0){
+    off+=-rv*rin*rr*2.0;
+    shade+=rin*smoothstep(0.55,1.0,length(rv))*smoothstep(-0.2,0.6,-rv.y);
+    hi+=rin*exp(-dot(rv-vec2(-0.35,0.40),rv-vec2(-0.35,0.40))*14.0);
+  }
   vec3 col=scene(q+off,asp,dk);
-  float wedge=exp(-sq((wx-0.072)/0.005))*smoothstep(o.y-0.02,o.y+0.01,q.y)*smoothstep(wtop,wtop-0.03,q.y)*step(0.02,u_pulse);
+  float wedge=exp(-sq((wx-0.072)/0.005))*smoothstep(o.y-0.02,o.y+0.01,q.y)*smoothstep(wtop,wtop-0.03,q.y)*wiped;
   // Fine mist on the glass, cleared by trails and by the wipe.
   float mist=(1.0-max(trail,wipe))*(0.65+0.35*vnoise(q*vec2(40.0,28.0)));
   if(dk){

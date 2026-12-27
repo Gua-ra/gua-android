@@ -54,6 +54,7 @@ import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvi
 import io.element.android.features.messages.test.timeline.voicemessages.composer.FakeDefaultVoiceMessageComposerPresenterFactory
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationState
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetState
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
@@ -1600,6 +1601,15 @@ class MessagesPresenterTest {
         }
     }
 
+    @Test
+    fun `present - the cards of the timeline have one sheet`() = runTest {
+        val sheetState = aServiceCardSheetState()
+        createMessagesPresenter(serviceCardSheetState = sheetState).testWithLifecycleOwner {
+            assertThat(awaitItem().serviceCardSheetState).isSameInstanceAs(sheetState)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun TestScope.createMessagesPresenter(
         coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
         timeline: Timeline = FakeTimeline(),
@@ -1633,6 +1643,7 @@ class MessagesPresenterTest {
         roomMemberModerationPresenter: Presenter<RoomMemberModerationState> = Presenter {
             aRoomMemberModerationState()
         },
+        serviceCardSheetState: ServiceCardSheetState = aServiceCardSheetState(),
         encryptionService: FakeEncryptionService = FakeEncryptionService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         actionListEventSink: (ActionListEvent) -> Unit = {},
@@ -1659,6 +1670,7 @@ class MessagesPresenterTest {
             pinnedMessagesBannerPresenter = { aLoadedPinnedMessagesBannerState() },
             roomCallStatePresenter = { aStandByCallState() },
             roomMemberModerationPresenter = roomMemberModerationPresenter,
+            serviceCardSheetPresenter = { serviceCardSheetState },
             snackbarDispatcher = SnackbarDispatcher(),
             dispatchers = coroutineDispatchers,
             clipboardHelper = clipboardHelper,

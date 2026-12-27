@@ -33,7 +33,7 @@
     <string name="gua_stickers_editor_unreadable">No se pudo abrir esta imagen</string>
     <string name="gua_gifs_trending">Tendencias</string>
     <string name="gua_gifs_none_found">No se encontraron GIF</string>
-    <string name="gua_gifs_caption">Añadir un comentario</string>
+    <string name="gua_gifs_caption">Agregar una leyenda</string>
     <string name="gua_a11y_expressions_open">Stickers y GIF</string>
     <string name="gua_a11y_expressions_open_no_gifs">Emojis y stickers</string>
     <string name="gua_a11y_expressions_keyboard">Teclado</string>
