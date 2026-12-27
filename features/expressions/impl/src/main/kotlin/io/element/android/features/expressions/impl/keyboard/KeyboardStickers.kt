@@ -53,9 +53,10 @@ class KeyboardStickers(
 
     suspend fun send(received: Received, composer: ExpressionComposer): Outcome {
         if (received.route == KeyboardRoute.Gif) {
-            return gifSender.sendFile(received.file, composer.inReplyToEventId, composer.timelineMode).fold(
+            val answered = composer.inReplyToEventId
+            return gifSender.sendFile(received.file, answered, composer.timelineMode).fold(
                 onSuccess = {
-                    composer.onSent()
+                    composer.onSent(answered)
                     Outcome.SentGif
                 },
                 onFailure = { Outcome.Failed(it) },
@@ -63,11 +64,14 @@ class KeyboardStickers(
         }
         return try {
             val stickerFile = withContext(dispatchers.io) { stickerFile(received) } ?: return Outcome.NotOurs
+            // Both read before the upload: another reply can be started while it runs.
+            val answered = composer.inReplyToEventId
+            val relation = composer.stickerRelation()
             stickerSender.upload(stickerFile)
-                .flatMap { image -> stickerSender.send(image, composer.stickerRelation()).map { image } }
+                .flatMap { image -> stickerSender.send(image, relation).map { image } }
                 .fold(
                     onSuccess = { image ->
-                        composer.onSent()
+                        composer.onSent(answered)
                         Outcome.SentSticker(image)
                     },
                     onFailure = { Outcome.Failed(it) },

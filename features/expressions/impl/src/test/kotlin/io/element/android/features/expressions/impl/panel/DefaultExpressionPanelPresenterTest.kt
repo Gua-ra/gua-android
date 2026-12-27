@@ -49,6 +49,7 @@ import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.mediapickers.test.FakePickerProvider
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -704,6 +705,30 @@ class DefaultExpressionPanelPresenterTest {
         assertThat(snackbarDispatcher.snackbarMessage.first()?.messageResId).isEqualTo(R.string.gua_sticker_send_failed)
     }
 
+    @Test
+    fun `a reply started while a sticker or a GIF is sent is not ended by it`() = runTest {
+        val composer = RecordingComposer()
+        createPresenter(
+            composer = composer,
+            stickerSender = FakeStickerSender(sendResult = { _, _ ->
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                Result.success(AN_EVENT_ID)
+            }),
+            gifSender = FakeGifSender(sendResult = { _, _, _, _ ->
+                composer.inReplyToEventId = AN_EVENT_ID_2
+                Result.success(Unit)
+            }),
+        ).test {
+            val state = awaitEnabled()
+            listOf(PanelEvent.SendSticker(cat), PanelEvent.SendGif(aGif("g1"), caption = "")).forEach { event ->
+                composer.inReplyToEventId = AN_EVENT_ID
+                state.panelSink(event)
+                consumeItemsUntilTimeout()
+            }
+            assertThat(composer.answered).containsExactly(AN_EVENT_ID, AN_EVENT_ID)
+        }
+    }
+
     private fun aPickerProvider() = FakePickerProvider().apply { givenResult(Uri.parse("content://gallery/1")) }
 
     private fun anEditorEngine() = FakeStickerEditorEngine(
@@ -746,9 +771,10 @@ class DefaultExpressionPanelPresenterTest {
         renditions = mapOf(GifSize.Sm to GifRendition(animated = GifFile("https://static.klipy.com/$id.webp", 200, 100, 1000), still = null)),
     )
 
-    private class RecordingComposer(override val inReplyToEventId: EventId? = null) : ExpressionComposer {
+    private class RecordingComposer(override var inReplyToEventId: EventId? = null) : ExpressionComposer {
         override val timelineMode: Timeline.Mode = Timeline.Mode.Live
-        var sentCount = 0
+        val answered = mutableListOf<EventId?>()
+        val sentCount get() = answered.size
         val inserted = mutableListOf<String>()
 
         override suspend fun stickerRelation(): StickerRelation = inReplyToEventId?.let(StickerRelation::Reply) ?: StickerRelation.None
@@ -757,8 +783,8 @@ class DefaultExpressionPanelPresenterTest {
             inserted += emoji
         }
 
-        override fun onSent() {
-            sentCount++
+        override fun onSent(answered: EventId?) {
+            this.answered += answered
         }
     }
 

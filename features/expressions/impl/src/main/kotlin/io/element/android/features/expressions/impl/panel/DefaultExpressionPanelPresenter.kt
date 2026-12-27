@@ -201,10 +201,11 @@ class DefaultExpressionPanelPresenter(
             if (image.url in sendingStickerUrls) return
             sendingStickerUrls = sendingStickerUrls + image.url
             sessionCoroutineScope.launch {
+                val answered = composer.inReplyToEventId
                 stickerSender.send(image, composer.stickerRelation())
                     .onSuccess {
                         recentStickersStore.add(image)
-                        composer.onSent()
+                        composer.onSent(answered)
                     }
                     .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image) } }
                 sendingStickerUrls = sendingStickerUrls - image.url
@@ -216,10 +217,11 @@ class DefaultExpressionPanelPresenter(
             if (preview?.isSending == true) return
             if (preview != null) overlay = preview.copy(isSending = true)
             sessionCoroutineScope.launch {
-                gifSender.send(item, caption, composer.inReplyToEventId, composer.timelineMode)
+                val answered = composer.inReplyToEventId
+                gifSender.send(item, caption, answered, composer.timelineMode)
                     .onSuccess {
                         recentGifsStore.add(item.id)
-                        composer.onSent()
+                        composer.onSent(answered)
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                     }
                     .onFailure {
