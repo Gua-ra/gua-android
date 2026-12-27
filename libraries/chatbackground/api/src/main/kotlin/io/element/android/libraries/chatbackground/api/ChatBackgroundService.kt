@@ -13,6 +13,9 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import kotlinx.coroutines.flow.Flow
 
 interface ChatBackgroundService {
+    /** Emits when a failed read is worth another try: after each sync update, and when the server can be reached again. */
+    val retrySignals: Flow<Unit>
+
     fun preload()
 
     /** The chat's own theme last known for [roomId], without waiting: no theme until the cache has loaded. */

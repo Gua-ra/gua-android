@@ -16,11 +16,16 @@ import io.element.android.libraries.chatbackground.api.ChatBubbleColor
 import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.chatbackground.api.ChatThemeDefaultContent
 import io.element.android.libraries.chatbackground.api.ChatThemeEdit
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomStateEvent
+import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
+import io.element.android.libraries.matrix.test.sync.FakeSyncService
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -78,6 +83,42 @@ class DefaultChatBackgroundServiceTest {
             expectNoEvents()
         }
         assertThat(reads).isEqualTo(2)
+    }
+
+    @Test
+    fun `a failed read is tried again once after a sync update and once when the connection returns`() = runTest {
+        var reads = 0
+        val roomListService = FakeRoomListService()
+        val syncService = FakeSyncService(initialSyncState = SyncState.Offline)
+        val replies = ArrayDeque(
+            listOf(
+                RoomStateResult.Failed(IllegalStateException("offline")),
+                RoomStateResult.Failed(IllegalStateException("HTTP 500")),
+                RoomStateResult.Found(stored("sky", "\$server", 1_000)),
+            )
+        )
+        val service = createService(
+            matrixClient = FakeMatrixClient(roomListService = roomListService, syncService = syncService),
+            roomStateClient = FakeRoomStateClient {
+                reads++
+                replies.removeFirst()
+            },
+        )
+
+        service.themeFlow(FakeJoinedRoom()).test {
+            assertThat(awaitItem()).isEqualTo(ChatTheme.STOCK)
+            testScheduler.runCurrent()
+            assertThat(reads).isEqualTo(1)
+            syncService.emitSyncState(SyncState.Running)
+            testScheduler.runCurrent()
+            assertThat(reads).isEqualTo(2)
+            roomListService.emitSyncUpdate()
+            assertThat(awaitItem()).isEqualTo(preset(ChatBackgroundPreset.Sky))
+            roomListService.emitSyncUpdate()
+            testScheduler.runCurrent()
+            expectNoEvents()
+        }
+        assertThat(reads).isEqualTo(3)
     }
 
     @Test
@@ -373,10 +414,12 @@ class DefaultChatBackgroundServiceTest {
     }
 
     private fun TestScope.createService(
+        matrixClient: MatrixClient = FakeMatrixClient(),
         roomStateClient: RoomStateClient = FakeRoomStateClient(RoomStateResult.NotFound),
         cache: ChatBackgroundCache = InMemoryChatBackgroundCache(),
         foreground: FakeAppForegroundStateService = FakeAppForegroundStateService(),
     ) = DefaultChatBackgroundService(
+        matrixClient = matrixClient,
         roomStateClient = roomStateClient,
         cache = cache,
         appForegroundStateService = foreground,
