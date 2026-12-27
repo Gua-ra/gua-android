@@ -39,6 +39,9 @@ private const val RESTART_FADE_SECONDS = 1.0
 /** The still is composed this long before the fade, so its picture has loaded by then. */
 private const val RESTART_LEAD_SECONDS = 5.0
 
+/** The most one frame moves the time, as for the tilt: after a stall the scene goes on from where it stopped instead of jumping ahead. */
+private const val MAX_FRAME_STEP_NANOS = 100_000_000L
+
 /** The shader's `u_time`. It starts at the still's time, so the first frame is the still, and wraps every 30 minutes to keep precision. */
 internal fun liveWallpaperTime(stillTime: Float, elapsedSeconds: Double): Float {
     return ((stillTime + elapsedSeconds) % TIME_PERIOD_SECONDS).toFloat()
@@ -88,7 +91,7 @@ internal class LiveWallpaperClock(private val stillTime: Float) {
         if (lastFrameNanos != NO_TIME) {
             val delta = frameTimeNanos - lastFrameNanos
             if (delta < LIVE_WALLPAPER_FRAME_NANOS - FRAME_TOLERANCE_NANOS) return false
-            elapsedNanos += delta
+            elapsedNanos += min(delta, MAX_FRAME_STEP_NANOS)
         }
         lastFrameNanos = frameTimeNanos
         val elapsedSeconds = elapsedNanos / NANOS_PER_SECOND

@@ -257,7 +257,7 @@ class LiveThumbnailsTest {
         draw()
         repeat(60) { frame(it * 100L) }
         assertThat(LiveWallpaperSession.areThumbnailsOverFrameBudget).isFalse()
-        repeat(WATCHDOG_MINIMUM_FRAMES + 20) { frame(10_000 + it * 120L) }
+        repeat(60) { frame(10_000 + it * 120L) }
         assertThat(LiveWallpaperSession.areThumbnailsOverFrameBudget).isTrue()
         assertThat(LiveWallpaperSession.isOverFrameBudget).isFalse()
     }
