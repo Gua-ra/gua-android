@@ -159,6 +159,10 @@ class DefaultChatThemeSetting(
 
     override suspend fun setLocalPhoto(photo: ChatBackgroundPhotoUpload, dim: Int, alignX: Int, alignY: Int): Result<Unit> {
         loadedPhoto.await()
+        // Without the wallpaper the photo replaces, the first read after a sync looks like a newer choice and drops the photo.
+        if (!hasContentToEdit()) {
+            return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
+        }
         return sessionCoroutineScope.async {
             photoMutex.withLock {
                 runCatchingExceptions { withContext(dispatchers.io) { photoFiles.write(photo.data) } }
@@ -236,7 +240,7 @@ class DefaultChatThemeSetting(
         result
     }
 
-    /** Whether an edit can keep part of the content: it was read, or is a whole theme this device is storing. */
+    /** Whether an edit or a local photo can start from the content: it was read, or is a whole theme this device is storing. */
     private suspend fun hasContentToEdit(): Boolean {
         if (synchronized(lock) { isKnown || writesInFlight > 0 }) return true
         refresh(isAfterSync = synchronized(lock) { hasSynced })

@@ -539,6 +539,50 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
+    fun `a local photo fails until the default is read, then survives the syncs after it`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = null
+        val cache = InMemoryChatBackgroundCache()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, roomListService = roomListService, stored = { stored }, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isFailure).isTrue()
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
+
+        stored = oceanTealContent
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isSuccess).isTrue()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        roomListService.emitSyncUpdate()
+        settle()
+
+        val file = photoFiles(sessionPaths).single()
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(file), ChatBubbleColor.Teal))
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(file.name)
+    }
+
+    @Test
+    fun `a local photo is kept once a sync shows that no default is stored`() = runTest {
+        val roomListService = FakeRoomListService()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(roomListService = roomListService, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isSuccess).isTrue()
+
+        assertThat(setting.theme.value.background).isEqualTo(aLocalPhoto(photoFiles(sessionPaths).single()))
+    }
+
+    @Test
     fun `a bubble change keeps the local photo`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
