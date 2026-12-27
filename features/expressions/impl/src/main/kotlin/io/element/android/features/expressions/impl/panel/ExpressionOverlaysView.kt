@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -29,12 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.ImageLoader
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.expressions.api.gif.GifImageLoader
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifRenditions
 import io.element.android.features.expressions.api.sticker.StickerContent
@@ -62,7 +66,7 @@ import io.element.android.features.expressions.api.R as ApiR
 @Composable
 internal fun ExpressionOverlaysView(
     state: DefaultExpressionPanelState,
-    gifImageLoader: ImageLoader,
+    gifImageLoader: GifImageLoader,
 ) {
     val dismiss = { state.panelSink(PanelEvent.DismissOverlay) }
     when (val overlay = state.overlay) {
@@ -80,12 +84,17 @@ internal fun ExpressionOverlaysView(
             onSubmitClick = { state.panelSink(PanelEvent.ConfirmDeleteSticker) },
             onDismiss = dismiss,
         )
-        is ExpressionOverlay.GifPreview -> ModalBottomSheet(onDismissRequest = dismiss, scrollable = true) {
+        is ExpressionOverlay.GifPreview -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            scrollable = true,
+            // Half open, the sheet ends above its send button.
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        ) {
             GifPreviewContent(
                 item = overlay.item,
-                isFavourite = overlay.item.id in state.favouriteGifIds,
+                isFavourite = overlay.item.favourite in state.favouriteGifs,
                 isSending = overlay.isSending,
-                imageLoader = gifImageLoader,
+                imageLoader = gifImageLoader.forProvider(overlay.item.provider),
                 onToggleFavourite = { state.panelSink(PanelEvent.ToggleGifFavourite(overlay.item)) },
                 onSend = { caption -> state.panelSink(PanelEvent.SendGif(overlay.item, caption)) },
             )
@@ -188,12 +197,20 @@ internal fun GifPreviewContent(
                 file = shown,
                 imageLoader = imageLoader,
                 contentDescription = stringResource(ApiR.string.gua_a11y_gif, item.title.ifBlank { GifRenditions.DEFAULT_BODY }),
+                // Without fillMaxWidth, which makes a square or tall picture ignore the height limit and run under the caption.
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
                     .heightIn(max = 320.dp)
                     .aspectRatio(shown.width.toFloat() / shown.height.coerceAtLeast(1))
                     .clip(RoundedCornerShape(12.dp)),
                 play = true,
+            )
+        }
+        item.credit?.let { credit ->
+            Text(
+                text = credit,
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -223,10 +240,10 @@ internal fun GifPreviewContent(
 
 @PreviewsDayNight
 @Composable
-internal fun GifPreviewContentPreview() = ElementPreview {
+internal fun GifPreviewContentPreview(@PreviewParameter(GifItemPreviewParam::class) item: GifItem) = ElementPreview {
     val context = LocalContext.current
     GifPreviewContent(
-        item = aGifItem("hello"),
+        item = item,
         isFavourite = true,
         isSending = false,
         imageLoader = remember { ImageLoader(context) },

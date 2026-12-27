@@ -8,11 +8,14 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +25,12 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.features.expressions.api.gif.GifCategory
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.gif.GifLibrarySetting
 import io.element.android.features.expressions.api.gif.GifPage
 import io.element.android.features.expressions.api.gif.GifProvider
+import io.element.android.features.expressions.api.gif.GifProviders
 import io.element.android.features.expressions.api.gif.GifSender
 import io.element.android.features.expressions.api.gif.RecentGifsStore
 import io.element.android.features.expressions.api.panel.ExpressionComposer
@@ -58,13 +63,16 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
 @AssistedInject
@@ -78,7 +86,7 @@ class DefaultExpressionPanelPresenter(
     private val recentGifsStore: RecentGifsStore,
     private val stickerSender: StickerSender,
     private val gifSender: GifSender,
-    private val gifProvider: GifProvider,
+    private val gifProviders: GifProviders,
     private val stickerPackReader: StickerPackReader,
     private val emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     private val getRecentEmojis: GetRecentEmojis,
@@ -102,15 +110,22 @@ class DefaultExpressionPanelPresenter(
     override fun present(): ExpressionPanelState {
         val coroutineScope = rememberCoroutineScope()
         val isEnabled by remember { featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs) }.collectAsState(initial = false)
-        val showsGifs by remember { featureFlagService.isFeatureEnabledFlow(FeatureFlags.GifSearch) }.collectAsState(initial = false)
+        val availableGifProviders by gifProviders.providers.collectAsState()
+        var gifSource by remember { mutableStateOf<String?>(null) }
+        val gifProvider = availableGifProviders.firstOrNull { it.description.id == gifSource } ?: availableGifProviders.firstOrNull()
+        val gifProviderId = gifProvider?.description?.id
         var isOpen by remember { mutableStateOf(false) }
         var hasOpened by remember { mutableStateOf(false) }
         var tab by remember { mutableStateOf(ExpressionTab.Stickers) }
-        val shownTab = if (tab == ExpressionTab.Gif && !showsGifs) ExpressionTab.Stickers else tab
-        var stickerQuery by remember { mutableStateOf("") }
-        var gifQuery by remember { mutableStateOf("") }
-        var gifBrowse by remember { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
-        var gifContent by remember { mutableStateOf<GifContent>(GifContent.Loading) }
+        val shownTab = if (tab == ExpressionTab.Gif && gifProvider == null) ExpressionTab.Stickers else tab
+        val stickerSearch = remember { TextFieldState() }
+        val stickerQuery = stickerSearch.text.toString()
+        // They start over with another provider, so that none is asked for what was typed or picked in another.
+        val gifSearch = remember(gifProviderId) { TextFieldState() }
+        val gifQuery = gifSearch.text.toString()
+        var gifBrowse by remember(gifProviderId) { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
+        var gifCategories by remember(gifProviderId) { mutableStateOf<ImmutableList<GifCategory>>(persistentListOf()) }
+        var gifContent by remember(gifProviderId) { mutableStateOf<GifContent>(GifContent.Loading) }
         var gifReload by remember { mutableIntStateOf(0) }
         var nextGifPage by remember { mutableIntStateOf(2) }
         var packs by remember { mutableStateOf<List<StickerPack>>(emptyList()) }
@@ -125,6 +140,8 @@ class DefaultExpressionPanelPresenter(
         val emojiPickerState = if (hasOpened) emojiPickerPresenter.present() else null
 
         LaunchedEffect(Unit) {
+            // Before the tab, so that the GIF tab does not open with another source first.
+            gifSource = panelStore.lastGifSource()
             panelStore.lastTab()?.let { tab = it }
         }
 
@@ -136,15 +153,22 @@ class DefaultExpressionPanelPresenter(
             if (hasOpened) loadPacks()
         }
 
-        val favouriteGifIds = gifLibrary.favourites.filter { it.provider == gifProvider.id }.map { it.id }
-        val recentGifIds by remember { recentGifsStore.recents }.collectAsState(initial = emptyList())
+        val favouriteGifIds = gifLibrary.favourites.filter { it.provider == gifProviderId }.map { it.id }
+        // Keyed, because a collected state keeps its value when its flow changes: one provider would be asked for the ids of another.
+        val recentGifIds by key(gifProviderId) {
+            remember { gifProviderId?.let(recentGifsStore::recents) ?: flowOf(emptyList()) }.collectAsState(initial = emptyList())
+        }
 
-        suspend fun fetchGifs(page: Int): Result<GifPage> = when {
-            gifQuery.isNotBlank() -> gifProvider.search(gifQuery.trim(), page)
-            gifBrowse == GifBrowse.Trending -> gifProvider.trending(page)
-            else -> {
-                val ids = if (gifBrowse == GifBrowse.Recent) recentGifIds else favouriteGifIds
-                gifProvider.items(ids).map { GifPage(items = it, page = 1, hasNext = false) }
+        suspend fun fetchGifs(provider: GifProvider, ids: List<String>): Result<GifPage> =
+            provider.items(ids).map { GifPage(items = it, page = 1, hasNext = false) }
+
+        suspend fun fetchGifs(provider: GifProvider, page: Int): Result<GifPage> {
+            if (gifQuery.isNotBlank()) return provider.search(gifQuery.trim(), page)
+            return when (val browse = gifBrowse) {
+                GifBrowse.Trending -> provider.trending(page)
+                GifBrowse.Recent -> fetchGifs(provider, recentGifIds)
+                GifBrowse.Favourites -> fetchGifs(provider, favouriteGifIds)
+                is GifBrowse.Category -> provider.category(browse.id, page)
             }
         }
 
@@ -154,28 +178,32 @@ class DefaultExpressionPanelPresenter(
             gifBrowse == GifBrowse.Favourites -> favouriteGifIds
             else -> gifBrowse
         }
-        LaunchedEffect(isOpen, shownTab, gifRequestKey, gifReload) {
-            if (!isOpen || shownTab != ExpressionTab.Gif) return@LaunchedEffect
+        LaunchedEffect(isOpen, shownTab, gifProvider, gifRequestKey, gifReload) {
+            if (!isOpen || shownTab != ExpressionTab.Gif || gifProvider == null) return@LaunchedEffect
             loadMoreJob?.cancel()
-            if (!gifProvider.isAvailable) {
-                gifContent = GifContent.Unavailable
-                return@LaunchedEffect
-            }
             gifContent = GifContent.Loading
             if (gifQuery.isNotBlank()) delay(SEARCH_DEBOUNCE)
             nextGifPage = 2
-            gifContent = fetchGifs(page = 1).fold(
+            gifContent = fetchGifs(gifProvider, page = 1).fold(
                 onSuccess = { GifContent.Loaded(it.items.toImmutableList(), hasNext = it.hasNext, isLoadingMore = false) },
                 onFailure = { GifContent.Error },
             )
         }
 
+        LaunchedEffect(isOpen, shownTab, gifProvider, gifReload) {
+            if (!isOpen || shownTab != ExpressionTab.Gif || gifCategories.isNotEmpty()) return@LaunchedEffect
+            gifProvider?.categories()
+                ?.onSuccess { gifCategories = it.toImmutableList() }
+                ?.onFailure { Timber.w(it, "Showing GIFs without their categories") }
+        }
+
         fun loadMoreGifs() {
+            val provider = gifProvider ?: return
             val loaded = gifContent as? GifContent.Loaded ?: return
             if (!loaded.hasNext || loaded.isLoadingMore) return
             gifContent = loaded.copy(isLoadingMore = true)
             loadMoreJob = coroutineScope.launch {
-                fetchGifs(nextGifPage)
+                fetchGifs(provider, nextGifPage)
                     .onSuccess { page ->
                         nextGifPage++
                         gifContent = loaded.copy(items = (loaded.items + page.items).toImmutableList(), hasNext = page.hasNext, isLoadingMore = false)
@@ -216,12 +244,13 @@ class DefaultExpressionPanelPresenter(
             sessionCoroutineScope.launch {
                 gifSender.send(item, caption, composer.inReplyToEventId, composer.timelineMode)
                     .onSuccess {
-                        recentGifsStore.add(item.id)
+                        recentGifsStore.add(item.id, item.provider.id)
                         composer.onSent()
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                     }
                     .onFailure {
-                        (overlay as? ExpressionOverlay.GifPreview)?.let { current -> overlay = current.copy(isSending = false) }
+                        // The preview would cover the message. The retry keeps the caption.
+                        if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                         showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption) }
                     }
             }
@@ -280,8 +309,8 @@ class DefaultExpressionPanelPresenter(
         fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
             sessionCoroutineScope.launch {
                 edit().onFailure {
-                    // This sheet stays open after an edit and would cover the message.
-                    if (overlay is ExpressionOverlay.TimelineSticker) overlay = null
+                    // These sheets stay open after an edit and would cover the message.
+                    if (overlay is ExpressionOverlay.TimelineSticker || overlay is ExpressionOverlay.GifPreview) overlay = null
                     showError(it)
                 }
             }
@@ -296,13 +325,12 @@ class DefaultExpressionPanelPresenter(
         }
 
         fun handlePanelEvent(event: PanelEvent) {
-            if (!showsGifs && event.needsGifs()) return
+            if (gifProvider == null && event.needsGifs()) return
             when (event) {
                 is PanelEvent.SelectTab -> {
                     tab = event.tab
                     coroutineScope.launch { panelStore.setLastTab(event.tab) }
                 }
-                is PanelEvent.UpdateQuery -> if (shownTab == ExpressionTab.Gif) gifQuery = event.query else stickerQuery = event.query
                 is PanelEvent.InsertEmoji -> {
                     composer.insertEmoji(event.emoji)
                     coroutineScope.launch { addRecentEmoji(event.emoji) }
@@ -331,20 +359,25 @@ class DefaultExpressionPanelPresenter(
                     launchLibraryEdit { stickerLibrarySetting.delete(shortcode) }
                 }
                 is PanelEvent.SaveSticker -> saveSticker(event.image)
+                is PanelEvent.SelectGifSource -> {
+                    gifSource = event.provider.id
+                    coroutineScope.launch { panelStore.setLastGifSource(event.provider.id) }
+                }
                 is PanelEvent.BrowseGifs -> {
-                    gifQuery = ""
+                    gifSearch.clearText()
                     gifBrowse = event.browse
                 }
                 PanelEvent.LoadMoreGifs -> loadMoreGifs()
                 PanelEvent.RetryGifs -> gifReload++
                 is PanelEvent.OpenGif -> overlay = ExpressionOverlay.GifPreview(event.item, isSending = false)
                 is PanelEvent.ToggleGifFavourite -> {
-                    val isFavourite = event.item.id in favouriteGifIds
+                    val (id, provider) = event.item.favourite
+                    val isFavourite = event.item.favourite in gifLibrary.favourites
                     launchLibraryEdit {
                         if (isFavourite) {
-                            gifLibrarySetting.unfavourite(event.item.id)
+                            gifLibrarySetting.unfavourite(id, provider)
                         } else {
-                            gifLibrarySetting.favourite(event.item.id)
+                            gifLibrarySetting.favourite(id, provider)
                         }
                     }
                 }
@@ -381,6 +414,7 @@ class DefaultExpressionPanelPresenter(
                 ExpressionPanelEvent.Open -> {
                     isOpen = true
                     hasOpened = true
+                    gifProviders.preload()
                 }
                 ExpressionPanelEvent.Close -> isOpen = false
                 is ExpressionPanelEvent.ShowTimelineSticker -> {
@@ -407,17 +441,19 @@ class DefaultExpressionPanelPresenter(
             isEnabled = isEnabled,
             isOpen = isEnabled && isOpen,
             tab = shownTab,
-            showsGifs = showsGifs,
-            stickerQuery = stickerQuery,
-            gifQuery = gifQuery,
+            gifProviders = availableGifProviders.map { it.description }.toImmutableList(),
+            gifProvider = gifProvider?.description,
+            stickerSearch = stickerSearch,
+            gifSearch = gifSearch,
             emojiPickerState = emojiPickerState,
             stickerSections = if (isEnabled) sections else persistentListOf(),
             sendingStickerUrls = sendingStickerUrls.toImmutableSet(),
             favouriteStickerUrls = library.favourites.map { it.url }.toImmutableSet(),
             savedStickerUrls = library.stickers.map { it.image.url }.toImmutableSet(),
+            gifCategories = gifCategories,
             gifBrowse = gifBrowse,
             gifContent = gifContent,
-            favouriteGifIds = favouriteGifIds.toImmutableSet(),
+            favouriteGifs = gifLibrary.favourites.toImmutableSet(),
             overlay = overlay,
             panelSink = ::handlePanelEvent,
             eventSink = ::handleEvent,
@@ -428,13 +464,13 @@ class DefaultExpressionPanelPresenter(
 
     private fun PanelEvent.needsGifs(): Boolean = when (this) {
         is PanelEvent.SelectTab -> tab == ExpressionTab.Gif
+        is PanelEvent.SelectGifSource,
         is PanelEvent.BrowseGifs,
         PanelEvent.LoadMoreGifs,
         PanelEvent.RetryGifs,
         is PanelEvent.OpenGif,
         is PanelEvent.ToggleGifFavourite,
         is PanelEvent.SendGif -> true
-        is PanelEvent.UpdateQuery,
         is PanelEvent.InsertEmoji,
         is PanelEvent.SendSticker,
         is PanelEvent.ShowStickerActions,

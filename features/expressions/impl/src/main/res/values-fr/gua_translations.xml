@@ -10,9 +10,9 @@
     <string name="gua_sticker_limit_reached">Vous pouvez avoir jusqu\'à 120 autocollants</string>
     <string name="gua_gif_send_failed">Impossible d\'envoyer le GIF</string>
     <string name="gua_gifs_load_failed">Impossible de charger les GIF</string>
-    <string name="gua_gifs_unavailable">Les GIF ne sont pas disponibles dans cette version</string>
     <string name="gua_expressions_tab_stickers">Autocollants</string>
     <string name="gua_expressions_search_stickers">Rechercher des autocollants</string>
+    <string name="gua_expressions_search_gifs">Rechercher des GIF</string>
     <string name="gua_a11y_expressions_expand">Agrandir le panneau</string>
     <string name="gua_a11y_expressions_collapse">Réduire le panneau</string>
     <string name="gua_stickers_section_recent">Récents</string>
@@ -37,4 +37,5 @@
     <string name="gua_a11y_expressions_open">Autocollants et GIF</string>
     <string name="gua_a11y_expressions_open_no_gifs">Émojis et autocollants</string>
     <string name="gua_a11y_expressions_keyboard">Clavier</string>
+    <string name="gua_a11y_gif_source">Source des GIF : %1$s</string>
 </resources>

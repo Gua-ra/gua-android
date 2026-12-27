@@ -9,11 +9,16 @@ package io.element.android.features.expressions.impl.panel
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.SnackbarDuration
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.gif.GifCategory
+import io.element.android.features.expressions.api.gif.GifFavourite
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
+import io.element.android.features.expressions.api.gif.GifLibrary
 import io.element.android.features.expressions.api.gif.GifPage
+import io.element.android.features.expressions.api.gif.GifProvider
 import io.element.android.features.expressions.api.gif.GifRendition
 import io.element.android.features.expressions.api.gif.GifSize
 import io.element.android.features.expressions.api.panel.ExpressionComposer
@@ -34,12 +39,14 @@ import io.element.android.features.expressions.impl.keyboard.KeyboardStickers
 import io.element.android.features.expressions.impl.sticker.StickerImageEncoder
 import io.element.android.features.expressions.test.FakeGifLibrarySetting
 import io.element.android.features.expressions.test.FakeGifProvider
+import io.element.android.features.expressions.test.FakeGifProviders
 import io.element.android.features.expressions.test.FakeGifSender
 import io.element.android.features.expressions.test.FakeRecentGifsStore
 import io.element.android.features.expressions.test.FakeRecentStickersStore
 import io.element.android.features.expressions.test.FakeStickerLibrarySetting
 import io.element.android.features.expressions.test.FakeStickerPackReader
 import io.element.android.features.expressions.test.FakeStickerSender
+import io.element.android.features.expressions.test.aGifProviderDescription
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
 import io.element.android.libraries.featureflag.api.FeatureFlags
@@ -133,14 +140,14 @@ class DefaultExpressionPanelPresenterTest {
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null),
             ).inOrder()
 
-            open.panelSink(PanelEvent.UpdateQuery("CAFE"))
+            open.stickerSearch.setTextAndPlaceCursorAtEnd("CAFE")
             val searched = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "CAFE" }.last().asDefault()
             assertThat(searched.stickerSections.map { it.kind to it.tiles.size }).containsExactly(
                 StickerSectionKind.Recent to 0,
                 StickerSectionKind.Pack("m.room.image_pack", "cats", "Cats", null) to 1,
             ).inOrder()
 
-            searched.panelSink(PanelEvent.UpdateQuery("sdog"))
+            searched.stickerSearch.setTextAndPlaceCursorAtEnd("sdog")
             val byShortcode = consumeItemsUntilPredicate { it.asDefault().stickerQuery == "sdog" }.last().asDefault()
             assertThat(byShortcode.stickerSections.map { it.kind }).contains(StickerSectionKind.Mine)
         }
@@ -198,37 +205,23 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `without a key the GIF tab only says GIFs are unavailable`() = runTest {
-        createPresenter(gifProvider = FakeGifProvider(isAvailable = false)).test {
+    fun `opening the panel looks for providers, which show the GIF tab as soon as they are there`() = runTest {
+        val providers = MutableStateFlow(emptyList<GifProvider>())
+        createPresenter(gifProviders = FakeGifProviders(providers, preloadResult = { providers.value = listOf(aRecordingProvider("gua")) })).test {
             val state = awaitEnabled()
+            assertThat(state.showsGifs).isFalse()
+
             state.eventSink(ExpressionPanelEvent.Open)
-            state.panelSink(PanelEvent.SelectTab(ExpressionTab.Gif))
-            assertThat(consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Unavailable }.last().asDefault().gifContent)
-                .isEqualTo(GifContent.Unavailable)
+            assertThat(consumeItemsUntilPredicate { it.asDefault().showsGifs }.last().isOpen).isTrue()
         }
     }
 
     @Test
-    fun `with GIF search off there is no GIF tab and nothing reaches the GIF provider`() = runTest {
-        val providerCalls = mutableListOf<String>()
+    fun `without a provider there is no GIF tab, and nothing of it answers`() = runTest {
         val sentGifs = mutableListOf<String>()
         createPresenter(
-            isGifSearchEnabled = false,
+            gifProviders = gifProvidersOf(),
             panelStore = InMemoryExpressionPanelStore(tab = ExpressionTab.Gif),
-            gifProvider = FakeGifProvider(
-                searchResult = { query, _ ->
-                    providerCalls += "search $query"
-                    Result.success(GifPage(emptyList(), 1, false))
-                },
-                trendingResult = {
-                    providerCalls += "trending"
-                    Result.success(GifPage(emptyList(), 1, false))
-                },
-                itemsResult = {
-                    providerCalls += "items"
-                    Result.success(emptyList())
-                },
-            ),
             gifSender = FakeGifSender(sendResult = { item, _, _, _ ->
                 sentGifs += item.id
                 Result.success(Unit)
@@ -241,16 +234,13 @@ class DefaultExpressionPanelPresenterTest {
             assertThat(open.tab).isEqualTo(ExpressionTab.Stickers)
 
             open.panelSink(PanelEvent.SelectTab(ExpressionTab.Gif))
-            open.panelSink(PanelEvent.UpdateQuery("cat"))
             open.panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
             open.panelSink(PanelEvent.RetryGifs)
             open.panelSink(PanelEvent.OpenGif(aGif("g1")))
             open.panelSink(PanelEvent.SendGif(aGif("g1"), "hi"))
             val last = consumeItemsUntilTimeout().lastOrNull()?.asDefault() ?: open
             assertThat(last.tab).isEqualTo(ExpressionTab.Stickers)
-            assertThat(last.gifQuery).isEmpty()
             assertThat(last.overlay).isNull()
-            assertThat(providerCalls).isEmpty()
             assertThat(sentGifs).isEmpty()
         }
     }
@@ -262,7 +252,7 @@ class DefaultExpressionPanelPresenterTest {
             pages += page
             Result.success(GifPage(items = listOf(aGif("g$page")), page = page, hasNext = page < 2))
         })
-        createPresenter(gifProvider = provider).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             openGifTab()
             val loaded = consumeItemsUntilPredicate { it.asDefault().gifContent is GifContent.Loaded }.last().asDefault()
             loaded.panelSink(PanelEvent.LoadMoreGifs)
@@ -284,14 +274,33 @@ class DefaultExpressionPanelPresenterTest {
                 Result.success(GifPage(listOf(aGif(query)), page, false))
             },
         )
-        createPresenter(gifProvider = provider).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             val state = openGifTab()
-            state.panelSink(PanelEvent.UpdateQuery("c"))
-            state.panelSink(PanelEvent.UpdateQuery("ca"))
-            state.panelSink(PanelEvent.UpdateQuery("cat"))
+            state.gifSearch.setTextAndPlaceCursorAtEnd("c")
+            state.gifSearch.setTextAndPlaceCursorAtEnd("ca")
+            state.gifSearch.setTextAndPlaceCursorAtEnd("cat")
             val loaded = consumeItemsUntilPredicate { (it.asDefault().gifContent as? GifContent.Loaded)?.items?.firstOrNull()?.id == "cat" }.last()
             assertThat(queries).containsExactly("cat")
             assertThat(loaded.asDefault().gifQuery).isEqualTo("cat")
+        }
+    }
+
+    @Test
+    fun `the search field keeps what is typed while the state catches up, and browsing empties it`() = runTest {
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua"))).test {
+            val state = openGifTab()
+            val typed = "neymar"
+            for (letters in 1..typed.length) {
+                state.gifSearch.setTextAndPlaceCursorAtEnd(typed.take(letters))
+                runCurrent()
+                assertThat(state.gifSearch.text.toString()).isEqualTo(typed.take(letters))
+            }
+            val searched = awaitGif("gua-neymar")
+            assertThat(searched.gifSearch).isSameInstanceAs(state.gifSearch)
+            assertThat(searched.stickerQuery).isEmpty()
+
+            searched.panelSink(PanelEvent.BrowseGifs(GifBrowse.Trending))
+            assertThat(awaitGif("gua-trending").gifQuery).isEmpty()
         }
     }
 
@@ -302,12 +311,116 @@ class DefaultExpressionPanelPresenterTest {
             attempts++
             if (attempts == 1) Result.failure(Exception("offline")) else Result.success(GifPage(listOf(aGif("g")), 1, false))
         })
-        createPresenter(gifProvider = provider).test {
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
             openGifTab()
             val failed = consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Error }.last().asDefault()
             failed.panelSink(PanelEvent.RetryGifs)
             consumeItemsUntilPredicate { it.asDefault().gifContent is GifContent.Loaded }
             assertThat(attempts).isEqualTo(2)
+        }
+    }
+
+    @Test
+    fun `the first provider is the source until another is picked, which starts over and is remembered`() = runTest {
+        val requests = mutableListOf<String>()
+        val store = InMemoryExpressionPanelStore()
+        createPresenter(gifProviders = gifProvidersOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)), panelStore = store).test {
+            val open = openGifTab()
+            assertThat(open.gifProviders.map { it.id }).containsExactly("gua", "klipy").inOrder()
+            assertThat(open.gifProvider?.id).isEqualTo("gua")
+            open.gifSearch.setTextAndPlaceCursorAtEnd("cat")
+            val searched = awaitGif("gua-cat")
+
+            searched.panelSink(PanelEvent.SelectGifSource(searched.gifProviders.last()))
+            val switched = awaitGif("klipy-trending")
+            assertThat(switched.gifProvider?.id).isEqualTo("klipy")
+            assertThat(switched.gifQuery).isEmpty()
+            assertThat(store.gifSource).isEqualTo("klipy")
+            assertThat(requests).containsExactly("gua trending", "gua search cat", "klipy trending").inOrder()
+        }
+    }
+
+    @Test
+    fun `the last source is restored, unless its provider is gone`() = runTest {
+        for ((lastSource, shownSource) in listOf("klipy" to "klipy", "another" to "gua")) {
+            createPresenter(
+                gifProviders = gifProvidersOf(aRecordingProvider("gua"), aRecordingProvider("klipy")),
+                panelStore = InMemoryExpressionPanelStore(gifSource = lastSource),
+            ).test {
+                assertThat(openGifTab().gifProvider?.id).isEqualTo(shownSource)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
+    fun `a provider that cannot be reached is an error, and no other provider is asked`() = runTest {
+        val requests = mutableListOf<String>()
+        val unreachable = FakeGifProvider(description = aGifProviderDescription(id = "gua"), trendingResult = { Result.failure(Exception("offline")) })
+        createPresenter(gifProviders = gifProvidersOf(unreachable, aRecordingProvider("klipy", requests))).test {
+            openGifTab()
+            consumeItemsUntilPredicate { it.asDefault().gifContent == GifContent.Error }
+            consumeItemsUntilTimeout()
+            assertThat(requests).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a category of the provider replaces trending, in pages`() = runTest {
+        val category = GifCategory("love", "Love", GifFile("https://gifs.example.org/love.jpg", 120, 90, 4000))
+        val provider = FakeGifProvider(
+            trendingResult = { Result.success(GifPage(listOf(aGif("trending")), 1, false)) },
+            categoriesResult = { Result.success(listOf(category)) },
+            categoryResult = { id, page -> Result.success(GifPage(listOf(aGif("$id-$page")), page, hasNext = page < 2)) },
+        )
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
+            openGifTab()
+            val open = consumeItemsUntilPredicate { it.asDefault().gifCategories.isNotEmpty() }.last().asDefault()
+            assertThat(open.gifCategories).containsExactly(category)
+
+            open.panelSink(PanelEvent.BrowseGifs(GifBrowse.Category("love")))
+            awaitGif("love-1").panelSink(PanelEvent.LoadMoreGifs)
+            assertThat(awaitGif("love-2").gifBrowse).isEqualTo(GifBrowse.Category("love"))
+        }
+    }
+
+    @Test
+    fun `categories that cannot be loaded leave the GIFs usable, and are asked for again with them`() = runTest {
+        var isOnline = false
+        val category = GifCategory("love", "Love", GifFile("https://gifs.example.org/love.jpg", 120, 90, 4000))
+        val provider = FakeGifProvider(
+            trendingResult = { Result.success(GifPage(listOf(aGif("trending")), 1, false)) },
+            categoriesResult = { if (isOnline) Result.success(listOf(category)) else Result.failure(Exception("offline")) },
+        )
+        createPresenter(gifProviders = gifProvidersOf(provider)).test {
+            openGifTab()
+            val loaded = awaitGif("trending")
+            assertThat(loaded.gifCategories).isEmpty()
+
+            isOnline = true
+            loaded.panelSink(PanelEvent.RetryGifs)
+            consumeItemsUntilPredicate { it.asDefault().gifCategories.isNotEmpty() }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `recent and favourite GIFs belong to their provider`() = runTest {
+        val requests = mutableListOf<String>()
+        val favourites = listOf(GifFavourite("f1", "gua"), GifFavourite("f2", "klipy"), GifFavourite("f3", "another"))
+        createPresenter(
+            gifProviders = gifProvidersOf(aRecordingProvider("gua", requests), aRecordingProvider("klipy", requests)),
+            recentGifsStore = FakeRecentGifsStore(mapOf("gua" to listOf("r1"), "klipy" to listOf("r2"))),
+            gifLibrarySetting = FakeGifLibrarySetting(library = MutableStateFlow(GifLibrary(favourites))),
+        ).test {
+            openGifTab().panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
+            awaitGif("r1").panelSink(PanelEvent.BrowseGifs(GifBrowse.Favourites))
+            val ofGua = awaitGif("f1")
+            ofGua.panelSink(PanelEvent.SelectGifSource(ofGua.gifProviders.last()))
+            awaitGif("klipy-trending").panelSink(PanelEvent.BrowseGifs(GifBrowse.Recent))
+            awaitGif("r2").panelSink(PanelEvent.BrowseGifs(GifBrowse.Favourites))
+            awaitGif("f2")
+            assertThat(requests.filter { "items" in it }).containsExactly("gua items r1", "gua items f1", "klipy items r2", "klipy items f2").inOrder()
         }
     }
 
@@ -330,9 +443,53 @@ class DefaultExpressionPanelPresenterTest {
             preview.panelSinkOf().invoke(PanelEvent.SendGif(aGif("g1"), "Morning"))
             val last = consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().asDefault()
             assertThat(sends).containsExactly(Triple("g1", "Morning", AN_EVENT_ID))
-            assertThat(recentGifs.recents.value).containsExactly("g1")
+            assertThat(recentGifs.recents("klipy").first()).containsExactly("g1")
             assertThat(composer.sentCount).isEqualTo(1)
             assertThat(last.overlay).isNull()
+        }
+    }
+
+    @Test
+    fun `a GIF that fails to send closes the preview, which would cover the message, and the retry keeps the caption`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val captions = mutableListOf<String?>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            gifSender = FakeGifSender(sendResult = { _, caption, _, _ ->
+                captions += caption
+                if (captions.size == 1) Result.failure(Exception("offline")) else Result.success(Unit)
+            }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.OpenGif(aGif("g1")))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.GifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.SendGif(aGif("g1"), "Morning"))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            val message = snackbarDispatcher.snackbarMessage.filterNotNull().first()
+            assertThat(message.messageResId).isEqualTo(R.string.gua_gif_send_failed)
+            assertThat(message.actionResId).isEqualTo(CommonStrings.action_retry)
+            message.action()
+            runCurrent()
+            assertThat(captions).containsExactly("Morning", "Morning").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a GIF favourite that fails closes the preview, which would cover the message`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            gifLibrarySetting = FakeGifLibrarySetting(favouriteResult = { _, _ -> Result.failure(Exception("offline")) }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.OpenGif(aGif("g1")))
+            val preview = consumeItemsUntilPredicate { it.asDefault().overlay is ExpressionOverlay.GifPreview }.last().asDefault()
+
+            preview.panelSink(PanelEvent.ToggleGifFavourite(aGif("g1")))
+
+            assertThat(consumeItemsUntilPredicate { it.asDefault().overlay == null }.last().isShowingOverlay).isFalse()
+            assertThat(snackbarDispatcher.snackbarMessage.filterNotNull().first().messageResId).isEqualTo(CommonStrings.error_unknown)
         }
     }
 
@@ -526,6 +683,9 @@ class DefaultExpressionPanelPresenterTest {
         return consumeItemsUntilPredicate { it.isOpen && it.asDefault().tab == ExpressionTab.Gif }.last().asDefault()
     }
 
+    private suspend fun app.cash.turbine.TurbineTestContext<ExpressionPanelState>.awaitGif(id: String): DefaultExpressionPanelState =
+        consumeItemsUntilPredicate { state -> (state.asDefault().gifContent as? GifContent.Loaded)?.items?.any { it.id == id } == true }.last().asDefault()
+
     private fun ExpressionPanelState.asDefault() = this as DefaultExpressionPanelState
 
     private fun ExpressionPanelState.panelSinkOf() = asDefault().panelSink
@@ -533,8 +693,27 @@ class DefaultExpressionPanelPresenterTest {
     private fun aKeyboardContent(mimeType: String, isFromInputMethod: Boolean = true) =
         KeyboardContent(uri = Uri.parse("content://keyboard/1"), mimeType = mimeType, isFromInputMethod = isFromInputMethod)
 
-    private fun aGif(id: String) = GifItem(
+    private fun gifProvidersOf(vararg providers: GifProvider) = FakeGifProviders(MutableStateFlow(providers.toList()))
+
+    private fun aRecordingProvider(id: String, requests: MutableList<String> = mutableListOf()) = FakeGifProvider(
+        description = aGifProviderDescription(id = id),
+        searchResult = { query, page ->
+            requests += "$id search $query"
+            Result.success(GifPage(listOf(aGif("$id-$query", id)), page, hasNext = false))
+        },
+        trendingResult = { page ->
+            requests += "$id trending"
+            Result.success(GifPage(listOf(aGif("$id-trending", id)), page, hasNext = false))
+        },
+        itemsResult = { ids ->
+            requests += "$id items ${ids.joinToString()}"
+            Result.success(ids.map { aGif(it, id) })
+        },
+    )
+
+    private fun aGif(id: String, providerId: String = "klipy") = GifItem(
         id = id,
+        provider = aGifProviderDescription(id = providerId),
         title = id,
         renditions = mapOf(GifSize.Sm to GifRendition(animated = GifFile("https://static.klipy.com/$id.webp", 200, 100, 1000), still = null)),
     )
@@ -557,7 +736,6 @@ class DefaultExpressionPanelPresenterTest {
 
     private fun TestScope.createPresenter(
         isEnabled: Boolean = true,
-        isGifSearchEnabled: Boolean = true,
         composer: ExpressionComposer = RecordingComposer(),
         recents: List<StickerImage> = emptyList(),
         library: StickerLibrary = StickerLibrary.EMPTY,
@@ -565,9 +743,10 @@ class DefaultExpressionPanelPresenterTest {
         recentStickersStore: FakeRecentStickersStore = FakeRecentStickersStore(MutableStateFlow(recents)),
         recentGifsStore: FakeRecentGifsStore = FakeRecentGifsStore(),
         stickerLibrarySetting: FakeStickerLibrarySetting = FakeStickerLibrarySetting(library = MutableStateFlow(library)),
+        gifLibrarySetting: FakeGifLibrarySetting = FakeGifLibrarySetting(),
         stickerSender: FakeStickerSender = FakeStickerSender(),
         gifSender: FakeGifSender = FakeGifSender(),
-        gifProvider: FakeGifProvider = FakeGifProvider(trendingResult = { Result.success(GifPage(emptyList(), 1, false)) }),
+        gifProviders: FakeGifProviders = gifProvidersOf(FakeGifProvider(trendingResult = { Result.success(GifPage(emptyList(), 1, false)) })),
         imageFiles: FakeImageFiles = FakeImageFiles(),
         pickerProvider: FakePickerProvider = FakePickerProvider(),
         editorEngine: FakeStickerEditorEngine = FakeStickerEditorEngine(),
@@ -576,16 +755,14 @@ class DefaultExpressionPanelPresenterTest {
     ) = DefaultExpressionPanelPresenter(
         composer = composer,
         room = FakeJoinedRoom(),
-        featureFlagService = FakeFeatureFlagService(
-            initialState = mapOf(FeatureFlags.StickersAndGifs.key to isEnabled, FeatureFlags.GifSearch.key to isGifSearchEnabled),
-        ),
+        featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to isEnabled)),
         stickerLibrarySetting = stickerLibrarySetting,
-        gifLibrarySetting = FakeGifLibrarySetting(),
+        gifLibrarySetting = gifLibrarySetting,
         recentStickersStore = recentStickersStore,
         recentGifsStore = recentGifsStore,
         stickerSender = stickerSender,
         gifSender = gifSender,
-        gifProvider = gifProvider,
+        gifProviders = gifProviders,
         stickerPackReader = FakeStickerPackReader { Result.success(packs) },
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = { Result.success(kotlinx.collections.immutable.persistentListOf()) },

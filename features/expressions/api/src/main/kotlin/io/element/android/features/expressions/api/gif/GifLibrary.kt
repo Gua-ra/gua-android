@@ -25,7 +25,7 @@ data class GifFavourite(
 data class GifLibrary(
     val favourites: List<GifFavourite>,
 ) {
-    fun isFavourite(id: String, provider: String = GifLibraryCodec.KLIPY): Boolean = GifFavourite(id, provider) in favourites
+    fun isFavourite(id: String, provider: String): Boolean = GifFavourite(id, provider) in favourites
 
     companion object {
         val EMPTY = GifLibrary(favourites = emptyList())
@@ -35,24 +35,28 @@ data class GifLibrary(
 /** Reads and edits `global.gua.gifs`, keeping keys this version does not know. */
 object GifLibraryCodec {
     const val EVENT_TYPE = "global.gua.gifs"
-    const val KLIPY = "klipy"
+
+    /** For each provider. */
     const val MAX_FAVOURITES = 50
 
     fun decode(content: JsonObject): GifLibrary = GifLibrary(
         favourites = content.array("favourites").orEmpty().mapNotNull { it.toFavourite() },
     )
 
-    fun favourite(content: JsonObject, id: String, provider: String = KLIPY, limit: Int = MAX_FAVOURITES): JsonObject {
+    fun favourite(content: JsonObject, id: String, provider: String, limit: Int = MAX_FAVOURITES): JsonObject {
         val favourite = GifFavourite(id, provider)
         val others = content.array("favourites").orEmpty().filterNot { it.toFavourite() == favourite }
         val entry = buildJsonObject {
             put("id", id)
             put("p", provider)
         }
-        return content.with("favourites", JsonArray((listOf(entry) + others).take(limit))).withVersion()
+        var count = 0
+        // Entries of other providers, and entries this version cannot read, are not this edit's to drop.
+        val kept = (listOf(entry) + others).filter { it.toFavourite()?.provider != provider || ++count <= limit }
+        return content.with("favourites", JsonArray(kept)).withVersion()
     }
 
-    fun unfavourite(content: JsonObject, id: String, provider: String = KLIPY): JsonObject {
+    fun unfavourite(content: JsonObject, id: String, provider: String): JsonObject {
         val favourites = content.array("favourites") ?: return content.withVersion()
         val favourite = GifFavourite(id, provider)
         return content.with("favourites", JsonArray(favourites.filterNot { it.toFavourite() == favourite })).withVersion()

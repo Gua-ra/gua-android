@@ -30,6 +30,7 @@ import io.element.android.libraries.core.mimetype.MimeTypes.ensureDefaultSubtype
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAudio
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeImage
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
+import io.element.android.libraries.core.mimetype.animatedImageMimeType
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
@@ -69,6 +70,44 @@ class AndroidMediaPreProcessor(
         private const val IMAGE_SCALE_REF_SIZE = 1280
 
         private val notCompressibleImageTypes = listOf(MimeTypes.Gif, MimeTypes.WebP)
+
+        /** GPS info, user comments and subject location tags. */
+        private val sensitiveImageTags = listOf(
+            // See ExifInterface.TAG_GPS_INFO_IFD_POINTER
+            "GPSInfoIFDPointer",
+            ExifInterface.TAG_USER_COMMENT,
+            ExifInterface.TAG_IMAGE_DESCRIPTION,
+            ExifInterface.TAG_GPS_VERSION_ID,
+            ExifInterface.TAG_GPS_ALTITUDE_REF,
+            ExifInterface.TAG_GPS_ALTITUDE,
+            ExifInterface.TAG_GPS_TIMESTAMP,
+            ExifInterface.TAG_GPS_DATESTAMP,
+            ExifInterface.TAG_GPS_SATELLITES,
+            ExifInterface.TAG_GPS_STATUS,
+            ExifInterface.TAG_GPS_MEASURE_MODE,
+            ExifInterface.TAG_GPS_DOP,
+            ExifInterface.TAG_GPS_SPEED_REF,
+            ExifInterface.TAG_GPS_SPEED,
+            ExifInterface.TAG_GPS_TRACK_REF,
+            ExifInterface.TAG_GPS_TRACK,
+            ExifInterface.TAG_GPS_IMG_DIRECTION_REF,
+            ExifInterface.TAG_GPS_IMG_DIRECTION,
+            ExifInterface.TAG_GPS_MAP_DATUM,
+            ExifInterface.TAG_GPS_DEST_BEARING_REF,
+            ExifInterface.TAG_GPS_DEST_BEARING,
+            ExifInterface.TAG_GPS_DEST_DISTANCE_REF,
+            ExifInterface.TAG_GPS_DEST_DISTANCE,
+            ExifInterface.TAG_GPS_PROCESSING_METHOD,
+            ExifInterface.TAG_GPS_AREA_INFORMATION,
+            ExifInterface.TAG_GPS_DIFFERENTIAL,
+            ExifInterface.TAG_GPS_H_POSITIONING_ERROR,
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LATITUDE_REF,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE_REF,
+            ExifInterface.TAG_GPS_DEST_LONGITUDE,
+            ExifInterface.TAG_GPS_DEST_LONGITUDE_REF,
+        )
     }
 
     private val contentResolver = context.contentResolver
@@ -87,9 +126,10 @@ class AndroidMediaPreProcessor(
             val result = when {
                 resolvedMimeType == MimeTypes.Svg -> processSvgImage(uri, resolvedMimeType)
                 resolvedMimeType.isMimeTypeImage() -> {
-                    val imageMimeType = resolveImageMimeType(uri, mimeType).ensureDefaultSubtype()
+                    val animatedMimeType = contentResolver.openInputStream(uri)?.use { it.animatedImageMimeType() }
+                    val imageMimeType = animatedMimeType ?: resolveImageMimeType(uri, mimeType).ensureDefaultSubtype()
                     val shouldBeCompressed = mediaOptimizationConfig.compressImages && imageMimeType !in notCompressibleImageTypes
-                    processImage(uri, imageMimeType, shouldBeCompressed)
+                    processImage(uri, imageMimeType, shouldBeCompressed, isAnimated = animatedMimeType != null)
                 }
                 resolvedMimeType.isMimeTypeVideo() -> processVideo(uri, resolvedMimeType, mediaOptimizationConfig.videoCompressionPreset)
                 resolvedMimeType.isMimeTypeAudio() -> processAudio(uri, resolvedMimeType)
@@ -171,7 +211,7 @@ class AndroidMediaPreProcessor(
         return options.outMimeType ?: declaredMimeType
     }
 
-    private suspend fun processImage(uri: Uri, mimeType: String, shouldBeCompressed: Boolean): MediaUploadInfo {
+    private suspend fun processImage(uri: Uri, mimeType: String, shouldBeCompressed: Boolean, isAnimated: Boolean): MediaUploadInfo {
         Timber.d("Processing image ${uri.path.orEmpty().hash()}")
 
         suspend fun processImageWithCompression(): MediaUploadInfo {
@@ -195,7 +235,7 @@ class AndroidMediaPreProcessor(
                 mimeType = mimeType,
                 thumbnailResult = thumbnailResult
             )
-            removeSensitiveImageMetadata(compressionResult.file)
+            removeSensitiveImageMetadata(compressionResult.file, isAnimated = false)
             return MediaUploadInfo.Image(
                 file = compressionResult.file,
                 imageInfo = imageInfo,
@@ -218,8 +258,9 @@ class AndroidMediaPreProcessor(
                 thumbnailInfo = thumbnailResult?.info,
                 thumbnailSource = null,
                 blurhash = thumbnailResult?.blurhash,
+                isAnimated = true.takeIf { isAnimated },
             )
-            removeSensitiveImageMetadata(file)
+            removeSensitiveImageMetadata(file, isAnimated)
             return MediaUploadInfo.Image(
                 file = file,
                 imageInfo = imageInfo,
@@ -306,46 +347,12 @@ class AndroidMediaPreProcessor(
         }
     }
 
-    private fun removeSensitiveImageMetadata(file: File) {
-        // Remove GPS info, user comments and subject location tags
-        ExifInterface(file).apply {
-            // See ExifInterface.TAG_GPS_INFO_IFD_POINTER
-            setAttribute("GPSInfoIFDPointer", null)
-            setAttribute(ExifInterface.TAG_USER_COMMENT, null)
-            setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, null)
-
-            setAttribute(ExifInterface.TAG_GPS_VERSION_ID, null)
-            setAttribute(ExifInterface.TAG_GPS_ALTITUDE_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_ALTITUDE, null)
-            setAttribute(ExifInterface.TAG_GPS_TIMESTAMP, null)
-            setAttribute(ExifInterface.TAG_GPS_DATESTAMP, null)
-            setAttribute(ExifInterface.TAG_GPS_SATELLITES, null)
-            setAttribute(ExifInterface.TAG_GPS_STATUS, null)
-            setAttribute(ExifInterface.TAG_GPS_MEASURE_MODE, null)
-            setAttribute(ExifInterface.TAG_GPS_DOP, null)
-            setAttribute(ExifInterface.TAG_GPS_SPEED_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_SPEED, null)
-            setAttribute(ExifInterface.TAG_GPS_TRACK_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_TRACK, null)
-            setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION, null)
-            setAttribute(ExifInterface.TAG_GPS_MAP_DATUM, null)
-            setAttribute(ExifInterface.TAG_GPS_DEST_BEARING_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_DEST_BEARING, null)
-            setAttribute(ExifInterface.TAG_GPS_DEST_DISTANCE_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_DEST_DISTANCE, null)
-            setAttribute(ExifInterface.TAG_GPS_PROCESSING_METHOD, null)
-            setAttribute(ExifInterface.TAG_GPS_AREA_INFORMATION, null)
-            setAttribute(ExifInterface.TAG_GPS_DIFFERENTIAL, null)
-            setAttribute(ExifInterface.TAG_GPS_H_POSITIONING_ERROR, null)
-            setAttribute(ExifInterface.TAG_GPS_LATITUDE, null)
-            setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_LONGITUDE, null)
-            setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, null)
-            setAttribute(ExifInterface.TAG_GPS_DEST_LONGITUDE, null)
-            setAttribute(ExifInterface.TAG_GPS_DEST_LONGITUDE_REF, null)
-            tryOrNull { saveAttributes() }
-        }
+    private fun removeSensitiveImageMetadata(file: File, isAnimated: Boolean) {
+        val exifInterface = ExifInterface(file)
+        // Saving adds a block to an animated WebP without one, and loses the type of the chunk after its frames.
+        if (isAnimated && sensitiveImageTags.none { exifInterface.hasAttribute(it) }) return
+        sensitiveImageTags.forEach { exifInterface.setAttribute(it, null) }
+        tryOrNull { exifInterface.saveAttributes() }
     }
 
     private suspend fun createTmpFileWithInput(inputStream: InputStream): File? {

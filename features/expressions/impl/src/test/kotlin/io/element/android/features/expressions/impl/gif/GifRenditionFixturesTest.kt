@@ -29,7 +29,7 @@ class GifRenditionFixturesTest {
 
         assertThat(cases).isNotEmpty()
         cases.forEach { case ->
-            val item = KlipyJson.item(case.getValue("item").jsonObject)
+            val item = GifJson.item(case.getValue("item").jsonObject, KlipyGifProvider.DESCRIPTION)
 
             val selection = item?.let(GifRenditions::forSending)
 

@@ -9,7 +9,6 @@ package io.element.android.features.expressions.impl
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.gif.GifSendException
-import io.element.android.features.expressions.api.gif.GifsUnavailableException
 import io.element.android.features.expressions.api.sticker.StickerLimitReachedException
 import io.element.android.features.expressions.api.sticker.StickerSendException
 import org.junit.Test
@@ -22,13 +21,6 @@ class ExpressionErrorsTest {
         assertThat(StickerSendException.UploadFailed(IOException()).expressionErrorMessage()).isEqualTo(R.string.gua_sticker_send_failed)
         assertThat(StickerSendException.SendFailed(IOException()).expressionErrorMessage()).isEqualTo(R.string.gua_sticker_send_failed)
         assertThat(GifSendException.DownloadFailed(IOException()).expressionErrorMessage()).isEqualTo(R.string.gua_gif_send_failed)
-        assertThat(GifsUnavailableException().expressionErrorMessage()).isEqualTo(R.string.gua_gifs_unavailable)
         assertThat(IOException().expressionErrorMessage()).isNull()
-    }
-
-    @Test
-    fun `a failed GIF request says GIFs could not load, unless this build has none`() {
-        assertThat(IOException().gifLoadErrorMessage()).isEqualTo(R.string.gua_gifs_load_failed)
-        assertThat(GifsUnavailableException().gifLoadErrorMessage()).isEqualTo(R.string.gua_gifs_unavailable)
     }
 }

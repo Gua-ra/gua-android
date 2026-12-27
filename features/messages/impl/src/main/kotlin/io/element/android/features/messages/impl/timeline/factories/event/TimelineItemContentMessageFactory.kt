@@ -159,7 +159,7 @@ class TimelineItemContentMessageFactory(
                     aspectRatio = aspectRatio,
                     formattedFileSize = fileSizeFormatter.format(messageType.info?.size ?: 0),
                     fileExtension = fileExtensionExtractor.extractFromName(messageType.filename),
-                    isAnimated = messageType.info?.isAnimated == true || messageType.info?.mimetype == MimeTypes.Gif,
+                    isAnimated = messageType.isAnimated,
                 )
             }
             is StickerMessageType -> {

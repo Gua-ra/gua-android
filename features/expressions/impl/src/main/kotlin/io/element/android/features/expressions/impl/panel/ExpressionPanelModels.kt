@@ -26,12 +26,12 @@ sealed interface GifBrowse {
     data object Recent : GifBrowse
 
     data object Favourites : GifBrowse
+
+    data class Category(val id: String) : GifBrowse
 }
 
 @Immutable
 sealed interface GifContent {
-    data object Unavailable : GifContent
-
     data object Loading : GifContent
 
     data object Error : GifContent

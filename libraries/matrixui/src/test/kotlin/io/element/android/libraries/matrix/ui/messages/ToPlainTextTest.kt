@@ -9,10 +9,13 @@
 package io.element.android.libraries.matrix.ui.messages
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
+import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
+import io.element.android.libraries.matrix.ui.messages.reply.anImageInfo
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.jsoup.Jsoup
 import org.junit.Test
@@ -36,6 +39,17 @@ class ToPlainTextTest : RobolectricTest() {
             1. This is an ordered list.
             """.trimIndent()
         )
+    }
+
+    @Test
+    fun `an image toPlainText - leaves the extension out of the name of a GIF only`() {
+        fun plainText(filename: String, caption: String? = null, isAnimated: Boolean = true) =
+            ImageMessageType(filename, caption, formattedCaption = null, source = MediaSource("url"), info = anImageInfo().copy(isAnimated = isAnimated))
+                .toPlainText(FakePermalinkParser())
+
+        assertThat(plainText("A capybara laughs.webp")).isEqualTo("A capybara laughs")
+        assertThat(plainText("A capybara laughs.webp", caption = "Me.webp")).isEqualTo("Me.webp")
+        assertThat(plainText("A photo.webp", isAnimated = false)).isEqualTo("A photo.webp")
     }
 
     @Test

@@ -7,6 +7,10 @@
 
 package io.element.android.features.expressions.impl.panel
 
+import androidx.compose.foundation.text.input.TextFieldState
+import io.element.android.features.expressions.api.gif.GifCategory
+import io.element.android.features.expressions.api.gif.GifFavourite
+import io.element.android.features.expressions.api.gif.GifProviderDescription
 import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
@@ -17,22 +21,28 @@ data class DefaultExpressionPanelState(
     override val isEnabled: Boolean,
     override val isOpen: Boolean,
     val tab: ExpressionTab,
-    val showsGifs: Boolean,
-    val stickerQuery: String,
-    val gifQuery: String,
+    val gifProviders: ImmutableList<GifProviderDescription>,
+    val gifProvider: GifProviderDescription?,
+    val stickerSearch: TextFieldState,
+    val gifSearch: TextFieldState,
     val emojiPickerState: EmojiPickerState?,
     val stickerSections: ImmutableList<StickerSection>,
     val sendingStickerUrls: ImmutableSet<String>,
     val favouriteStickerUrls: ImmutableSet<String>,
     val savedStickerUrls: ImmutableSet<String>,
+    val gifCategories: ImmutableList<GifCategory>,
     val gifBrowse: GifBrowse,
     val gifContent: GifContent,
-    val favouriteGifIds: ImmutableSet<String>,
+    val favouriteGifs: ImmutableSet<GifFavourite>,
     val overlay: ExpressionOverlay?,
     val panelSink: (PanelEvent) -> Unit,
     override val eventSink: (ExpressionPanelEvent) -> Unit,
 ) : ExpressionPanelState {
-    val query: String get() = if (tab == ExpressionTab.Gif) gifQuery else stickerQuery
+    val showsGifs: Boolean get() = gifProvider != null
+
+    val stickerQuery: String get() = stickerSearch.text.toString()
+
+    val gifQuery: String get() = gifSearch.text.toString()
 
     // The renderer draws overlays only while the feature is enabled.
     override val isShowingOverlay: Boolean get() = isEnabled && overlay != null

@@ -14,7 +14,7 @@ import android.net.Uri
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.data.tryOrNull
-import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.core.mimetype.animatedImageMimeType
 import io.element.android.libraries.di.CacheDirectory
 import io.element.android.libraries.di.annotations.ApplicationContext
 import java.io.File
@@ -36,7 +36,7 @@ interface ImageFiles {
     /** Copies the content now: a keyboard's uri may stop being readable once the callback returns. */
     fun copy(uri: Uri): File?
 
-    fun facts(file: File, mimeType: String): ImageFacts?
+    fun facts(file: File): ImageFacts?
 
     fun decode(file: File, maxSide: Int): Bitmap?
 
@@ -59,15 +59,14 @@ class AndroidImageFiles(
         return target.takeIf { isComplete }
     }
 
-    override fun facts(file: File, mimeType: String): ImageFacts? = tryOrNull {
+    override fun facts(file: File): ImageFacts? = tryOrNull {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@tryOrNull null
-        val header = ByteArray(ImageHeaders.HEADER_SIZE).also { header -> file.inputStream().use { it.read(header) } }
         ImageFacts(
             width = bounds.outWidth,
             height = bounds.outHeight,
-            isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(header),
+            isAnimated = file.inputStream().use { it.animatedImageMimeType() } != null,
             hasTransparency = decode(file, TRANSPARENCY_SAMPLE_SIDE)?.let { bitmap -> bitmap.hasTransparentPixels().also { bitmap.recycle() } } == true,
         )
     }
@@ -116,9 +115,18 @@ class AndroidImageFiles(
 }
 
 internal object ImageHeaders {
-    const val HEADER_SIZE = 32
+    private const val HEADER_SIZE = 32
     private const val VP8X_FLAGS_OFFSET = 20
     private const val ANIMATION_FLAG = 0x02
+    private const val GIF_SIGNATURE_SIZE = 6
+    private val gifSignatures = setOf("GIF87a", "GIF89a")
+    private val jpegSignature = listOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+
+    fun read(file: File): ByteArray = ByteArray(HEADER_SIZE).also { header -> file.inputStream().use { it.read(header) } }
+
+    fun isGif(header: ByteArray): Boolean = header.size >= GIF_SIGNATURE_SIZE && header.ascii(0, GIF_SIGNATURE_SIZE) in gifSignatures
+
+    fun isJpeg(header: ByteArray): Boolean = header.take(jpegSignature.size) == jpegSignature
 
     /** Extended WebP files announce animation in the VP8X chunk's flags. */
     fun isAnimatedWebp(header: ByteArray): Boolean {

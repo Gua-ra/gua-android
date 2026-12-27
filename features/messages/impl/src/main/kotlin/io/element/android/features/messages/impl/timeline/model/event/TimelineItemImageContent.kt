@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.timeline.model.event
 
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAnimatedImage
+import io.element.android.libraries.core.mimetype.withoutGifExtension
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrixmedia.api.MAX_THUMBNAIL_HEIGHT
 import io.element.android.libraries.matrixmedia.api.MAX_THUMBNAIL_WIDTH
@@ -37,6 +38,9 @@ data class TimelineItemImageContent(
     override val type: String = "TimelineItemImageContent"
 
     val showCaption = caption != null
+
+    override val bestDescription: String
+        get() = caption ?: if (isAnimated) filename.withoutGifExtension() else filename
 
     val thumbnailMediaRequestData: MediaRequestData by lazy {
         if (mimeType.isMimeTypeAnimatedImage()) {
