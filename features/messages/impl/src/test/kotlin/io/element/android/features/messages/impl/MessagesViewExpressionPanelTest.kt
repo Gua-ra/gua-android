@@ -9,11 +9,18 @@
 
 package io.element.android.features.messages.impl
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.net.Uri
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -30,15 +37,20 @@ import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
+import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.api.panel.ExpressionPanelRenderer
 import io.element.android.features.expressions.api.panel.ExpressionPanelState
+import io.element.android.features.expressions.api.panel.KeyboardContent
 import io.element.android.features.messages.impl.crypto.identity.aRoomMemberIdentityStateChange
 import io.element.android.features.messages.impl.crypto.identity.anIdentityChangeState
+import io.element.android.features.messages.impl.messagecomposer.aMessageComposerState
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.testtags.TestTags
+import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
@@ -116,6 +128,27 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
         assertThat(panel.height).isAtLeast(with(density) { 100.dp.toPx() })
     }
 
+    @Test
+    fun `a keyboard's sticker reaches the panel, which is switched on only after the chat opened`() = runAndroidComposeUiTest<ComponentActivity> {
+        val events = mutableListOf<ExpressionPanelEvent>()
+        val chat = aMessagesState(composerState = aMessageComposerState(textEditorState = aTextEditorStateMarkdown()))
+        var state by mutableStateOf(chat.copy(expressionPanelState = ExpressionPanelState.Disabled))
+        setMessagesView { state }
+        waitForIdle()
+
+        state = chat.copy(expressionPanelState = ClosedPanelState(events::add))
+        waitForIdle()
+        val sticker = Uri.parse("content://keyboard/sticker")
+        val clip = ClipData(ClipDescription("", arrayOf("image/webp.wasticker")), ClipData.Item(sticker))
+        runOnUiThread {
+            val composer = activity!!.window.decorView.findViewWithTag<View>(TestTags.plainTextEditor.value)
+            ViewCompat.performReceiveContent(composer, ContentInfoCompat.Builder(clip, ContentInfoCompat.SOURCE_INPUT_METHOD).build())
+        }
+
+        val received = events.filterIsInstance<ExpressionPanelEvent.ReceiveKeyboardContent>().map { it.content }
+        assertThat(received).containsExactly(KeyboardContent(sticker, "image/webp.wasticker", isFromInputMethod = true))
+    }
+
     private fun AndroidComposeUiTest<ComponentActivity>.checkSearchedPanel(panelHeight: Dp, keyboardHeight: Dp) {
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState), panelHeight)
         showSystemBarsAndKeyboard(0.dp)
@@ -185,6 +218,10 @@ private object OpenPanelState : ExpressionPanelState by ExpressionPanelState.Dis
     override val isOpen = true
 }
 
+private class ClosedPanelState(override val eventSink: (ExpressionPanelEvent) -> Unit) : ExpressionPanelState by ExpressionPanelState.Disabled {
+    override val isEnabled = true
+}
+
 private class FixedHeightPanelRenderer(private val height: Dp) : ExpressionPanelRenderer {
     @Composable
     override fun ToggleButton(state: ExpressionPanelState, onClick: () -> Unit) = Unit
@@ -198,12 +235,15 @@ private class FixedHeightPanelRenderer(private val height: Dp) : ExpressionPanel
     override fun Overlays(state: ExpressionPanelState) = Unit
 }
 
-private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState, panelHeight: Dp = PANEL_HEIGHT) {
+private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState, panelHeight: Dp = PANEL_HEIGHT) =
+    setMessagesView(panelHeight) { state }
+
+private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(panelHeight: Dp = PANEL_HEIGHT, state: () -> MessagesState) {
     setSafeContent {
         // The rich text editor cannot run here.
         CompositionLocalProvider(LocalInspectionMode provides true) {
             MessagesView(
-                state = state,
+                state = state(),
                 onBackClick = {},
                 onRoomDetailsClick = {},
                 onEventContentClick = { _, _ -> false },
