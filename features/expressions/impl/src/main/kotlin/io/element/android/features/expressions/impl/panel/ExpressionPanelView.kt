@@ -113,7 +113,9 @@ internal fun ExpressionPanelView(
                 GifsTabView(state, gifImageLoader, Modifier.weight(1f))
             }
             ExpressionTab.Stickers -> {
-                key(ExpressionTab.Stickers) { SearchHeader(state.stickerSearch, stringResource(R.string.gua_expressions_search_stickers), searchInteractionSource) }
+                key(ExpressionTab.Stickers) {
+                    SearchHeader(state.stickerSearch, stringResource(R.string.gua_expressions_search_stickers), searchInteractionSource)
+                }
                 StickersTabView(state, Modifier.weight(1f))
             }
         }
