@@ -40,6 +40,7 @@ import io.element.android.features.expressions.api.sticker.StickerLimitReachedEx
 import io.element.android.features.expressions.api.sticker.StickerPack
 import io.element.android.features.expressions.api.sticker.StickerPackReader
 import io.element.android.features.expressions.api.sticker.StickerRelation
+import io.element.android.features.expressions.api.sticker.StickerSendException
 import io.element.android.features.expressions.api.sticker.StickerSender
 import io.element.android.features.expressions.impl.R
 import io.element.android.features.expressions.impl.editor.EditorFrame
@@ -301,10 +302,13 @@ class DefaultExpressionPanelPresenter(
                         libraryError?.let { showError(it) }
                     }
                     .onFailure { error ->
+                        // The upload fails with a message about sending, also when the sticker was only to be saved.
+                        val message = if (!send && error is StickerSendException) null else error.expressionErrorMessage()
+                        val errorResId = message ?: CommonStrings.error_unknown
                         // The editor covers the chat and its snackbar, but it goes away with the screen.
                         val isScreenGone = coroutineScope.coroutineContext[Job]?.isActive == false
-                        if (isScreenGone && openEditor(id) != null) showError(error)
-                        updateEditor(id) { it.copy(isSaving = false, errorResId = error.expressionErrorMessage() ?: CommonStrings.error_unknown) }
+                        if (isScreenGone && openEditor(id) != null) snackbarDispatcher.post(SnackbarMessage(errorResId))
+                        updateEditor(id) { it.copy(isSaving = false, errorResId = errorResId) }
                     }
             }
         }

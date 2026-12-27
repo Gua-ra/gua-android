@@ -643,6 +643,22 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `without a connection, Save does not say that the sticker could not be sent`() = runTest {
+        createPresenter(
+            pickerProvider = aPickerProvider(),
+            editorEngine = anEditorEngine(),
+            stickerSender = FakeStickerSender(uploadResult = { Result.failure(StickerSendException.UploadFailed(Exception("offline"))) }),
+        ).test {
+            openEditor(awaitEnabled()).panelSink(PanelEvent.SaveCreatedSticker(EditorFrame.Initial, send = false))
+
+            val editor = consumeItemsUntilPredicate { it.editor()?.errorResId != null }.last().editor()
+            assertThat(editor?.errorResId).isEqualTo(CommonStrings.error_unknown)
+            assertThat(editor?.isSaving).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `with My stickers full, Save says so in the editor`() = runTest {
         createPresenter(
             pickerProvider = aPickerProvider(),
