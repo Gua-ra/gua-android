@@ -724,6 +724,26 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
+    fun `a sticker that fails after leaving the room is reported without a retry`() = runTest {
+        val snackbarDispatcher = SnackbarDispatcher()
+        val send = CompletableDeferred<Result<EventId>>()
+        createPresenter(
+            snackbarDispatcher = snackbarDispatcher,
+            stickerSender = FakeStickerSender(sendResult = { _, _ -> send.await() }),
+        ).test {
+            awaitEnabled().panelSink(PanelEvent.SendSticker(cat))
+            consumeItemsUntilTimeout()
+        }
+
+        send.complete(Result.failure(Exception("offline")))
+        runCurrent()
+
+        val message = snackbarDispatcher.snackbarMessage.first()!!
+        assertThat(message.messageResId).isEqualTo(R.string.gua_sticker_send_failed)
+        assertThat(message.actionResId).isNull()
+    }
+
+    @Test
     fun `a new sticker that fails after leaving the room is still reported`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val upload = CompletableDeferred<Result<StickerImage>>()

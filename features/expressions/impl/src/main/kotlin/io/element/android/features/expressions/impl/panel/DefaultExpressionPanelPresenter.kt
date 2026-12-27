@@ -196,10 +196,13 @@ class DefaultExpressionPanelPresenter(
             }
         }
 
+        fun isScreenGone(): Boolean = coroutineScope.coroutineContext[Job]?.isActive == false
+
         fun showError(error: Throwable, @StringRes fallback: Int = CommonStrings.error_unknown, retry: (() -> Unit)? = null) {
             val message = error.expressionErrorMessage() ?: fallback
             snackbarDispatcher.post(
-                if (retry != null) {
+                // The room is closed together with its screen, so a retry from another screen would always fail.
+                if (retry != null && !isScreenGone()) {
                     SnackbarMessage(messageResId = message, duration = SnackbarDuration.Long, actionResId = CommonStrings.action_retry, action = retry)
                 } else {
                     SnackbarMessage(messageResId = message)
@@ -311,8 +314,7 @@ class DefaultExpressionPanelPresenter(
                         val message = if (!send && error is StickerSendException) null else error.expressionErrorMessage()
                         val errorResId = message ?: CommonStrings.error_unknown
                         // The editor covers the chat and its snackbar, but it goes away with the screen.
-                        val isScreenGone = coroutineScope.coroutineContext[Job]?.isActive == false
-                        if (isScreenGone && openEditor(id) != null) snackbarDispatcher.post(SnackbarMessage(errorResId))
+                        if (isScreenGone() && openEditor(id) != null) snackbarDispatcher.post(SnackbarMessage(errorResId))
                         updateEditor(id) { it.copy(isSaving = false, errorResId = errorResId) }
                     }
             }
