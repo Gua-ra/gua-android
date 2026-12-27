@@ -37,7 +37,7 @@ internal object KeyboardContentRules {
 
     /** An animated file is sent as it is: re-encoding would keep only its first frame. */
     fun needsReencoding(facts: ImageFacts, size: Long): Boolean =
-        !facts.isAnimated && (max(facts.width, facts.height) > MAX_STICKER_SIDE || size > StickerImageEncoder.MAX_FILE_SIZE)
+        !facts.isAnimated && (facts.hasPrivateMetadata || max(facts.width, facts.height) > MAX_STICKER_SIDE || size > StickerImageEncoder.MAX_FILE_SIZE)
 
     fun uploadMimeType(mimeType: String): String = if (mimeType == WHATSAPP_STICKER) MimeTypes.WebP else mimeType
 }

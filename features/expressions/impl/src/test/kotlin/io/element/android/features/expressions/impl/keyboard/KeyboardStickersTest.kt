@@ -7,7 +7,9 @@
 
 package io.element.android.features.expressions.impl.keyboard
 
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.expressions.api.panel.ExpressionComposer
@@ -34,6 +36,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 class KeyboardStickersTest {
@@ -109,6 +112,50 @@ class KeyboardStickersTest {
             // Sent as media of the chat, which is encrypted there.
             assertThat(stickers.take(KeyboardContent(uri, "image/gif", isFromInputMethod = true))?.route).isEqualTo(KeyboardRoute.Gif)
         }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `a keyboard sticker leaves without the location stored in it`() = runTest {
+        val picture = temporaryFolder.newFile()
+        picture.outputStream().use { Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ExifInterface(picture).apply {
+            setLatLong(-23.5, -46.5)
+            saveAttributes()
+        }
+        assertThat(ExifInterface(picture).latLong).isNotNull()
+        val context = InstrumentationRegistry.getInstrumentation().context
+        shadowOf(context.contentResolver).registerInputStream(uri, picture.inputStream())
+        val uploads = mutableListOf<StickerFile>()
+        val stickers = createKeyboardStickers(
+            imageFiles = AndroidImageFiles(context, temporaryFolder.newFolder()),
+            stickerSender = FakeStickerSender(
+                uploadResult = {
+                    uploads += it
+                    Result.success(StickerImage(url = "mxc://gua.global/new", body = "Sticker", info = null))
+                },
+                sendResult = { _, _ -> Result.success(AN_EVENT_ID) },
+            ),
+        )
+
+        stickers.send(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))!!, RecordingComposer())
+
+        assertThat(ExifInterface(uploads.single().bytes.inputStream()).latLong).isNull()
+    }
+
+    @Test
+    fun `an animated sticker with a location stored in it goes back to the old path`() = runTest {
+        val file = temporaryFolder.newFile()
+        val stickers = createKeyboardStickers(
+            imageFiles = FakeImageFiles(
+                copyResult = { file },
+                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = true, hasTransparency = true, hasPrivateMetadata = true) },
+            ),
+        )
+
+        val outcome = stickers.send(stickers.take(KeyboardContent(uri, "image/webp.wasticker", isFromInputMethod = true))!!, RecordingComposer())
+
+        assertThat(outcome).isEqualTo(KeyboardStickers.Outcome.NotOurs)
     }
 
     @Test

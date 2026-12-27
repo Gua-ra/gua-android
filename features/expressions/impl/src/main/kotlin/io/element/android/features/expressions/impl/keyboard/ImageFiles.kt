@@ -11,6 +11,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.data.tryOrNull
@@ -28,6 +29,8 @@ data class ImageFacts(
     val height: Int,
     val isAnimated: Boolean,
     val hasTransparency: Boolean,
+    /** A location or a comment, which must not leave with the file. */
+    val hasPrivateMetadata: Boolean = false,
 )
 
 interface ImageFiles {
@@ -72,6 +75,7 @@ class AndroidImageFiles(
             height = bounds.outHeight,
             isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(file.header()),
             hasTransparency = decode(file, TRANSPARENCY_SAMPLE_SIDE)?.let { bitmap -> bitmap.hasTransparentPixels().also { bitmap.recycle() } } == true,
+            hasPrivateMetadata = tryOrNull { ExifInterface(file).let { exif -> privateTags.any(exif::hasAttribute) } } == true,
         )
     }
 
@@ -117,6 +121,17 @@ class AndroidImageFiles(
         const val TRANSPARENCY_SAMPLE_SIDE = 256
         const val JPEG_QUALITY = 80
         const val OPAQUE = 0xFF
+
+        val privateTags = listOf(
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_DEST_LATITUDE,
+            ExifInterface.TAG_GPS_DEST_LONGITUDE,
+            ExifInterface.TAG_GPS_AREA_INFORMATION,
+            ExifInterface.TAG_GPS_PROCESSING_METHOD,
+            ExifInterface.TAG_USER_COMMENT,
+            ExifInterface.TAG_IMAGE_DESCRIPTION,
+        )
     }
 }
 
