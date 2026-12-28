@@ -22,7 +22,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -986,20 +985,21 @@ class ChatThemeViewTest : RobolectricTest() {
         val wolfName = context.getString(wolf.nameRes)
         val offered = ChatArtwork.photos.count { !it.isRestricted }
         val offersUnrestricted = SemanticsMatcher("$offered tiles") { it.config[SemanticsProperties.CollectionInfo].columnCount == offered }
-        // The tile before the wolf's place, so the wolf would be composed beside it if it were offered. Another photo's name ends with this one.
-        val standingName = context.getString(ChatArtwork.PhotoManedWolfStanding.nameRes)
-        val previousPhoto = SemanticsMatcher("read as $standingName") { node ->
-            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith(standingName) }
-        }
+        // The photos on both sides of the wolf's place, so the wolf would be composed beside them if it were offered.
+        val neighbours = listOf(ChatArtwork.PhotoLencoisLagoon, ChatArtwork.PhotoManedWolf).map { context.getString(it.nameRes) }
         listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
             page = it
             photosRow().assert(offersUnrestricted)
-            photosRow().performScrollTo().performScrollToNode(previousPhoto)
-            onNode(hasContentDescription(wolfName, substring = true)).assertDoesNotExist()
+            neighbours.forEach { name ->
+                photosRow().performScrollTo().performScrollToNode(hasContentDescription(name, substring = true))
+                onNode(hasContentDescription(wolfName, substring = true)).assertDoesNotExist()
+            }
         }
         showsPhotoCredits = true
-        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(standingName))
-        onNodeWithText(wolfName).assertDoesNotExist()
+        neighbours.forEach { name ->
+            onNode(hasScrollToIndexAction()).performScrollToNode(hasText(name))
+            onNodeWithText(wolfName).assertDoesNotExist()
+        }
         onNode(hasText("Gabriel Bonfa", substring = true)).assertDoesNotExist()
     }
 
@@ -1099,8 +1099,10 @@ class ChatThemeViewTest : RobolectricTest() {
             }
         }
         val wolfName = activity!!.getString(wolf.nameRes)
-        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(wolfName))
-        onNodeWithContentDescription("$wolfName, All rights reserved")
+        val licence = "$wolfName, All rights reserved"
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription(licence))
+        onNodeWithContentDescription(licence)
+            .performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         eventsRecorder.assertSingle(ChatThemeEvent.OpenLicenceNotice(requireNotNull(wolf.credit(isLight = true))))
