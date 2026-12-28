@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -62,6 +64,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -77,6 +80,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.api.panel.ExpressionPanelRenderer
+import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.features.expressions.api.panel.KeyboardContent
 import io.element.android.features.expressions.api.panel.NoOpExpressionPanelRenderer
 import io.element.android.features.location.api.LiveLocationSharingBanner
@@ -248,6 +252,7 @@ fun MessagesView(
     BackHandler(enabled = expressionPanelState.isOpen) {
         expressionPanelState.eventSink(ExpressionPanelEvent.Close)
     }
+    CloseExpressionPanelWhenTyping(expressionPanelState, state.composerState.textEditorState)
 
     fun toggleExpressionPanel() {
         if (expressionPanelState.isOpen) {
@@ -876,6 +881,17 @@ private fun MessagesViewContent(
 
             knockRequestsBannerView()
         }
+    }
+}
+
+/** The panel's own search fields and dialogs use the keyboard too, so the panel closes only when the keyboard is open for the message field. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CloseExpressionPanelWhenTyping(expressionPanelState: ExpressionPanelState, textEditorState: TextEditorState) {
+    // The message field keeps its focus when the panel opens and while a dialog is in front, so the focus alone does not mean typing.
+    val isTyping = WindowInsets.isImeVisible && textEditorState.hasFocus() && LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isTyping) {
+        if (isTyping && expressionPanelState.isOpen) expressionPanelState.eventSink(ExpressionPanelEvent.Close)
     }
 }
 

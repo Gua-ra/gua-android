@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -72,12 +71,6 @@ internal fun ExpressionPanelView(
     val isSearchFocused by searchInteractionSource.collectIsFocusedAsState()
     val isImeVisible = WindowInsets.isImeVisible
     val isSearchKeyboardOpen = isSearchFocused && isImeVisible
-    var wasImeVisible by remember { mutableStateOf(isImeVisible) }
-    // The keyboard coming back for the composer, not for the panel's own search, means the user went back to typing.
-    LaunchedEffect(isImeVisible) {
-        if (isImeVisible && !wasImeVisible && !isSearchFocused) state.eventSink(ExpressionPanelEvent.Close)
-        wasImeVisible = isImeVisible
-    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -99,7 +92,8 @@ internal fun ExpressionPanelView(
             ),
         )
         BoxWithConstraints {
-            if (state.tab != ExpressionTab.Stickers || !isSearchKeyboardOpen || StickerTabRows.hasRoomForTabs(maxHeight)) {
+            // Not every search reports its focus, so the keyboard alone decides here.
+            if (!isImeVisible || StickerTabRows.hasRoomForTabs(maxHeight)) {
                 ExpressionTabs(selected = state.tab, showsGifs = state.showsGifs, onSelect = { state.panelSink(PanelEvent.SelectTab(it)) })
             }
         }

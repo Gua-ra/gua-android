@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -136,18 +138,70 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
         setMessagesView { state }
         waitForIdle()
 
-        state = chat.copy(expressionPanelState = ClosedPanelState(events::add))
+        state = chat.copy(expressionPanelState = WatchedPanelState(isOpen = false, eventSink = events::add))
         waitForIdle()
         val sticker = Uri.parse("content://keyboard/sticker")
         val clip = ClipData(ClipDescription("", arrayOf("image/webp.wasticker")), ClipData.Item(sticker))
         runOnUiThread {
-            val composer = activity!!.window.decorView.findViewWithTag<View>(TestTags.plainTextEditor.value)
-            ViewCompat.performReceiveContent(composer, ContentInfoCompat.Builder(clip, ContentInfoCompat.SOURCE_INPUT_METHOD).build())
+            ViewCompat.performReceiveContent(messageField(), ContentInfoCompat.Builder(clip, ContentInfoCompat.SOURCE_INPUT_METHOD).build())
         }
 
         val received = events.filterIsInstance<ExpressionPanelEvent.ReceiveKeyboardContent>().map { it.content }
         assertThat(received).containsExactly(KeyboardContent(sticker, "image/webp.wasticker", isFromInputMethod = true))
     }
+
+    @Test
+    fun `the open panel closes when the keyboard opens for the message field, which kept its focus`() = runAndroidComposeUiTest<ComponentActivity> {
+        val events = setMessagesViewWithOpenPanel()
+        focusMessageField()
+        assertThat(events).isEmpty()
+
+        showSystemBarsAndKeyboard(300.dp)
+        assertThat(events).containsExactly(ExpressionPanelEvent.Close)
+    }
+
+    @Test
+    fun `the open panel stays while its search has the keyboard, and closes when the message field takes it over`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val events = setMessagesViewWithOpenPanel()
+            showSystemBarsAndKeyboard(300.dp)
+            assertThat(events).isEmpty()
+
+            focusMessageField()
+            assertThat(events).containsExactly(ExpressionPanelEvent.Close)
+        }
+
+    @Test
+    fun `the open panel stays while a dialog in front of the chat has the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
+        var isWindowFocused by mutableStateOf(true)
+        val events = setMessagesViewWithOpenPanel(isWindowFocused = { isWindowFocused })
+        focusMessageField()
+
+        isWindowFocused = false
+        showSystemBarsAndKeyboard(300.dp)
+        assertThat(messageField().isFocused).isTrue()
+        assertThat(events).isEmpty()
+
+        isWindowFocused = true
+        waitForIdle()
+        assertThat(events).containsExactly(ExpressionPanelEvent.Close)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.setMessagesViewWithOpenPanel(isWindowFocused: () -> Boolean = { true }): List<ExpressionPanelEvent> {
+        val events = mutableListOf<ExpressionPanelEvent>()
+        val chat = aMessagesState(composerState = aMessageComposerState(textEditorState = aTextEditorStateMarkdown()))
+        setMessagesView(isWindowFocused = isWindowFocused) { chat.copy(expressionPanelState = WatchedPanelState(isOpen = true, eventSink = events::add)) }
+        showSystemBarsAndKeyboard(0.dp)
+        return events
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.focusMessageField() {
+        runOnIdle { assertThat(messageField().requestFocus()).isTrue() }
+        waitForIdle()
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.messageField(): View =
+        activity!!.window.decorView.findViewWithTag(TestTags.plainTextEditor.value)
 
     private fun AndroidComposeUiTest<ComponentActivity>.checkSearchedPanel(panelHeight: Dp, keyboardHeight: Dp) {
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState), panelHeight)
@@ -218,7 +272,10 @@ private object OpenPanelState : ExpressionPanelState by ExpressionPanelState.Dis
     override val isOpen = true
 }
 
-private class ClosedPanelState(override val eventSink: (ExpressionPanelEvent) -> Unit) : ExpressionPanelState by ExpressionPanelState.Disabled {
+private class WatchedPanelState(
+    override val isOpen: Boolean,
+    override val eventSink: (ExpressionPanelEvent) -> Unit,
+) : ExpressionPanelState by ExpressionPanelState.Disabled {
     override val isEnabled = true
 }
 
@@ -238,10 +295,17 @@ private class FixedHeightPanelRenderer(private val height: Dp) : ExpressionPanel
 private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState, panelHeight: Dp = PANEL_HEIGHT) =
     setMessagesView(panelHeight) { state }
 
-private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(panelHeight: Dp = PANEL_HEIGHT, state: () -> MessagesState) {
+private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
+    panelHeight: Dp = PANEL_HEIGHT,
+    isWindowFocused: () -> Boolean = { true },
+    state: () -> MessagesState,
+) {
+    val windowInfo = object : WindowInfo {
+        override val isWindowFocused get() = isWindowFocused()
+    }
     setSafeContent {
         // The rich text editor cannot run here.
-        CompositionLocalProvider(LocalInspectionMode provides true) {
+        CompositionLocalProvider(LocalInspectionMode provides true, LocalWindowInfo provides windowInfo) {
             MessagesView(
                 state = state(),
                 onBackClick = {},
