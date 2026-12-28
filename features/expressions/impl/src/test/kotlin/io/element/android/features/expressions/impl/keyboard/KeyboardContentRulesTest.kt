@@ -29,16 +29,6 @@ class KeyboardContentRulesTest {
     }
 
     @Test
-    fun `a sticker is re-encoded when larger than 512 or 300 KB or with private metadata, unless it is animated`() {
-        val small = ImageFacts(512, 400, isAnimated = false, hasTransparency = true)
-        assertThat(KeyboardContentRules.needsReencoding(small, size = 300_000)).isFalse()
-        assertThat(KeyboardContentRules.needsReencoding(small, size = 300_001)).isTrue()
-        assertThat(KeyboardContentRules.needsReencoding(small.copy(width = 513), size = 1000)).isTrue()
-        assertThat(KeyboardContentRules.needsReencoding(small.copy(hasPrivateMetadata = true), size = 1000)).isTrue()
-        assertThat(KeyboardContentRules.needsReencoding(small.copy(width = 900, isAnimated = true), size = 500_000)).isFalse()
-    }
-
-    @Test
     fun `a WhatsApp sticker uploads as WebP`() {
         assertThat(KeyboardContentRules.uploadMimeType("image/webp.wasticker")).isEqualTo("image/webp")
         assertThat(KeyboardContentRules.uploadMimeType("image/png")).isEqualTo("image/png")

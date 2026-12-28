@@ -93,19 +93,19 @@ class KeyboardStickers(
     private fun stickerFile(received: Received): StickerFile? {
         val facts = imageFiles.facts(received.file, received.mimeType) ?: return null
         if (received.route == KeyboardRoute.StickerIfTransparent && !KeyboardContentRules.isSticker(facts)) return null
-        // An animated file cannot be encoded again. The usual route for pictures removes what is private in it.
-        if (facts.isAnimated && facts.hasPrivateMetadata) return null
-        return if (KeyboardContentRules.needsReencoding(facts, received.file.length())) {
-            imageFiles.decode(received.file, KeyboardContentRules.MAX_KEYBOARD_STICKER_SIDE)?.let { encoder.fit(it, StickerContent.DEFAULT_BODY) }
-        } else {
-            StickerFile(
-                bytes = received.file.readBytes(),
-                mimetype = KeyboardContentRules.uploadMimeType(received.mimeType),
-                width = facts.width,
-                height = facts.height,
-                body = StickerContent.DEFAULT_BODY,
-                isAnimated = facts.isAnimated,
-            )
+        // Encoding a sticker again leaves everything private in the file behind, but would keep only the first frame of an animated one.
+        if (!facts.isAnimated) {
+            return imageFiles.decode(received.file, KeyboardContentRules.MAX_KEYBOARD_STICKER_SIDE)?.let { encoder.fit(it, StickerContent.DEFAULT_BODY) }
         }
+        // The usual route for pictures removes what is private in the file.
+        if (facts.hasPrivateMetadata) return null
+        return StickerFile(
+            bytes = received.file.readBytes(),
+            mimetype = KeyboardContentRules.uploadMimeType(received.mimeType),
+            width = facts.width,
+            height = facts.height,
+            body = StickerContent.DEFAULT_BODY,
+            isAnimated = true,
+        )
     }
 }

@@ -14,6 +14,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.libraries.androidutils.bitmap.rotateToExifMetadataOrientation
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.di.CacheDirectory
@@ -27,6 +28,7 @@ import kotlin.math.max
 data class ImageFacts(
     val width: Int,
     val height: Int,
+    /** False for an animated PNG, which Android only shows as a still picture. */
     val isAnimated: Boolean,
     val hasTransparency: Boolean,
     /** A location or a comment, which must not leave with the file. */
@@ -84,8 +86,13 @@ class AndroidImageFiles(
         BitmapFactory.decodeFile(file.path, bounds)
         var sampleSize = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxSide) sampleSize *= 2
-        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+        // BitmapFactory leaves out the rotation and mirroring that a picture carries in its metadata.
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })?.rotateToExifMetadataOrientation(orientation(file))
     }
+
+    private fun orientation(file: File): Int = tryOrNull {
+        ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+    } ?: ExifInterface.ORIENTATION_UNDEFINED
 
     override fun writeFirstFrame(file: File, target: File): Boolean = tryOrNull {
         val bitmap = BitmapFactory.decodeFile(file.path) ?: return@tryOrNull false

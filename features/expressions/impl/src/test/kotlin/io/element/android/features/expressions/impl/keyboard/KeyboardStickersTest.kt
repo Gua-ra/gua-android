@@ -37,6 +37,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.zip.CRC32
+import kotlin.random.Random
+
+/** The signature and the IHDR chunk, which other chunks follow. */
+private const val PNG_HEADER_SIZE = 33
 
 @RunWith(RobolectricTestRunner::class)
 class KeyboardStickersTest {
@@ -68,7 +75,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a small transparent keyboard image is sent as it is as a sticker`() = runTest {
+    fun `an animated keyboard sticker is sent as it is`() = runTest {
         val file = temporaryFolder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val uploads = mutableListOf<StickerFile>()
         val sends = mutableListOf<StickerRelation>()
@@ -77,7 +84,7 @@ class KeyboardStickersTest {
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
                 copyResult = { file },
-                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = false, hasTransparency = true) },
+                factsResult = { _, _ -> ImageFacts(400, 300, isAnimated = true, hasTransparency = true) },
             ),
             stickerSender = FakeStickerSender(
                 uploadResult = {
@@ -91,11 +98,11 @@ class KeyboardStickersTest {
             ),
         )
 
-        val received = stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))!!
+        val received = stickers.take(KeyboardContent(uri, "image/webp", isFromInputMethod = true))!!
         val outcome = stickers.send(received, composer)
 
         assertThat(outcome).isEqualTo(KeyboardStickers.Outcome.SentSticker(image))
-        assertThat(uploads.single()).isEqualTo(StickerFile(byteArrayOf(1, 2, 3), "image/png", 400, 300, "Sticker", isAnimated = false))
+        assertThat(uploads.single()).isEqualTo(StickerFile(byteArrayOf(1, 2, 3), "image/webp", 400, 300, "Sticker", isAnimated = true))
         assertThat(sends).containsExactly(StickerRelation.None)
         assertThat(composer.sentCount).isEqualTo(1)
         assertThat(file.exists()).isFalse()
@@ -117,30 +124,51 @@ class KeyboardStickersTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     fun `a keyboard sticker leaves without the location stored in it`() = runTest {
-        val picture = temporaryFolder.newFile()
-        picture.outputStream().use { Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val picture = temporaryFolder.newFile().apply { writeBytes(transparentPng()) }
         ExifInterface(picture).apply {
             setLatLong(-23.5, -46.5)
             saveAttributes()
         }
         assertThat(ExifInterface(picture).latLong).isNotNull()
-        val context = InstrumentationRegistry.getInstrumentation().context
-        shadowOf(context.contentResolver).registerInputStream(uri, picture.inputStream())
-        val uploads = mutableListOf<StickerFile>()
-        val stickers = createKeyboardStickers(
-            imageFiles = AndroidImageFiles(context, temporaryFolder.newFolder()),
-            stickerSender = FakeStickerSender(
-                uploadResult = {
-                    uploads += it
-                    Result.success(StickerImage(url = "mxc://gua.global/new", body = "Sticker", info = null))
-                },
-                sendResult = { _, _ -> Result.success(AN_EVENT_ID) },
-            ),
-        )
 
-        stickers.send(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))!!, RecordingComposer())
+        assertThat(ExifInterface(uploadedSticker(picture.readBytes()).bytes.inputStream()).latLong).isNull()
+    }
 
-        assertThat(ExifInterface(uploads.single().bytes.inputStream()).latLong).isNull()
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `a still keyboard sticker leaves without the text stored beside its picture`() = runTest {
+        val sticker = uploadedSticker(transparentPng(text = "Author\u0000drawn by Ana"))
+
+        assertThat(sticker.bytes.toString(Charsets.ISO_8859_1)).doesNotContain("drawn by Ana")
+        assertThat(listOf(sticker.width, sticker.height)).containsExactly(64, 48).inOrder()
+        assertThat(sticker.mimetype).isEqualTo("image/webp")
+        assertThat(sticker.isAnimated).isFalse()
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `a still keyboard sticker is turned the way its metadata says`() = runTest {
+        val picture = temporaryFolder.newFile().apply { writeBytes(transparentPng()) }
+        ExifInterface(picture).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+
+        val sticker = uploadedSticker(picture.readBytes())
+
+        assertThat(listOf(sticker.width, sticker.height)).containsExactly(48, 64).inOrder()
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `a large keyboard sticker that is hard to compress is made smaller until its file is small enough`() = runTest {
+        val random = Random(1)
+        val noise = Bitmap.createBitmap(IntArray(900 * 900) { random.nextInt() }, 900, 900, Bitmap.Config.ARGB_8888)
+
+        val sticker = uploadedSticker(noise.toPng())
+
+        assertThat(sticker.width).isLessThan(512)
+        assertThat(sticker.bytes.size).isAtMost(300_000)
     }
 
     @Test
@@ -222,7 +250,7 @@ class KeyboardStickersTest {
                 copyResult = { file },
                 factsResult = { _, _ ->
                     composer.inReplyToEventId = AN_EVENT_ID_2
-                    ImageFacts(400, 300, isAnimated = false, hasTransparency = true)
+                    ImageFacts(400, 300, isAnimated = true, hasTransparency = true)
                 },
             ),
             stickerSender = FakeStickerSender(
@@ -255,6 +283,34 @@ class KeyboardStickersTest {
         stickers.send(stickers.take(KeyboardContent(uri, "image/gif", isFromInputMethod = true))!!, composer)
 
         assertThat(composer.answered).containsExactly(AN_EVENT_ID)
+    }
+
+    private fun transparentPng(text: String? = null): ByteArray {
+        val picture = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).toPng()
+        val chunk = text?.let { "tEXt$it".toByteArray(Charsets.ISO_8859_1) } ?: return picture
+        val textChunk = ByteBuffer.allocate(chunk.size + 8).putInt(chunk.size - 4).put(chunk).putInt(CRC32().apply { update(chunk) }.value.toInt()).array()
+        return picture.copyOf(PNG_HEADER_SIZE) + textChunk + picture.copyOfRange(PNG_HEADER_SIZE, picture.size)
+    }
+
+    private fun Bitmap.toPng(): ByteArray = ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+
+    private suspend fun TestScope.uploadedSticker(picture: ByteArray): StickerFile {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        shadowOf(context.contentResolver).registerInputStream(uri, picture.inputStream())
+        val uploads = mutableListOf<StickerFile>()
+        val stickers = createKeyboardStickers(
+            imageFiles = AndroidImageFiles(context, temporaryFolder.newFolder()),
+            stickerSender = FakeStickerSender(
+                uploadResult = {
+                    uploads += it
+                    Result.success(StickerImage(url = "mxc://gua.global/new", body = "Sticker", info = null))
+                },
+                sendResult = { _, _ -> Result.success(AN_EVENT_ID) },
+            ),
+        )
+
+        stickers.send(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))!!, RecordingComposer())
+        return uploads.single()
     }
 
     private class RecordingComposer(override var inReplyToEventId: EventId? = null) : ExpressionComposer {

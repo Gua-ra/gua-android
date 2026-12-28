@@ -57,7 +57,7 @@ class StickerImageEncoder {
         }
         return StickerFile(
             bytes = bytes,
-            mimetype = if (usesWebp) MimeTypes.WebP else MimeTypes.Png,
+            mimetype = MimeTypes.WebP,
             width = size.width,
             height = size.height,
             body = body.trim().ifEmpty { StickerContent.DEFAULT_BODY },
@@ -71,22 +71,20 @@ class StickerImageEncoder {
         return compress(scaled).also { scaled.recycle() }
     }
 
-    private val usesWebp: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-
     private fun compress(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { output ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, WEBP_QUALITY, output)
+        val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
         } else {
-            bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)
+            // Lossy as well below a quality of 100.
+            @Suppress("DEPRECATION")
+            Bitmap.CompressFormat.WEBP
         }
+        bitmap.compress(format, WEBP_QUALITY, output)
         output.toByteArray()
     }
 
     companion object {
         const val MAX_FILE_SIZE = 300_000
         private const val WEBP_QUALITY = 90
-
-        // PNG is lossless and ignores the quality.
-        private const val PNG_QUALITY = 100
     }
 }
