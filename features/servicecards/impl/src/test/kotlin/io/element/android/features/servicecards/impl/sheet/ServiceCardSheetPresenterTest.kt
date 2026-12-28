@@ -81,6 +81,26 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
+    fun `leaving the question ends the sign in, and a screen that is drawn again does not`() = runTest {
+        val waiting = ServiceConnectState.Waiting(target.source)
+        createPresenter().test {
+            awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay))
+            awaitItem()
+            connector.state.value = waiting
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(connector.state.value).isEqualTo(waiting)
+
+        createPresenter().test {
+            awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay))
+            awaitItem().eventSink(InternalServiceCardSheetEvent.Dismiss)
+            consumeItemsUntilPredicate { it.content == SheetContent.None }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(connector.state.value).isEqualTo(ServiceConnectState.Idle)
+    }
+
+    @Test
     fun `the sheet and the sign-in page take the language of the card's approval`() = runTest {
         val portuguese = target.copy(locale = ServiceLocale.BrazilianPortuguese)
         createPresenter().test {
@@ -164,6 +184,7 @@ class ServiceCardSheetPresenterTest {
     private fun ServiceCardSheetState.paymentStep(): PaymentStep? = (content as? SheetContent.Payment)?.state?.step
 
     private fun TestScope.createPresenter() = ServiceCardSheetPresenter(
+        connector = connector,
         connectQuestionPresenterFactory = object : ConnectQuestionPresenter.Factory {
             override fun create(target: ServiceCardSheetTarget, reason: ConnectReason, navigator: ServiceCardSheetNavigator) =
                 ConnectQuestionPresenter(target, reason, navigator, FakeMatrixClient(), connector, service)

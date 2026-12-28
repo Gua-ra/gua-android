@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
+import io.element.android.features.servicecards.api.ServiceConnector
 import io.element.android.features.servicecards.api.sheet.ConnectReason
 import io.element.android.features.servicecards.api.sheet.ServiceCardSheetEvent
 import io.element.android.features.servicecards.api.sheet.ServiceCardSheetState
@@ -24,12 +25,13 @@ import io.element.android.libraries.architecture.Presenter
 
 @Inject
 class ServiceCardSheetPresenter(
+    private val connector: ServiceConnector,
     private val connectQuestionPresenterFactory: ConnectQuestionPresenter.Factory,
     private val paymentPresenterFactory: PaymentPresenter.Factory,
 ) : Presenter<ServiceCardSheetState> {
     @Composable
     override fun present(): ServiceCardSheetState {
-        val sheet = remember { Sheet() }
+        val sheet = remember { Sheet(connector) }
         val request = sheet.request
         val content = key(request) {
             when (request) {
@@ -45,9 +47,9 @@ class ServiceCardSheetPresenter(
 
         fun handleEvent(event: ServiceCardSheetEvent) {
             when (event) {
-                is ServiceCardSheetEvent.AskToConnect -> sheet.request = SheetRequest.ConnectQuestion(event.target, event.reason)
-                is ServiceCardSheetEvent.Pay -> sheet.request = SheetRequest.Payment(event.target)
-                InternalServiceCardSheetEvent.Dismiss -> sheet.request = null
+                is ServiceCardSheetEvent.AskToConnect -> sheet.show(SheetRequest.ConnectQuestion(event.target, event.reason))
+                is ServiceCardSheetEvent.Pay -> sheet.show(SheetRequest.Payment(event.target))
+                InternalServiceCardSheetEvent.Dismiss -> sheet.show(null)
                 InternalServiceCardSheetEvent.ActionDone -> sheet.action = null
             }
         }
@@ -68,19 +70,26 @@ class ServiceCardSheetPresenter(
         data class Payment(override val target: ServiceCardSheetTarget) : SheetRequest
     }
 
-    private class Sheet {
+    private class Sheet(private val connector: ServiceConnector) {
         var request by mutableStateOf<SheetRequest?>(null)
+            private set
         var action by mutableStateOf<SheetAction?>(null)
+
+        /** Going on from the question ends its sign in. Android drawing the screen again, with the browser in front, does not. */
+        fun show(next: SheetRequest?) {
+            if (request is SheetRequest.ConnectQuestion) connector.reset()
+            request = next
+        }
     }
 
     /** For what [request] shows, and only while it does: an answer may arrive just after the person closed the sheet or went on. */
     private class Navigator(private val sheet: Sheet, private val request: SheetRequest) : ServiceCardSheetNavigator {
         override fun askToConnect(target: ServiceCardSheetTarget, reason: ConnectReason) = ifShown {
-            sheet.request = SheetRequest.ConnectQuestion(target, reason)
+            sheet.show(SheetRequest.ConnectQuestion(target, reason))
         }
 
         override fun showPayment(target: ServiceCardSheetTarget) = ifShown {
-            sheet.request = SheetRequest.Payment(target)
+            sheet.show(SheetRequest.Payment(target))
         }
 
         override fun openConnectPage(url: String) = ifShown {
@@ -88,17 +97,17 @@ class ServiceCardSheetPresenter(
         }
 
         override fun leaveTo(url: String?) = ifShown {
-            sheet.request = null
+            sheet.show(null)
             sheet.action = url?.let(SheetAction::OpenUrl)
         }
 
         override fun sendReceipt() = ifShown {
-            sheet.request = null
+            sheet.show(null)
             sheet.action = SheetAction.SendReceipt
         }
 
         override fun close() = ifShown {
-            sheet.request = null
+            sheet.show(null)
         }
 
         private fun ifShown(move: () -> Unit) {

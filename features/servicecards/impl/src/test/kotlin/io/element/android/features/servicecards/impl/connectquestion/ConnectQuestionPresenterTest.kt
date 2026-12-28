@@ -172,19 +172,10 @@ class ConnectQuestionPresenterTest {
         }
     }
 
-    @Test
-    fun `leaving the question ends the attempt`() = runTest {
-        createPresenter().test {
-            awaitItem().eventSink(ConnectQuestionEvent.SignIn)
-            connector.state.value = ServiceConnectState.Connecting(target.source)
-            assertThat(awaitConnecting().isConnecting).isTrue()
-        }
-        assertThat(connector.state.value).isEqualTo(ServiceConnectState.Idle)
-    }
-
     private suspend fun ReceiveTurbine<ConnectQuestionState>.awaitConnecting() = consumeItemsUntilPredicate { it.isConnecting }.last()
 
     private suspend fun connect(reason: ConnectReason) {
+        connector.reset()
         createPresenter(reason).test {
             awaitItem().eventSink(ConnectQuestionEvent.SignIn)
             connector.state.value = ServiceConnectState.Connected(target.source)

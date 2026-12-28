@@ -8,7 +8,6 @@
 package io.element.android.features.servicecards.impl.connectquestion
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,9 +64,6 @@ class ConnectQuestionPresenter(
         val state = connectorState.takeIf { hasStarted } ?: ServiceConnectState.Idle
         val isConnected = state is ServiceConnectState.Connected
 
-        DisposableEffect(Unit) {
-            onDispose { connector.reset() }
-        }
         LaunchedEffect(isConnected) {
             if (isConnected) onConnected()
         }
