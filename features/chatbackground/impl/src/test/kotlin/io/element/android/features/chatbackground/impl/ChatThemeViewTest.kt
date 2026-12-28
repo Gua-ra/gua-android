@@ -767,27 +767,27 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     fun `a photo tile shows its name, which the other tiles only read, and no credit`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
-        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoLencoisLagoon.theme, eventSink = eventsRecorder))
+        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoQuebecLeaves.theme, eventSink = eventsRecorder))
         fun tileOf(artwork: ChatArtwork): SemanticsNodeInteraction {
             val context: Context = activity!!
             val bubble = context.getString(R.string.gua_chat_theme_bubble_a11y, context.getString(artwork.bubble.nameRes))
             return onNodeWithContentDescription("${context.getString(artwork.nameRes)}, $bubble")
         }
-        val photo = tileOf(ChatArtwork.PhotoLencoisLagoon)
+        val photo = tileOf(ChatArtwork.PhotoQuebecLeaves)
         photo.performScrollTo().performClick()
         assertThat(photo.getUnclippedBoundsInRoot().height).isGreaterThan(tileOf(ChatArtwork.DuneLagoons).getUnclippedBoundsInRoot().height)
-        onNode(hasText("Gerda Arendt", substring = true) or hasContentDescription("Gerda Arendt", substring = true)).assertDoesNotExist()
-        eventsRecorder.assertSingle(ChatThemeEvent.SelectTheme(ChatArtwork.PhotoLencoisLagoon.theme))
+        onNode(hasText("Wilfredo", substring = true) or hasContentDescription("Wilfredo", substring = true)).assertDoesNotExist()
+        eventsRecorder.assertSingle(ChatThemeEvent.SelectTheme(ChatArtwork.PhotoQuebecLeaves.theme))
     }
 
     @Test
     fun `a photo in the wallpaper picker is read by its name alone`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
-        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoLencoisLagoon.theme, page = ChatThemePage.WallpaperPicker, eventSink = eventsRecorder))
-        onNodeWithContentDescription(activity!!.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)).assertIsSelected()
-        scrollToAndClickTile(ChatArtwork.PhotoGrutaAzul.nameRes)
-        eventsRecorder.assertSingle(ChatThemeEvent.SelectWallpaper(ChatBackground.Art(ChatArtwork.PhotoGrutaAzul)))
-        onNode(hasText("Gerda Arendt", substring = true)).assertDoesNotExist()
+        setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoQuebecLeaves.theme, page = ChatThemePage.WallpaperPicker, eventSink = eventsRecorder))
+        onNodeWithContentDescription(activity!!.getString(ChatArtwork.PhotoQuebecLeaves.nameRes)).assertIsSelected()
+        scrollToAndClickTile(ChatArtwork.PhotoQuebecIce.nameRes)
+        eventsRecorder.assertSingle(ChatThemeEvent.SelectWallpaper(ChatBackground.Art(ChatArtwork.PhotoQuebecIce)))
+        onNode(hasText("Wilfredo", substring = true)).assertDoesNotExist()
     }
 
     @Test
@@ -801,12 +801,15 @@ class ChatThemeViewTest : RobolectricTest() {
         }
         val context: Context = activity!!
         val name = context.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)
-        val tile = onNodeWithContentDescription(name, substring = true)
+        val isTile = hasContentDescription(name, substring = true)
+        val tile = onNode(isTile)
         onNodeWithText(context.getString(R.string.gua_chat_theme_wallpaper)).assert(hasStateDescription(name))
+        photosRow().performScrollTo().performScrollToNode(isTile)
         tile.assertIsNotSelected()
         state = aChatThemeState(current = retired(bubble = "teal"))
         tile.assertIsSelected()
         state = aChatThemeState(current = retired(bubble = "blue"), page = ChatThemePage.WallpaperPicker)
+        photosRow().performScrollTo().performScrollToNode(isTile)
         tile.assertIsSelected()
     }
 
@@ -982,17 +985,21 @@ class ChatThemeViewTest : RobolectricTest() {
         val wolfName = context.getString(wolf.nameRes)
         val offered = ChatArtwork.photos.count { !it.isRestricted }
         val offersUnrestricted = SemanticsMatcher("$offered tiles") { it.config[SemanticsProperties.CollectionInfo].columnCount == offered }
-        // The tile after the wolf's place, so the wolf would be composed beside it if it were offered.
-        val nextPhoto = hasContentDescription(context.getString(ChatArtwork.PhotoYukonTrail.nameRes), substring = true)
+        // The photos on both sides of the wolf's place, so the wolf would be composed beside them if it were offered.
+        val neighbours = listOf(ChatArtwork.PhotoLencoisLagoon, ChatArtwork.PhotoManedWolf).map { context.getString(it.nameRes) }
         listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
             page = it
             photosRow().assert(offersUnrestricted)
-            photosRow().performScrollTo().performScrollToNode(nextPhoto)
-            onNode(hasContentDescription(wolfName, substring = true)).assertDoesNotExist()
+            neighbours.forEach { name ->
+                photosRow().performScrollTo().performScrollToNode(hasContentDescription(name, substring = true))
+                onNode(hasContentDescription(wolfName, substring = true)).assertDoesNotExist()
+            }
         }
         showsPhotoCredits = true
-        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(ChatArtwork.PhotoYukonTrail.nameRes)))
-        onNodeWithText(wolfName).assertDoesNotExist()
+        neighbours.forEach { name ->
+            onNode(hasScrollToIndexAction()).performScrollToNode(hasText(name))
+            onNodeWithText(wolfName).assertDoesNotExist()
+        }
         onNode(hasText("Gabriel Bonfa", substring = true)).assertDoesNotExist()
     }
 
@@ -1092,8 +1099,10 @@ class ChatThemeViewTest : RobolectricTest() {
             }
         }
         val wolfName = activity!!.getString(wolf.nameRes)
-        onNode(hasScrollToIndexAction()).performScrollToNode(hasText(wolfName))
-        onNodeWithContentDescription("$wolfName, All rights reserved")
+        val licence = "$wolfName, All rights reserved"
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription(licence))
+        onNodeWithContentDescription(licence)
+            .performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         eventsRecorder.assertSingle(ChatThemeEvent.OpenLicenceNotice(requireNotNull(wolf.credit(isLight = true))))
@@ -1185,6 +1194,41 @@ class ChatThemeViewTest : RobolectricTest() {
         state = picker
         assertThat(scrolled()).isEqualTo(pickerScrolled)
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun `the gallery and the wallpaper picker come back from a preview scrolled where they were, and a reopened picker starts at the top`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val gallery = aChatThemeState(eventSink = EventsRecorder(expectEvents = false))
+            val picker = gallery.copy(page = ChatThemePage.WallpaperPicker)
+            val mint = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Mint))
+            var state by mutableStateOf(gallery)
+            setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
+            val screen = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            val rows = hasScrollToIndexAction()
+            fun positions() = listOf(
+                onNode(screen).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(),
+                onAllNodes(rows).onLast().fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value(),
+            )
+            val start = listOf(0f, 0f)
+            val scrolled = listOf(gallery, picker).map { opened ->
+                state = opened
+                assertThat(positions()).isEqualTo(start)
+                onNode(screen).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+                onAllNodes(rows).onLast().performScrollToIndex(3)
+                val before = positions()
+                before.forEach { assertThat(it).isGreaterThan(0f) }
+                state = opened.copy(preview = ChatThemePreview(shown = mint, saved = mint))
+                onAllNodes(rows).assertCountEquals(0)
+                state = opened
+                assertThat(positions()).isEqualTo(before)
+                before
+            }
+            state = gallery
+            assertThat(positions()).isEqualTo(scrolled.first())
+            state = picker
+            assertThat(positions()).isEqualTo(start)
+        }
 
     @Test
     fun `the note under the light and dark toggle shows in the preview and the photo editor, and is read once with the toggle`() =

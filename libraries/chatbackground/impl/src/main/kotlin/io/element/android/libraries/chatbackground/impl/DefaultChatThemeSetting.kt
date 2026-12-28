@@ -53,6 +53,9 @@ internal const val CHAT_THEME_ACCOUNT_DATA_TYPE = "global.gua.chat_theme"
 internal val CHAT_THEME_REFRESH_INTERVAL = 5.seconds
 internal val CHAT_THEME_ECHO_TIMEOUT = 30.seconds
 
+/** One for the settings of all session graphs, as those of one client keep their photos in the same directory. */
+private val photoMutex = Mutex()
+
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DefaultChatThemeSetting(
@@ -68,7 +71,6 @@ class DefaultChatThemeSetting(
 
     private val started = AtomicBoolean(false)
     private val writeMutex = Mutex()
-    private val photoMutex = Mutex()
     private val photoFiles = LocalDefaultPhotoFiles(matrixClient.sessionPaths.fileDirectory)
     private val loadedPhoto = sessionCoroutineScope.async(start = CoroutineStart.LAZY) { loadPhoto() }
     private val lock = Any()
@@ -92,6 +94,8 @@ class DefaultChatThemeSetting(
 
     /** One entry per write in flight that replaces the kept photo. */
     private val photosBeingReplaced = mutableListOf<String>()
+
+    /** Set by the first read or stored write. Until then the content shown is only the cached one, or none. */
     private var isKnown = false
 
     override fun preload() {
@@ -100,7 +104,7 @@ class DefaultChatThemeSetting(
             val cached = cache.loadDefaultTheme()
             loadedPhoto.await()
             synchronized(lock) {
-                if (!isKnown && cached != null) {
+                if (!isKnown && writesInFlight == 0 && cached != null) {
                     lastStored = cached
                     shownContent = cached
                 }
@@ -138,6 +142,9 @@ class DefaultChatThemeSetting(
 
     override suspend fun set(edit: ChatThemeEdit): Result<Unit> {
         loadedPhoto.await()
+        if (edit.keepsStoredContent && !hasContentToEdit()) {
+            return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
+        }
         val (request, content, replacedPhoto) = synchronized(lock) {
             // Any edit but bubbles drops the kept photo once its write succeeds.
             val replacedPhoto = localPhoto.takeIf { edit !is ChatThemeEdit.Bubbles }
@@ -145,7 +152,6 @@ class DefaultChatThemeSetting(
             val content = ChatThemeContent.applyEdit(shownContent, edit, ChatThemeEditTarget.AccountData)
             requestCount++
             writesInFlight++
-            isKnown = true
             shownContent = content
             showLocked()
             Triple(requestCount, content, replacedPhoto)
@@ -155,6 +161,10 @@ class DefaultChatThemeSetting(
 
     override suspend fun setLocalPhoto(photo: ChatBackgroundPhotoUpload, dim: Int, alignX: Int, alignY: Int): Result<Unit> {
         loadedPhoto.await()
+        // Without the wallpaper the photo replaces, the first read after a sync looks like a newer choice and drops the photo.
+        if (!hasContentToEdit()) {
+            return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
+        }
         return sessionCoroutineScope.async {
             photoMutex.withLock {
                 runCatchingExceptions { withContext(dispatchers.io) { photoFiles.write(photo.data) } }
@@ -205,6 +215,7 @@ class DefaultChatThemeSetting(
             replacedPhoto?.let { photosBeingReplaced -= it.fileName }
             result
                 .onSuccess {
+                    isKnown = true
                     unechoedWrite = content
                     restartedSinceWrite = false
                     isEchoOverdue = false
@@ -229,6 +240,13 @@ class DefaultChatThemeSetting(
         if (result.isSuccess) cache.saveDefaultTheme(content)
         droppedPhoto?.let { forgetPhoto(it) }
         result
+    }
+
+    /** Whether an edit or a local photo can start from the content: it was read, or is a whole theme this device is storing. */
+    private suspend fun hasContentToEdit(): Boolean {
+        if (synchronized(lock) { isKnown || writesInFlight > 0 }) return true
+        refresh(isAfterSync = synchronized(lock) { hasSynced })
+        return synchronized(lock) { isKnown || writesInFlight > 0 }
     }
 
     private suspend fun refresh(isAfterSync: Boolean) {
@@ -278,7 +296,7 @@ class DefaultChatThemeSetting(
                     tryOrNull { photoFiles.deleteAllExcept(kept?.fileName) }
                     kept
                 }
-                if (stored != null && kept == null) cache.saveDefaultPhoto(null)
+                if (stored != null && kept == null) cache.forgetDefaultPhoto(stored.fileName)
                 kept
             }
                 .onFailure { Timber.e(it, "Failed to load the default chat theme photo") }
@@ -290,9 +308,12 @@ class DefaultChatThemeSetting(
         }
     }
 
-    /** Saves the current photo, which may be one kept while this one was being dropped. */
+    /**
+     * The record may name another photo by now: one kept while this one was being dropped, or one kept by the setting of a newer session graph.
+     * The setting of an earlier graph lives as long as the client.
+     */
     private suspend fun forgetPhoto(photo: LocalDefaultPhoto) = photoMutex.withLock {
-        cache.saveDefaultPhoto(synchronized(lock) { localPhoto })
+        cache.forgetDefaultPhoto(photo.fileName)
         withContext(dispatchers.io) { photoFiles.delete(photo.fileName) }
     }
 

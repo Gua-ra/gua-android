@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -474,6 +475,37 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
+    fun `an edit that keeps part of the default fails until the default is read, then starts from it`() = runTest {
+        var stored: String? = null
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(cache = InMemoryChatBackgroundCache(defaultTheme = dawnBlueContent), stored = { stored }, writes = writes)
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isFailure).isTrue()
+        assertThat(setting.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn))).isFailure).isTrue()
+        assertThat(writes).isEmpty()
+        assertThat(setting.theme.value).isEqualTo(dawnBlue)
+
+        stored = oceanTealContent
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isSuccess).isTrue()
+        assertThat(writes.single().second).isEqualTo("""{"bubble":"pink","kind":"preset","preset":"ocean","v":1}""")
+    }
+
+    @Test
+    fun `a failed first write leaves the default unread, so a bubble change still fails`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val setting = createSetting(writes = writes, writeResult = { Result.failure(Exception("offline")) })
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.set(ChatThemeEdit.Theme(oceanTeal)).isFailure).isTrue()
+        assertThat(setting.set(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null)).isFailure).isTrue()
+
+        assertThat(writes.map { it.second }).containsExactly(oceanTealContent)
+    }
+
+    @Test
     fun `a photo that is not on the server is never written`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { oceanTealContent }, writes = writes)
@@ -505,6 +537,50 @@ class DefaultChatThemeSettingTest {
         assertThat(setting.currentContent()).isEqualTo(ChatThemeDefaultContent(oceanTealContent, showsLocalPhoto = true))
         assertThat(cache.defaultPhoto?.fileName).isEqualTo(file.name)
         assertThat(cache.defaultPhoto?.basis).isEqualTo("""{"kind":"preset","preset":"ocean","v":1}""")
+    }
+
+    @Test
+    fun `a local photo fails until the default is read, then survives the syncs after it`() = runTest {
+        val roomListService = FakeRoomListService()
+        var stored: String? = null
+        val cache = InMemoryChatBackgroundCache()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(cache = cache, roomListService = roomListService, stored = { stored }, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isFailure).isTrue()
+        assertThat(photoFiles(sessionPaths)).isEmpty()
+        assertThat(cache.defaultPhoto).isNull()
+
+        stored = oceanTealContent
+        roomListService.emitSyncUpdate()
+        settle()
+        assertThat(setting.theme.value).isEqualTo(oceanTeal)
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isSuccess).isTrue()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        roomListService.emitSyncUpdate()
+        settle()
+
+        val file = photoFiles(sessionPaths).single()
+        assertThat(setting.theme.value).isEqualTo(ChatTheme(aLocalPhoto(file), ChatBubbleColor.Teal))
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(file.name)
+    }
+
+    @Test
+    fun `a local photo is kept once a sync shows that no default is stored`() = runTest {
+        val roomListService = FakeRoomListService()
+        val sessionPaths = aSessionPaths()
+        val setting = createSetting(roomListService = roomListService, sessionPaths = sessionPaths)
+        setting.preload()
+        runCurrent()
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(setting.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500).isSuccess).isTrue()
+
+        assertThat(setting.theme.value.background).isEqualTo(aLocalPhoto(photoFiles(sessionPaths).single()))
     }
 
     @Test
@@ -673,6 +749,65 @@ class DefaultChatThemeSettingTest {
         assertThat(setting.theme.value).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Teal))
         assertThat(photoFiles(sessionPaths)).isEmpty()
         assertThat(cache.defaultPhoto).isNull()
+    }
+
+    @Test
+    fun `the setting of an earlier session graph does not forget a photo kept since`() = runTest {
+        val roomListService = FakeRoomListService()
+        val cache = InMemoryChatBackgroundCache()
+        val writes = mutableListOf<Pair<String, String>>()
+        val sessionPaths = aSessionPaths()
+        val settings = List(2) {
+            createSetting(
+                cache = cache,
+                roomListService = roomListService,
+                stored = { writes.lastOrNull()?.second ?: oceanTealContent },
+                writes = writes,
+                sessionPaths = sessionPaths,
+            )
+        }
+        val (earlier, current) = settings
+        earlier.preload()
+        runCurrent()
+        earlier.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+        roomListService.emitSyncUpdate()
+        settle()
+        current.preload()
+        runCurrent()
+
+        current.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn)))
+        current.setLocalPhoto(aPhotoUpload, dim = 80, alignX = 0, alignY = 0)
+        val kept = photoFiles(sessionPaths).single()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(kept.name)
+        assertThat(photoFiles(sessionPaths)).containsExactly(kept)
+        val shown = ChatTheme(aLocalPhoto(kept, dim = 80, alignX = 0, alignY = 0), ChatBubbleColor.Teal)
+        assertThat(current.theme.value).isEqualTo(shown)
+    }
+
+    @Test
+    fun `the setting of a new session graph leaves the file of a photo that is just being kept`() = runTest {
+        val isRecordSaved = CompletableDeferred<Unit>()
+        val cache = InMemoryChatBackgroundCache(beforeDefaultPhotoWrite = { isRecordSaved.await() })
+        val sessionPaths = aSessionPaths()
+        val (earlier, current) = List(2) { createSetting(cache = cache, stored = { oceanTealContent }, sessionPaths = sessionPaths) }
+        earlier.preload()
+        runCurrent()
+
+        launch { earlier.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500) }
+        settle()
+        val kept = photoFiles(sessionPaths).single()
+        current.preload()
+        settle()
+        isRecordSaved.complete(Unit)
+        settle()
+
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(kept.name)
+        assertThat(photoFiles(sessionPaths)).containsExactly(kept)
+        assertThat(current.theme.value).isEqualTo(ChatTheme(aLocalPhoto(kept), ChatBubbleColor.Teal))
     }
 
     @Test

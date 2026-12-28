@@ -7,6 +7,7 @@
 
 package io.element.android.features.expressions.impl.panel
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.features.expressions.api.gif.GifFile
 import io.element.android.features.expressions.api.gif.GifItem
@@ -65,8 +66,8 @@ internal fun aDefaultExpressionPanelState(
     isOpen = true,
     tab = tab,
     showsGifs = showsGifs,
-    stickerQuery = "",
-    gifQuery = "",
+    stickerSearch = TextFieldState(),
+    gifSearch = TextFieldState(),
     emojiPickerState = null,
     stickerSections = stickerSections.toImmutableList(),
     sendingStickerUrls = persistentSetOf(aStickerImage("dog").url),

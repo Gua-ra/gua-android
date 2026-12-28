@@ -158,6 +158,7 @@ fun TimelineItemEventContentView(
                         actions = content.actions,
                         onLinkClick = onLinkClick,
                         onLinkLongClick = onLinkLongClick,
+                        onLongClick = onLongClick,
                         hideActionsFromAccessibility = hideActionsFromAccessibility,
                     )
                 }
@@ -176,6 +177,7 @@ fun TimelineItemEventContentView(
                         TimelineItemMessageActionsView(
                             actions = actions,
                             onLinkClick = onLinkClick,
+                            onLongClick = onLongClick,
                             modifier = Modifier
                                 .padding(top = 4.dp)
                                 .then(if (hideActionsFromAccessibility) Modifier.semantics { hideFromAccessibility() } else Modifier),

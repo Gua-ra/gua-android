@@ -8,6 +8,7 @@
 package io.element.android.features.chatbackground.impl
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +95,12 @@ internal fun ChatThemeSectionTitle(
             Box(modifier = Modifier.padding(top = 8.dp)) { action() }
         }
     }
+}
+
+/** Where a screen with a row of tiles per section is scrolled. */
+internal data class ChatThemeTilesScrollState(val screen: ScrollState, val rows: Map<ChatThemeSection, LazyListState>) {
+    val isScrollInProgress: Boolean
+        get() = screen.isScrollInProgress || rows.values.any { it.isScrollInProgress }
 }
 
 @Composable

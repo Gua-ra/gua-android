@@ -22,6 +22,6 @@ interface ChatThemeSetting {
     /** Shows the edited default straight away; a failed write puts the stored default back. */
     suspend fun set(edit: ChatThemeEdit): Result<Unit>
 
-    /** Never uploaded or written to account data. */
+    /** Never uploaded or written to account data. Fails until the stored default has been read. */
     suspend fun setLocalPhoto(photo: ChatBackgroundPhotoUpload, dim: Int, alignX: Int, alignY: Int): Result<Unit>
 }

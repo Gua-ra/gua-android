@@ -10,6 +10,9 @@
 
 package io.element.android.libraries.textcomposer.impl.components.markdown
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.net.Uri
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.widget.EditText
@@ -18,6 +21,8 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.core.text.getSpans
+import androidx.core.view.ContentInfoCompat
+import androidx.core.view.ViewCompat
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
@@ -31,6 +36,7 @@ import io.element.android.libraries.textcomposer.impl.mentions.aMentionSpanProvi
 import io.element.android.libraries.textcomposer.mentions.MentionSpan
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MarkdownTextEditorState
+import io.element.android.libraries.textcomposer.model.RichContent
 import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.aMarkdownTextEditorState
@@ -189,11 +195,32 @@ class MarkdownTextInputTest : RobolectricTest() {
         assertThat(mentionSpans).isNotEmpty()
     }
 
+    @Test
+    fun `the type of a clip is only used when it has one item`() = runAndroidComposeUiTest {
+        val received = mutableListOf<RichContent>()
+        setMarkdownTextInput(onSelectRichContent = { received += it })
+        val gif = Uri.parse("content://files/moving.gif")
+        val photo = Uri.parse("content://files/photo.jpg")
+        val types = ClipDescription("", arrayOf("image/gif", "image/jpeg"))
+
+        listOf(
+            ClipData(types, ClipData.Item(gif)),
+            ClipData(types, ClipData.Item(gif)).apply { addItem(ClipData.Item(photo)) },
+        ).forEach { clip ->
+            runOnUiThread {
+                ViewCompat.performReceiveContent(activity!!.findEditor(), ContentInfoCompat.Builder(clip, ContentInfoCompat.SOURCE_CLIPBOARD).build())
+            }
+        }
+
+        assertThat(received.map { it.uri to it.mimeType }).containsExactly(gif to "image/gif", gif to null, photo to null).inOrder()
+    }
+
     private fun AndroidComposeUiTest<ComponentActivity>.setMarkdownTextInput(
         state: MarkdownTextEditorState = aMarkdownTextEditorState(),
         onTyping: (Boolean) -> Unit = {},
         onSuggestionReceived: (Suggestion?) -> Unit = {},
         onSendMessage: (() -> Unit) = {},
+        onSelectRichContent: ((RichContent) -> Unit)? = null,
     ) {
         setContent {
             val style = ElementRichTextEditorStyle.composerStyle(hasFocus = state.hasFocus)
@@ -204,7 +231,7 @@ class MarkdownTextInputTest : RobolectricTest() {
                 onTyping = onTyping,
                 onReceiveSuggestion = onSuggestionReceived,
                 richTextEditorStyle = style,
-                onSelectRichContent = null,
+                onSelectRichContent = onSelectRichContent,
                 onSendMessage = onSendMessage,
             )
         }

@@ -15,9 +15,11 @@ interface ExpressionComposer {
     val timelineMode: Timeline.Mode
     val inReplyToEventId: EventId?
 
-    suspend fun stickerRelation(): StickerRelation
+    /** The relation of a sticker that answers [replyTo], or nothing. */
+    suspend fun stickerRelation(replyTo: EventId? = inReplyToEventId): StickerRelation
 
     fun insertEmoji(emoji: String)
 
-    fun onSent()
+    /** Ends the reply to [answered], the message that the sent content replied to. A reply started while it was being sent stays. */
+    fun onSent(answered: EventId?)
 }

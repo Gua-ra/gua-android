@@ -13,12 +13,18 @@ import io.element.android.features.expressions.api.sticker.StickerFile
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.api.sticker.StickerRelation
 import io.element.android.features.expressions.api.sticker.StickerSendException
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -67,6 +73,42 @@ class DefaultStickerSenderTest {
     @Test
     fun `a failed send is a send failure`() = runTest {
         val sender = createSender(sendRawResult = { _, _ -> Result.failure(Exception("offline")) })
+
+        val result = sender.send(cat, StickerRelation.None)
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(StickerSendException.SendFailed::class.java)
+    }
+
+    @Test
+    fun `a sticker still leaves when its chat was closed while it uploaded`() = runTest {
+        val sends = mutableListOf<String>()
+        val reopened = FakeJoinedRoom(sendRawResult = { type, _ ->
+            sends += type
+            Result.success(AN_EVENT_ID)
+        })
+        val sender = DefaultStickerSender(
+            matrixClient = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, reopened) },
+            room = FakeJoinedRoom(
+                roomCoroutineScope = CoroutineScope(Job().apply { cancel() }),
+                sendRawResult = { _, _ -> Result.failure(IllegalStateException("destroyed")) },
+            ),
+        )
+
+        val result = sender.send(cat, StickerRelation.None)
+
+        assertThat(result.getOrNull()).isEqualTo(AN_EVENT_ID)
+        assertThat(sends).containsExactly("m.sticker")
+        reopened.baseRoom.assertDestroyed()
+    }
+
+    @Test
+    fun `a chat that cannot be opened again is a send failure`() = runTest {
+        val sender = DefaultStickerSender(
+            matrixClient = object : MatrixClient by FakeMatrixClient() {
+                override suspend fun getJoinedRoom(roomId: RoomId): JoinedRoom = error("The local store failed")
+            },
+            room = FakeJoinedRoom(roomCoroutineScope = CoroutineScope(Job().apply { cancel() })),
+        )
 
         val result = sender.send(cat, StickerRelation.None)
 

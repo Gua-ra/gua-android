@@ -31,11 +31,12 @@ import kotlinx.collections.immutable.persistentListOf
 fun TimelineItemMessageActionsView(
     actions: ImmutableList<MessageAction>,
     onLinkClick: (Link) -> Unit,
+    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val icon = IconSource.Vector(CompoundIcons.PopOut())
     // Intrinsic width keeps a short message's bubble narrow; the bubble then stretches the buttons to its own width.
-    Column(modifier = modifier.width(IntrinsicSize.Max)) {
+    Column(modifier = modifier.width(IntrinsicSize.Max).longClickOverButtons(onLongClick)) {
         actions.forEachIndexed { index, action ->
             val onClick = { onLinkClick(Link(url = action.url, text = action.label)) }
             if (index == 0) {
@@ -68,6 +69,7 @@ internal fun TimelineItemMessageActionsViewPreview() = ElementPreview {
                 MessageAction(label = "View programme", url = "https://craft.example.org/programme"),
             ),
             onLinkClick = {},
+            onLongClick = {},
         )
         TimelineItemMessageActionsView(
             actions = persistentListOf(
@@ -76,6 +78,7 @@ internal fun TimelineItemMessageActionsViewPreview() = ElementPreview {
                 MessageAction(label = "Open the account settings of the service", url = "https://craft.example.org/settings"),
             ),
             onLinkClick = {},
+            onLongClick = {},
         )
     }
 }

@@ -100,7 +100,9 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
+import io.element.android.libraries.matrix.ui.chatbackground.LocalChatPhotoRetries
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.push.api.notifications.StickerPushRules
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import io.element.android.libraries.ui.common.nodes.EmptyState
 import io.element.android.libraries.ui.common.nodes.emptyNode
@@ -167,6 +169,7 @@ class LoggedInFlowNode(
     private val newSignInMonitor: NewSignInMonitor,
     private val chatBackgroundService: ChatBackgroundService,
     private val chatThemeSetting: ChatThemeSetting,
+    private val stickerPushRules: StickerPushRules,
     private val stickerLibrarySetting: StickerLibrarySetting,
     private val gifLibrarySetting: GifLibrarySetting,
     private val serviceCardService: ServiceCardService,
@@ -235,6 +238,7 @@ class LoggedInFlowNode(
                 sessionCoroutineScope.launch {
                     // The flag can be turned on while the session runs.
                     featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }
+                    stickerPushRules.update()
                     stickerLibrarySetting.preload()
                     gifLibrarySetting.preload()
                 }
@@ -684,7 +688,11 @@ class LoggedInFlowNode(
             compoundDark = colors.dark,
             buildMeta = buildMeta,
         ) {
-            CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {
+            CompositionLocalProvider(
+                LocalMapTilerConfig provides mapTilerConfig,
+                // GUA FORK: a wallpaper photo that failed to load is tried again.
+                LocalChatPhotoRetries provides chatBackgroundService.retrySignals,
+            ) {
                 val isOnline by syncService.isOnline.collectAsState()
                 // Outside the connectivity indicator so the two strips stack rather than fight: an
                 // offline banner during a call belongs under the call bar, not over it.

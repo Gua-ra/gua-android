@@ -111,6 +111,7 @@ class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
                         actions = ACTIONS,
                         onLinkClick = {},
                         onLinkLongClick = {},
+                        onLongClick = {},
                     )
                 }
             }

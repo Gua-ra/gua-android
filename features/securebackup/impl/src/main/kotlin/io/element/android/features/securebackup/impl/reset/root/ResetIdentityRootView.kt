@@ -22,6 +22,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.securebackup.impl.R
 import io.element.android.libraries.designsystem.atomic.pages.FlowStepPage
 import io.element.android.libraries.designsystem.components.BigIcon
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Button
@@ -53,8 +54,7 @@ fun ResetIdentityRootView(
         buttons = {
             // GUA FORK: offered only when another device of this account holds the keys. It
             // brings the messages here without resetting anything; otherwise the reset is the
-            // only way forward and the sole option shown. The reset goes straight through: this
-            // screen already names what is lost and its button is destructive.
+            // only way forward and the sole option shown.
             if (state.canRecoverFromOtherDevice) {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
@@ -64,20 +64,34 @@ fun ResetIdentityRootView(
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     text = stringResource(id = R.string.gua_encryption_reset_required_action),
-                    onClick = onContinue,
+                    onClick = { state.eventSink(ResetIdentityRootEvent.Continue) },
                     destructive = true,
                 )
             } else {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     text = stringResource(id = R.string.gua_encryption_reset_required_action),
-                    onClick = onContinue,
+                    onClick = { state.eventSink(ResetIdentityRootEvent.Continue) },
                     destructive = true,
                 )
             }
         },
         onBackClick = onBack,
     )
+
+    if (state.displayConfirmationDialog) {
+        ConfirmationDialog(
+            title = stringResource(R.string.gua_encryption_reset_confirmation_title),
+            content = stringResource(R.string.gua_encryption_reset_confirmation_message),
+            submitText = stringResource(R.string.gua_encryption_reset_confirmation_action),
+            onSubmitClick = {
+                state.eventSink(ResetIdentityRootEvent.DismissDialog)
+                onContinue()
+            },
+            destructiveSubmit = true,
+            onDismiss = { state.eventSink(ResetIdentityRootEvent.DismissDialog) },
+        )
+    }
 }
 
 @Composable

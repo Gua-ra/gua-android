@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
@@ -30,6 +33,9 @@ import kotlinx.serialization.json.put
 
 private val DEFAULT_PANEL_HEIGHT = 300.dp
 
+// The panel's grabber, tabs and search field.
+private val SEARCHED_PANEL_MIN_HEIGHT = 136.dp
+
 @Composable
 internal fun rememberLastKeyboardHeight(): Dp {
     val density = LocalDensity.current
@@ -39,6 +45,16 @@ internal fun rememberLastKeyboardHeight(): Dp {
         if (imeHeight > lastHeight) lastHeight = imeHeight
     }
     return if (lastHeight > 0) with(density) { lastHeight.toDp() } else DEFAULT_PANEL_HEIGHT
+}
+
+/**
+ * The part of [layoutHeight], the height above the keyboard, that the composer and the open panel leave to the top bar.
+ * An expanded panel may cover the top bar, but the keyboard of the panel's search must not push it off the screen.
+ * Where they do not all fit, as in landscape, the search field stays.
+ */
+internal fun topBarHeightWithPanel(layoutHeight: Dp, heightAbovePanel: Dp, keyboardHeight: Dp): Dp {
+    val left = layoutHeight - heightAbovePanel - SEARCHED_PANEL_MIN_HEIGHT
+    return min(TopAppBarDefaults.TopAppBarExpandedHeight, keyboardHeight).coerceIn(0.dp, max(left, 0.dp))
 }
 
 /**

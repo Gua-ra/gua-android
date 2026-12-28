@@ -138,10 +138,21 @@ class TimelineExpressionComposerTest {
         val events = mutableListOf<MessageComposerEvent>()
         val composer = createComposer(mode = aReplyMode(), events = events)
 
-        composer.onSent()
+        composer.onSent(answered = AN_EVENT_ID)
         composer.insertEmoji("🐈")
 
         assertThat(events).containsExactly(MessageComposerEvent.CloseSpecialMode, MessageComposerEvent.InsertText("🐈")).inOrder()
+    }
+
+    @Test
+    fun `sending leaves a reply to another message open`() = runTest {
+        val events = mutableListOf<MessageComposerEvent>()
+        val composer = createComposer(mode = aReplyMode(), events = events)
+
+        composer.onSent(answered = null)
+        composer.onSent(answered = AN_EVENT_ID_2)
+
+        assertThat(events).isEmpty()
     }
 
     private fun anEvent(

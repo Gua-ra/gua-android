@@ -18,6 +18,7 @@ import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.chatbackground.api.ChatThemeEditTarget
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.CHAT_BACKGROUND_EVENT_TYPE
@@ -29,12 +30,19 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,6 +52,7 @@ import java.util.concurrent.ConcurrentHashMap
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DefaultChatBackgroundService(
+    private val matrixClient: MatrixClient,
     private val roomStateClient: RoomStateClient,
     private val cache: ChatBackgroundCache,
     private val appForegroundStateService: AppForegroundStateService,
@@ -64,6 +73,12 @@ class DefaultChatBackgroundService(
     private var loadedCache: Map<RoomId, StoredChatBackground>? = null
     private val cached = sessionCoroutineScope.async(start = CoroutineStart.LAZY) { cache.load().also { loadedCache = it } }
 
+    // One long subscription without replay: subscribing anew after each failure could emit at once and retry in a loop.
+    override val retrySignals: Flow<Unit> = merge(
+        matrixClient.roomListService.syncUpdates,
+        matrixClient.syncService.isOnline.drop(1).distinctUntilChanged().filter { it }.map { },
+    ).shareIn(sessionCoroutineScope, SharingStarted.Eagerly)
+
     override fun preload() {
         cached.start()
     }
@@ -76,7 +91,9 @@ class DefaultChatBackgroundService(
     override fun themeFlow(room: JoinedRoom): Flow<ChatTheme> = channelFlow {
         val slot = slot(room.roomId)
         launch {
-            appForegroundStateService.isInForeground.filter { it }.collect { refresh(room.roomId) }
+            appForegroundStateService.isInForeground.filter { it }.collectLatest {
+                while (!refresh(room.roomId)) retrySignals.first()
+            }
         }
         launch {
             room.stateEventsFlow(StateEventType.Custom(CHAT_BACKGROUND_EVENT_TYPE)).collect { events ->
@@ -107,12 +124,15 @@ class DefaultChatBackgroundService(
     }
 
     override suspend fun set(room: JoinedRoom, edit: ChatThemeEdit, default: ChatThemeDefaultContent): Result<Unit> {
+        if (edit.keepsStoredContent && !refresh(room.roomId)) {
+            return Result.failure(IllegalStateException("The chat theme of ${room.roomId} could not be read"))
+        }
         val current = slot(room.roomId).value.stored?.contentJson
         val content = ChatThemeContent.applyEdit(current, edit, ChatThemeEditTarget.Room(default))
         if (!ChatThemeContent.isWritable(content)) {
             return Result.failure(IllegalArgumentException("Only an uploaded photo can be a chat theme"))
         }
-        return room.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content)
+        return send(room, content)
             .onFailure { Timber.e(it, "Failed to send the chat theme of ${room.roomId}") }
             .map { eventId ->
                 update(room.roomId) { current ->
@@ -123,20 +143,29 @@ class DefaultChatBackgroundService(
             }
     }
 
-    private suspend fun refresh(roomId: RoomId) {
+    private suspend fun send(room: JoinedRoom, content: String): Result<EventId> {
+        if (room.roomCoroutineScope.isActive) return room.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content)
+        // The screen's room closes with the screen, which can be left while a photo uploads.
+        return matrixClient.getJoinedRoom(room.roomId)?.use { it.sendStateEventRaw(CHAT_BACKGROUND_EVENT_TYPE, "", content) }
+            ?: Result.failure(IllegalStateException("The room ${room.roomId} could not be opened"))
+    }
+
+    /** Whether the server could be read. */
+    private suspend fun refresh(roomId: RoomId): Boolean {
         val revisionAtStart = slot(roomId).value.localRevision
         val stored = when (val result = roomStateClient.chatBackground(roomId)) {
             is RoomStateResult.Found -> result.stored
             RoomStateResult.NotFound -> StoredChatBackground(ChatBackgroundCodec.REMOVED_CONTENT, eventId = null, timestamp = 0)
             is RoomStateResult.Failed -> {
                 Timber.w(result.cause, "Failed to read the chat background of $roomId")
-                return
+                return false
             }
         }
         // The server's state wins whatever its timestamp, and is saved even when unchanged to keep the chat recent in the cache.
         update(roomId, saveUnchanged = true) { current ->
             if (current.localRevision != revisionAtStart && current.outlives(stored)) current else current.copy(stored = stored, pendingEventId = null)
         }
+        return true
     }
 
     /** Whether a change seen while [reply] was in flight outlives it: an unconfirmed send from this device, or a newer change. */
