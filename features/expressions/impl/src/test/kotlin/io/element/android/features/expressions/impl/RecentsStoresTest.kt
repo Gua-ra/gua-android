@@ -12,10 +12,19 @@ import io.element.android.features.expressions.api.gif.RecentGifsStore
 import io.element.android.features.expressions.api.sticker.RecentStickersStore
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.impl.gif.DataStoreRecentGifsStore
+import io.element.android.features.expressions.impl.panel.DataStoreExpressionPanelStore
+import io.element.android.features.expressions.impl.panel.ExpressionTab
 import io.element.android.features.expressions.impl.sticker.DataStoreRecentStickersStore
 import io.element.android.libraries.matrix.api.paths.SessionPaths
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.preferences.api.store.SessionDataStores
+import io.element.android.libraries.preferences.impl.store.DefaultSessionDataStores
+import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,6 +32,7 @@ import kotlinx.serialization.json.buildJsonObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class RecentsStoresTest {
     @get:Rule
@@ -79,13 +89,48 @@ class RecentsStoresTest {
         assertThat(gifs.recents.first()).containsExactly("g")
     }
 
-    private fun TestScope.aPreferences(): ExpressionsPreferences {
+    @Test
+    fun `the session graphs of one client share the recents, the last tab and the cached library`() = runTest {
+        val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val directory = temporaryFolder.newFolder()
-        return ExpressionsPreferences(
-            matrixClient = FakeMatrixClient(sessionPaths = SessionPaths(fileDirectory = directory, cacheDirectory = directory)),
-            sessionCoroutineScope = backgroundScope,
-        )
+        val first = aPreferences(directory, stores)
+        DataStoreRecentStickersStore(first).add(aSticker("a"))
+        DataStoreExpressionPanelStore(first).setLastTab(ExpressionTab.Stickers)
+        DataStoreAccountDataCache(first).save("type", "library")
+
+        val second = aPreferences(directory, stores)
+
+        assertThat(DataStoreRecentStickersStore(second).recents.first()).containsExactly(aSticker("a"))
+        assertThat(DataStoreExpressionPanelStore(second).lastTab()).isEqualTo(ExpressionTab.Stickers)
+        assertThat(DataStoreAccountDataCache(second).load("type")).isEqualTo("library")
+
+        DataStoreRecentStickersStore(second).add(aSticker("b"))
+        assertThat(DataStoreRecentStickersStore(first).recents.first()).containsExactly(aSticker("b"), aSticker("a")).inOrder()
     }
+
+    @Test
+    fun `a new client of the same session finds the recents of the ended one`() = runTest {
+        val stores = DefaultSessionDataStores(testCoroutineDispatchers())
+        val directory = temporaryFolder.newFolder()
+        val endedSession = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext.job))
+        DataStoreRecentStickersStore(aPreferences(directory, stores, endedSession)).add(aSticker("a"))
+        endedSession.cancel()
+
+        val store = DataStoreRecentStickersStore(aPreferences(directory, stores))
+        store.add(aSticker("b"))
+
+        assertThat(store.recents.first()).containsExactly(aSticker("b"), aSticker("a")).inOrder()
+    }
+
+    private fun TestScope.aPreferences(
+        directory: File = temporaryFolder.newFolder(),
+        stores: SessionDataStores = DefaultSessionDataStores(testCoroutineDispatchers()),
+        sessionCoroutineScope: CoroutineScope = backgroundScope,
+    ) = ExpressionsPreferences(
+        matrixClient = FakeMatrixClient(sessionPaths = SessionPaths(fileDirectory = directory, cacheDirectory = directory)),
+        sessionDataStores = stores,
+        sessionCoroutineScope = sessionCoroutineScope,
+    )
 
     private fun aSticker(name: String) = StickerImage(url = "mxc://gua.global/$name", body = name, info = null)
 }

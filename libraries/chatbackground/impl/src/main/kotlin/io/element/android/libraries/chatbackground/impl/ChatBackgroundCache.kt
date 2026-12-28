@@ -7,7 +7,6 @@
 
 package io.element.android.libraries.chatbackground.impl
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.zacsweers.metro.ContributesBinding
@@ -18,6 +17,7 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.preferences.api.store.SessionDataStores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -45,11 +45,10 @@ interface ChatBackgroundCache {
 @ContributesBinding(SessionScope::class)
 class DataStoreChatBackgroundCache(
     matrixClient: MatrixClient,
+    sessionDataStores: SessionDataStores,
     @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
 ) : ChatBackgroundCache {
-    private val store = PreferenceDataStoreFactory.create(scope = sessionCoroutineScope) {
-        File(matrixClient.sessionPaths.fileDirectory, "chat-backgrounds.preferences_pb")
-    }
+    private val store = sessionDataStores.get(File(matrixClient.sessionPaths.fileDirectory, "chat-backgrounds.preferences_pb"), sessionCoroutineScope)
     private val entriesKey = stringPreferencesKey("entries")
     private val defaultThemeKey = stringPreferencesKey("default_theme")
     private val defaultPhotoKey = stringPreferencesKey("default_photo")
