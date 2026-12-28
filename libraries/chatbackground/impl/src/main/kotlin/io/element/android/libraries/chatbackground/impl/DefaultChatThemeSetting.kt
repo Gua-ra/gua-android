@@ -53,6 +53,9 @@ internal const val CHAT_THEME_ACCOUNT_DATA_TYPE = "global.gua.chat_theme"
 internal val CHAT_THEME_REFRESH_INTERVAL = 5.seconds
 internal val CHAT_THEME_ECHO_TIMEOUT = 30.seconds
 
+/** One for the settings of all session graphs, as those of one client keep their photos in the same directory. */
+private val photoMutex = Mutex()
+
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DefaultChatThemeSetting(
@@ -68,7 +71,6 @@ class DefaultChatThemeSetting(
 
     private val started = AtomicBoolean(false)
     private val writeMutex = Mutex()
-    private val photoMutex = Mutex()
     private val photoFiles = LocalDefaultPhotoFiles(matrixClient.sessionPaths.fileDirectory)
     private val loadedPhoto = sessionCoroutineScope.async(start = CoroutineStart.LAZY) { loadPhoto() }
     private val lock = Any()
@@ -294,7 +296,7 @@ class DefaultChatThemeSetting(
                     tryOrNull { photoFiles.deleteAllExcept(kept?.fileName) }
                     kept
                 }
-                if (stored != null && kept == null) cache.saveDefaultPhoto(null)
+                if (stored != null && kept == null) cache.forgetDefaultPhoto(stored.fileName)
                 kept
             }
                 .onFailure { Timber.e(it, "Failed to load the default chat theme photo") }
@@ -306,9 +308,12 @@ class DefaultChatThemeSetting(
         }
     }
 
-    /** Saves the current photo, which may be one kept while this one was being dropped. */
+    /**
+     * The record may name another photo by now: one kept while this one was being dropped, or one kept by the setting of a newer session graph.
+     * The setting of an earlier graph lives as long as the client.
+     */
     private suspend fun forgetPhoto(photo: LocalDefaultPhoto) = photoMutex.withLock {
-        cache.saveDefaultPhoto(synchronized(lock) { localPhoto })
+        cache.forgetDefaultPhoto(photo.fileName)
         withContext(dispatchers.io) { photoFiles.delete(photo.fileName) }
     }
 

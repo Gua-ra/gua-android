@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -748,6 +749,65 @@ class DefaultChatThemeSettingTest {
         assertThat(setting.theme.value).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Teal))
         assertThat(photoFiles(sessionPaths)).isEmpty()
         assertThat(cache.defaultPhoto).isNull()
+    }
+
+    @Test
+    fun `the setting of an earlier session graph does not forget a photo kept since`() = runTest {
+        val roomListService = FakeRoomListService()
+        val cache = InMemoryChatBackgroundCache()
+        val writes = mutableListOf<Pair<String, String>>()
+        val sessionPaths = aSessionPaths()
+        val settings = List(2) {
+            createSetting(
+                cache = cache,
+                roomListService = roomListService,
+                stored = { writes.lastOrNull()?.second ?: oceanTealContent },
+                writes = writes,
+                sessionPaths = sessionPaths,
+            )
+        }
+        val (earlier, current) = settings
+        earlier.preload()
+        runCurrent()
+        earlier.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500)
+        roomListService.emitSyncUpdate()
+        settle()
+        current.preload()
+        runCurrent()
+
+        current.set(ChatThemeEdit.Wallpaper(ChatBackground.Preset(ChatBackgroundPreset.Dawn)))
+        current.setLocalPhoto(aPhotoUpload, dim = 80, alignX = 0, alignY = 0)
+        val kept = photoFiles(sessionPaths).single()
+        advanceTimeBy(CHAT_THEME_REFRESH_INTERVAL)
+        roomListService.emitSyncUpdate()
+        settle()
+
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(kept.name)
+        assertThat(photoFiles(sessionPaths)).containsExactly(kept)
+        val shown = ChatTheme(aLocalPhoto(kept, dim = 80, alignX = 0, alignY = 0), ChatBubbleColor.Teal)
+        assertThat(current.theme.value).isEqualTo(shown)
+    }
+
+    @Test
+    fun `the setting of a new session graph leaves the file of a photo that is just being kept`() = runTest {
+        val isRecordSaved = CompletableDeferred<Unit>()
+        val cache = InMemoryChatBackgroundCache(beforeDefaultPhotoWrite = { isRecordSaved.await() })
+        val sessionPaths = aSessionPaths()
+        val (earlier, current) = List(2) { createSetting(cache = cache, stored = { oceanTealContent }, sessionPaths = sessionPaths) }
+        earlier.preload()
+        runCurrent()
+
+        launch { earlier.setLocalPhoto(aPhotoUpload, dim = 35, alignX = 500, alignY = 500) }
+        settle()
+        val kept = photoFiles(sessionPaths).single()
+        current.preload()
+        settle()
+        isRecordSaved.complete(Unit)
+        settle()
+
+        assertThat(cache.defaultPhoto?.fileName).isEqualTo(kept.name)
+        assertThat(photoFiles(sessionPaths)).containsExactly(kept)
+        assertThat(current.theme.value).isEqualTo(ChatTheme(aLocalPhoto(kept), ChatBubbleColor.Teal))
     }
 
     @Test

@@ -15,6 +15,7 @@ class InMemoryChatBackgroundCache(
     var defaultPhoto: LocalDefaultPhoto? = null,
     var defaultPhotoReadError: Exception? = null,
     var defaultPhotoWriteError: Exception? = null,
+    var beforeDefaultPhotoWrite: suspend () -> Unit = {},
 ) : ChatBackgroundCache {
     val entries = LinkedHashMap(initial)
 
@@ -35,9 +36,14 @@ class InMemoryChatBackgroundCache(
         return Result.success(defaultPhoto)
     }
 
-    override suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto?): Result<Unit> {
+    override suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto): Result<Unit> {
+        beforeDefaultPhotoWrite()
         defaultPhotoWriteError?.let { return Result.failure(it) }
         defaultPhoto = photo
         return Result.success(Unit)
+    }
+
+    override suspend fun forgetDefaultPhoto(fileName: String) {
+        if (defaultPhotoWriteError == null && defaultPhoto?.fileName == fileName) defaultPhoto = null
     }
 }

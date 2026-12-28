@@ -57,6 +57,18 @@ class DataStoreChatBackgroundCacheTest {
     }
 
     @Test
+    fun `only the photo the record names is forgotten`() = runTest {
+        val cache = aCache(aClient(), DefaultSessionDataStores(testCoroutineDispatchers()))
+        cache.saveDefaultPhoto(aPhoto("kept.jpg"))
+
+        cache.forgetDefaultPhoto("earlier.jpg")
+        assertThat(cache.loadDefaultPhoto().getOrThrow()).isEqualTo(aPhoto("kept.jpg"))
+
+        cache.forgetDefaultPhoto("kept.jpg")
+        assertThat(cache.loadDefaultPhoto().getOrThrow()).isNull()
+    }
+
+    @Test
     fun `a new client of the same session finds what the ended one stored`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val client = aClient()
