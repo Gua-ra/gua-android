@@ -205,7 +205,7 @@ class DefaultExpressionPanelPresenter(
         fun showError(error: Throwable, @StringRes fallback: Int = CommonStrings.error_unknown, retry: (() -> Unit)? = null) {
             val message = error.expressionErrorMessage() ?: fallback
             snackbarDispatcher.post(
-                // The room is closed together with its screen, so a retry from another screen would always fail.
+                // The room is closed together with its screen, and a GIF cannot be sent again without it.
                 if (retry != null && !isScreenGone()) {
                     SnackbarMessage(messageResId = message, duration = SnackbarDuration.Long, actionResId = CommonStrings.action_retry, action = retry)
                 } else {
