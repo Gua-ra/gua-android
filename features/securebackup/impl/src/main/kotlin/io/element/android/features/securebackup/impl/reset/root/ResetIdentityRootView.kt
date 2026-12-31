@@ -52,9 +52,6 @@ fun ResetIdentityRootView(
         isScrollable = true,
         content = { Content(canRecoverFromOtherDevice = state.canRecoverFromOtherDevice) },
         buttons = {
-            // GUA FORK: offered only when another device of this account holds the keys. It
-            // brings the messages here without resetting anything; otherwise the reset is the
-            // only way forward and the sole option shown.
             if (state.canRecoverFromOtherDevice) {
                 Button(
                     modifier = Modifier.fillMaxWidth(),

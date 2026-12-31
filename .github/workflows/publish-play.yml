@@ -105,12 +105,15 @@ jobs:
           INPUT_FIREBASE_VERSION_CODE: ${{ inputs.firebase_version_code }}
         run: bash .github/workflows/scripts/publish-play-gate.sh
 
-  # QA app (global.gua.dev, "Gua QA", dev backend). Fires for a PR labelled `release-qa` and for a
-  # dispatch with app=qa. Requires these repository secrets:
-  #   GUA_RELEASE_KEYSTORE_BASE64  - base64 of the upload keystore (base64 -i gua-upload.jks | pbcopy)
+  # QA app (global.gua.dev, dev backend), for PRs labelled `release-qa` and dispatches with app=qa.
+  # Repository secrets:
+  #   GUA_RELEASE_KEYSTORE_BASE64: the upload keystore (base64 -i gua-upload.jks | pbcopy)
   #   GUA_RELEASE_KEYSTORE_PASSWORD, GUA_RELEASE_KEY_ALIAS, GUA_RELEASE_KEY_PASSWORD
-  #   PLAY_SERVICE_ACCOUNT_JSON    - a Play Console service-account JSON with "Release to testing tracks"
-  #   GUA_DEV_LOCAL_PROPERTIES     - the gua.* dev-host lines normally kept in local.properties
+  #   PLAY_SERVICE_ACCOUNT_JSON: a service account with the "Release to testing tracks" permission
+  #   GUA_DEV_LOCAL_PROPERTIES: the gua.* dev host lines of local.properties
+  # Secret in both the dev and production environments:
+  #   GUA_LICENSED_ASSETS_APP_KEY: private key of the GitHub App that reads Gua-ra/gua-licensed-assets.
+  #   Its id is in the variable GUA_LICENSED_ASSETS_APP_ID.
   publish-qa:
     name: Publish QA to Google Play (${{ needs.gate.outputs.track }})
     needs: gate

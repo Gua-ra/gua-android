@@ -33,7 +33,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-/** Starting the SDK reset deletes the backup on the server, so [resetsStarted] stands for the backup being gone. */
 class ApprovedIdentityResetTest : RobolectricTest() {
     private val server = MockWebServer()
     private val pendingStore = InMemoryPendingStore()
@@ -49,7 +48,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     fun tearDown() = server.shutdown()
 
     @Test
-    fun `closing the approval page leaves the backup alone`() = runTest {
+    fun `falls back to the approval page without starting the reset when the server responds with 401`() = runTest {
         server.enqueue(MockResponse().setResponseCode(401))
         val sut = createSut()
 
@@ -59,7 +58,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `a server that refuses the approval leaves the backup alone`() = runTest {
+    fun `falls back to the approval page without starting the reset when the server responds with 500`() = runTest {
         server.enqueue(MockResponse().setResponseCode(500))
         val sut = createSut()
 
@@ -69,7 +68,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `losing the network before the approval leaves the backup alone`() = runTest {
+    fun `falls back to the approval page without starting the reset when the connection fails`() = runTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         val sut = createSut()
 
@@ -79,7 +78,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an unreadable approval address leaves the backup alone`() = runTest {
+    fun `fails without starting the reset when the account management URL cannot be fetched`() = runTest {
         accountUrl = { Result.failure(IllegalStateException("offline")) }
         val sut = createSut()
 
@@ -90,7 +89,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an approval that comes back after the attempt was given up is ignored`() = runTest {
+    fun `ignores an approval received after the reset attempt is cancelled`() = runTest {
         server.enqueue(MockResponse().setResponseCode(401))
         val sut = createSut()
         sut.requestApproval()
@@ -102,7 +101,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an approval that comes back after the app was killed is ignored`() = runTest {
+    fun `ignores an approval received after process death`() = runTest {
         server.enqueue(MockResponse().setResponseCode(401))
         createSut().requestApproval()
 
@@ -112,7 +111,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `asking twice before the approval leaves the backup alone, and one approval starts one reset`() = runTest {
+    fun `starts a single reset after repeated approval requests`() = runTest {
         repeat(2) { server.enqueue(MockResponse().setResponseCode(401)) }
         val sut = createSut()
 
@@ -126,7 +125,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an approval from the app's own session is granted with the session's token`() = runTest {
+    fun `requests approval with the current session's access token`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         val sut = createSut()
 
@@ -139,7 +138,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an approved reset is marked pending and runs with the guard held`() = runTest {
+    fun `acquires the guard and marks the reset as pending before starting it`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         startResult = {
             assertThat(guard.isHeld.value).isTrue()
@@ -155,7 +154,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an approval that has not reached the homeserver yet is waited for`() = runTest {
+    fun `uploads the new identity once when the SDK returns an OAuth handle`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         var uploads = 0
         startResult = {
@@ -177,7 +176,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed upload stays pending and frees the handle`() = runTest {
+    fun `keeps the reset pending and cancels the handle when the upload fails`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         var cancels = 0
         startResult = {
@@ -198,7 +197,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `a password request after the approval fails the reset`() = runTest {
+    fun `fails the reset when the server requires a password after the approval`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         startResult = { Result.success(FakeIdentityPasswordResetHandle(cancelLambda = {})) }
         val sut = createSut()
@@ -208,7 +207,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `an approval while an earlier reset still runs joins that reset`() = runTest {
+    fun `joins a running reset instead of starting another one`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         val earlier = CompletableDeferred(Result.success(Unit))
         guard.acquireResult = false
@@ -222,7 +221,7 @@ class ApprovedIdentityResetTest : RobolectricTest() {
     }
 
     @Test
-    fun `a server without an approval page asks for the password`() = runTest {
+    fun `requires a password when the server has no account management URL`() = runTest {
         accountUrl = { Result.success(null) }
 
         assertThat(createSut().requestApproval()).isEqualTo(Approval.PasswordRequired)
