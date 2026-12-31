@@ -21,19 +21,19 @@ class LiveWallpaperPulseOriginTest {
     private val centre = UnitPoint(0.5f, 0.5f)
 
     @Test
-    fun `on a canvas shaped like the still with nothing over it, u_origin is the shaders' own default spot`() {
+    fun `the origin matches the shader default on an uncovered canvas with the still's aspect ratio`() {
         assertOrigin(stillShaped, UnitPoint(0.5f, 0f), visibleTop = null, visibleBottom = null, expected = Offset(535.35f, 157.974f))
     }
 
     @Test
-    fun `the spot is taken on the chat above the composer, in the frame's pixels from its bottom`() {
-        // The frame overhangs the canvas by 145.42 px at the top and the bottom, so its bottom is at 2195.42.
+    fun `the origin is relative to the chat area above the composer, in frame pixels from the bottom`() {
+        // The frame extends 145.42 px beyond the canvas at the top and the bottom.
         assertOrigin(phone, centre, visibleTop = 0f, visibleBottom = 1900f, expected = Offset(896.4f, 2195.42f - 1685.3f))
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = 1900f, expected = Offset(896.4f, 1685.3f))
     }
 
     @Test
-    fun `right to left, the spot is mirrored to the outgoing side`() {
+    fun `the origin is mirrored in right-to-left layouts`() {
         val frame = liveWallpaperFrame(phone, centre)
         val ltr = liveWallpaperPulseOrigin(phone, frame, visibleTop = 0f, visibleBottom = 1900f, bottomInset = 0f)
         val rtl = liveWallpaperPulseOrigin(phone, frame, visibleTop = 0f, visibleBottom = 1900f, bottomInset = 0f, isRtl = true)
@@ -42,7 +42,7 @@ class LiveWallpaperPulseOriginTest {
     }
 
     @Test
-    fun `the spot rides up with the keyboard`() {
+    fun `the origin moves up with the keyboard`() {
         val closed = spotOnCanvas(phone, centre, visibleTop = 0f, visibleBottom = 1900f)
         val open = spotOnCanvas(phone, centre, visibleTop = 0f, visibleBottom = 1150f)
         assertNear(closed, Offset(896.4f, 1685.3f))
@@ -51,26 +51,26 @@ class LiveWallpaperPulseOriginTest {
     }
 
     @Test
-    fun `a taller composer lifts the spot`() {
+    fun `the origin moves up with a taller composer`() {
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = 1900f, expected = Offset(896.4f, 1685.3f))
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = 1720f, expected = Offset(896.4f, 1525.64f))
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = 970f, expected = Offset(896.4f, 860.39f))
     }
 
     @Test
-    fun `without a composer the chat ends at the canvas's bottom less the system bottom inset it reaches into`() {
+    fun `the chat area ends above the system bottom inset when there is no composer`() {
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = null, expected = Offset(896.4f, 1818.35f))
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = null, bottomInset = 63f, expected = Offset(896.4f, 1762.469f))
     }
 
     @Test
-    fun `in the theme preview the chat ends at the top of its controls`() {
+    fun `the chat area ends at the top of the controls in the theme preview`() {
         val preview = Size(1080f, 2116f)
         assertSpot(preview, centre, visibleTop = null, visibleBottom = 1620f, expected = Offset(896.4f, 1436.94f))
     }
 
     @Test
-    fun `on a canvas shaped like the still, the spot stays in the chat above the keyboard`() {
+    fun `the origin stays above the keyboard on a canvas with the still's aspect ratio`() {
         val frame = liveWallpaperFrame(stillShaped, UnitPoint(0.5f, 0f))
         val origin = liveWallpaperPulseOrigin(stillShaped, frame, visibleTop = 0f, visibleBottom = 700f, bottomInset = 0f)
         assertNear(origin, Offset(535.35f, 1398f - 620.9f))
@@ -78,14 +78,14 @@ class LiveWallpaperPulseOriginTest {
     }
 
     @Test
-    fun `a chat area reported past the canvas only counts where the canvas is`() {
+    fun `the chat area is clamped to the canvas`() {
         assertSpot(phone, centre, visibleTop = -150f, visibleBottom = 1900f, expected = Offset(896.4f, 1685.3f))
         assertSpot(phone, centre, visibleTop = 0f, visibleBottom = 2200f, expected = Offset(896.4f, 1818.35f))
         assertSpot(phone, centre, visibleTop = 100f, visibleBottom = 1900f, expected = Offset(896.4f, 1696.6f))
     }
 
     @Test
-    fun `for every live artwork the spot is on its frame and in the chat, with the keyboard closed and open`() {
+    fun `every live artwork's origin is inside the frame and the chat area, with and without the keyboard`() {
         ChatArtwork.entries.filter { it.isLive }.forEach { artwork ->
             listOf(1900f, 1150f).forEach { composerTop ->
                 val frame = liveWallpaperFrame(phone, artwork.anchor)

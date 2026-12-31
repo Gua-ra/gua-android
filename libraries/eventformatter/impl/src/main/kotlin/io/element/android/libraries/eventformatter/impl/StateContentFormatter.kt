@@ -82,7 +82,6 @@ class StateContentFormatter(
                     formatRoomPinnedEvents(content, senderIsYou, senderDisambiguatedDisplayName)
                 }
             }
-            // GUA FORK: custom state is never shown, other than Gua's chat theme notice.
             is OtherState.Custom -> {
                 Timber.v("Filtering timeline item for custom state: ${content.eventType}")
                 null

@@ -8,23 +8,15 @@
  * Do not edit here: change the Lab, then copy the whole script again.
  */
 
-// Gua live wallpapers (section 'live', kind 'webgl').
-// Original work for Gua, apart from two adapted snippets: hash12 / hash22 ("Hash without Sine",
-// David Hoskins, MIT licence) and smin (Inigo Quilez's polynomial smooth minimum).
+// Original work for Gua, except hash12 and hash22 ("Hash without Sine", David Hoskins, MIT licence)
+// and smin (Inigo Quilez's polynomial smooth minimum).
 //
-// Uniform contract: u_res (px), u_time (s), u_dark (0|1), u_pulse (0..1 send envelope),
-// u_tilt (-1..1). Optional extension: u_origin (px, same space as gl_FragCoord) is the centre
-// of the bubble that was just sent. A host that never sets it leaves it at (0,0), and every
-// shader then falls back to where the newest outgoing bubble sits (83% of the width, 11% of
-// the height from the bottom), so the plain contract keeps working.
-// Coordinates are GL style: gl_FragCoord origin bottom-left, y up. Metal and AGSL put the
-// origin top-left, so ports use y = u_res.y - fragCoord.y (and flip u_origin the same way).
-// In q-space below, q = fragCoord / u_res.y: x runs 0..aspect, y runs 0..1 from the bottom.
-// The bubble band (45% to 92% from the top) is q.y 0.08..0.55; subjects live in q.y 0.55..0.85.
+// ../shaders/README.md documents the uniforms.
+// q = fragCoord / u_res.y: x from 0 to the aspect ratio, y from 0 to 1 from the bottom.
+// Bubbles cover q.y 0.08 to 0.55. Place subjects at q.y 0.55 to 0.85.
 (function () {
   'use strict';
 
-  // Shared prelude, pasted into every shader so each string is self-contained.
   var HEAD = [
     'precision highp float;',
     'uniform vec2 u_res;',
@@ -37,25 +29,18 @@
     'float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}',
     'vec2 hash22(vec2 p){vec3 p3=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));p3+=dot(p3,p3.yzx+33.33);return fract((p3.xx+p3.yz)*p3.zy);}',
     'float sq(float x){return x*x;}',
-    // Triangular dither of about 1.5 LSB so 8-bit output never bands.
     'vec3 dither(vec3 c){float n=hash12(gl_FragCoord.xy)+hash12(gl_FragCoord.yx+17.17)-1.0;return c+n*(1.5/255.0);}',
-    // Where the send reaction starts, in q-space.
     'vec2 sendAt(float asp){return (u_origin.x+u_origin.y>0.5)?u_origin/u_res.y:vec2(asp*0.83,0.113);}',
-    // Send bloom: Gaussian that has faded to 5% at 45% of the screen width.
     'float sendGlow(vec2 q,vec2 o,float asp){vec2 v=(q-o)/(0.45*asp);return u_pulse*exp(-3.0*dot(v,v));}',
-    // Radius of a ring that leaves the sent bubble as the envelope decays.
     'float ringR(float asp){return 0.02+0.75*asp*pow(max(1.0-u_pulse,0.0),0.6);}',
-    // 1 inside the bubble band, 0 above and below it.
     'float bubbleBand(float y){return smoothstep(0.03,0.12,y)*smoothstep(0.62,0.50,y);}',
-    // Cheap value noise (ours).
     'float vnoise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);',
     '  return mix(mix(hash12(i),hash12(i+vec2(1.0,0.0)),f.x),mix(hash12(i+vec2(0.0,1.0)),hash12(i+vec2(1.0,1.0)),f.x),f.y);}',
     ''
   ].join('\n');
 
   var W = window.GUA_WALLPAPERS = window.GUA_WALLPAPERS || [];
-  // Colours are written as hex(0xRRGGBB.0) for readability and expanded here to vec3 literals,
-  // so the stored shader is plain GLSL that ports directly to Metal and AGSL.
+  // Replaces hex(0xRRGGBB.0), which is not GLSL, with a vec3 literal.
   function lit(m, h) {
     var n = parseInt(h, 16);
     var f = function (v) { return (v / 255).toFixed(4); };
@@ -70,11 +55,6 @@
   function hx(s) { return 'hex(0x' + s.replace('#', '') + '.0)'; }
   function fl(n) { return Number(n).toFixed(3); }
 
-  // ------------------------------------------------------------- Glass Drops
-  // Glass beads that rise in three lanes; only the two drops of a lane ever meet, so at most
-  // two merge at once. Each bead refracts the ribbed background, carries one upper-left
-  // highlight, a hairline rim and a warm inner caustic. Sending repels nearby beads and buds
-  // a new bead from the sent bubble.
   function glass(P) {
     var L = P.light, D = P.dark;
     return `
@@ -182,9 +162,6 @@ void main(){
     })
   });
 
-  // ------------------------------------------------------------- Molten Pearl
-  // Broad curved folds of mother-of-pearl poured from the top-left corner. Each fold has a
-  // 2-3 px specular crest, a broad soft shadow just past it and an iridescent lit flank.
   add({
     id: 'live-molten-pearl',
     name: 'Molten Pearl',
@@ -239,11 +216,6 @@ void main(){
 }`
   });
 
-  // ---------------------------------------------------------------- Boreal
-  // Dark: broad, soft aurora bands that curl and fan across the sky over a spruce ridge; the send
-  // brightens the band near the sent bubble.
-  // Light: the same ridge on a winter afternoon with snow drifting down; the send blows a
-  // puff of snow off the branches around the sent bubble.
   add({
     id: 'live-boreal',
     name: 'Boreal',
@@ -502,9 +474,6 @@ void main(){
 }`
   });
 
-  // ------------------------------------------------------------------ Silk
-  // Heavy satin in pale jade by day and deep emerald by night. The send sends one crease
-  // travelling out from the sent bubble.
   add({
     id: 'live-silk',
     name: 'Silk',
@@ -555,9 +524,6 @@ void main(){
 }`
   });
 
-  // ---------------------------------------------------------------- Lagoon
-  // Sunlight nets on a shallow lagoon floor. Light fades from clear water to warm sand;
-  // the caustics thin out and soften across the bubble band. The send drops a ring.
   add({
     id: 'live-lagoon',
     name: 'Lagoon',
@@ -610,9 +576,6 @@ void main(){
 }`
   });
 
-  // ------------------------------------------------------------ Sea Sparks
-  // Dark: bioluminescent plankton on a night tide; the send lights a flare of sparks
-  // around the sent bubble. Light: sunlit shallow water with crisp four-point glints.
   add({
     id: 'live-sea-sparks',
     name: 'Sea Sparks',
@@ -723,9 +686,6 @@ void main(){
 }`
   });
 
-  // ------------------------------------------------------------ Tropic Dusk
-  // Horizon at 38% from the top, sun just above it, a rounded headland on the left.
-  // The sea fills the bubble band with fine glitter. The send warms the sun and the water.
   add({
     id: 'live-tropic-dusk',
     name: 'Tropic Dusk',
@@ -829,10 +789,6 @@ void main(){
 }`
   });
 
-  // ------------------------------------------------------------------- Ipê
-  // A flowering ipê canopy across the top of the screen with blossoms drifting down.
-  // Light: pink ipê against a pale spring sky. Dark: yellow ipê at blue hour.
-  // The send blows a gust that pushes the falling blossoms away from the sent bubble.
   add({
     id: 'live-ipe',
     name: 'Ipê',
@@ -908,11 +864,6 @@ void main(){
 }`
   });
 
-  // ------------------------------------------------------------- Rain Glass
-  // Looking out through a rainy window: a soft, defocused scene behind glass beaded with
-  // drops that refract it upside down, plus a few drops that slide down leaving clear trails.
-  // Light: a green garden on a grey morning. Dark: city lights at night. The send wipes a
-  // clear streak up the glass from the sent bubble.
   add({
     id: 'live-rain-glass',
     name: 'Rain on Glass',
@@ -1005,11 +956,6 @@ void main(){
 }`
   });
 
-  // --------------------------------------------------------------- Pantanal
-  // Wetland with a treeline of fan palms and broad trees at 30% to 42% from the top,
-  // mirrored in still water that fills the bubble band.
-  // Dark: fireflies drift and blink over the water. Light: dawn mist with gold motes.
-  // The send makes the fireflies around the sent bubble flash together.
   add({
     id: 'live-pantanal',
     name: 'Pantanal',

@@ -57,11 +57,11 @@ import java.util.concurrent.ConcurrentHashMap
 internal const val LIVE_STILL_WIDTH = 1290f
 internal const val LIVE_STILL_HEIGHT = 2796f
 
-/** The shaders' default send-pulse spot: a share of the width from the leading edge and of the height from the bottom. */
+/** Position of the send effect, as fractions of the canvas width from the leading edge and of the chat area height from the bottom. */
 private const val PULSE_SPOT_X = 0.83f
 private const val PULSE_SPOT_Y = 0.113f
 
-/** Every live shader's uniforms, with their float counts. */
+/** Component count of each float uniform. */
 internal val LIVE_WALLPAPER_UNIFORMS = mapOf(
     "u_res" to 2,
     "u_time" to 1,
@@ -71,10 +71,6 @@ internal val LIVE_WALLPAPER_UNIFORMS = mapOf(
     "u_origin" to 2,
 )
 
-/**
- * Shows [still] until the shader has drawn its first frame, and whenever [motion] asks for it.
- * With a [parallax] the shader applies the tilt itself, so the live view never moves.
- */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 internal fun LiveArt(
@@ -86,11 +82,11 @@ internal fun LiveArt(
     still: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    // Remembered here rather than in the layer, so the count the screen opened with stays the baseline when the layer is replaced.
+    // Retained outside the live layer, which leaves the composition in the Still state.
     val sends = rememberSaveable(saver = LiveWallpaperSendPulse.Saver) { LiveWallpaperSendPulse(seenCount = cues.sendCount) }
     SideEffect { sends.onSendCount(cues.sendCount, System.nanoTime()) }
     val shader by produceState<LiveWallpaperShader?>(initialValue = null, artwork) {
-        // Test harnesses that stop infinite animations never get the shader, so tests see the still.
+        // Test harnesses that disable infinite animations show only the still.
         if (coroutineContext[InfiniteAnimationPolicy] != null) return@produceState
         value = withContext(Dispatchers.Default) { LiveWallpaperShaders.get(context, artwork) }
     }
@@ -158,7 +154,7 @@ private fun LiveArtLayer(
     parallax: WallpaperParallax?,
     onDraw: () -> Unit,
 ) {
-    // A new clock each time the shader replaces the still, so its first frame is the still again.
+    // Restarts at the still's time, because the first live frame must match the still.
     val clock = remember { LiveWallpaperClock(stillTime) }
     val isDark = !ElementTheme.isLightTheme
     val sensor = parallax?.sensor
@@ -194,15 +190,13 @@ private fun LiveArtLayer(
                 canvasTop = coordinates.positionInRoot().y
                 spaceBelowCanvas = coordinates.findRootCoordinates().size.height - canvasTop - coordinates.size.height
             }
-            // The live view's own grain, which stays put; the still's grain moves with the still.
             .wallpaperGrain(rememberWallpaperGrain())
-            // An offscreen layer caches the frame, so the shader runs once per wallpaper frame, not on every redraw while the timeline scrolls.
+            // The offscreen layer caches the rendered frame, avoiding shader execution when the timeline scrolls.
             .graphicsLayer {
                 clip = true
                 compositingStrategy = CompositingStrategy.Offscreen
             }
             .drawBehind {
-                // The frame depends only on the canvas; the composer and the keyboard move only the pulse's spot.
                 val frame = liveWallpaperFrame(size, anchor, shift)
                 val chat = liveWallpaperCanvasArea(
                     canvasRootTop = canvasTop,
@@ -235,7 +229,7 @@ private fun DrawScope.drawLiveWallpaper(
     isDark: Boolean,
 ) {
     with(shader.runtimeShader) {
-        // The brush covers the whole frame, and fragCoord is relative to its top left, so u_res is the frame's size.
+        // fragCoord is relative to the top left of the brush, which covers the whole frame.
         setFloatUniform("u_res", frame.width, frame.height)
         setFloatUniform("u_origin", origin.x, origin.y)
         setFloatUniform("u_time", time)
@@ -248,10 +242,7 @@ private fun DrawScope.drawLiveWallpaper(
     }
 }
 
-/**
- * The still's full frame over [viewSize] grown by [shift] on every side, cropped around [anchor] as the still is. The shaders scale with
- * `u_res`, so drawing over this frame rather than the view keeps the first live frame identical to the still on any screen shape.
- */
+/** Returns the still's rectangle in view coordinates. The shaders scale with `u_res` and match the still only over the same rectangle. */
 internal fun liveWallpaperFrame(viewSize: Size, anchor: UnitPoint, shift: Float = 0f): Rect {
     val frame = wallpaperStillRect(
         viewWidth = viewSize.width.toDouble(),
@@ -263,11 +254,7 @@ internal fun liveWallpaperFrame(viewSize: Size, anchor: UnitPoint, shift: Float 
     return Rect(Offset(frame.left.toFloat(), frame.top.toFloat()), Size(frame.width.toFloat(), frame.height.toFloat()))
 }
 
-/**
- * The shader's `u_origin`: the default send-pulse spot taken on the visible chat area rather than on [frame], in frame pixels with y
- * measured from the frame's bottom. [visibleTop] and [visibleBottom] are canvas pixels from its top; without them the area starts at the
- * canvas's top and ends [bottomInset] above its bottom. Under [isRtl] the spot is mirrored, as outgoing bubbles are.
- */
+/** Returns `u_origin` in frame pixels, with y measured from the bottom. Mirrored horizontally when [isRtl]. */
 internal fun liveWallpaperPulseOrigin(
     canvasSize: Size,
     frame: Rect,
@@ -276,7 +263,6 @@ internal fun liveWallpaperPulseOrigin(
     bottomInset: Float,
     isRtl: Boolean = false,
 ): Offset {
-    // An area reported past the canvas, such as one starting under the top bar, is cut to the canvas.
     val top = (visibleTop ?: 0f).coerceIn(0f, canvasSize.height)
     val bottom = (visibleBottom ?: canvasSize.height - bottomInset).coerceIn(top, canvasSize.height)
     return Offset(
@@ -285,7 +271,7 @@ internal fun liveWallpaperPulseOrigin(
     )
 }
 
-/** Each draw sets the uniforms just before drawing, so screens can share one shader. */
+/** Shared by all screens. Set all uniforms immediately before each draw. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal data class LiveWallpaperShader(val runtimeShader: RuntimeShader, val brush: ShaderBrush)
 
@@ -293,7 +279,7 @@ internal data class LiveWallpaperShader(val runtimeShader: RuntimeShader, val br
 internal object LiveWallpaperShaders {
     private val shaders = ConcurrentHashMap<ChatArtwork, LiveWallpaperShader>()
 
-    /** Compiled on first use. Null if that fails; a failure is logged once and never retried. */
+    /** Returns `null` if the artwork has no shader or if compilation fails. Failed compilations are not retried. */
     fun get(context: Context, artwork: ChatArtwork): LiveWallpaperShader? {
         shaders[artwork]?.let { return it }
         val file = artwork.shaderFile ?: return null

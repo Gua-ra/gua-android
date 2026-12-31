@@ -5,9 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Renders the Lab GLSL of every live artwork in headless Chromium WebGL at 180x390 and stores each case
-// 2x box-downsampled in goldens/.
-// Usage: node tools/wallpapers/shaders/render-goldens.mjs [--lab <Lab .html or module folder>] [--playwright <dir>] [--backend swiftshader|metal] [--out <dir>]
+// Usage: node tools/wallpapers/shaders/render-goldens.mjs [--lab <Lab .html or module folder>] [--playwright <dir>]
+//   [--backend swiftshader|metal] [--out <dir>]
 
 import fs from 'node:fs';
 import path from 'node:path';

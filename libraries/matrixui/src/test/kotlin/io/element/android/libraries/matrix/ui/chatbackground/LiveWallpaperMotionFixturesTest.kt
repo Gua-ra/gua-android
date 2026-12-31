@@ -31,7 +31,7 @@ class LiveWallpaperMotionFixturesTest {
     ).jsonObject
 
     @Test
-    fun `the tilt follows the gyroscope as the reference does, and a stop keeps it`() {
+    fun `the tilt tracker matches the reference and retains the tilt when stopped`() {
         fixtures.obj("tilt").array("cases").map { it.jsonObject }.forEach { case ->
             val name = case.string("name")
             val tracker = WallpaperTiltTracker()
@@ -53,7 +53,7 @@ class LiveWallpaperMotionFixturesTest {
     }
 
     @Test
-    fun `the device's tilt turns into the interface's frame with the screen`() {
+    fun `the tilt is converted from device to interface coordinates for every screen rotation`() {
         val rotations = mapOf(0 to Surface.ROTATION_0, 90 to Surface.ROTATION_90, 180 to Surface.ROTATION_180, 270 to Surface.ROTATION_270)
         val cases = fixtures.array("interface").map { it.jsonObject }
         assertThat(cases.map { it.int("rotation") }).containsExactlyElementsIn(rotations.keys)
@@ -67,7 +67,7 @@ class LiveWallpaperMotionFixturesTest {
     }
 
     @Test
-    fun `the still is cropped from a frame larger than the view by the parallax shift, and moves with the tilt`() {
+    fun `the still rectangle matches the reference for parallax overscan, anchor and tilt`() {
         val still = fixtures.obj("still")
         assertThat(LIVE_STILL_WIDTH.toDouble()).isEqualTo(still.double("width"))
         assertThat(LIVE_STILL_HEIGHT.toDouble()).isEqualTo(still.double("height"))
@@ -86,7 +86,7 @@ class LiveWallpaperMotionFixturesTest {
     }
 
     @Test
-    fun `a send while a pulse plays continues it from its current value, as the reference does`() {
+    fun `a send during a pulse continues from the current value and matches the reference`() {
         fixtures.obj("pulse").array("cases").map { it.jsonObject }.forEach { case ->
             val name = case.string("name")
             val sends = case.getValue("sends").doubles()
@@ -102,7 +102,7 @@ class LiveWallpaperMotionFixturesTest {
                     recorded.onSendCount(seen, nowNanos = (send * NANOS_PER_SECOND).roundToLong())
                 }
                 assertWithMessage("$name at $time").that(start?.let { sendPulse(time - it) } ?: 0.0).isWithin(1e-9).of(expected)
-                // Looser: the recorded pulse starts on a whole nanosecond and is a float.
+                // The tolerance is larger, because the pulse start is rounded to whole nanoseconds and the value is a float.
                 val recordedPulse = recorded.at((time * NANOS_PER_SECOND).roundToLong()).toDouble()
                 assertWithMessage("$name at $time, recorded").that(recordedPulse).isWithin(1e-6).of(expected)
             }

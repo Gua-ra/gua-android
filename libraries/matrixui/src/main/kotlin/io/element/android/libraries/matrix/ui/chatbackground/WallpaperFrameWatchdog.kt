@@ -15,18 +15,15 @@ private const val WINDOW_NANOS = 2_000_000_000L
 
 private const val LIMIT_NANOS = 1_000_000_000L * 3 / (2 * LIVE_WALLPAPER_FPS) + FRAME_TOLERANCE_NANOS
 
-/** With fewer frames than this in the window, one stray frame would decide the percentile. */
+/** Below this count a single slow frame determines the 90th percentile. */
 internal const val WATCHDOG_MINIMUM_FRAMES = 10
 
-/**
- * Trips once the 90th percentile of the intervals between drawn frames over a rolling 2 s window is over 54 ms. Each animation run gets
- * a new instance, so a pause is never read as a slow frame.
- */
+/** Use a new instance for each animation run. A pause within a run would be measured as a slow frame. */
 internal class WallpaperFrameWatchdog {
     private val frames = ArrayDeque<Frame>()
     private var lastFrameNanos = NO_FRAME
 
-    // The shader's first draw compiles its GPU program and can hold up the next frame, so the window starts at the second drawn frame.
+    // The first draw compiles the GPU program and can delay the next frame. Measurement starts at the second frame.
     private var framesBeforeWindow = 2
 
     var hasTripped = false

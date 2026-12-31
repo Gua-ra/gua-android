@@ -70,7 +70,6 @@ internal fun photoCreditText(credit: ChatPhotoCredit, withLicence: Boolean): Str
     }
 }
 
-/** Never disabled, so members who cannot change the theme still reach the credits. */
 @Composable
 internal fun PhotoCreditLine(
     credit: ChatPhotoCredit,

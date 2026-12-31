@@ -20,7 +20,7 @@ import kotlin.math.max
 private const val INCREASED_CONTRAST_MIN_DIM = 0.5f
 private const val INCREASED_CONTRAST_LIGHT_SCRIM = 0.06f
 
-/** The dark mode dim of a photo, [photoDim] in percent or null for a preset, and the light mode scrim under increased contrast. */
+/** [photoDim] is a percentage, `null` when the background is not a photo. */
 @Composable
 fun ChatBackgroundScrim(
     photoDim: Int?,

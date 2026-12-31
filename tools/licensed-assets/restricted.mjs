@@ -5,21 +5,19 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// What the guards look for: the files the public manifest marks "restricted", by name and by sha256.
-
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
 export const MANIFEST = "libraries/matrixui/src/main/assets/wallpapers/manifest.json";
-// Where official builds put the private store's files; nothing under them may be tracked.
+// Staging folders for the private store's files. Git must not track anything under them.
 export const STAGING_DIRS = [".licensed-store", "app/licensed-assets"];
 
 export function sha256(data) {
   return crypto.createHash("sha256").update(data).digest("hex");
 }
 
-/** File names are lower-cased, because a case-insensitive file system treats them as the same file. */
+/** The keys of `names` are lowercase, because some file systems are case-insensitive. Look up file names in lowercase. */
 export function restrictedFiles(root) {
   const { artworks } = JSON.parse(fs.readFileSync(path.join(root, MANIFEST), "utf8"));
   const names = new Map();

@@ -46,14 +46,14 @@ import org.junit.Test
 
 class MessagesViewLiveWallpaperTest : RobolectricTest() {
     @Test
-    fun `the timeline's wallpaper gets the user's sends`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `passes ownNewEventCount to the wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aMessagesState(chatTheme = ChatArtwork.GlassDrops.theme, timelineState = aTimelineState(ownNewEventCount = 2)))
         onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperCuesKey))
             .assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(isCovered = false, sendCount = 2)))
     }
 
     @Test
-    fun `the timeline's wallpaper is covered by a sheet over it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `marks the wallpaper as covered when a bottom sheet is open`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(
             aMessagesState(
                 chatTheme = ChatArtwork.Silk.theme,
@@ -65,14 +65,14 @@ class MessagesViewLiveWallpaperTest : RobolectricTest() {
     }
 
     @Test
-    fun `the timeline's wallpaper is covered while the top bar and the composer leave no room for the chat`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `marks the wallpaper as covered when the top bar and composer leave no height for the timeline`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aMessagesState(chatTheme = ChatArtwork.GlassDrops.theme), modifier = Modifier.height(100.dp))
         onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperCuesKey))
             .assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(isCovered = true, sendCount = 0)))
     }
 
     @Test
-    fun `the timeline's wallpaper starts its send pulse in the chat between the top bar and the composer`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `limits the visible wallpaper area to the timeline between the top bar and composer`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aMessagesState(chatTheme = ChatArtwork.GlassDrops.theme))
         val wallpaper = onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperVisibleAreaKey)).fetchSemanticsNode()
         val area = wallpaper.config[LiveWallpaperVisibleAreaKey]
@@ -86,7 +86,7 @@ class MessagesViewLiveWallpaperTest : RobolectricTest() {
     }
 
     @Test
-    fun `in a room the user cannot post to, the wallpaper's chat ends above the banner in the composer's place`() =
+    fun `ends the visible wallpaper area above the banner when the user cannot send messages`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setMessagesView(aMessagesState(chatTheme = ChatArtwork.Silk.theme, userEventPermissions = aUserEventPermissions(canSendMessage = false)))
             val wallpaper = onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperVisibleAreaKey)).fetchSemanticsNode()
@@ -101,7 +101,7 @@ class MessagesViewLiveWallpaperTest : RobolectricTest() {
         }
 
     @Test
-    fun `live wallpapers are hidden while the overlay shows a screen over the chat`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `hides live wallpapers while an overlay is shown`() = runAndroidComposeUiTest<ComponentActivity> {
         val overlay = Overlay<String>(savedStateMap = null)
         var isHidden: Boolean? = null
         setContent {
@@ -117,7 +117,7 @@ class MessagesViewLiveWallpaperTest : RobolectricTest() {
 
 private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState, modifier: Modifier = Modifier) {
     setSafeContent {
-        // The rich text editor cannot run here.
+        // The rich text editor does not run under Robolectric.
         CompositionLocalProvider(LocalInspectionMode provides true) {
             MessagesView(
                 state = state,

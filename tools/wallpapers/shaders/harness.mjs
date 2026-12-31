@@ -5,23 +5,19 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Shared by render-goldens.mjs, check-agsl.mjs and check-agsl-device.mjs: the golden cases, a headless Chromium WebGL
-// renderer that draws a shader the way the Lab page does, PNG files and the image comparison.
-
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 
-// Every case is rendered at WIDTH x HEIGHT. Goldens are stored after the comparison's 2x box downsample,
-// so only the candidate is downsampled when comparing.
 export const WIDTH = 180;
 export const HEIGHT = 390;
 export const GOLDEN_WIDTH = WIDTH / 2;
 export const GOLDEN_HEIGHT = HEIGHT / 2;
 export const LIMIT_MEAN = 1.5;
 export const LIMIT_MAX = 10;
-// Thin features that float rounding moves by under a pixel (README, Goldens); the mean limit is tightened instead.
+// Floating-point rounding shifts thin features by less than a pixel. These artworks allow a higher maximum
+// difference, offset by a stricter mean limit.
 export const ALLOWANCES = { 'molten-pearl': { mean: 0.1, max: 16 }, ipe: { mean: 0.1, max: 16 } };
 
 export function limitsFor(id) {
@@ -39,8 +35,7 @@ export function goldenName(id, c) {
   return `${id}-${c.dark ? 'dark' : 'light'}-t${c.t}-p${Math.round(c.pulse * 100)}.png`;
 }
 
-// No dependency is installed for this folder: point --playwright (or GUA_PLAYWRIGHT) at an existing
-// playwright-core or playwright package, or a node_modules folder that holds one.
+/** where defaults to GUA_PLAYWRIGHT. It is a playwright-core or playwright package, or a node_modules folder with one. */
 export function loadPlaywright(where) {
   const candidates = [];
   const base = where || process.env.GUA_PLAYWRIGHT;
@@ -61,9 +56,8 @@ export function loadPlaywright(where) {
   throw new Error('Playwright not found: pass --playwright <path to playwright-core or node_modules>');
 }
 
-// Goldens use SwiftShader: IEEE float on the CPU, the same on every machine, and what Metal with fast
-// math off reproduces. ANGLE's Metal backend (backend 'metal', what desktop Chrome on a Mac uses)
-// behaves like fast math and differs by up to about 13 levels in a few places.
+// SwiftShader evaluates IEEE floats on the CPU. With fast math disabled, Metal matches its output within the limits above.
+// ANGLE on Metal differs by up to about 13 levels.
 export async function openRenderer({ playwright, backend = 'swiftshader' }) {
   const { chromium } = loadPlaywright(playwright);
   const args = backend === 'metal'
@@ -75,7 +69,7 @@ export async function openRenderer({ playwright, backend = 'swiftshader' }) {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    // Same context attributes and vertex shader as the Lab page.
+    // Context attributes and vertex shader must match the Lab page.
     const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -85,7 +79,7 @@ export async function openRenderer({ playwright, backend = 'swiftshader' }) {
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   }, [WIDTH, HEIGHT]);
 
-  // Returns one RGBA buffer per case, rows top to bottom.
+  // Returns one RGBA buffer per case, with rows ordered top to bottom.
   async function render(frag, cases) {
     const result = await page.evaluate(([src, list, w, h]) => {
       const gl = window.__gl;
@@ -168,7 +162,6 @@ export function encodePng(rgba, w, h) {
     const cur = rgb.subarray(y * stride, (y + 1) * stride);
     const prev = y ? rgb.subarray((y - 1) * stride, y * stride) : Buffer.alloc(stride);
     let bestSum = Infinity;
-    // Pick the row filter with the smallest sum of absolute residuals.
     for (let f = 0; f < 5; f++) {
       let sum = 0;
       for (let x = 0; x < stride; x++) {
@@ -200,7 +193,7 @@ export function encodePng(rgba, w, h) {
   ]);
 }
 
-// Decodes 8-bit RGB or RGBA PNGs that are not interlaced (the goldens, and Android's Bitmap.compress) to RGBA.
+/** Decodes non-interlaced 8-bit RGB or RGBA PNGs to RGBA. */
 export function decodePng(buf) {
   let off = 8;
   let w = 0;
@@ -244,7 +237,7 @@ export function decodePng(buf) {
   return { w, h, rgba };
 }
 
-// 2x box downsample of RGBA rows, each channel rounded half up; Swift's validate-msl.swift does the same.
+/** Rounds half up. Must match downsample2x in validate-msl.swift. */
 export function downsample2x(rgba, w = WIDTH, h = HEIGHT) {
   const ow = w >> 1;
   const oh = h >> 1;
@@ -262,8 +255,7 @@ export function downsample2x(rgba, w = WIDTH, h = HEIGHT) {
   return out;
 }
 
-// Mean and max absolute RGB difference in 8-bit levels between a full-size render, downsampled 2x,
-// and a stored (already downsampled) golden.
+/** RGB difference in 8-bit levels. candidate is full size, golden is half size. */
 export function compare(candidate, golden, w = WIDTH, h = HEIGHT) {
   const a = downsample2x(candidate, w, h);
   let sum = 0;

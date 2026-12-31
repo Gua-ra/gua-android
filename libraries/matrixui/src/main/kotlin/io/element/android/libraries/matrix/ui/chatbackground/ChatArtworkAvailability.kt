@@ -21,14 +21,13 @@ import timber.log.Timber
 
 private val RESTRICTED: Set<ChatArtwork> = ChatArtwork.entries.filter { it.isRestricted }.toSet()
 
-/** The restricted artworks whose file is not among [assetNames], the names in the wallpapers asset folder. */
 fun unavailableArtworks(assetNames: Collection<String>): Set<ChatArtwork> =
     RESTRICTED.filterTo(mutableSetOf()) { it.lightFile !in assetNames }
 
-/** Set only by tests, to stand in for a build that holds the given artworks' files or lacks them. */
+/** Overrides the detected availability in tests. */
 val LocalUnavailableArtworks = staticCompositionLocalOf<Set<ChatArtwork>?> { null }
 
-/** Previews and screenshots never show a restricted artwork, whatever the build holds. */
+/** Previews and screenshots must not contain restricted artwork. */
 @Composable
 fun rememberUnavailableArtworks(): Set<ChatArtwork> {
     LocalUnavailableArtworks.current?.let { return it }
@@ -37,18 +36,15 @@ fun rememberUnavailableArtworks(): Set<ChatArtwork> {
     return remember(context) { UnavailableArtworks.get(context) }
 }
 
-/** An artwork this build lacks draws as its fallback, as on builds that do not know it. */
 fun ChatBackground.resolved(unavailable: Set<ChatArtwork>): ChatBackground =
     if (this is ChatBackground.Art && artwork in unavailable) ChatBackground.Preset(artwork.fallbackPreset) else this
 
-/** Names and draws the theme as this build shows it, keeping its bubbles. */
 fun ChatTheme.resolved(unavailable: Set<ChatArtwork>): ChatTheme = copy(background = background.resolved(unavailable))
 
 private object UnavailableArtworks {
     @Volatile
     private var cached: Set<ChatArtwork>? = null
 
-    /** A failed listing is not cached, so the next screen tries again. */
     fun get(context: Context): Set<ChatArtwork> = cached
         ?: runCatchingExceptions { context.assets.list(ChatArtwork.ASSETS_FOLDER).orEmpty().toList() }
             .onFailure { Timber.w(it, "Could not list the wallpapers") }

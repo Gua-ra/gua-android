@@ -88,7 +88,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
       - name: Assemble Gplay debug APK
         run: ./gradlew :app:assembleGplayDebug $CI_GRADLE_ARG_PROPERTIES
-      # The APK below is a public artifact, so it must not hold licensed artwork.
+      # The debug APK is uploaded as a public workflow artifact.
       - name: Check the APKs hold no licensed artwork
         run: node tools/licensed-assets/check-apk.mjs app/build/outputs/apk/gplay/debug/*.apk
       - name: Upload debug APK
