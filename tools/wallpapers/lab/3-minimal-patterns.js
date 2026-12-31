@@ -709,6 +709,21 @@
     c.moveTo(-9, -2); c.bezierCurveTo(-4, -4.5, 4, -4.5, 9, -2); c.bezierCurveTo(4, 0.5, -4, 0.5, -9, -2);
     c.moveTo(1, -2.5); c.lineTo(5, -13); c.lineTo(9, -13);
   }
+  function queroQuero(c) {
+    solid(c, function () { circle(c, 7.7, -11, 1.05); });
+    solid(c, function () {
+      c.moveTo(9.6, -14); c.quadraticCurveTo(12, -13.2, 11.8, -10.8); c.lineTo(10.9, -8.6); c.bezierCurveTo(10.2, -6.8, 11, -5.4, 10.4, -3.4); c.bezierCurveTo(9.4, -0.8, 7.4, 1, 4.8, 2);
+      c.bezierCurveTo(3.8, 0.2, 4, -1.8, 5, -3.4); c.bezierCurveTo(7.2, -3.8, 8.6, -5.4, 8.8, -7.8); c.lineTo(9.8, -9.8); c.quadraticCurveTo(10.6, -12.2, 9.6, -14);
+    });
+    c.moveTo(11.8, -10.9); c.lineTo(16, -9.3); c.lineTo(11.4, -9.5);
+    c.moveTo(11.8, -10.8); c.bezierCurveTo(12, -13.4, 10.2, -14.4, 8.4, -14.4); c.bezierCurveTo(6, -14.4, 4.6, -12.8, 4.6, -10.8); c.bezierCurveTo(4.6, -8.4, 3, -7.6, 0.4, -7);
+    c.bezierCurveTo(-5.4, -5.6, -10, -2.2, -15.4, 0); c.lineTo(-14.8, 2); c.bezierCurveTo(-10, 1.6, -6.4, 1.2, -3.2, 2.2); c.bezierCurveTo(-0.6, 3, 2.2, 3, 4.8, 2);
+    c.bezierCurveTo(7.4, 1, 9.4, -0.8, 10.4, -3.4); c.bezierCurveTo(11, -5.4, 10.2, -6.8, 10.9, -8.6); c.closePath();
+    c.moveTo(5, -12.8); c.bezierCurveTo(2.6, -12, -0.4, -10.9, -4, -12);
+    c.moveTo(4, -1.4); c.bezierCurveTo(0.6, 0.4, -3, -0.8, -7.4, -0.9);
+    c.moveTo(0, 3); c.lineTo(-0.7, 7.6); c.lineTo(0.2, 14.6); c.lineTo(2.6, 14.6);
+    c.moveTo(3, 2.8); c.lineTo(3.6, 7.4); c.lineTo(6.2, 14.2); c.lineTo(8.6, 14.2);
+  }
   // 'both' alternates between the chimarrão and the coconut. 'chimarrao' uses only the chimarrão.
   var BRASIL_CUP = 'both';
   var BRAZIL = [
@@ -976,7 +991,7 @@
   patternWallpaper({
     id: 'doodle-brasil', name: 'Brasil', blurb: 'Ipê blossom, caju, jangadas, Sugarloaf and the waves of the calçadão.',
     bubble: { light: 'green', dark: 'green' },
-    icons: BRAZIL, fills: FILL_BRAZIL, twins: BRASIL_CUP === 'both' ? { 9: coconut } : null,
+    icons: BRAZIL, fills: FILL_BRAZIL, twins: BRASIL_CUP === 'both' ? { 1: queroQuero, 5: queroQuero, 9: coconut } : { 1: queroQuero, 5: queroQuero },
     // Scales the rotation of large icons, by icon index.
     level: { 1: 0.5, 6: 0.3 },
     seed: 5521, tile: 360, nBig: 64, dBig: 50, dSmall: 22, offsetX: 17,
