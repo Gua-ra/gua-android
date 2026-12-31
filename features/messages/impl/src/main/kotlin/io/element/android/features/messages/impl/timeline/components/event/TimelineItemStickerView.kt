@@ -141,7 +141,6 @@ fun TimelineItemStickerView(
             if (isContentBeingValidated) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else if (content.showsAsAnimated && !shouldAnimate && !hideMediaContent) {
-                // The sticker's description already names it, so TalkBack skips the badge.
                 GifBadge(modifier = Modifier.align(Alignment.TopStart).padding(4.dp).semantics { hideFromAccessibility() })
             }
         }

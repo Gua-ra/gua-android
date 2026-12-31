@@ -37,7 +37,7 @@ class KeyboardStickersTest {
     private val uri = Uri.parse("content://keyboard/1")
 
     @Test
-    fun `content that is neither a sticker nor a GIF is left alone without being copied`() = runTest {
+    fun `does not copy content that is neither a sticker nor a GIF`() = runTest {
         var copies = 0
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(copyResult = {
@@ -51,7 +51,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `the mime type is looked up when the keyboard does not give one`() = runTest {
+    fun `resolves the MIME type from the URI when the keyboard does not provide one`() = runTest {
         val file = temporaryFolder.newFile()
         val stickers = createKeyboardStickers(imageFiles = FakeImageFiles(mimeTypeResult = { "image/gif" }, copyResult = { file }))
 
@@ -59,7 +59,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a small transparent keyboard image is sent as it is as a sticker`() = runTest {
+    fun `sends a small transparent keyboard image as a sticker without re-encoding`() = runTest {
         val file = temporaryFolder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val uploads = mutableListOf<StickerFile>()
         val sends = mutableListOf<StickerRelation>()
@@ -93,7 +93,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `an opaque keyboard photo goes back to the old path`() = runTest {
+    fun `returns NotOurs for an opaque keyboard image and deletes the copy`() = runTest {
         val file = temporaryFolder.newFile()
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
@@ -109,7 +109,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a keyboard GIF is sent as a GIF with the reply`() = runTest {
+    fun `sends a keyboard GIF as a reply when a reply is active`() = runTest {
         val file = temporaryFolder.newFile()
         val sends = mutableListOf<EventId?>()
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)

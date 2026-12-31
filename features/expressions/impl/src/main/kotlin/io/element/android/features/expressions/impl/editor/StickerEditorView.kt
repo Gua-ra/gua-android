@@ -101,7 +101,6 @@ internal fun StickerEditorView(
     }
 }
 
-/** The canvas gets the height the title and controls leave, so the note stays in view; below its minimum the editor scrolls. */
 @Composable
 private fun EditorLayout(
     viewportHeight: Dp,
@@ -228,7 +227,7 @@ private fun EditorCanvas(
     }
 }
 
-/** Matches the text the 512 px render draws, scaled to the preview. */
+/** Must match the text rendered by [AndroidStickerEditorEngine]. */
 @Composable
 private fun EditorText(text: String, side: Float, modifier: Modifier = Modifier) {
     val density = LocalDensity.current

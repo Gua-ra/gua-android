@@ -17,14 +17,14 @@ class StickerSectionsTest {
     private val cat = StickerImage(url = "mxc://gua.global/cat", body = "Gato Feliz", info = null)
 
     @Test
-    fun `Recent always shows, for its Create sticker tile, while empty sections are left out`() {
+    fun `omits empty sections except Recent when no search is active`() {
         val sections = StickerSections.build(recents = emptyList(), library = StickerLibrary.EMPTY, packs = emptyList(), query = "")
 
         assertThat(sections.map { it.kind }).containsExactly(StickerSectionKind.Recent)
     }
 
     @Test
-    fun `favourites come before my stickers`() {
+    fun `places favourites before saved stickers`() {
         val library = StickerLibrary(favourites = listOf(cat), stickers = listOf(OwnSticker("s1", cat, 1)))
 
         val sections = StickerSections.build(recents = emptyList(), library = library, packs = emptyList(), query = "")

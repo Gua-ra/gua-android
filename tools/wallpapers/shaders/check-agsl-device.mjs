@@ -5,13 +5,10 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Runs every .agsl through Android's own RuntimeShader (SkSL) on a connected Android 13+ device or
-// emulator, sets every uniform and, on Android 14+, draws the golden cases on the GPU and compares them
-// with the goldens.
-// Nothing is installed on the device: AgslDeviceCheck.java is compiled with javac and the SDK's d8 and
-// run with app_process from /data/local/tmp, which is removed afterwards.
-// Usage: node tools/wallpapers/shaders/check-agsl-device.mjs [--agsl <folder>] [--goldens <folder>] [--sdk <Android SDK>] [--serial <adb serial>] [--out <folder for the device drawings>]
-// Needs JDK 17+ (JAVA_HOME or javac on PATH) and an Android SDK with platform-tools, build-tools and a platform.
+// Runs every .agsl through RuntimeShader on an Android 13+ device. On Android 14+, also compares the renders with the goldens.
+// Usage: node tools/wallpapers/shaders/check-agsl-device.mjs [--agsl <folder>] [--goldens <folder>] [--sdk <Android SDK>]
+//   [--serial <adb serial>] [--out <folder for the device renders>]
+// Requires JDK 17+ (JAVA_HOME or javac on PATH) and an Android SDK with platform-tools, build-tools and a platform.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -30,7 +27,6 @@ const agslDir = args.agsl || path.resolve(HERE, '..', '..', '..', ANDROID_DIR);
 const goldenDir = args.goldens || path.join(HERE, 'goldens');
 const sdk = args.sdk || process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(), 'Library', 'Android', 'sdk');
 
-// Highest version folder under dir that holds file.
 function latest(dir, file) {
   const found = fs.readdirSync(dir)
     .filter((v) => fs.existsSync(path.join(dir, v, file)))
@@ -54,7 +50,7 @@ try {
   const classes = path.join(work, 'classes');
   fs.mkdirSync(classes);
   execFileSync(javac, ['--release', '17', '-cp', androidJar, '-d', classes, path.join(HERE, 'AgslDeviceCheck.java')], { stdio: 'inherit' });
-  // d8 is a wrapper script that runs whichever java is first on PATH.
+  // d8 is a wrapper script that runs the first java on PATH. Put the JDK from JAVA_HOME first.
   const env = process.env.JAVA_HOME ? { ...process.env, PATH: `${path.join(process.env.JAVA_HOME, 'bin')}${path.delimiter}${process.env.PATH}` } : process.env;
   execFileSync(d8, ['--min-api', '33', '--lib', androidJar, '--output', work, path.join(classes, 'AgslDeviceCheck.class')], { stdio: 'inherit', env });
 
@@ -105,7 +101,7 @@ try {
   try {
     adb('shell', 'rm', '-rf', DEVICE_DIR);
   } catch {
-    // the device may be gone; nothing else was left on it
+    // The device may be disconnected.
   }
   fs.rmSync(work, { recursive: true, force: true });
 }

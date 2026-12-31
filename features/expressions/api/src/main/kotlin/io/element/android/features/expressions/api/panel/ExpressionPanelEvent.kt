@@ -19,11 +19,10 @@ sealed interface ExpressionPanelEvent {
 
     data class SaveTimelineSticker(val image: StickerImage) : ExpressionPanelEvent
 
-    /** [fallback] sends the content as it was sent before stickers and GIFs existed. */
     data class ReceiveKeyboardContent(val content: KeyboardContent, val fallback: () -> Unit) : ExpressionPanelEvent
 }
 
-/** Content a keyboard inserted or the user pasted. Its uri is readable only until the app releases it. */
+/** Access to [uri] may be revoked after the receive callback returns. */
 data class KeyboardContent(
     val uri: Uri,
     val mimeType: String?,

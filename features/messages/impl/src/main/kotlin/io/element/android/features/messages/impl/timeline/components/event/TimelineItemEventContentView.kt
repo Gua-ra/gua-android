@@ -79,7 +79,6 @@ fun TimelineItemEventContentView(
     modifier: Modifier = Modifier,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
 ) {
-    // GUA FORK: media you sent always shows, whatever the media preview setting.
     val hideMediaContent = remember(eventId, isMine, timelineProtectionState.protectionState) {
         timelineProtectionState.hideMediaContent(eventId, isMine)
     }

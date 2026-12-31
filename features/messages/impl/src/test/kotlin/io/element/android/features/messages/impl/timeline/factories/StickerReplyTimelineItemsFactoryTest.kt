@@ -30,7 +30,7 @@ import org.junit.Test
 
 class StickerReplyTimelineItemsFactoryTest {
     @Test
-    fun `a sticker sent as a reply carries the quote of the message it answers`() = runTest {
+    fun `a sticker reply includes the details of the replied-to message`() = runTest {
         val factory = aTimelineItemsFactory(
             config = TimelineItemsFactoryConfig(computeReadReceipts = false, computeReactions = false, isDirectOneToOneRoom = false)
         )

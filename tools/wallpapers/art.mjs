@@ -5,8 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Loads the artworks drawn after the Lab, one module per artwork in art/. They use the Lab's drawing helpers
-// and shader prelude, which its modules keep private, so the exports are added as the Lab source loads.
+// The Lab modules keep their drawing helpers private; withLabExports exposes them to the modules in art/.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,7 +34,7 @@ export function artSource(id) {
   return fs.readFileSync(path.join(HERE, 'art', `${id}.js`), 'utf8');
 }
 
-// The complete GLSL of an artwork from art/, given the Lab's prelude. Self-contained, since the bake also runs it in the page.
+// Also serialized with toString() and evaluated in the page, where PLATE_GLSL is undefined. Page callers must pass plateGlsl.
 export function artShader(art, head, hexToVec3, plateGlsl = PLATE_GLSL) {
   const at = head.indexOf('float hash12');
   const prelude = art.plate ? head.slice(0, at) + plateGlsl + head.slice(at) : head;

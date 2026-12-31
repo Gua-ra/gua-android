@@ -29,7 +29,7 @@ class RecentsStoresTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun `a sent sticker moves to the front and keeps its info`() = runTest {
+    fun `recent stickers are ordered by last use and preserve their info`() = runTest {
         val store = DataStoreRecentStickersStore(aPreferences())
         val info = buildJsonObject { put("w", JsonPrimitive(128)) }
 
@@ -41,7 +41,7 @@ class RecentsStoresTest {
     }
 
     @Test
-    fun `recent stickers keep the newest thirty and can be removed`() = runTest {
+    fun `recent stickers are capped at MAX_RECENTS entries and can be removed`() = runTest {
         val store = DataStoreRecentStickersStore(aPreferences())
 
         repeat(RecentStickersStore.MAX_RECENTS + 2) { store.add(aSticker("s$it")) }
@@ -54,7 +54,7 @@ class RecentsStoresTest {
     }
 
     @Test
-    fun `recent GIFs keep the newest thirty ids, newest first`() = runTest {
+    fun `recent GIFs are capped at MAX_RECENTS entries and ordered by last use`() = runTest {
         val store = DataStoreRecentGifsStore(aPreferences())
 
         repeat(RecentGifsStore.MAX_RECENTS + 1) { store.add("g$it") }
@@ -67,7 +67,7 @@ class RecentsStoresTest {
     }
 
     @Test
-    fun `both lists share one file without overwriting each other`() = runTest {
+    fun `recent stickers and GIFs share a data store without overwriting each other`() = runTest {
         val preferences = aPreferences()
         val stickers = DataStoreRecentStickersStore(preferences)
         val gifs = DataStoreRecentGifsStore(preferences)

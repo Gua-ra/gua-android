@@ -35,7 +35,6 @@ object SharedFixtures {
 
     val JsonObject.name: String get() = getValue("name").jsonPrimitive.content
 
-    /** Expands the `generate` shorthand the fixture notes describe. */
     fun expandStart(start: JsonObject): JsonObject {
         val generate = start["generate"] as? JsonObject ?: return start
         val imageCount = generate.getValue("images").jsonPrimitive.int

@@ -5,12 +5,12 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Runs on an Android 13+ device or emulator through app_process, with no APK: builds a RuntimeShader
-// from each .agsl file (Android's own SkSL compiler) and sets every uniform for each golden case; from
-// Android 14 it also draws each case on the GPU with HardwareBufferRenderer. Software canvases refuse
-// RuntimeShader, so there is no CPU drawing. Driven by check-agsl-device.mjs (javac, d8, adb).
-// Arguments: <work dir> <width> <height> <id,id,...> <case> ... where a case is name:time:pulse:dark and
-// each drawing is written to <work dir>/gpu/<id>-<name>.png.
+// Runs through app_process on an Android 13+ device or emulator, without an APK. Builds a RuntimeShader from
+// each .agsl file with the device's SkSL compiler and sets every uniform for each golden case. On Android 14+,
+// also renders each case on the GPU with HardwareBufferRenderer. There is no CPU fallback because software
+// canvases do not support RuntimeShader. check-agsl-device.mjs compiles and launches this class.
+// Arguments: <work dir> <width> <height> <id,id,...> <case> ... where a case is name:time:pulse:dark.
+// Each render is written to <work dir>/gpu/<id>-<name>.png.
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -56,7 +56,7 @@ public final class AgslDeviceCheck {
             for (int i = 4; i < args.length && ok; i++) {
                 String[] c = args[i].split(":");
                 try {
-                    // Throws IllegalArgumentException for a uniform SkSL does not know, including one it dropped.
+                    // Throws IllegalArgumentException if the uniform is missing from the compiled shader, even if the source declares it.
                     shader.setFloatUniform("u_res", width, height);
                     shader.setFloatUniform("u_time", Float.parseFloat(c[1]));
                     shader.setFloatUniform("u_pulse", Float.parseFloat(c[2]));

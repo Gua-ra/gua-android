@@ -51,9 +51,9 @@ class DefaultChatBackgroundService(
 ) : ChatBackgroundService {
     private data class Slot(
         val stored: StoredChatBackground?,
-        /** Bumped by every change from this device, the timeline or the SDK, so a server reply that was in flight can tell it is stale. */
+        /** Incremented by every update except a server fetch. Detects updates made while a fetch is in flight. */
         val localRevision: Long,
-        /** The event ID of a change sent from this device that neither the server nor the timeline has confirmed yet. */
+        /** ID of an event sent from this device that neither the server nor the timeline has confirmed yet. */
         val pendingEventId: String? = null,
     )
 
@@ -116,7 +116,7 @@ class DefaultChatBackgroundService(
             .onFailure { Timber.e(it, "Failed to send the chat theme of ${room.roomId}") }
             .map { eventId ->
                 update(room.roomId) { current ->
-                    // Never the device clock: a clock running ahead would make the next real change look older.
+                    // The device clock is not trusted. If it runs ahead, later server events would appear older.
                     val timestamp = (current.stored?.timestamp ?: 0) + 1
                     Slot(StoredChatBackground(content, eventId.value, timestamp), current.localRevision + 1, pendingEventId = eventId.value)
                 }
@@ -133,13 +133,13 @@ class DefaultChatBackgroundService(
                 return
             }
         }
-        // The server's state wins whatever its timestamp, and is saved even when unchanged to keep the chat recent in the cache.
+        // Server state overrides the cache regardless of its timestamp, unless a newer update was applied while the request was in flight.
+        // Save unchanged state as well to maintain the LRU order of the cache.
         update(roomId, saveUnchanged = true) { current ->
             if (current.localRevision != revisionAtStart && current.outlives(stored)) current else current.copy(stored = stored, pendingEventId = null)
         }
     }
 
-    /** Whether a change seen while [reply] was in flight outlives it: an unconfirmed send from this device, or a newer change. */
     private fun Slot.outlives(reply: StoredChatBackground): Boolean {
         val local = stored ?: return false
         if (local.eventId == reply.eventId) return false
@@ -151,7 +151,7 @@ class DefaultChatBackgroundService(
             val stored = current.stored
             val accepted = when {
                 stored == null -> candidate
-                // A copy of the same event can predate its redaction, so only its server timestamp is taken.
+                // Another copy of the stored event may predate its redaction. Update only the timestamp.
                 candidate.eventId == stored.eventId -> stored.copy(timestamp = candidate.timestamp)
                 candidate.timestamp > stored.timestamp -> candidate
                 else -> stored

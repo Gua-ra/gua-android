@@ -6,12 +6,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Checks the photo credits in photos.json and the Android manifest.json, then opens every licence and source link
-// signed out and checks its status, its address and that the page names the credit's licence and author. Usage: README.md.
-//
-//   node tools/wallpapers/check-links.mjs [--photos <file>] [--manifest <file>] [--offline]
-//
-// Exit codes: 0 all good, 1 a check failed, 2 only network failures (no answer, or 429/5xx after retries).
+// Usage: node tools/wallpapers/check-links.mjs [--photos <file>] [--manifest <file>] [--offline]
+// Exit codes: 0 passed, 1 a check failed, 2 only network failures.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,17 +30,16 @@ const MAX_RETRY_AFTER_MS = 60_000;
 const DEFAULT_RETRY_MS = 5_000;
 const TIMEOUT_MS = 30_000;
 
-// The text a page must show for each licence. Every creativecommons.org deed names CC BY 4.0 in its footer, so a deed
-// must name its licence in the <title>. The Commons footer says "CC0 License" without "1.0", so "CC0 1.0" only matches a
-// file's own licence. On nationalzoo.si.edu "usage--cc0" is the photo's usage badge; "Metadata Usage: CC0" there is
-// about the record text, not the photo.
+// Markers must not match licences that a page mentions for other content. Every creativecommons.org deed has a CC BY 4.0
+// footer, and Commons pages have a "CC0 License" footer. On nationalzoo.si.edu, "Metadata Usage: CC0" applies to the
+// record text and "usage--cc0" to the photo.
 const LICENCE_MARKERS = {
   'creativecommons.org': { where: 'title', text: { 'CC0 1.0': 'CC0 1.0 Universal', 'CC BY 4.0': 'Attribution 4.0 International' } },
   'commons.wikimedia.org': { where: 'page', text: { 'CC0 1.0': 'CC0 1.0', 'CC BY 4.0': 'Attribution 4.0 International' } },
   'nationalzoo.si.edu': { where: 'page', text: { 'CC0 1.0': 'usage--cc0' } },
 };
 
-// Commons shows these Unsplash photos under the photographer's Unsplash display name.
+// Commons credits these photos to the photographer's Unsplash display name.
 const SOURCE_PAGE_NAMES = new Map([
   ['Ezra Jeffrey-Comeau', 'Ezra Jeffrey'],
   ['Priscilla Du Preez', "I'm Priscilla"],
@@ -132,7 +127,6 @@ export function staticProblems(photosJson, manifest, names = { photos: 'photos.j
   return problems;
 }
 
-// Every licence_url and source_url once, with what its page must show. original_url is a download, not a credit link.
 export function creditLinks(photosJson, manifest) {
   const links = new Map();
   const at = (url) => {
@@ -156,7 +150,7 @@ function decodeEntities(text) {
   return text
     .replace(/&#(\d+);/g, (_, n) => codePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => codePoint(parseInt(n, 16)))
-    // The diacritic is dropped below anyway, so a named accented letter only needs its base letter.
+    // Decoding to the base letter is sufficient because normalizeText() strips diacritics.
     .replace(/&([a-z])(acute|grave|circ|tilde|uml|cedil|ring);/gi, '$1')
     .replace(/&(apos|rsquo|lsquo);/g, "'")
     .replace(/&quot;/g, '"')
@@ -222,7 +216,6 @@ function discard(response) {
   response.body?.cancel?.().catch(() => {});
 }
 
-// One request at a time: every request after the first waits at least PAUSE_MS, a retry as long as Retry-After asks.
 function pacer(sleep) {
   let started = false;
   return async (ms = PAUSE_MS) => {

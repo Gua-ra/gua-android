@@ -28,7 +28,7 @@ import org.junit.Test
 
 class ChatBackgroundCodecTest {
     @Test
-    fun `the shared fixtures decode as expected`() {
+    fun `decodes the shared fixtures`() {
         val cases = sharedFixtures().getValue("cases").jsonArray
 
         assertThat(cases).isNotEmpty()
@@ -40,7 +40,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `the shared fixtures encode as expected`() {
+    fun `encodes the shared fixtures`() {
         val cases = sharedFixtures().getValue("encode_cases").jsonArray
 
         assertThat(cases).isNotEmpty()
@@ -52,25 +52,25 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `invalid json and a missing event mean no theme`() {
+    fun `decodes missing or invalid JSON as the standard theme`() {
         assertThat(ChatBackgroundCodec.decode(null)).isEqualTo(ChatTheme.STOCK)
         assertThat(ChatBackgroundCodec.decode("")).isEqualTo(ChatTheme.STOCK)
         assertThat(ChatBackgroundCodec.decode("{not json")).isEqualTo(ChatTheme.STOCK)
     }
 
     @Test
-    fun `presets are written in the shared format`() {
+    fun `encodes a preset in the shared wire format`() {
         assertThat(ChatBackgroundCodec.encode(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora))))
             .isEqualTo("""{"kind":"preset","preset":"aurora","v":1}""")
     }
 
     @Test
-    fun `removal is written as empty content`() {
+    fun `encodes removal as an empty object`() {
         assertThat(ChatBackgroundCodec.encode(ChatTheme.STOCK)).isEqualTo("{}")
     }
 
     @Test
-    fun `every theme reads back the same as written`() {
+    fun `round-trips every theme`() {
         val backgrounds = listOf(ChatBackground.None, aPhoto()) +
             ChatBackgroundPreset.entries.map(ChatBackground::Preset) +
             ChatArtwork.entries.map(ChatBackground::Art)
@@ -86,7 +86,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `an artwork is written with its fallback preset, and only a dark bubble that differs is written`() {
+    fun `encodes an artwork with its fallback preset and omits a redundant dark bubble colour`() {
         assertThat(ChatBackgroundCodec.encode(ChatArtwork.GlassDrops.theme))
             .isEqualTo("""{"art":"glass-drops","bubble":"purple","bubble_dark":"pink","fallback_preset":"blush","kind":"art","v":1}""")
         assertThat(ChatBackgroundCodec.encode(ChatArtwork.Silk.theme))
@@ -95,7 +95,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `the dark bubble shows only in dark appearance and only next to a palette bubble`() {
+    fun `applies the dark bubble colour only in dark mode and only when a bubble colour is set`() {
         val pair = ChatTheme(bubble = ChatBubbleColor.Purple, bubbleDark = ChatBubbleColor.Pink)
         assertThat(pair.outgoingBubble(isLight = true)).isEqualTo(ChatBubbleColor.Purple)
         assertThat(pair.outgoingBubble(isLight = false)).isEqualTo(ChatBubbleColor.Pink)
@@ -106,7 +106,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `a theme with no wallpaper is named after the bubble shown in each appearance`() {
+    fun `names a theme without a wallpaper after the bubble colour of the current appearance`() {
         val pair = ChatTheme(bubble = ChatBubbleColor.Orange, bubbleDark = ChatBubbleColor.Blue)
         assertThat(pair.nameRes(isLight = true)).isEqualTo(ChatBubbleColor.Orange.nameRes)
         assertThat(pair.nameRes(isLight = false)).isEqualTo(ChatBubbleColor.Blue.nameRes)
@@ -116,7 +116,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `artwork ids are unique, valid and never a reserved word`() {
+    fun `artwork IDs are unique, resolvable and not reserved`() {
         val ids = ChatArtwork.entries.map { it.id }
 
         assertThat(ids).containsNoDuplicates()
@@ -126,7 +126,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `a retired id finds the artwork that replaced it by an exact match, and a removed one finds none`() {
+    fun `resolves retired artwork IDs to their replacements by exact match and returns null for removed IDs`() {
         ChatArtwork.aliases.forEach { (id, artwork) -> assertWithMessage(id).that(ChatArtwork.fromId(id)).isEqualTo(artwork) }
         assertThat(ChatArtwork.fromId("photo-lencois-dunes")).isEqualTo(ChatArtwork.PhotoLencoisLagoon)
         assertThat(ChatArtwork.fromId("Photo-Lencois-Dunes")).isNull()
@@ -135,13 +135,13 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `an artwork's fallback is one of the original ten presets`() {
+    fun `artwork fallbacks are limited to the original ten presets`() {
         val originalTen = ChatBackgroundPreset.entries.take(10)
         ChatArtwork.entries.forEach { assertWithMessage(it.id).that(it.fallbackPreset).isIn(originalTen) }
     }
 
     @Test
-    fun `exactly the Photos section holds the photos, each with a credit and, unless it is a pair, one image for both appearances`() {
+    fun `only the Photos section contains photos, which use one file for both appearances unless they are a pair`() {
         ChatArtwork.entries.forEach { artwork ->
             val message = assertWithMessage(artwork.id)
             message.that(artwork.isPhoto).isEqualTo(artwork.section == ChatArtworkSection.Photos)
@@ -161,7 +161,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `a photo pair is credited for the file each appearance shows, and any other photo the same in both`() {
+    fun `returns appearance-specific credits only for photo pairs`() {
         val lencois = ChatBackground.Art(ChatArtwork.PhotoLencoisLagoon)
         assertThat(lencois.photoCredit(isLight = true)?.sourceUrl).contains("Lagoon_in_curved_sanddunes")
         assertThat(lencois.photoCredit(isLight = false)?.sourceUrl).contains("Sand_dunes_before_sunset")
@@ -177,7 +177,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `the open photo licences carry their own names and deed links, and all rights reserved has no link`() {
+    fun `photo licences have the expected manifest names and deed URLs, with no URL for All rights reserved`() {
         assertThat(ChatPhotoLicence.entries.map { it.manifestName to it.deedUrl }).containsExactly(
             "CC0 1.0" to "https://creativecommons.org/publicdomain/zero/1.0/",
             "CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/",
@@ -187,7 +187,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `only the smiling maned wolf has a credit worded by its licence, and its bundled notice`() {
+    fun `only PhotoManedWolfSmiling has a prescribed credit line and a licence notice`() {
         listOf(true, false).forEach { isLight ->
             assertThat(ChatArtwork.photos.filter { it.credit(isLight)?.text != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
             assertThat(ChatArtwork.photos.filter { it.credit(isLight)?.notice != null }).containsExactly(ChatArtwork.PhotoManedWolfSmiling)
@@ -199,7 +199,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `neither a chat's theme nor the saved default holds an appearance, whatever its content`() {
+    fun `room and default theme content has no light or dark mode setting`() {
         val photo = aPhoto().copy(blurhash = "LKO2?U%2Tw=w]~RBVZRi};RPxuwH", dim = 60, alignX = 250, alignY = 1000)
         val themes = listOf(
             ChatTheme(bubble = ChatBubbleColor.Green, bubbleDark = ChatBubbleColor.Pink),
@@ -221,7 +221,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `a photo reads back the same as written`() {
+    fun `round-trips a photo with all optional fields`() {
         val photo = ChatBackground.Photo(
             url = "mxc://gua.global/AbCdEf",
             mimetype = "image/jpeg",
@@ -238,7 +238,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `photos are written in the shared format`() {
+    fun `encodes a photo in the shared wire format`() {
         val photo = ChatBackground.Photo(
             url = "mxc://gua.global/AbCdEf",
             mimetype = "image/jpeg",
@@ -255,7 +255,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `a photo without blurhash is written without the field`() {
+    fun `omits the blurhash field when the photo has no blurhash`() {
         val encoded = ChatBackgroundCodec.encode(
             ChatTheme(ChatBackground.Photo(url = "mxc://a/b", mimetype = "image/jpeg", width = 1, height = 1, size = 1, blurhash = null))
         )
@@ -264,7 +264,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `preset ids are unique and valid`() {
+    fun `preset IDs are unique and resolvable`() {
         val ids = ChatBackgroundPreset.entries.map { it.id }
 
         assertThat(ids).containsNoDuplicates()
@@ -272,7 +272,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `the presets and bubble colours are the shared ones, in order`() {
+    fun `presets and bubble colours match the shared IDs and order`() {
         assertThat(ChatBackgroundPreset.entries.map { it.id }).isEqualTo(
             listOf("aurora", "mint", "sky", "sand", "blush", "lavender", "graphite", "sunset", "ocean", "night", "dawn", "forest", "dusk", "citrus")
         )
@@ -281,7 +281,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `the new presets use the shared colours`() {
+    fun `the Dawn and Forest presets and the blue bubble use the shared colour values`() {
         assertThat(ChatBackgroundPreset.Dawn.light).isEqualTo(
             ChatBackgroundFill.LinearGradient(UnitPoint(0.5f, 0f), UnitPoint(0.5f, 1f), listOf(GradientStop(0xFFF6D9BF, 0f), GradientStop(0xFFC9DDF0, 1f)))
         )
@@ -370,7 +370,6 @@ private fun JsonObject.toChatTheme(): ChatTheme {
     return ChatTheme(background, bubble, bubbleDark)
 }
 
-// Fixtures may write 1 or 1.0 for the same number, so numbers are compared by value.
 internal fun JsonElement.normalized(): JsonElement = when (this) {
     is JsonObject -> JsonObject(mapValues { it.value.normalized() })
     is JsonPrimitive -> if (isString) this else doubleOrNull?.let { JsonPrimitive(it) } ?: this

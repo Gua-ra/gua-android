@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.BlendMode
 
 internal data class WallpaperGrainStyle(val blendMode: BlendMode, val alpha: Float)
 
-// Below API 29 Softlight draws as SrcOver, a visible veil. Overlay at half the alpha comes close at mid-tones.
+// API 28 and below render Softlight as SrcOver. Overlay at half the alpha looks similar in the mid-tones.
 internal fun wallpaperGrainStyle(sdkInt: Int = Build.VERSION.SDK_INT) = if (sdkInt >= Build.VERSION_CODES.Q) {
     WallpaperGrainStyle(BlendMode.Softlight, alpha = 0.08f)
 } else {

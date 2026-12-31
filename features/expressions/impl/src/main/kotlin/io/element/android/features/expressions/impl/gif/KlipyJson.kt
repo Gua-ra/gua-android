@@ -33,10 +33,10 @@ internal object KlipyJson {
         )
     }
 
-    /** Null for anything but a GIF; KLIPY mixes other types, ads included, into some results. */
+    /** Returns null for other types. KLIPY includes ads and other media in some responses. */
     fun item(json: JsonObject): GifItem? {
         if (json.primitive("type")?.content != GIF_TYPE) return null
-        // Favourites and recents store the slug: KLIPY looks items up by slug, not by numeric id.
+        // The items endpoint accepts slugs, not numeric ids.
         val slug = json.primitive("slug")?.content?.takeIf { it.isNotBlank() } ?: return null
         val files = json["file"] as? JsonObject
         val renditions = GifSize.entries.mapNotNull { size ->

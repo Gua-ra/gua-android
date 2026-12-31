@@ -230,7 +230,6 @@ class LoggedInFlowNode(
                 chatBackgroundService.preload()
                 chatThemeSetting.preload()
                 sessionCoroutineScope.launch {
-                    // The flag can be turned on while the session runs.
                     featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }
                     stickerLibrarySetting.preload()
                     gifLibrarySetting.preload()

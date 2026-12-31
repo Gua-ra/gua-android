@@ -1577,7 +1577,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - the chat shows the theme its chat theme presenter gives`() = runTest {
+    fun `present - exposes the theme from the chat background presenter`() = runTest {
         val theme = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora), ChatBubbleColor.Green)
         createMessagesPresenter(chatTheme = theme).testWithLifecycleOwner {
             assertThat(consumeItemsUntilTimeout().last().chatTheme).isEqualTo(theme)
@@ -1585,7 +1585,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - handle action save sticker hands the sticker to the panel`() = runTest {
+    fun `present - handle action save sticker sends the sticker to the expression panel`() = runTest {
         val panelEvents = mutableListOf<ExpressionPanelEvent>()
         val panelState = object : ExpressionPanelState by ExpressionPanelState.Disabled {
             override val isEnabled = true

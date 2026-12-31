@@ -34,6 +34,5 @@ data class DefaultExpressionPanelState(
 ) : ExpressionPanelState {
     val query: String get() = if (tab == ExpressionTab.Gif) gifQuery else stickerQuery
 
-    // The renderer draws overlays only while the feature is enabled.
     override val isShowingOverlay: Boolean get() = isEnabled && overlay != null
 }

@@ -26,7 +26,7 @@ object StickerContent {
     const val MAX_DISPLAY_SIZE = 256
     const val DEFAULT_BODY = "Sticker"
 
-    /** Half the pixel size, scaled down to fit within [MAX_DISPLAY_SIZE]. */
+    /** Intended display size for `info.w` and `info.h`: at most half the pixel dimensions of the file. */
     fun displaySize(pixelWidth: Int, pixelHeight: Int): StickerSize {
         val halfWidth = pixelWidth / 2.0
         val halfHeight = pixelHeight / 2.0

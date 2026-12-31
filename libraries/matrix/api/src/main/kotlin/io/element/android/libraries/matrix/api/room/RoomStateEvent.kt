@@ -13,6 +13,6 @@ data class RoomStateEvent(
     val stateKey: String,
     val contentJson: String,
     val eventId: EventId?,
-    /** The event's `origin_server_ts`. */
+    /** `origin_server_ts` in milliseconds since the epoch. */
     val timestamp: Long?,
 )

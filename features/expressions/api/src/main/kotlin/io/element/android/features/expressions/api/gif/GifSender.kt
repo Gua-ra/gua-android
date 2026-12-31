@@ -29,7 +29,7 @@ interface GifSender {
         timelineMode: Timeline.Mode,
     ): Result<Unit>
 
-    /** Sends a GIF file a keyboard inserted; the file is not touched and is deleted afterwards. */
+    /** Sends [file] unmodified. The file is deleted afterwards, even if sending fails. */
     suspend fun sendFile(
         file: File,
         inReplyToEventId: EventId?,

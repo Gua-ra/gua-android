@@ -24,16 +24,16 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.roundToInt
 
-/** A painted picture with the still's framing, which a live artwork's shader samples and moves. */
+/** Image sampled by an artwork's shader. It has the same framing as the still. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class LiveWallpaperPlate(val bitmap: Bitmap) {
     private val toFrame = Matrix()
     private val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-        // The default samples the nearest pixel inside a RuntimeShader.
+        // Inside a RuntimeShader, BitmapShader defaults to nearest-neighbour filtering.
         filterMode = BitmapShader.FILTER_MODE_LINEAR
     }
 
-    /** The shaders read a plate in the frame's pixels. */
+    /** Scales the plate to [frame], because the shaders sample it in frame pixels. */
     fun shaderOver(frame: Size): BitmapShader {
         toFrame.setScale(frame.width / bitmap.width, frame.height / bitmap.height)
         shader.setLocalMatrix(toFrame)
@@ -41,13 +41,11 @@ internal class LiveWallpaperPlate(val bitmap: Bitmap) {
     }
 }
 
-/** The size a plate drawn over [frame] is decoded at: the frame's, but never larger than the picture. */
 internal fun liveWallpaperPlateSize(frame: Size) = IntSize(
     width = frame.width.roundToInt().coerceIn(1, LIVE_STILL_WIDTH.toInt()),
     height = frame.height.roundToInt().coerceIn(1, LIVE_STILL_HEIGHT.toInt()),
 )
 
-/** Null if the picture cannot be decoded; then [artwork] shows its still until the app restarts. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal suspend fun loadLiveWallpaperPlate(
     context: Context,

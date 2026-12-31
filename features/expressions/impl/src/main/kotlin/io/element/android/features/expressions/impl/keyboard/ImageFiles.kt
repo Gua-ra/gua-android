@@ -33,7 +33,7 @@ data class ImageFacts(
 interface ImageFiles {
     fun mimeType(uri: Uri): String?
 
-    /** Copies the content now: a keyboard's uri may stop being readable once the callback returns. */
+    /** Must be called within the receive callback. Access to a keyboard [uri] may be revoked afterwards. */
     fun copy(uri: Uri): File?
 
     fun facts(file: File, mimeType: String): ImageFacts?
@@ -120,7 +120,6 @@ internal object ImageHeaders {
     private const val VP8X_FLAGS_OFFSET = 20
     private const val ANIMATION_FLAG = 0x02
 
-    /** Extended WebP files announce animation in the VP8X chunk's flags. */
     fun isAnimatedWebp(header: ByteArray): Boolean {
         if (header.size <= VP8X_FLAGS_OFFSET) return false
         val isWebp = header.ascii(0, 4) == "RIFF" && header.ascii(8, 12) == "WEBP" && header.ascii(12, 16) == "VP8X"

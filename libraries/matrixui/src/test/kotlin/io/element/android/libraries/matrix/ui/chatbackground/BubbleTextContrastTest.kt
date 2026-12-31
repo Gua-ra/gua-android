@@ -25,7 +25,7 @@ import kotlin.math.min
 
 class BubbleTextContrastTest {
     @Test
-    fun `secondary and critical text keep AA contrast on every bubble colour`() {
+    fun `secondary and critical text meet WCAG AA contrast on every bubble colour`() {
         for (colors in listOf(compoundColorsLight, compoundColorsDark)) {
             for ((isMine, bubbles) in bubbleColours(colors)) {
                 for (bubble in bubbles) {
@@ -40,7 +40,7 @@ class BubbleTextContrastTest {
     }
 
     @Test
-    fun `text off a bubble keeps the stock colours`() {
+    fun `text outside a bubble uses the default text colours`() {
         for (colors in listOf(compoundColorsLight, compoundColorsDark)) {
             assertThat(colors.bubbleSecondaryText(null)).isEqualTo(colors.textSecondary)
             assertThat(colors.bubbleCriticalText(null)).isEqualTo(colors.textCriticalPrimary)
@@ -49,7 +49,7 @@ class BubbleTextContrastTest {
 
     private fun bubbleColours(colors: SemanticColors): Map<Boolean, List<Color>> {
         val own = ChatBubbleColor.entries.map { Color(it.color(colors.isLight)) } + colors.messageFromMeBackground
-        // White is the incoming bubble over a light wallpaper. Media that failed validation turns either bubble bgCriticalSubtle.
+        // White is the incoming bubble over a light wallpaper. bgCriticalSubtle is the bubble of media that failed validation.
         val incoming = listOfNotNull(colors.messageFromOtherBackground, Color.White.takeIf { colors.isLight })
         return mapOf(true to own + colors.bgCriticalSubtle, false to incoming + colors.bgCriticalSubtle)
     }

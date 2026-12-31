@@ -51,7 +51,7 @@ private const val CAPSULE_OPACITY = 0.88f
 private val CAPSULE_MAX_CORNER_RADIUS = 12.dp
 private val CAPSULE_PADDING = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
 
-/** Fully rounded while it holds a single line, so a notice that wraps keeps its corners clear of the text. */
+/** Caps the corner radius. With CircleShape, wrapped text would extend beyond the rounded corners. */
 private val LegibilityCapsuleShape: Shape = object : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val radius = min(size.height / 2, with(density) { CAPSULE_MAX_CORNER_RADIUS.toPx() })
@@ -59,7 +59,6 @@ private val LegibilityCapsuleShape: Shape = object : Shape {
     }
 }
 
-/** A no-op unless [LocalChatBackgroundActive] is true, so a chat without a background keeps the stock timeline. */
 @Suppress("ModifierComposable")
 @Composable
 fun Modifier.legibilityCapsule(

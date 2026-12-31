@@ -32,7 +32,7 @@ data class GifLibrary(
     }
 }
 
-/** Reads and edits `global.gua.gifs`, keeping keys this version does not know. */
+/** Codec for the `global.gua.gifs` account data. Updates must preserve unknown keys. */
 object GifLibraryCodec {
     const val EVENT_TYPE = "global.gua.gifs"
     const val KLIPY = "klipy"

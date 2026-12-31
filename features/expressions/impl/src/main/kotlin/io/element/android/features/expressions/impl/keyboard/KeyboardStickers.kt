@@ -42,7 +42,6 @@ class KeyboardStickers(
         data class Failed(val error: Throwable) : Outcome
     }
 
-    /** Runs inside the receive callback, copying the content while its uri is still readable. */
     fun take(content: KeyboardContent): Received? {
         val mimeType = content.mimeType ?: imageFiles.mimeType(content.uri) ?: return null
         val route = KeyboardContentRules.route(mimeType, content.isFromInputMethod)

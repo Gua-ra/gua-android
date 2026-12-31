@@ -20,7 +20,7 @@ import org.junit.Test
 
 class GifLibraryCodecTest {
     @Test
-    fun `the shared fixtures edit as expected`() {
+    fun `updates match the shared fixtures`() {
         val cases = SharedFixtures.cases("gifLibrary")
 
         assertThat(cases).isNotEmpty()
@@ -48,7 +48,7 @@ class GifLibraryCodecTest {
     }
 
     @Test
-    fun `invalid content reads as an empty library`() {
+    fun `invalid content decodes to an empty library`() {
         assertThat(GifLibraryCodec.decode(parseJsonObject("[1]")).favourites).isEmpty()
         assertThat(GifLibraryCodec.decode(JsonObject(emptyMap())).favourites).isEmpty()
     }

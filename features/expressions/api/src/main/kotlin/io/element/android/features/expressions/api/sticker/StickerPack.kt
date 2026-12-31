@@ -46,7 +46,7 @@ object StickerPackCodec {
         val stickers = content.obj("images").orEmpty()
             .mapNotNull { (shortcode, element) ->
                 val image = StickerImage.fromJson(element, bodyFallback = shortcode) ?: return@mapNotNull null
-                // Only the unstable format lets an image override its pack's usage.
+                // Only the unstable format defines a usage per image.
                 val imageUsage = (element as JsonObject).array("usage")?.takeIf { eventType == UNSTABLE_EVENT_TYPE }
                 val isSticker = if (imageUsage != null) imageUsage.allowsStickers() else packIsForStickers
                 PackSticker(shortcode, image).takeIf { isSticker }

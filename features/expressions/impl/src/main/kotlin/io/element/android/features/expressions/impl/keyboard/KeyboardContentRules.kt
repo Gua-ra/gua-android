@@ -15,7 +15,6 @@ enum class KeyboardRoute {
     Gif,
     Sticker,
 
-    /** A sticker only when the image turns out to be small and partly transparent. */
     StickerIfTransparent,
     Unchanged,
 }
@@ -35,7 +34,7 @@ internal object KeyboardContentRules {
     fun isSticker(facts: ImageFacts): Boolean =
         facts.hasTransparency && max(facts.width, facts.height) <= MAX_KEYBOARD_STICKER_SIDE
 
-    /** An animated file is sent as it is: re-encoding would keep only its first frame. */
+    /** Re-encoding an animated file would keep only its first frame. */
     fun needsReencoding(facts: ImageFacts, size: Long): Boolean =
         !facts.isAnimated && (max(facts.width, facts.height) > MAX_STICKER_SIDE || size > StickerImageEncoder.MAX_FILE_SIZE)
 

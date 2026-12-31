@@ -113,7 +113,7 @@ class MediaSettingsPresenterTest {
     }
 
     @Test
-    fun `present - turning off play GIFs automatically is stored`() = runTest {
+    fun `present - disabling GIF autoplay is persisted`() = runTest {
         val gifAutoplayStore = InMemoryGifAutoplayStore()
         createMediaSettingsPresenter(gifAutoplayStore = gifAutoplayStore).test {
             skipItems(1)
@@ -128,7 +128,7 @@ class MediaSettingsPresenterTest {
     }
 
     @Test
-    fun `present - turning play GIFs automatically back on is stored`() = runTest {
+    fun `present - enabling GIF autoplay is persisted`() = runTest {
         val gifAutoplayStore = InMemoryGifAutoplayStore(playGifsAutomatically = false)
         createMediaSettingsPresenter(gifAutoplayStore = gifAutoplayStore).test {
             skipItems(1)

@@ -28,14 +28,14 @@ class CoilMediaFetcherTest : RobolectricTest() {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun `a downloaded file within the limit is returned`() = runTest {
+    fun `a file at the size limit is returned`() = runTest {
         val fetcher = aFetcher(aFile(size = 1_000), maxBytes = 1_000)
 
         assertThat(fetcher.fetch()).isInstanceOf(SourceFetchResult::class.java)
     }
 
     @Test
-    fun `a downloaded file over the limit fails to load`() = runTest {
+    fun `a file over the size limit fails to load`() = runTest {
         val fetcher = aFetcher(aFile(size = 1_001), maxBytes = 1_000)
 
         val error = runCatchingExceptions { fetcher.fetch() }.exceptionOrNull()
@@ -43,14 +43,14 @@ class CoilMediaFetcherTest : RobolectricTest() {
     }
 
     @Test
-    fun `an image within the pixel limit is returned`() = runTest {
+    fun `an image at the maximum edge length is returned`() = runTest {
         val fetcher = aFetcher(aPng(width = 4096, height = 1), maxPixelEdge = 4096)
 
         assertThat(fetcher.fetch()).isInstanceOf(SourceFetchResult::class.java)
     }
 
     @Test
-    fun `an image over the pixel limit or without a readable size fails to load`() = runTest {
+    fun `an image over the maximum edge length or with unreadable dimensions fails to load`() = runTest {
         val svg = temporaryFolder.newFile().apply { writeText("""<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>""") }
         listOf(aPng(width = 1, height = 4097), svg).forEach { file ->
             val error = runCatchingExceptions { aFetcher(file, maxPixelEdge = 4096).fetch() }.exceptionOrNull()

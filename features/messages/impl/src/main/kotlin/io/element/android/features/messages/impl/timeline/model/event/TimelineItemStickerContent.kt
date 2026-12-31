@@ -35,6 +35,6 @@ data class TimelineItemStickerContent(
        we allow using the mediaSource (unless the url is empty) */
     val preferredMediaSource = if (mediaSource.safeUrl.isEmpty()) thumbnailSource else mediaSource
 
-    // A GIF sent without the flag still moves. Only the badge reads this; saving a sticker keeps the sender's flag.
+    /** The is_animated flag may be missing from GIF stickers. */
     val showsAsAnimated = isAnimated || mimeType == MimeTypes.Gif
 }

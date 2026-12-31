@@ -38,7 +38,7 @@ class DefaultStickerPackReaderTest {
     }
 
     @Test
-    fun `packs of every state key are read from the whole room state`() = runTest {
+    fun `reads sticker packs of all state keys from the full room state`() = runTest {
         server.enqueue(MockResponse().setBody(A_ROOM_STATE))
 
         val packs = reader.packs(A_ROOM_ID, roomName = "Family", roomAvatarUrl = null).getOrThrow()
@@ -56,7 +56,7 @@ class DefaultStickerPackReaderTest {
     }
 
     @Test
-    fun `a server error is a failure`() = runTest {
+    fun `returns a failure for a server error`() = runTest {
         server.enqueue(MockResponse().setResponseCode(500))
 
         assertThat(reader.packs(A_ROOM_ID, roomName = "Family", roomAvatarUrl = null).isFailure).isTrue()

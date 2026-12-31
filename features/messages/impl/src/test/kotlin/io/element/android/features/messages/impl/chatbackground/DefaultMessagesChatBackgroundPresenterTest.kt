@@ -43,7 +43,7 @@ import org.junit.Test
 
 class DefaultMessagesChatBackgroundPresenterTest {
     @Test
-    fun `the main timeline shows the chat theme from its first frame`() = runTest {
+    fun `emits the chat theme as the first state of the main timeline`() = runTest {
         val service = FakeChatBackgroundService(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean)))
         val presenter = createDefaultMessagesChatBackgroundPresenter(service = service)
 
@@ -55,7 +55,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `threads keep the stock look`() = runTest {
+    fun `uses the standard theme in threads`() = runTest {
         val service = FakeChatBackgroundService(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Ocean)))
         val presenter = createDefaultMessagesChatBackgroundPresenter(
             service = service,
@@ -71,7 +71,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `a chat without a theme shows the personal default, and follows it`() = runTest {
+    fun `emits the default theme and its updates when the chat has no theme`() = runTest {
         val setting = FakeChatThemeSetting(defaultTheme)
         val presenter = createDefaultMessagesChatBackgroundPresenter(service = FakeChatBackgroundService(), setting = setting)
 
@@ -83,7 +83,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `a chat photo hidden by the media setting in a public room falls back to the default, and shows again with media`() = runTest {
+    fun `falls back to the default theme while the media preview setting hides a chat photo in a public room`() = runTest {
         val chatPhoto = ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Blue)
         val mediaPreviewConfig = MutableStateFlow(MediaPreviewConfig(mediaPreviewValue = MediaPreviewValue.Off, hideInviteAvatar = false))
         val presenter = createDefaultMessagesChatBackgroundPresenter(
@@ -101,7 +101,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `a chat photo in a private chat shows even with media off`() = runTest {
+    fun `shows a chat photo in a private room when media previews are disabled`() = runTest {
         val chatPhoto = ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Blue)
         val presenter = createDefaultMessagesChatBackgroundPresenter(
             service = FakeChatBackgroundService(chatPhoto),
@@ -116,7 +116,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `the newest background event in the timeline is reported once`() = runTest {
+    fun `passes the latest background event to the service once`() = runTest {
         val items = MutableStateFlow<List<MatrixTimelineItem>>(
             listOf(
                 aBackgroundItem("\$old", timestamp = 10, contentJson = "{}"),

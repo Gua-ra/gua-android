@@ -25,7 +25,7 @@ class ChatThemeContentTest {
     ).jsonObject
 
     @Test
-    fun `every shared edit case writes the expected content`() {
+    fun `writes the expected content for the shared edit fixtures`() {
         val cases = fixtures.getValue("cases").jsonArray.map { it.jsonObject }
 
         assertThat(cases).isNotEmpty()
@@ -47,7 +47,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `every shared identity case matches`() {
+    fun `computes the expected wallpaper identity for the shared fixtures`() {
         val cases = fixtures.getValue("identity_cases").jsonArray.map { it.jsonObject }
 
         assertThat(cases).isNotEmpty()
@@ -62,7 +62,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `the default's photo seen only on this device is not copied into a chat`() {
+    fun `does not copy the default wallpaper to a room while a local photo overrides it`() {
         val default = ChatThemeDefaultContent("""{"bubble":"blue","kind":"preset","preset":"sky","v":1}""", showsLocalPhoto = true)
 
         val written = ChatThemeContent.applyEdit(null as String?, ChatThemeEdit.Bubbles(ChatBubbleColor.Green, null), ChatThemeEditTarget.Room(default))
@@ -71,7 +71,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `content that shows no theme is a chat's own, and a default photo is one even where it cannot show`() {
+    fun `hasContent and hasPhoto are true for content that this version cannot decode`() {
         assertThat(ChatThemeContent.hasContent(null)).isFalse()
         assertThat(ChatThemeContent.hasContent("{}")).isFalse()
         assertThat(ChatThemeContent.hasContent("""{"kind":"hologram","v":1}""")).isTrue()
@@ -84,7 +84,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `no wallpaper and no bubbles is written as empty content, also when the version was written with a decimal point`() {
+    fun `removing the last bubble colour clears the content, even if the version is encoded as a float`() {
         val current = """{"bubble":"green","kind":"none","v":1.0}"""
 
         val written = ChatThemeContent.applyEdit(current, ChatThemeEdit.Bubbles(null, null), ChatThemeEditTarget.AccountData)
@@ -93,7 +93,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `a full theme is written as the encoder writes it, and removing writes empty content`() {
+    fun `setting or removing the theme replaces the stored content`() {
         val theme = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Dawn), ChatBubbleColor.Blue)
         val current = """{"art":"future-artwork","kind":"art","v":1}"""
 
@@ -105,7 +105,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `only a photo on the server can be written`() {
+    fun `a photo is writable only if it has an mxc URL`() {
         assertThat(ChatThemeContent.isWritable("{}")).isTrue()
         assertThat(ChatThemeContent.isWritable(ChatBackgroundCodec.encode(ChatTheme(aPhoto("mxc://gua.global/photo"))))).isTrue()
         assertThat(ChatThemeContent.isWritable(ChatBackgroundCodec.encode(ChatTheme(aPhoto("file:///data/photo.jpg"))))).isFalse()
@@ -114,7 +114,7 @@ class ChatThemeContentTest {
     }
 
     @Test
-    fun `content shown otherwise than stored is not understood`() {
+    fun `isUnderstood rejects unsupported versions, kinds, artworks and photos`() {
         assertThat(ChatBackgroundCodec.isUnderstood(null)).isTrue()
         assertThat(ChatBackgroundCodec.isUnderstood("{}")).isTrue()
         assertThat(ChatBackgroundCodec.isUnderstood("""{"bubble":"magenta","kind":"none","v":1}""")).isTrue()

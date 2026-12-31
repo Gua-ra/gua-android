@@ -65,7 +65,6 @@ fun TimelineEventTimestampView(
     val hasEncryptionCritical = shield?.let { it.isCritical && it.shield.isAlarming }.orFalse()
     val isMessageEdited = event.content.isEdited()
     val isMessageRedacted = event.content.isRedacted()
-    // GUA FORK: own and dark incoming bubbles need the stronger colours; the pill over media keeps the stock ones.
     val bubbleIsMine = if (event.hasTimestampPill()) null else event.isMine
     val tint = if (hasError || hasEncryptionCritical && !isMessageRedacted) {
         ElementTheme.colors.bubbleCriticalText(bubbleIsMine)
@@ -133,7 +132,7 @@ fun TimelineEventTimestampView(
             Icon(
                 imageVector = CompoundIcons.ErrorSolid(),
                 contentDescription = stringResource(id = CommonStrings.common_sending_failed),
-                // GUA FORK: icons need only 3:1, so this keeps the stock red.
+                // GUA FORK: WCAG requires a contrast ratio of 3:1 for icons, which the default critical colour meets on every bubble.
                 tint = ElementTheme.colors.textCriticalPrimary,
                 modifier = Modifier.size(15.dp, 18.dp),
             )
@@ -154,7 +153,7 @@ fun TimelineEventTimestampView(
     }
 }
 
-/** GUA FORK: mirrors the Overlay timestamp position of TimelineItemEventRow, where the timestamp sits on its own pill instead of the bubble. */
+/** GUA FORK: must match the content that uses TimestampPosition.Overlay in TimelineItemEventRow. */
 @Composable
 private fun TimelineItem.Event.hasTimestampPill(): Boolean {
     val isOverlaid = when (val eventContent = content) {
@@ -165,7 +164,7 @@ private fun TimelineItem.Event.hasTimestampPill(): Boolean {
         else -> false
     }
     if (!isOverlaid) return false
-    // Media that failed validation moves the timestamp onto the bubble.
+    // For media that failed validation, the timestamp is rendered on the bubble background.
     return !rememberEventContentValidationState(eventId = eventId, needsValidation = content.isMedia).collectOverallState().value.hasError()
 }
 

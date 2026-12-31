@@ -6,8 +6,8 @@ Please see LICENSE files in the repository root for full details. */
   const { rng, f1, vlin, glow, eglow, moonFace, mk, field, blit, fillAll, css, mix, sstep, lerp } = window.NAT;
   const HZ = 0.7, MX = 0.5, MY = 0.34, BOAT = 0.23;
 
-  // Each streak is a few overlapping strands: [centre x, centre y, half length, half thickness, strength, y of the
-  // strand it belongs to], x and length in widths, y and thickness in heights.
+  // [centre x, centre y, half length, half thickness, strength, centre y of the main strand].
+  // x and length are in frame widths, y and thickness in frame heights.
   const STREAKS = [
     [0.16, 0.2975, 0.36, 0.0056, 0.95], [0.46, 0.2962, 0.2, 0.0042, 0.75, 0.2975], [0.02, 0.3035, 0.17, 0.0046, 0.6, 0.2975],
     [0.4, 0.4375, 0.18, 0.0052, 0.85], [0.51, 0.441, 0.11, 0.004, 0.6, 0.4375],
@@ -33,7 +33,6 @@ Please see LICENSE files in the repository root for full details. */
   function boat(ctx, w, h, d) {
     const x = BOAT * w, y = HZ * h, s = 0.0395 * w;
     const sail = d ? '#0A1130' : '#4C6C7B', jib = d ? '#121B42' : '#6C8B98', hull = d ? '#050A1E' : '#34505E';
-    // a short reflection, which the shader ripples
     ctx.save();
     ctx.beginPath(); ctx.rect(0, y, w, s); ctx.clip();
     eglow(ctx, x, y + 0.04 * s, 0.5 * s, 0.22 * s, hull, d ? 0.75 : 0.4);
@@ -92,7 +91,7 @@ Please see LICENSE files in the repository root for full details. */
       ctx.save();
       ctx.beginPath(); ctx.arc(mx, my, R * 0.98, 0, 6.2832); ctx.clip();
       fillAll(ctx, w, h, '#C4C8D6');
-      // the face is drawn small and scaled up, which softens the seas
+      // Upscaling from 64 px softens the lunar seas.
       moonFace(c.getContext('2d'), 32, 32, 30, '#F8F4E6', 1, -28, 0, 0.42);
       const k = R / 29.4;
       ctx.imageSmoothingQuality = 'high';
@@ -105,7 +104,6 @@ Please see LICENSE files in the repository root for full details. */
       ctx.fillStyle = '#FFFEF8';
       ctx.beginPath(); ctx.arc(mx, my, 0.045 * w, 0, 6.2832); ctx.fill();
     }
-    // streaks catch the light near the disc and sink into the haze away from it
     const y0 = 0.28, y1 = 0.64, near = d ? [176, 188, 232] : [255, 253, 246], far = d ? [92, 106, 164] : [255, 255, 255];
     blit(ctx, field(w, (y1 - y0) * h, 520, (x, v, out) => {
       const y = lerp(y0, y1, v), a = cloudAt(x, y, d ? 1 : 0.66), k = Math.exp(-Math.pow(Math.hypot(x - MX, (y - MY) * 2.167) / 0.3, 2));
@@ -121,7 +119,8 @@ Please see LICENSE files in the repository root for full details. */
     boat(ctx, w, h, d);
   }
 
-  // Every speed below is a whole number of turns or cells in 1800 s, so the clock can wrap without a jump.
+  // The apps wrap u_time every 1800 s. All motion must complete a whole number of turns or cells in that period to avoid a
+  // visible jump.
   const frag = `
 float ihm(float x){return x-1019.0*floor((x+0.5)*(1.0/1019.0));}
 float icube(float n){return ihm(ihm(n*n)*n);}

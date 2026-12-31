@@ -28,7 +28,7 @@ class LiveWallpaperMotionFixturesTest {
     ).jsonObject
 
     @Test
-    fun `the tilt follows the gyroscope as the reference does, and a stop keeps it`() {
+    fun `the tilt tracker matches the reference and retains the tilt when stopped`() {
         fixtures.obj("tilt").array("cases").map { it.jsonObject }.forEach { case ->
             val name = case.string("name")
             val tracker = WallpaperTiltTracker()
@@ -50,7 +50,7 @@ class LiveWallpaperMotionFixturesTest {
     }
 
     @Test
-    fun `the device's tilt turns into the interface's frame with the screen`() {
+    fun `the tilt is converted from device to interface coordinates for every screen rotation`() {
         val rotations = mapOf(0 to Surface.ROTATION_0, 90 to Surface.ROTATION_90, 180 to Surface.ROTATION_180, 270 to Surface.ROTATION_270)
         val cases = fixtures.array("interface").map { it.jsonObject }
         assertThat(cases.map { it.int("rotation") }).containsExactlyElementsIn(rotations.keys)
@@ -64,7 +64,7 @@ class LiveWallpaperMotionFixturesTest {
     }
 
     @Test
-    fun `the still is cropped from a frame larger than the view by the parallax shift, and moves with the tilt`() {
+    fun `the still rectangle matches the reference for parallax overscan, anchor and tilt`() {
         val still = fixtures.obj("still")
         assertThat(LIVE_STILL_WIDTH.toDouble()).isEqualTo(still.double("width"))
         assertThat(LIVE_STILL_HEIGHT.toDouble()).isEqualTo(still.double("height"))

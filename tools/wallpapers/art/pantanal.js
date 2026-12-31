@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details. */
   const N = window.NAT;
   const { rng, mix, css, vlin, glow, eglow, mk, clamp, lerp, sstep, n2, f1 } = N;
 
-  // The plate is drawn in a 1290 x 2796 frame and scaled to the canvas. WL is the waterline; the shader's hz mirrors at it.
+  // hz in the shader must equal 1 - WL / H.
   const W = 1290, H = 2796, WL = 0.42 * H, SUN = [612, 1012, 37];
   const RAD = Math.PI / 180, UP = -Math.PI / 2;
 
@@ -39,7 +39,8 @@ Please see LICENSE files in the repository root for full details. */
     bird: ['#566E7A', '#0A141A', '#4A2C30', '#0A141A']
   };
 
-  // ------------------------------------------------------------ strokes; all wind the same way, so overlaps never cut holes
+  // blade and leaf wind clockwise, limb and the web in fan counterclockwise.
+  // The nonzero fill rule cuts a hole where both windings overlap in one path.
 
   function blade(g, x0, y0, x1, y1, wd, bx, by) {
     const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * wd * 0.5, ny = (dx / l) * wd * 0.5;
@@ -76,9 +77,6 @@ Please see LICENSE files in the repository root for full details. */
   }
   const paint = (g, col, fn) => { g.fillStyle = css(col); g.beginPath(); fn(); g.fill(); };
 
-  // ------------------------------------------------------------ palms
-
-  // One caranda leaf: pleated segments joined in the inner half and free at the tips.
   function fan(g, x, y, ang, r, squash, half, n, sag, rnd, even) {
     const c = Math.cos(ang), s = Math.sin(ang), web = [];
     for (let i = 0; i < n; i++) {
@@ -96,7 +94,6 @@ Please see LICENSE files in the repository root for full details. */
     g.closePath();
   }
 
-  // o.full is how many leaves the crown still holds, o.wind how far they all lean one way.
   function caranda(g, x, yb, ht, R, seed, P, o) {
     o = o || {};
     const r = rng(seed), detail = o.detail == null ? 1 : o.detail, lean = (o.lean || 0) * ht, full = o.full || 1, wind = o.wind || 0;
@@ -126,7 +123,6 @@ Please see LICENSE files in the repository root for full details. */
       g.restore();
     }
 
-    // Dead leaves hang folded against the trunk below the crown.
     const sk = o.skirt || 0;
     for (let i = 0, m = Math.round(sk * 12); i < m; i++) {
       const t = 1 - i / m, s = r() < 0.5 ? 1 : -1, y0 = cy + R * (0.12 + t * sk * 0.95), x0 = cx + s * R * (0.04 + 0.12 * r()) - lean * ((y0 - cy) / ht);
@@ -153,7 +149,6 @@ Please see LICENSE files in the repository root for full details. */
     }
   }
 
-  // A pinnate frond: leaflets on both sides of an arching midrib, hanging more toward the tip.
   function frond(g, x, y, a, L, droop, n, width, plume, rnd) {
     const ca = Math.cos(a), sa = Math.sin(a), arch = 0.3 * (ca < 0 ? -1 : 1) * Math.exp(-ca * ca * 9);
     const at = (t) => [x + ca * L * t + arch * L * t * t, y + sa * L * t + droop * L * t * t * (0.6 + 0.4 * t)];
@@ -176,7 +171,6 @@ Please see LICENSE files in the repository root for full details. */
     list.forEach((f, i) => {
       if (i === nb) {
         paint(g, P.trunk, () => limb(g, x, yb + 8, x + lean * 0.3, yb - ht * 0.5, cx, cy - L * 0.02, tw, tw * 0.8));
-        // Old leaf bases swell the trunk where the fronds leave it.
         paint(g, mix(P.trunk, P.dark, 0.5), () => { for (let k = 0; k < 9; k++) { const s = k & 1 ? 1 : -1, y = cy + L * (0.015 * k - 0.02); leaf(g, cx - lean * (y - cy) / ht, y + L * 0.05, UP + s * (0.5 + 0.04 * k), L * 0.13, L * 0.03); } });
       }
       const th = UP + f[0], k = Math.abs(f[0]) / o.open;
@@ -186,9 +180,6 @@ Please see LICENSE files in the repository root for full details. */
     });
   }
 
-  // ------------------------------------------------------------ broadleaf trees
-
-  // Leafy twig ends, the unit every crown is built from.
   function spray(g, x, y, a, l, ls, rnd) {
     const n = 6 + ((rnd() * 3) | 0), bend = (rnd() - 0.5) * 0.7;
     for (let i = 0; i < n; i++) {
@@ -199,7 +190,6 @@ Please see LICENSE files in the repository root for full details. */
   function foliage(g, pads, P, ls, dens, seed, core) {
     const r = rng(seed);
     pads.forEach((p, k) => {
-      // Larger leaves in the shade behind keep the middle of a crown from breaking into speckle.
       paint(g, mix(P.dark, P.back, core), () => {
         for (let i = 0, m = Math.round(dens * (0.35 + 1.8 * core) * p.rx * p.ry / (ls * ls)); i < m; i++) {
           const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6) * 0.8, ux = Math.cos(a) * d, uy = Math.sin(a) * d - 0.08;
@@ -221,7 +211,6 @@ Please see LICENSE files in the repository root for full details. */
       buckets.forEach((b, i) => paint(g, cols[i], () => { for (const s of b) spray(g, s[0], s[1], s[2], ls * 2.5, ls, r); }));
     });
   }
-  // shape: crown as fractions of the height; pads are its leafy storeys, uneven on purpose
   function broad(g, x, yb, ht, seed, P, o) {
     const r = rng(seed), lean = (o.lean || 0) * ht, fx = x + lean * 0.5, fy = yb - ht * (o.fork || 0.4), tw = ht * (o.trunk || 0.045), pads = [], np = o.pads || 7;
     for (let i = 0; i < np; i++) {
@@ -240,7 +229,6 @@ Please see LICENSE files in the repository root for full details. */
     });
     foliage(g, pads, P, o.leaf, o.dens || 1, seed + 31, 0.25);
   }
-  // Understorey along the bank: overlapping bushes of uneven height.
   function thicket(g, x0, x1, yb, top, seed, P, ls, dens) {
     const r = rng(seed), pads = [];
     for (let x = x0; x < x1;) {
@@ -252,7 +240,6 @@ Please see LICENSE files in the repository root for full details. */
     foliage(g, pads, P, ls, dens, seed + 7, 0.6);
   }
 
-  // Piuva: leafless in flower, so the branching shows through the blossom.
   function piuva(g, x, yb, ht, seed, P, B) {
     const r = rng(seed), tips = [], tw = ht * 0.034;
     g.fillStyle = css(P.trunk);
@@ -283,8 +270,6 @@ Please see LICENSE files in the repository root for full details. */
     }));
   }
 
-  // ------------------------------------------------------------ bank
-
   function grass(g, x0, x1, n, tall, seed, yAt) {
     const r = rng(seed);
     for (let i = 0; i < n; i++) {
@@ -292,7 +277,6 @@ Please see LICENSE files in the repository root for full details. */
       leaf(g, x, y + 2, UP + a, l, 1.9);
     }
   }
-  // Piri (Cyperus giganteus): thin bare stems of uneven height, each with a round tuft of fine rays.
   function piri(g, x, yb, n, spread, tall, seed, P) {
     const r = rng(seed), heads = [];
     paint(g, P.reed, () => {
@@ -325,7 +309,7 @@ Please see LICENSE files in the repository root for full details. */
     paint(g, c[1], () => {
       limb(g, 0.14, -0.74, 0.19, -0.83, 0.17, -0.92, 0.082, 0.062);
     });
-    // Filled apart from the neck, since overlapping parts of one path can cancel out.
+    // Keep this in a separate path. limb() winds in the opposite direction, which would cut holes where the shapes overlap.
     paint(g, c[1], () => {
       g.moveTo(0.245, -0.93); g.arc(0.19, -0.93, 0.052, 0, Math.PI * 2);
       g.moveTo(0.2, -0.965); g.quadraticCurveTo(0.33, -0.93, 0.47, -0.94); g.quadraticCurveTo(0.34, -0.865, 0.2, -0.885); g.closePath();
@@ -333,9 +317,6 @@ Please see LICENSE files in the repository root for full details. */
     g.restore();
   }
 
-  // ------------------------------------------------------------ water plants
-
-  // Water hyacinth: rosettes of round, upright leaves packed along the shore, a few in flower.
   function hyacinth(g, x0, x1, shore, seed, P, size) {
     const r = rng(seed), L = [];
     for (let x = x0; x < x1; x += size * (0.5 + 0.5 * r())) {
@@ -356,7 +337,6 @@ Please see LICENSE files in the repository root for full details. */
       if (l[2] > 0.84) paint(g, P.petal, () => { for (let j = 0; j < 8; j++) leaf(g, l[0] + (r() - 0.5) * s * 0.14, l[1] - s * (0.62 + 0.07 * j), UP + (r() - 0.5) * 2.6, s * 0.2, s * 0.08); });
     }
   }
-  // Lily pads seen at a low angle: an uneven outline with a slit to the stalk, a low rim and forked veins.
   function pads(g, list, P) {
     const [face, lip, side] = P.pad;
     list.forEach(([x, y, rx, slit], i) => {
@@ -392,8 +372,6 @@ Please see LICENSE files in the repository root for full details. */
       g.globalAlpha = 1;
     });
   }
-
-  // ------------------------------------------------------------ the place
 
   function farLine(g, P) {
     const r = rng(411);
@@ -452,7 +430,6 @@ Please see LICENSE files in the repository root for full details. */
     thicket(g, 1120, W + 30, WL + 10, (x) => 34 + 12 * f1(x * 0.02, 723, 2), 724, M, 8.4, 1);
     caranda(g, 800, WL + 10, 122, 62, 714, M, { lean: -0.08, full: 0.9 });
   }
-  // Shorelines of the two islands, below the waterline because they reach toward the viewer.
   const shoreL = (x) => WL - 2 + (4 + 29 * (1 - sstep(330, 640, x)) * (0.85 + 0.35 * f1(x * 0.008, 805, 2))) * sstep(650, 590, x);
   const shoreR = (x) => WL - 2 + (4 + 33 * sstep(700, 930, x) * (0.85 + 0.35 * f1(x * 0.008, 806, 2))) * sstep(690, 750, x);
   function bank(g, P) {
@@ -485,7 +462,6 @@ Please see LICENSE files in the repository root for full details. */
     jabiru(g, 736, WL + 2, 84, -1, P.bird);
   }
 
-  // The islands' own reflection just off the shore.
   function shade(g, P) {
     for (let k = 0; k < 14; k++) {
       paint(g, P.ground[1], () => {
@@ -501,8 +477,8 @@ Please see LICENSE files in the repository root for full details. */
     g.globalAlpha = 1;
   }
 
-  // Leaves are thinner than a pixel in small renders and would drop out, so those are painted large and scaled down.
-  // willReadFrequently asks for CPU rasterising: these many-leaved paths take a minute on an emulated GPU, half a second there.
+  // Render at 1000 px or wider and downscale because leaves are thinner than a pixel at small sizes.
+  // willReadFrequently selects CPU rasterisation, which takes half a second instead of a minute on an emulated GPU.
   function plate(ctx, w, h, o) {
     const k = Math.max(1, Math.ceil(1000 / w)), big = mk(w * k, h * k);
     scene(big.getContext('2d', { willReadFrequently: true }), w * k, h * k, o);
@@ -543,12 +519,11 @@ Please see LICENSE files in the repository root for full details. */
     const r = rng(31);
     for (let i = 0; i < 150; i++) {
       const x = r() * W, t = r(), y = 1000 * Math.pow(t, 1.35), big = r(), a = (0.2 + 0.6 * r()) * (1 - t * 0.8);
-      // Stars stay above the crowns, where the shader's sway would drag them along.
+      // Keep stars away from the crowns, where the shader's sway would move them with the trees.
       const keep = y < 400 || (x > 560 && x < 690);
       if (keep) paint(g, mix('#BFD3E6', '#F3E9D2', r()), () => { g.globalAlpha = a; g.arc(x, y, 1.3 + 2.4 * Math.pow(big, 7), 0, Math.PI * 2); });
       g.globalAlpha = 1;
     }
-    // Cruzeiro do Sul
     for (const [x, y, s] of [[905, 470, 3.1], [893, 330, 2.7], [843, 388, 2.8], [944, 372, 2.4], [921, 418, 1.6]]) {
       glow(g, x, y, s * 8, '#CFE0F0', 0.3);
       paint(g, '#E4EDF6', () => g.arc(x, y, s, 0, Math.PI * 2));
@@ -560,7 +535,7 @@ Please see LICENSE files in the repository root for full details. */
     const s = src.getContext('2d', { willReadFrequently: true });
     s.drawImage(ctx.canvas, 0, 0, w, wl, 0, 0, w, wl);
     if (P.sun) {
-      // The mirrored sun is painted as slivers below, so the sky beside it covers the disc here.
+      // Remove the sun from the reflection source. Its reflection is painted separately below as slivers.
       s.save();
       s.scale(w / W, h / H);
       s.beginPath(); s.arc(SUN[0], SUN[1], SUN[2] + 2, 0, Math.PI * 2); s.clip();
@@ -572,7 +547,7 @@ Please see LICENSE files in the repository root for full details. */
     ctx.fillRect(0, wl, w, h - wl);
     ctx.translate(0, wl);
     ctx.scale(1, -1);
-    // A running average of shifted copies softens the mirror image vertically.
+    // Alpha 1 / (i + 1) averages the shifted copies into a vertical blur.
     [0, -3, 3, -6, 6].forEach((dy, i) => { ctx.globalAlpha = 1 / (i + 1); ctx.drawImage(src, 0, -wl + dy * k, w, wl); });
     ctx.restore();
     const g = ctx;
@@ -590,13 +565,12 @@ Please see LICENSE files in the repository root for full details. */
     g.fillStyle = vlin(g, WL, H, P.water.map((s, i) => [s[0], s[1], [0.25, 0.3, 0.5, 0.95, 1][i]]));
     g.fillRect(0, WL, W, H - WL);
     if (P.sunrise) {
-      // Only between the banks, so the reflected trees on either side stay green.
       g.save();
       g.beginPath(); g.rect(0, WL, W, H - WL); g.clip();
       eglow(g, SUN[0], 2 * WL - SUN[1], 640, 420, P.sunrise, 0.55);
       g.restore();
     }
-    // Painted again because the water covered the shore that reaches below the waterline.
+    // Repaint the shore because the water covers the part below the waterline.
     shade(g, P);
     bank(g, P);
     for (const [x0, x1, sh, sd, sz] of [[178, 330, shoreL, 901, 18], [398, 466, shoreL, 905, 15], [-12, 34, shoreL, 904, 19], [846, 938, shoreR, 902, 16], [1084, 1206, shoreR, 903, 19]]) hyacinth(g, x0, x1, sh, sd, P, sz);

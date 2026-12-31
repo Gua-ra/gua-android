@@ -14,7 +14,6 @@ interface ExpressionPanelState {
     val isEnabled: Boolean
     val isOpen: Boolean
 
-    /** A sheet or dialog of the panel shows over the chat; the open panel itself does not cover it. */
     val isShowingOverlay: Boolean
     val eventSink: (ExpressionPanelEvent) -> Unit
 

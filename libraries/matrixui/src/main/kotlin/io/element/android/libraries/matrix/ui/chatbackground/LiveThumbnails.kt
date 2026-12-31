@@ -45,32 +45,27 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-/** Only a safety limit for very large windows: every live tile of a phone's screen fits. */
+/** Applies to very large windows. A phone screen shows fewer live tiles. */
 internal const val MAX_LIVE_THUMBNAILS = 16
 
 internal const val LIVE_THUMBNAIL_FPS = 15
 private const val LIVE_THUMBNAIL_FRAME_NANOS = 1_000_000_000L / LIVE_THUMBNAIL_FPS
 
-/** A live tile on screen. It shows its still unless it has a [run]. */
 internal class LiveThumbnailTile(val artwork: ChatArtwork, val isLight: Boolean, bounds: State<IntRect?>) {
-    /** In root coordinates, not cut to the viewport. Null while none of the tile is in the window. */
+    /** Root coordinates, not clipped to the viewport. `null` while the tile is not visible in the window. */
     val bounds by bounds
 
     var run by mutableStateOf<LiveThumbnailRun?>(null)
 }
 
-/** Everything a tile holds while it is live. */
 internal class LiveThumbnailRun(val shader: LiveWallpaperShader, val plate: LiveWallpaperPlate?, stillTime: Float) {
     val clock = LiveWallpaperClock(stillTime)
     var hasDrawn by mutableStateOf(false)
 }
 
 /**
- * Animates the live tiles of one screen that are at least half visible.
- *
- * They start one at a time and only while nothing scrolls, because a shader's first draw builds its GPU program on the render thread.
- * A running tile keeps going through a scroll. Once less than half of it is visible it holds its frame, and it lets go of its run only when
- * none of it shows.
+ * Starts tiles one at a time and only while the screen is not scrolling, because the first draw of a tile compiles
+ * its GPU program on the render thread.
  */
 @Stable
 class LiveThumbnails internal constructor(
@@ -79,20 +74,18 @@ class LiveThumbnails internal constructor(
     private val isRtl: () -> Boolean,
     private val load: suspend (LiveThumbnailTile) -> LiveThumbnailRun?,
 ) {
-    /** The part of the screen that shows the tiles, in root coordinates. */
+    /** In root coordinates. */
     internal var viewport by mutableStateOf<IntRect?>(null)
 
     private val tiles = mutableStateListOf<LiveThumbnailTile>()
     private var watchdog = WallpaperFrameWatchdog(LIVE_THUMBNAIL_FPS)
 
-    /** The artworks of the tiles to animate, in the order they start. */
     @get:VisibleForTesting
     val artworksToAnimate: List<ChatArtwork> get() = tilesToAnimate().map { it.artwork }
 
     @get:VisibleForTesting
     val canStart: Boolean get() = motion() == WallpaperMotion.Animating && !isScrolling()
 
-    /** The frames the loop has drawn the tiles on. */
     @get:VisibleForTesting
     var drawnFrames = 0
         private set
@@ -120,7 +113,6 @@ class LiveThumbnails internal constructor(
         }
     }
 
-    /** The tiles that may keep their run. */
     private fun tilesShowing(): List<LiveThumbnailTile> {
         val viewport = viewport
         if (viewport == null || motion() == WallpaperMotion.Still) return emptyList()
@@ -130,24 +122,23 @@ class LiveThumbnails internal constructor(
     private fun tilesToAnimate(): List<LiveThumbnailTile> {
         val viewport = viewport ?: return emptyList()
         val inView = liveThumbnailsInView(tilesShowing(), viewport, isRtl()) { it.bounds }
-        // The nearest tiles change all the time while scrolling, which must not stop a running one.
+        // The nearest tiles change during a scroll. Applying the limit here would stop running tiles.
         return if (isScrolling()) inView else inView.take(MAX_LIVE_THUMBNAILS)
     }
 
-    /** The other tiles with a run hold their frame. During a scroll held ones can come back, so the limit applies here too. */
+    /** Applies the limit again, because [tilesToAnimate] omits it during a scroll. */
     private fun movingTiles(): List<LiveThumbnailTile> = tilesToAnimate().filter { it.run != null }.take(MAX_LIVE_THUMBNAILS)
 
     private suspend fun start(tile: LiveThumbnailTile) {
-        // Another tile may just have shown that the artwork cannot run.
+        // The artwork may have been marked unavailable while an earlier tile was starting.
         if (!LiveWallpaperSession.isAvailable(tile.artwork)) return
         val run = load(tile) ?: return
         tile.run = run
-        // The first draw can hold up the next frame, which must not count as a slow one.
+        // The first draw can delay the next frame. Restart the measurement to exclude it.
         watchdog = WallpaperFrameWatchdog(LIVE_THUMBNAIL_FPS)
         snapshotFlow { run.hasDrawn }.first { it }
     }
 
-    /** One loop for every tile, so they all draw on the same frame of the display. */
     private suspend fun animate() {
         tiles.forEach { it.run?.clock?.resume() }
         watchdog = WallpaperFrameWatchdog(LIVE_THUMBNAIL_FPS)
@@ -167,7 +158,6 @@ class LiveThumbnails internal constructor(
         val moving = movingTiles()
         tiles.forEach { tile ->
             val clock = tile.run?.clock
-            // The time a tile holds its frame does not count.
             if (tile in moving) clock?.onFrame(frameTimeNanos) else clock?.resume()
         }
         if (watchdog.onFrame(frameTimeNanos) && !LiveWallpaperSession.areThumbnailsOverFrameBudget) {
@@ -177,10 +167,6 @@ class LiveThumbnails internal constructor(
     }
 }
 
-/**
- * The [tiles] with at least half of their area in [viewport], nearest its centre first. Tiles at the same distance keep the gallery's
- * order: from the top, then from the leading edge.
- */
 internal fun <T> liveThumbnailsInView(tiles: List<T>, viewport: IntRect, isRtl: Boolean, boundsOf: (T) -> IntRect?): List<T> {
     return tiles
         .mapNotNull { tile -> boundsOf(tile)?.takeIf { it.isHalfVisibleIn(viewport) }?.let { tile to it } }
@@ -193,27 +179,20 @@ private fun IntRect.isHalfVisibleIn(viewport: IntRect): Boolean {
     return !visible.isEmpty && 2L * visible.width * visible.height >= width.toLong() * height
 }
 
-/** Between the centres. In whole half pixels, so tiles on either side of the centre tie exactly. */
+/** Computed from doubled centre coordinates to avoid rounding, because equidistant tiles must compare as equal. */
 private fun IntRect.doubledDistanceSquared(other: IntRect): Long {
     val x = (left + right - other.left - other.right).toLong()
     val y = (top + bottom - other.top - other.bottom).toLong()
     return x * x + y * y
 }
 
-/**
- * For a screen's [ChatBackgroundCanvas] tiles and its [liveThumbnailViewport]. Null where tiles only show stills: below Android 13, in
- * previews and in UI tests.
- *
- * @param isCovered a dialog covers the screen. The tiles also pause while the window has lost its focus.
- * @param isScrolling reads whether the screen or one of its rows scrolls.
- */
 @Composable
 fun rememberLiveThumbnails(isCovered: Boolean, isScrolling: () -> Boolean): LiveThumbnails? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || LocalInspectionMode.current || LocalUiTestMode.current) return null
     val context = LocalContext.current
     val motion by rememberUpdatedState(
         rememberWallpaperMotion(
-            // The notification shade, Quick Settings and the window of another app take the focus but leave the activity resumed.
+            // The activity remains resumed without window focus under the notification shade and in multi-window mode.
             isCovered = isCovered || !LocalWindowInfo.current.isWindowFocused,
             isOverFrameBudget = LiveWallpaperSession.isOverFrameBudget || LiveWallpaperSession.areThumbnailsOverFrameBudget,
         )
@@ -229,14 +208,14 @@ fun rememberLiveThumbnails(isCovered: Boolean, isScrolling: () -> Boolean): Live
         )
     }
     LaunchedEffect(thumbnails) {
-        // A test harness that stops infinite animations cancels it, so tests see the stills; one that drives the clock runs it.
+        // Compose test rules cancel infinite operations unless the test drives the clock.
         val policy = coroutineContext[InfiniteAnimationPolicy]
         if (policy == null) thumbnails.run() else policy.onInfiniteOperation { thumbnails.run() }
     }
     return thumbnails
 }
 
-/** Marks the area that scrolls the tiles of [thumbnails], inside any bars: a tile counts as visible only there. */
+/** Apply to the scrollable area, excluding overlapping bars. Tiles are treated as visible only within these bounds. */
 fun Modifier.liveThumbnailViewport(thumbnails: LiveThumbnails?): Modifier {
     thumbnails ?: return this
     return this
@@ -244,12 +223,11 @@ fun Modifier.liveThumbnailViewport(thumbnails: LiveThumbnails?): Modifier {
         .semantics { liveThumbnails = thumbnails }
 }
 
-/** Lets tests read the thumbnails a screen animates; accessibility services ignore it. */
+/** For tests only; accessibility services ignore custom keys. */
 val LiveThumbnailsKey = SemanticsPropertyKey<LiveThumbnails>("LiveThumbnails")
 
 private var SemanticsPropertyReceiver.liveThumbnails by LiveThumbnailsKey
 
-/** Null if the shader or the plate fails, which also makes the artwork unavailable. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal suspend fun loadLiveThumbnailRun(context: Context, tile: LiveThumbnailTile): LiveThumbnailRun? {
     val artwork = tile.artwork

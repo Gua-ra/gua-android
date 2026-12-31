@@ -25,7 +25,7 @@ import org.junit.Test
 
 class StickerContentTest {
     @Test
-    fun `the shared fixtures encode as expected, keys sorted`() {
+    fun `encoding matches the shared fixtures with sorted keys`() {
         val cases = SharedFixtures.cases("stickerContent")
 
         assertThat(cases).isNotEmpty()
@@ -55,7 +55,7 @@ class StickerContentTest {
     }
 
     @Test
-    fun `a reply to a chosen message of a thread stays in the thread and is not a fallback`() {
+    fun `a reply to a specific thread event is not marked as a fallback`() {
         val relation = StickerRelation.ThreadReply(rootId = ThreadId($$"$root:gua.global"), eventId = EventId($$"$chosen:gua.global"))
 
         val encoded = StickerContent.encode(StickerImage(url = "mxc://gua.global/cat", body = "Cat", info = null), relation)
@@ -67,14 +67,14 @@ class StickerContentTest {
     }
 
     @Test
-    fun `an image without a body is sent as Sticker`() {
+    fun `an image without a body uses the default body`() {
         val encoded = StickerContent.encode(StickerImage(url = "mxc://gua.global/cat", body = null, info = null), StickerRelation.None)
 
         assertThat(encoded).isEqualTo("""{"body":"Sticker","info":{},"url":"mxc://gua.global/cat"}""")
     }
 
     @Test
-    fun `a very thin image keeps a display size of at least one`() {
+    fun `the display size of a very thin image is at least one pixel`() {
         assertThat(StickerContent.displaySize(pixelWidth = 2000, pixelHeight = 1)).isEqualTo(StickerSize(width = 256, height = 1))
     }
 }

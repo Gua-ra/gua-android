@@ -5,9 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Runs check-apk.mjs from a copy inside a throwaway checkout, on zips written here.
-//
-//   node --test tools/licensed-assets/check-apk.test.mjs
+// Usage: node --test tools/licensed-assets/check-apk.test.mjs
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -36,7 +34,7 @@ function crc32(data) {
   return ~c >>> 0;
 }
 
-// Entries are [name, bytes, deflate]. The gap stands in for the APK signing block, which sits between the entries and the central directory.
+// gap simulates the APK signing block, which precedes the central directory.
 function zip(entries, gap = Buffer.alloc(0)) {
   const parts = [];
   const central = [];
@@ -113,21 +111,21 @@ const FREE = [
 ];
 
 describe("check-apk.mjs", () => {
-  it("passes an APK without licensed files, stored or deflated, past a signing block", () => {
+  it("passes an APK that has a signing block, stored and deflated entries and no restricted files", () => {
     const c = checkout();
     const run = check(c.root, [c.write("app.apk", zip(FREE, Buffer.alloc(4096, 7)))]);
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /app\.apk: 3 entries checked/);
   });
 
-  it("fails on a restricted file by its name", () => {
+  it("fails on an entry with a restricted file's name", () => {
     const c = checkout();
     const run = check(c.root, [c.write("app.apk", zip([...FREE, ["assets/wallpapers/locked.webp", "other bytes", false]]))]);
     assert.equal(run.status, 1);
     assert.match(run.stderr, /assets\/wallpapers\/locked\.webp is a file of locked/);
   });
 
-  it("fails on a restricted file's bytes under another name, stored or deflated", () => {
+  it("fails on a renamed entry with a restricted file's content, stored or deflated", () => {
     for (const deflate of [false, true]) {
       const c = checkout();
       const run = check(c.root, [c.write("app.apk", zip([...FREE, ["res/raw/renamed", LOCKED, deflate]]))]);
@@ -136,7 +134,7 @@ describe("check-apk.mjs", () => {
     }
   });
 
-  it("checks every APK it is given and names the one that fails", () => {
+  it("checks every APK and reports the one that contains a restricted file", () => {
     const c = checkout();
     const good = c.write("good.apk", zip(FREE));
     const bad = c.write("bad.apk", zip([["assets/wallpapers/LOCKED.webp", LOCKED, true]]));
@@ -147,7 +145,7 @@ describe("check-apk.mjs", () => {
     assert.doesNotMatch(run.stderr, /good\.apk/);
   });
 
-  it("cannot check a file that is not a zip, or nothing", () => {
+  it("exits with code 2 for an invalid zip, a missing file or no arguments", () => {
     const c = checkout();
     const notZip = check(c.root, [c.write("app.apk", "not a zip")]);
     assert.equal(notZip.status, 2);

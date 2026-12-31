@@ -20,18 +20,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import retrofit2.HttpException
 
-/** Reads a chat's background state from the server, since the SDK can neither fetch nor reliably store this custom state. */
+/** Fetches the state event over HTTP, because the SDK cannot fetch this custom type and does not store it reliably. */
 interface RoomStateClient {
     suspend fun chatBackground(roomId: RoomId): RoomStateResult
 }
 
 sealed interface RoomStateResult {
-    /** The stored timestamp is 0 when the server returned the content without the event. */
+    /** The timestamp is 0 when the homeserver returns only the event content. */
     data class Found(val stored: StoredChatBackground) : RoomStateResult
 
     data object NotFound : RoomStateResult
 
-    /** Any other failure, a 401 included: the session is never signed out from here. */
+    /** Includes 401 responses, which must not trigger a sign-out here. */
     data class Failed(val cause: Throwable) : RoomStateResult
 }
 
@@ -44,7 +44,7 @@ class DefaultRoomStateClient(
     override suspend fun chatBackground(roomId: RoomId): RoomStateResult {
         val response = runCatchingExceptions {
             val session = sessionStore.getSession(matrixClient.sessionId.value) ?: error("No stored session")
-            // Unlogged, since every request carries the access token.
+            // Do not log these requests: they contain the access token.
             val api = retrofitFactory.createUnlogged(session.homeserverUrl).create(RoomStateApi::class.java)
             api.stateEvent(
                 authorization = "Bearer ${session.accessToken}",

@@ -39,14 +39,14 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
     private val listed = ChatArtwork.entries.flatMap { listOf(it.lightFile, it.darkFile) }.toSet() + ChatArtwork.NOISE_FILE + "manifest.json"
 
     @Test
-    fun `a restricted artwork is unavailable while its file is not in the assets`() {
+    fun `a restricted artwork is unavailable when its file is missing from the assets`() {
         assertThat(unavailableArtworks(listed - wolf.lightFile)).containsExactly(wolf)
         assertThat(unavailableArtworks(listed)).isEmpty()
         assertThat(unavailableArtworks(emptyList())).containsExactly(wolf)
     }
 
     @Test
-    fun `an unavailable artwork resolves to its fallback preset and everything else to itself`() {
+    fun `only an unavailable artwork resolves to its fallback preset`() {
         assertThat(ChatBackground.Art(wolf).resolved(setOf(wolf))).isEqualTo(ChatBackground.Preset(ChatBackgroundPreset.Mint))
         assertThat(ChatBackground.Art(wolf).resolved(emptySet())).isEqualTo(ChatBackground.Art(wolf))
         val others = listOf(ChatBackground.None, ChatBackground.Preset(ChatBackgroundPreset.Sky), ChatBackground.Art(ChatArtwork.Silk), aChatBackgroundPhoto())
@@ -54,7 +54,7 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a theme with an artwork this build lacks shows and names its fallback, keeping its bubbles`() {
+    fun `a theme with an unavailable artwork falls back to the preset wallpaper and name but keeps its bubble colours`() {
         val theme = ChatTheme(ChatBackground.Art(wolf), ChatBubbleColor.Blue, ChatBubbleColor.Purple)
         val shown = theme.resolved(setOf(wolf))
         assertThat(shown).isEqualTo(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Mint), ChatBubbleColor.Blue, ChatBubbleColor.Purple))
@@ -63,7 +63,7 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a library build has no licensed asset, so the restricted artwork is unavailable`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the restricted artwork is unavailable when the licensed assets are not packaged`() = runAndroidComposeUiTest<ComponentActivity> {
         var unavailable: Set<ChatArtwork>? = null
         setContent { unavailable = rememberUnavailableArtworks() }
         waitForIdle()
@@ -72,14 +72,14 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
 
     @OptIn(DelicateCoilApi::class)
     @Test
-    fun `a chat themed with a restricted artwork this build lacks never loads it, so it draws the fallback`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the canvas does not request the image of an unavailable artwork`() = runAndroidComposeUiTest<ComponentActivity> {
         val requested = CopyOnWriteArrayList<String>()
         SingletonImageLoader.setUnsafe(
             ImageLoader.Builder(activity!!)
                 .components {
                     add(Interceptor { chain ->
                         requested += chain.request.data.toString()
-                        ErrorResult(null, chain.request, IllegalStateException("tests load no images"))
+                        ErrorResult(null, chain.request, IllegalStateException("Images are not loaded in tests"))
                     })
                 }
                 .build()
@@ -101,7 +101,7 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a preview never shows a restricted artwork`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `restricted artwork is unavailable in previews`() = runAndroidComposeUiTest<ComponentActivity> {
         var unavailable: Set<ChatArtwork>? = null
         setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { unavailable = rememberUnavailableArtworks() }
@@ -111,7 +111,7 @@ class ChatArtworkAvailabilityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a test can stand in for a build that holds the restricted artwork`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `LocalUnavailableArtworks overrides the detected availability`() = runAndroidComposeUiTest<ComponentActivity> {
         var unavailable: Set<ChatArtwork>? = null
         setContent {
             CompositionLocalProvider(LocalInspectionMode provides true, LocalUnavailableArtworks provides emptySet()) {

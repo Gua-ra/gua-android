@@ -5,13 +5,13 @@ Please see LICENSE files in the repository root for full details. */
 (function () {
   const { rng, h2, n1, f1, f2, mix, css, sstep, lerp, clamp, vlin, lin, glow, stars, mk, hx } = window.NAT;
 
-  // The scene is laid out in widths: u runs 0..1 across the frame, v downwards in the same unit.
+  // Coordinates are in frame widths. u runs from 0 to 1 across the frame, and v increases downwards.
   const ASP = 2796 / 1290;
   const FAR = 0.497;
-  // The rock geometry below is taller than the real peaks, which are about as wide as they are high. Drawing scales
-  // it towards the waterline by this factor.
+  // Vertical scale of the rock layers about the far shoreline.
   const RELIEF = 0.75;
-  // Waterline as a fraction of the height. The shader repeats this function, keep both in step.
+  // Shoreline as a fraction of the frame height, measured from the top. Must match shoreLine() in the shader, which measures
+  // from the bottom.
   const shore = (u) => FAR + 0.036 * Math.pow(sstep(0.5, 1.12, u), 1.3) + 0.02 * Math.pow(sstep(0.4, -0.12, u), 1.2);
 
   const PAL = {
@@ -49,7 +49,6 @@ Please see LICENSE files in the repository root for full details. */
     const c = cols.map(hx), n = c.length - 1;
     return (t, o) => {
       const f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f));
-      // ease inside each step so the tones read as flat planes with soft joins
       const k = sstep(0.2, 0.8, f - i), a = c[i], b = c[i + 1];
       o[0] = a[0] + (b[0] - a[0]) * k; o[1] = a[1] + (b[1] - a[1]) * k; o[2] = a[2] + (b[2] - a[2]) * k;
     };
@@ -60,7 +59,6 @@ Please see LICENSE files in the repository root for full details. */
     return pts[pts.length - 1][1];
   };
 
-  // Sedimentary beds: a lookup from height to bed number and position inside the bed.
   function beds(seed, v0, v1, lo, hi) {
     const r = rng(seed), b = [v0];
     while (b[b.length - 1] < v1) b.push(b[b.length - 1] + lerp(lo, hi, Math.pow(r(), 1.5)));
@@ -74,8 +72,7 @@ Please see LICENSE files in the repository root for full details. */
     return { b, info, idx, pos, at: (v) => clamp(Math.round((v - v0) / (v1 - v0) * (N - 1)), 0, N - 1) };
   }
 
-  // One rock wall. lines alternate buttress crests ('a') and gullies ('g') from left to right; the face between two
-  // neighbours is a plane turned to one side, so every buttress gets a sunlit and a shaded half.
+  // S.lines must alternate buttress crests ('a') and gullies ('g') from left to right.
   function wall(cols, P, S) {
     const v0 = S.top, v1 = S.bottom, cw = cols, ch = Math.round((v1 - v0) * cols), px = 1 / cols;
     const c = mk(cw, ch), g = c.getContext('2d'), id = g.createImageData(cw, ch), D = id.data;
@@ -108,14 +105,12 @@ Please see LICENSE files in the repository root for full details. */
         const gi = crest ? k + 1 : k;
         GD[q] = (crest ? 1 - t : t) * wd - GW[gi];
         const ux = (wu - X[k]) + k * 1.37, vw = v + 0.02 * f2(u * 14, v * 14, S.seed + 43, 2);
-        // ribs fan out with the face they belong to
         const r = t * L[k].r + 0.95 * f2(t * 2.2 + k * 7.7, v * 9, S.seed + 31, 3), fr = r - Math.floor(r);
         const tri = fr < 0.6 ? fr / 0.6 : (1 - fr) / 0.4;
         E[q] = 0.30 * (wd / L[k].r) * tri * sstep(-0.35, 0.35, f2(u * 9, v * 9, S.seed + 33, 2)) + 0.0080 * f2(ux * 30 + vw * 9, vw * 13, S.seed + 41, 4, 0.55) + 0.0016 * f2(ux * 110, v * 60, S.seed + 42, 2);
       }
     }
     const rise = L.map((_, k) => 0.25 + 1.1 * h2(k, 3, S.seed + 91));
-    // Each face holds its own share of the ledges, so no band of snow runs across the whole wall.
     const held = L.map((l, k) => bed.b.map((_, b) => {
       const q = rng(S.seed + 92 + k * 1013 + b * 7919), lit = l.t === 'g', keep = q() > (lit ? S.bareLit : S.bareShade), fat = Math.pow(q(), 1.7);
       return { keep: keep ? (lit ? lerp(0.3, 1.2, fat) : lerp(0.3, 1.9, fat)) : 0, c: q(), r: lit ? lerp(0.25, 0.7, q()) : lerp(0.45, 1.8, q()), skew: lerp(-0.7, 0.7, q()) };
@@ -139,7 +134,6 @@ Please see LICENSE files in the repository root for full details. */
         const high = sstep(S.snowLow, S.snowHigh, v);
         const n = f2(u * 13 + b * 3.7, b * 5.3 + v * 9, S.seed + 51, 3);
         const hold = held[fk][b], along = clamp((FT[q] - hold.c + 0.10 * n) / hold.r, -1, 1), deep = hold.keep * (1 - along * along) * (1 + hold.skew * along) * (0.05 + 0.62 * inf.ledge * inf.ledge) * high * (0.6 + 1.7 * n + 0.9 * f2(u * 5 + b * 1.9, b * 2.3, S.seed + 52, 2) + 0.45 * (1 - near));
-        // saturate, or a wide ledge swells into a dome
         const lw = 0.5 * (1 - Math.exp(-Math.max(0, deep) / 0.5));
         const aa = Math.max(0.03, 1.3 * px / th);
         let sn = lw > 0 ? sstep(1 - lw - aa, 1 - lw + aa * 0.3, bt) * sstep(0.3, 1.6, lw * th / px) : 0;
@@ -157,7 +151,6 @@ Please see LICENSE files in the repository root for full details. */
     return c;
   }
 
-  // Lines that share a start point split a face part way down, which gives the triangular flatirons between gullies.
   const G = (w, ...p) => ({ t: 'g', f: 1, r: 2, p, w }), A = (f, r, ...p) => ({ t: 'a', f, r, p });
   const DRY = [[0, -0.02], [2, -0.02]];
   const FARWALL = {
@@ -223,11 +216,9 @@ Please see LICENSE files in the repository root for full details. */
     ],
   };
 
-  // Talus: cones that steepen towards an apex under a couloir and run together at the foot.
   function talus(cols, P, S) {
     const ch = Math.round((S.bottom - S.top) * cols), px = 1 / cols, c = mk(cols, ch), g = c.getContext('2d'), id = g.createImageData(cols, ch), D = id.data;
     const rock = ramp(P[S.pal]), snow = ramp(P.snow), green = hx(P.green), haze = hx(P.haze), o = [0, 0, 0], s = [0, 0, 0], K = S.cones, W = new Float32Array(K.length);
-    // The wall ends in short buttresses of uneven length, with scree running up between them.
     const foot = new Float32Array(cols);
     for (let x = 0; x < cols; x++) {
       const u = x / cols, j = u + 0.004 * f1(u * 55, S.seed + 9, 2);
@@ -287,7 +278,6 @@ Please see LICENSE files in the repository root for full details. */
     toes: [[0.012, 0.014, 0.010], [0.038, 0.016, 0.020], [0.061, 0.008, 0.008], [0.083, 0.013, 0.016], [0.140, 0.013, 0.016], [0.166, 0.018, 0.026]],
   };
 
-  // A subalpine spire: short drooping branches, uneven on both sides, never mirrored.
   function spruce(ctx, x, yb, H, W, r, dark, lit, litA) {
     const n = 7 + Math.floor(r() * 6), lean = (r() - 0.5) * 0.05 * H, bare = 0.03 + 0.07 * r(), L = [], R = [], full = 0.7 + 0.5 * r();
     for (let i = 0; i <= n; i++) {
@@ -322,7 +312,6 @@ Please see LICENSE files in the repository root for full details. */
     for (let i = 0; i <= 90; i++) { const u = lerp(U0 - 0.045, 1.02, i / 90); ctx.lineTo(u * w, lerp(shore(u) * ASP - 0.002, slope(u) + size(u) * (0.46 + 0.14 * n1(u * 60, 4531)), sstep(U0 - 0.045, U0 + 0.05, u)) * w); }
     for (let i = 90; i >= 0; i--) { const u = lerp(U0 - 0.045, 1.02, i / 90); ctx.lineTo(u * w, (shore(u) * ASP - 0.002) * w); }
     ctx.closePath(); ctx.fillStyle = lin(ctx, 0.86 * w, 0.93 * w, 0.95 * w, 1.13 * w, [[0, mix(T[0], T[1], 0.65)], [0.4, mix(T[1], T[2], 0.4)], [1, T[2]]]); ctx.fill();
-    // the forest thins out into the valley woods, and one dark foot runs on under both
     const e = rng(4517), base = mix(T[1], T[2], 0.45), hem = (k, stops) => {
       ctx.beginPath();
       for (let i = 0; i <= 120; i++) { const u = lerp(0.43, 0.74, i / 120); ctx.lineTo(u * w, (shore(u) * ASP - k * underwood(u)) * w); }
@@ -347,7 +336,6 @@ Please see LICENSE files in the repository root for full details. */
     }
     hem(0.45, [[0, 0], [0.18, 1], [0.45, 1], [0.9, 0]]);
   }
-  // Low woods on the valley floor between the talus and the far shore.
   function woods(ctx, w, P) {
     const r = rng(4601), T = P.tree.map(hx), TL = P.treeLit.map(hx);
     ctx.beginPath();
@@ -364,7 +352,6 @@ Please see LICENSE files in the repository root for full details. */
       }
     }
   }
-  // Loose groups of trees on the lower scree: [centre, spread, count, height, distance above the water].
   function strays(ctx, w, P, groups) {
     const r = rng(4611), all = [];
     for (const [c, sp, n, H, up] of groups) for (let i = 0; i < n; i++) {
@@ -393,7 +380,6 @@ Please see LICENSE files in the repository root for full details. */
     strays(N, w, P, [[0.0, 0.050, 16, 0.078, 0.022], [0.066, 0.034, 9, 0.048, 0.013], [0.124, 0.02, 2, 0.026, 0.012], [0.180, 0.028, 8, 0.036, 0.009], [0.232, 0.022, 4, 0.022, 0.006], [0.290, 0.034, 11, 0.024, 0.003]]);
     forest(N, w, P);
     bank(N, w, P, -0.08, 0.40, 4701, 0.8); bank(N, w, P, 0.56, 1.08, 4702, 0.6);
-    // cut the near bank along the waterline
     N.globalCompositeOperation = 'destination-out'; N.fillStyle = '#000000'; N.beginPath(); N.moveTo(-2, h);
     for (let i = 0; i <= 200; i++) N.lineTo(i / 200 * w, shore(i / 200) * h);
     N.lineTo(w + 2, h); N.fill();
@@ -405,7 +391,6 @@ Please see LICENSE files in the repository root for full details. */
     R.save(); R.scale(1, -squash); R.drawImage(back, 0, 0, w, y0, 0, -y0, w, y0); R.restore();
     for (let x = 0; x < w; x++) { const s = shore((x + 0.5) / w) * h, top = s - y0; R.setTransform(1, 0, 0, -squash, 0, top - 1.5 - w / 900); R.drawImage(near, x, 0, 1, Math.floor(s), x, -Math.floor(s), 1, Math.floor(s)); }
     R.setTransform(1, 0, 0, 1, 0, 0);
-    // glacial flour in the water pulls every reflected tone towards turquoise
     R.globalCompositeOperation = 'color'; R.globalAlpha = dark ? 0.5 : 0.62; R.fillStyle = dark ? '#1B6478' : '#43B6BE'; R.fillRect(0, 0, w, h); R.globalAlpha = 1;
     const rh = refl.height, soft = mk(w / 5, rh / 12), so = soft.getContext('2d');
     so.imageSmoothingEnabled = true; so.imageSmoothingQuality = 'high'; so.drawImage(refl, 0, 0, soft.width, soft.height);

@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
 class MessagesViewExpressionPanelTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "h1024dp")
-    fun `an open expression panel gets its own height under the composer`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `renders the open expression panel at its requested height`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState))
 
         onNodeWithTag(PANEL_TAG).assertHeightIsEqualTo(PANEL_HEIGHT)
@@ -49,7 +49,7 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "h1024dp")
-    fun `a message with an action shows above the composer while the expression panel is open`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `shows an actionable snackbar above the composer while the expression panel is open`() = runAndroidComposeUiTest<ComponentActivity> {
         var actionCount = 0
         val message = SnackbarMessage(CommonStrings.common_error, actionResId = CommonStrings.action_retry, action = { actionCount++ })
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState, snackbarMessage = message))
@@ -87,7 +87,7 @@ private object FixedHeightPanelRenderer : ExpressionPanelRenderer {
 
 private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(state: MessagesState) {
     setSafeContent {
-        // The rich text editor cannot run here.
+        // The rich text editor does not run under Robolectric.
         CompositionLocalProvider(LocalInspectionMode provides true) {
             MessagesView(
                 state = state,

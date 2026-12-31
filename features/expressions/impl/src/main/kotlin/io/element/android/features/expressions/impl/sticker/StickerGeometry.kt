@@ -12,13 +12,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Bounds in pixels; [right] and [bottom] are exclusive. */
+/** In pixels. [right] and [bottom] are exclusive. */
 internal data class PixelBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
 }
 
-/** The layout of a sticker made from a picture: trimmed, then fitted into 512×512 with a 16 px margin. */
 internal object StickerGeometry {
     const val CANVAS_SIZE = 512
     const val PADDING = 16

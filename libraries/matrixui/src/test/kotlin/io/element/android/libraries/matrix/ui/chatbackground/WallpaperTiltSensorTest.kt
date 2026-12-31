@@ -30,7 +30,7 @@ private const val MS = 1_000_000L
 @OptIn(ExperimentalTestApi::class)
 class WallpaperTiltSensorTest : RobolectricTest() {
     @Test
-    fun `the gyroscope is listened to only while the wallpaper animates, a pause holds the tilt and a still brings it back to rest`() =
+    fun `the gyroscope is active only while animating, a pause holds the tilt and the Still state resets it`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val sensorManager = activity!!.getSystemService(SensorManager::class.java)
             shadowOf(sensorManager).addSensor(SensorBuilder.newBuilder().setType(Sensor.TYPE_GYROSCOPE).build())
@@ -45,7 +45,7 @@ class WallpaperTiltSensorTest : RobolectricTest() {
             }
             val sensor = runOnIdle { tilt!! }
             runOnIdle { assertThat(shadowOf(sensorManager).hasListener(sensor)).isTrue() }
-            // The right edge turns toward the viewer, who is then to the screen's right.
+            // A negative y rate turns the right edge towards the viewer.
             sensorManager.sendRotationRate(timestampNanos = 0, rateY = -0.8f)
             sensorManager.sendRotationRate(timestampNanos = 20 * MS, rateY = -0.8f)
             val turned = runOnIdle { sensor.value }
@@ -67,7 +67,7 @@ class WallpaperTiltSensorTest : RobolectricTest() {
         }
 
     @Test
-    fun `a still condition that clears during the ease to rest lets the tilt ease on from where the picture stopped`() =
+    fun `resuming during the settle animation continues from the current tilt`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val sensorManager = activity!!.getSystemService(SensorManager::class.java)
             shadowOf(sensorManager).addSensor(SensorBuilder.newBuilder().setType(Sensor.TYPE_GYROSCOPE).build())
@@ -81,7 +81,7 @@ class WallpaperTiltSensorTest : RobolectricTest() {
                 }
             }
             val sensor = runOnIdle { tilt!! }
-            // Turned for 0.3 s, so one smoothing step toward rest is well past the dead band.
+            // After 0.3 s of rotation, a single smoothing step exceeds MIN_TILT_CHANGE.
             repeat(16) { sensorManager.sendRotationRate(timestampNanos = it * 20 * MS, rateY = -0.8f) }
             val turned = runOnIdle { sensor.value }
             assertThat(turned.x).isGreaterThan(0.3f)
@@ -97,10 +97,9 @@ class WallpaperTiltSensorTest : RobolectricTest() {
             assertThat(partway.x).isIn(Range.open(0f, turned.x))
             assertThat(shadowOf(sensorManager).hasListener(sensor)).isTrue()
 
-            // The first sample after the start only sets the clock, so nothing moves.
             sensorManager.sendRotationRate(timestampNanos = 1000 * MS, rateY = 0f)
             runOnIdle { assertThat(sensor.value).isEqualTo(partway) }
-            // The viewer is back on the normal, so the tilt eases toward rest by one 0.06 s smoothing step.
+            // One 20 ms step of the smoothing towards rest, which has a time constant of 0.06 s.
             sensorManager.sendRotationRate(timestampNanos = 1020 * MS, rateY = 0f)
             val eased = runOnIdle { sensor.value }
             assertThat(eased.x).isWithin(1e-5f).of(partway.x * exp(-0.02 / 0.06).toFloat())

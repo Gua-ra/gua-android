@@ -41,7 +41,7 @@ class ExpressionImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a GIF in the grid shows its first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `shows only the first frame of a grid GIF when autoplay is disabled`() = runAndroidComposeUiTest {
         setImageContent(playGifsAutomatically = false) {
             GifImageView(aGifItem("hello").preview!!, recorder.imageLoader, contentDescription = null, modifier = Modifier.size(100.dp))
         }
@@ -49,7 +49,7 @@ class ExpressionImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a GIF in the grid plays when GIFs play automatically, even with the system animations off`() {
+    fun `animates a grid GIF when autoplay is enabled, even if system animations are disabled`() {
         withSystemAnimationsOff(RuntimeEnvironment.getApplication()) {
             assertThat(ValueAnimator.areAnimatorsEnabled()).isFalse()
             runAndroidComposeUiTest {
@@ -62,7 +62,7 @@ class ExpressionImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview sheet plays the GIF when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `animates the GIF in the preview sheet when autoplay is disabled`() = runAndroidComposeUiTest {
         setImageContent(playGifsAutomatically = false) {
             GifPreviewContent(
                 item = aGifItem("hello"),
@@ -77,7 +77,7 @@ class ExpressionImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a sticker shows its first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `shows only the first frame of a sticker when autoplay is disabled`() = runAndroidComposeUiTest {
         SingletonImageLoader.setUnsafe(recorder.imageLoader)
         setImageContent(playGifsAutomatically = false) {
             StickerImageView(aStickerImage("party"), contentDescription = null, modifier = Modifier.size(100.dp))
@@ -86,7 +86,7 @@ class ExpressionImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a sticker plays when GIFs play automatically, even with the system animations off`() {
+    fun `animates a sticker when autoplay is enabled, even if system animations are disabled`() {
         withSystemAnimationsOff(RuntimeEnvironment.getApplication()) {
             SingletonImageLoader.setUnsafe(recorder.imageLoader)
             runAndroidComposeUiTest {

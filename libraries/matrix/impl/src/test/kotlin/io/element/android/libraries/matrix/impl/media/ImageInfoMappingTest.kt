@@ -14,7 +14,7 @@ import org.matrix.rustcomponents.sdk.ImageInfo as RustImageInfo
 
 class ImageInfoMappingTest {
     @Test
-    fun `an animated image keeps its flag both ways`() {
+    fun `mapping an image preserves isAnimated in both directions`() {
         val info = ImageInfo(
             height = 280,
             width = 498,
@@ -33,7 +33,7 @@ class ImageInfoMappingTest {
     }
 
     @Test
-    fun `an image that does not say whether it is animated stays unknown`() {
+    fun `isAnimated stays null when the SDK does not provide it`() {
         val rustInfo = RustImageInfo(
             height = null,
             width = null,

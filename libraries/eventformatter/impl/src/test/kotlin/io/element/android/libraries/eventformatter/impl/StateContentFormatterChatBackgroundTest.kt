@@ -25,7 +25,7 @@ class StateContentFormatterChatBackgroundTest : RobolectricTest() {
         formatter.format(StateContent("", content), senderDisambiguatedDisplayName = "Alice", senderIsYou = senderIsYou, renderingMode = renderingMode)
 
     @Test
-    fun `a changed theme names who changed it`() {
+    fun `attributes a theme change to the sender`() {
         val changed = OtherState.ChatBackground("""{"v":1,"kind":"preset","preset":"mint"}""")
 
         assertThat(format(changed, senderIsYou = true)).isEqualTo("You changed the chat theme")
@@ -33,13 +33,13 @@ class StateContentFormatterChatBackgroundTest : RobolectricTest() {
     }
 
     @Test
-    fun `a bubble colour alone is a change`() {
+    fun `treats a bubble colour without a wallpaper as a change`() {
         assertThat(format(OtherState.ChatBackground("""{"bubble":"blue","kind":"none","v":1}"""), senderIsYou = false))
             .isEqualTo("Alice changed the chat theme")
     }
 
     @Test
-    fun `empty content is a removal`() {
+    fun `treats empty content as a removal`() {
         val removed = OtherState.ChatBackground("{ }")
 
         assertThat(format(removed, senderIsYou = true)).isEqualTo("You removed the chat theme")
@@ -47,17 +47,17 @@ class StateContentFormatterChatBackgroundTest : RobolectricTest() {
     }
 
     @Test
-    fun `unreadable content reads as a change`() {
+    fun `treats unavailable content as a change`() {
         assertThat(format(OtherState.ChatBackground(null), senderIsYou = false)).isEqualTo("Alice changed the chat theme")
     }
 
     @Test
-    fun `the notice is not shown in the chat list`() {
+    fun `does not show the notice in the room list`() {
         assertThat(format(OtherState.ChatBackground("{}"), senderIsYou = false, renderingMode = RenderingMode.RoomList)).isNull()
     }
 
     @Test
-    fun `other custom state is never shown`() {
+    fun `does not show other custom state events`() {
         assertThat(format(OtherState.Custom("org.example.custom"), senderIsYou = false)).isNull()
         assertThat(format(OtherState.Custom("org.example.custom"), senderIsYou = false, renderingMode = RenderingMode.RoomList)).isNull()
     }

@@ -34,7 +34,6 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-/** Sends GIF files as they are: they never go through the media pre-processor. */
 @ContributesBinding(RoomScope::class)
 class DefaultGifSender(
     private val httpClient: GifHttpClient,
@@ -83,14 +82,14 @@ class DefaultGifSender(
         return try {
             block(directory)
         } finally {
-            // The send queue has its own copy once the send is queued.
+            // Deletion is safe because the SDK send queue keeps its own copy of enqueued media.
             withContext(NonCancellable + dispatchers.io) { directory.deleteRecursively() }
         }
     }
 
     private suspend fun download(selection: GifSelection, directory: File): MediaUploadInfo.Image {
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
-        // Without a caption the SDK uses the file name as the body, so the file is named after the body.
+        // Without a caption the SDK sends the file name as the body.
         val file = File(directory, fileName(selection.body)).also { fetch(selection.file.url, it) }
         val stillFile = selection.still?.let { still ->
             File(directory, STILL_FILE_NAME).takeIf { target ->

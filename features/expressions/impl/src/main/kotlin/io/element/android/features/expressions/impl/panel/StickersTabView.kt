@@ -174,7 +174,6 @@ private fun CreateStickerTile(onClick: () -> Unit) {
         ) {
             Icon(imageVector = CompoundIcons.Plus(), contentDescription = null, tint = ElementTheme.colors.iconSecondary, modifier = Modifier.size(20.dp))
             val style = ElementTheme.typography.fontBodyXsMedium
-            // Shrinks rather than clips when large text would not fit two lines in the tile.
             BasicText(
                 text = label,
                 modifier = Modifier.weight(1f, fill = false),

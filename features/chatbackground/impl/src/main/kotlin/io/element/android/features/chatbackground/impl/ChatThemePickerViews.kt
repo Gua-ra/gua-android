@@ -126,7 +126,7 @@ internal fun ChatBubblePickerView(
                         bubble = bubble,
                         isSelected = isSelected,
                         enabled = state.canChange,
-                        // Choosing the checked swatch again would drop the pair's other, unseen half.
+                        // SelectBubble replaces a light and dark pair with a single colour. Ignoring taps on the selected swatch preserves the pair.
                         onClick = { if (!isSelected) state.eventSink(ChatThemeEvent.SelectBubble(bubble)) },
                     )
                 }
@@ -246,7 +246,6 @@ internal fun photoCaption(mode: ChatThemeMode): String = when (mode) {
     ChatThemeMode.Default -> stringResource(R.string.gua_chat_theme_photo_caption_default)
 }
 
-/** Null while the default is an uploaded photo, which the default's caption would contradict. */
 @Composable
 internal fun choosePhotoCaption(state: ChatThemeState): String? = if (state.showsUploadedDefaultPhoto) null else photoCaption(state.mode)
 
@@ -258,7 +257,6 @@ internal fun ChoosePhotoRow(
 ) {
     ListItem(
         content = { Text(stringResource(R.string.gua_chat_theme_choose_photo)) },
-        // Unspecified keeps the list item's disabled colour.
         supportingContent = caption?.let { { Text(it, color = if (enabled) ElementTheme.colors.guaThemeSecondaryText else Color.Unspecified) } },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
         trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChevronRight())),

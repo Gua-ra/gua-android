@@ -11,7 +11,6 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.media.isPreviewEnabled
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 
-/** A chat photo hidden by the media setting falls back to the whole default theme; the default's own photo always shows. */
 fun effectiveChatTheme(
     chatTheme: ChatTheme,
     defaultTheme: ChatTheme,
@@ -25,5 +24,4 @@ fun effectiveChatTheme(
 
 fun isChatPhotoHidden(roomIsPrivate: Boolean, mediaShown: Boolean) = !roomIsPrivate && !mediaShown
 
-/** The rooms that the "in private chats" media setting treats as private. */
 fun JoinRule?.isPrivateChat(): Boolean = MediaPreviewValue.Private.isPreviewEnabled(this)

@@ -5,10 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Checks the photo credit and XMP helpers of bake.mjs and runs --credits on throwaway copies of the manifests.
-// Nothing here reads an original, a WebP or the licensed store.
-//
-//   node --test tools/wallpapers/bake.test.mjs
+// Usage: node --test tools/wallpapers/bake.test.mjs
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -105,7 +102,7 @@ function fixturePhotos() {
 }
 
 describe('withCredits', () => {
-  it('rewrites only the credit blocks and leaves files, sha256 and art entries as they are', () => {
+  it('updates only the credit blocks of photo entries', () => {
     const manifest = fixtureManifest();
     const before = structuredClone(manifest);
     const out = withCredits(manifest, fixturePhotos());
@@ -123,7 +120,7 @@ describe('withCredits', () => {
     assert.equal(out.artworks[2].credit_dark.source_url, 'https://commons.wikimedia.org/wiki/File:Night.jpg');
   });
 
-  it('writes licence_notice right after a null licence_url, in the credit key order', () => {
+  it('writes licence_notice after a null licence_url, preserving the credit key order', () => {
     const credit = withCredits(fixtureManifest(), fixturePhotos()).artworks[1].credit;
 
     assert.deepEqual(Object.keys(credit), CREDIT_KEYS);
@@ -132,14 +129,14 @@ describe('withCredits', () => {
     assert.match(serialize({ credit }), /"licence_url": null,\n\s*"licence_notice": "LicenseRef-Gabriel-Bonfa-Photo",/);
   });
 
-  it('leaves licence_notice out of a credit that has none', () => {
+  it('omits licence_notice when the photo has none', () => {
     const out = withCredits(fixtureManifest(), fixturePhotos()).artworks[2];
 
     assert.deepEqual(Object.keys(out.credit), CREDIT_KEYS.filter((k) => k !== 'text' && k !== 'licence_notice'));
     assert.deepEqual(Object.keys(out.credit_dark), Object.keys(out.credit));
   });
 
-  it('stops when photos.json no longer matches the baked files', () => {
+  it('throws when photos.json is inconsistent with the manifest', () => {
     const photos = fixturePhotos();
     delete photos[1].dark;
     assert.throws(() => withCredits(fixtureManifest(), photos), /photo-two: photos\.json no longer matches its baked files/);
@@ -152,14 +149,14 @@ describe('withCredits', () => {
     assert.throws(() => withCredits(fixtureManifest(), [...fixturePhotos(), { id: 'photo-new' }]), /photo-new is not in manifest\.json/);
   });
 
-  it('finds every credit of the committed manifest already matching photos.json', () => {
+  it('returns the committed manifest unchanged for the committed photos.json', () => {
     const text = realManifestText();
     assert.equal(serialize(withCredits(JSON.parse(text), realPhotos())), text);
   });
 });
 
 describe('photoXmp', () => {
-  it('writes no WebStatement and no URL for a licence with a bundled notice', () => {
+  it('omits the WebStatement and the licence URL for a licence with a bundled notice', () => {
     const xmp = photoXmp(realPhotos().find((p) => p.id === 'photo-maned-wolf-smiling'));
 
     assert.doesNotMatch(xmp, /WebStatement/);
@@ -167,7 +164,7 @@ describe('photoXmp', () => {
     assert.match(xmp, /<rdf:li xml:lang="x-default">Foto: Gabriel Bonfa\. All rights reserved\. Cropped and resized\.<\/rdf:li>/);
   });
 
-  it('keeps the WebStatement and the URL in the rights for a licence with a URL', () => {
+  it('writes the licence URL to the WebStatement and the rights text', () => {
     const xmp = photoXmp(fixturePhotos()[1]);
 
     assert.match(xmp, new RegExp(`<xmpRights:WebStatement>${CC0}</xmpRights:WebStatement>`));
@@ -190,7 +187,6 @@ describe('bake.mjs --credits', () => {
   }
   const bake = (...args) => spawnSync(process.execPath, [path.join(HERE, 'bake.mjs'), ...args], { encoding: 'utf8' });
 
-  // Stale credits on otherwise unchanged entries, as before a credit fix.
   function staleText() {
     const manifest = JSON.parse(realManifestText());
     for (const entry of manifest.artworks.filter((e) => e.credit)) {
@@ -203,7 +199,7 @@ describe('bake.mjs --credits', () => {
     return serialize(manifest);
   }
 
-  it('rewrites the credits of both manifests from photos.json and nothing else', () => {
+  it('updates only the credits in both manifests from photos.json', () => {
     const { android, ios, read } = checkouts(staleText());
     const r = bake('--credits', '--android', android, '--ios', ios);
 
@@ -212,7 +208,7 @@ describe('bake.mjs --credits', () => {
     assert.deepEqual(read(), [realManifestText(), realManifestText()]);
   });
 
-  it('writes nothing when the two manifests differ', () => {
+  it('exits without writing when the two manifests differ', () => {
     const stale = staleText();
     const { android, ios, read } = checkouts(stale, stale.replace('"live": false', '"live": true'));
     const r = bake('--credits', '--android', android, '--ios', ios);
@@ -222,7 +218,7 @@ describe('bake.mjs --credits', () => {
     assert.equal(read()[0], stale);
   });
 
-  it('writes nothing when the manifest is not in the format the bake writes', () => {
+  it('exits without writing when the manifest is not in the bake output format', () => {
     const compact = JSON.stringify(JSON.parse(staleText()));
     const { android, ios, read } = checkouts(compact);
     const r = bake('--credits', '--android', android, '--ios', ios);
@@ -233,7 +229,7 @@ describe('bake.mjs --credits', () => {
   });
 
   for (const extra of [['--photos', 'originals'], ['--only', 'aurora'], ['--png', 'out'], ['--images-only']]) {
-    it(`refuses ${extra[0]}`, () => {
+    it(`rejects the ${extra[0]} option`, () => {
       const { android, ios } = checkouts(staleText());
       const r = bake('--credits', ...extra, '--android', android, '--ios', ios);
 

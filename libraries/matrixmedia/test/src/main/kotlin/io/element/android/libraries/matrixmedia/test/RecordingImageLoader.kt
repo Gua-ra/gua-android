@@ -18,7 +18,6 @@ import coil3.request.ImageResult
 import io.element.android.libraries.matrixmedia.api.FirstFrameDecoderFactory
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Loads nothing and keeps every request it is given, to check how an image was asked for. */
 class RecordingImageLoader(context: Context) {
     val requests: List<ImageRequest> get() = recorded
 
@@ -36,11 +35,9 @@ class RecordingImageLoader(context: Context) {
         .build()
 }
 
-/** Whether the request decodes the first frame only, so an animated image stays still. */
 val ImageRequest.isFirstFrameOnly: Boolean
     get() = decoderFactory === FirstFrameDecoderFactory
 
-/** Runs [block] with Remove animations turned on in the system settings. */
 fun withSystemAnimationsOff(context: Context, block: () -> Unit) {
     setSystemAnimationScale(context, 0f)
     try {
@@ -52,6 +49,6 @@ fun withSystemAnimationsOff(context: Context, block: () -> Unit) {
 
 private fun setSystemAnimationScale(context: Context, scale: Float) {
     Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
-    // Hidden API: the system calls it when the setting changes, which does not happen under Robolectric.
+    // Hidden API that the platform calls when the setting changes. Robolectric does not call it.
     ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, scale)
 }

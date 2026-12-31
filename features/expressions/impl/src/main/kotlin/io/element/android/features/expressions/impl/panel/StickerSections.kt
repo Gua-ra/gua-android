@@ -38,7 +38,7 @@ data class StickerSection(
 )
 
 internal object StickerSections {
-    /** Recent always shows, for its Create sticker tile; other sections show only with stickers in them. */
+    /** The Recent section is also shown when empty, because it contains the Create sticker tile. */
     fun build(
         recents: List<StickerImage>,
         library: StickerLibrary,

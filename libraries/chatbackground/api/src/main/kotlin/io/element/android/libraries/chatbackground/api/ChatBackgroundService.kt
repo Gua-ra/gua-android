@@ -15,19 +15,17 @@ import kotlinx.coroutines.flow.Flow
 interface ChatBackgroundService {
     fun preload()
 
-    /** The chat's own theme last known for [roomId], without waiting: no theme until the cache has loaded. */
     fun currentTheme(roomId: RoomId): ChatTheme
 
-    /** The cached theme first, then the server's, then every newer local change; the server is read again on each return to the foreground. */
     fun themeFlow(room: JoinedRoom): Flow<ChatTheme>
 
     fun isThemeUnderstoodFlow(room: JoinedRoom): Flow<Boolean>
 
     fun hasOwnThemeFlow(room: JoinedRoom): Flow<Boolean>
 
-    /** Applies only if newer than the current theme, so old events reached by scrolling back are ignored. */
+    /** Ignores events older than the current theme, because back pagination also delivers historical events. */
     fun onTimelineEvent(roomId: RoomId, eventId: EventId, timestamp: Long, contentJson: String?)
 
-    /** Edits the chat's stored content, or [default] when it has none, and applies it locally once the server accepts. A photo must be uploaded first. */
+    /** Edits the stored room theme, or [default] if the room has none. Photos must already be uploaded. */
     suspend fun set(room: JoinedRoom, edit: ChatThemeEdit, default: ChatThemeDefaultContent): Result<Unit>
 }

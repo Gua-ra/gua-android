@@ -33,14 +33,14 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `a plate is decoded at its frame's size, never larger than the picture`() {
+    fun `the plate is decoded at the frame size, capped at the size of the original image`() {
         assertThat(liveWallpaperPlateSize(Size(1151.6f, 2496.4f))).isEqualTo(IntSize(1152, 2496))
         assertThat(liveWallpaperPlateSize(Size(2048f, 4438.9f))).isEqualTo(IntSize(1290, 2796))
         assertThat(liveWallpaperPlateSize(Size(0f, 0f))).isEqualTo(IntSize(1, 1))
     }
 
     @Test
-    fun `a tile's plate is decoded for the frame over all of the tile's pixels, in the tile's appearance`() = withPlateArtwork { artwork ->
+    fun `a tile's plate is decoded at its aspect-fill size in the tile's appearance`() = withPlateArtwork { artwork ->
         val bounds = mutableStateOf<IntRect?>(IntRect(10, 2_000, 10 + 252, 2_000 + 448))
         listOf(true, false).forEach { isLight ->
             val bitmap = loadLiveThumbnailRun(context, LiveThumbnailTile(artwork, isLight, bounds))!!.plate!!.bitmap
@@ -50,15 +50,15 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 
     @Test
-    fun `an artwork without a plate runs without one`() = runTest {
+    fun `a tile without a plate starts at the still's time`() = runTest {
         val run = loadLiveThumbnailRun(context, LiveThumbnailTile(ChatArtwork.Silk, isLight = true, bounds = mutableStateOf(null)))
         assertThat(run!!.plate).isNull()
         assertThat(run.clock.time).isEqualTo(ChatArtwork.Silk.stillTime)
     }
 
     @Test
-    fun `the shader reads the plate upright over the whole frame, with the picture's stored values`() = withPlateArtwork { artwork ->
-        // The picture is tagged Display P3, so a conversion to the canvas's sRGB would change every value.
+    fun `the shader samples the plate upright over the whole frame without colour conversion`() = withPlateArtwork { artwork ->
+        // The image is tagged as Display P3. A colour conversion would change every pixel value.
         val plate = loadLiveWallpaperPlate(context, artwork, isLight = true, frame = Size(40f, 80f))!!
         assertThat(plate.bitmap.colorSpace!!.isSrgb).isFalse()
         val drawn = LiveWallpaperShaders.get(context, artwork)!!.drawn(plate)
@@ -69,7 +69,7 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 
     @Test
-    fun `a plate of another size still covers the frame, also one that starts outside the canvas`() = withPlateArtwork { artwork ->
+    fun `a plate of a different size is scaled to a frame that extends beyond the canvas`() = withPlateArtwork { artwork ->
         val plate = loadLiveWallpaperPlate(context, artwork, isLight = true, frame = Size(20f, 40f))!!
         val drawn = LiveWallpaperShaders.get(context, artwork)!!.drawn(plate, frame = Rect(-40f, -80f, 40f, 80f))
         listOf(12 to 22, 35 to 22, 12 to 75, 35 to 75).forEach { (x, y) ->
@@ -78,7 +78,7 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 
     @Test
-    fun `past its edge the plate repeats its last pixel, and between two pixels it blends them`() = withPlateArtwork { artwork ->
+    fun `the plate is clamped at its edges and interpolated between pixels`() = withPlateArtwork { artwork ->
         val plate = loadLiveWallpaperPlate(context, artwork, isLight = true, frame = Size(4f, 8f))!!
         val shader = LiveWallpaperShaders.get(context, artwork)!!
         val shifted = shader.drawn(plate, time = 2f)
@@ -90,7 +90,7 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 
     @Test
-    fun `every artwork with a plate starts on its still, in both appearances`() = runTest {
+    fun `the first live frame of every artwork with a plate matches its still in both appearances`() = runTest {
         val size = IntSize(645, 1398)
         ChatArtwork.entries.filter { it.hasPlate }.forEach { artwork ->
             val shader = LiveWallpaperShaders.get(context, artwork)!!
@@ -120,7 +120,6 @@ class LiveWallpaperPlateTest : RobolectricTest() {
     }
 }
 
-/** How far each block of the picture is from the same block of [other], in 8-bit steps of its mean colour. */
 private fun Bitmap.differencesFrom(other: Bitmap, block: Int = 43): List<Double> {
     fun Bitmap.meanColour(x: Int, y: Int): List<Double> {
         val pixels = IntArray(block * block).also { getPixels(it, 0, block, x, y, block, block) }

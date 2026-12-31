@@ -10,7 +10,7 @@ package io.element.android.features.expressions.impl.editor
 import java.text.BreakIterator
 import kotlin.math.max
 
-/** How the picture is framed: zoomed about the canvas centre, then moved by a fraction of the canvas side. */
+/** [scale] is relative to the aspect-fit size. The offsets of the image centre are fractions of the canvas side. */
 data class EditorFrame(
     val scale: Float,
     val offsetX: Float,
@@ -26,7 +26,7 @@ data class FrameRect(val left: Float, val top: Float, val right: Float, val bott
     val height: Float get() = bottom - top
 }
 
-/** The editor's square canvas; the preview and the 512 px output use the same layout at different sides. */
+/** Sizes are in pixels of the 512 px output. The editor preview scales them to its canvas size. */
 object EditorGeometry {
     const val CANVAS_SIZE = 512
     const val OUTLINE_WIDTH = 6
@@ -37,7 +37,6 @@ object EditorGeometry {
     const val MIN_SCALE = 0.25f
     const val MAX_SCALE = 6f
 
-    /** The picture fitted inside the canvas, then zoomed and moved by [frame]. */
     fun destination(sourceWidth: Int, sourceHeight: Int, canvasSide: Float, frame: EditorFrame): FrameRect {
         val fit = canvasSide / max(sourceWidth, sourceHeight)
         val width = sourceWidth * fit * frame.scale
@@ -53,10 +52,10 @@ object EditorGeometry {
         offsetY = (frame.offsetY + panY / canvasSide).coerceIn(-1f, 1f),
     )
 
-    /** The outline thickness in the picture's own pixels, so it is [OUTLINE_WIDTH] once fitted to the canvas. */
+    /** In pixels of the source image. */
     fun outlineWidth(sourceWidth: Int, sourceHeight: Int): Float = OUTLINE_WIDTH * max(sourceWidth, sourceHeight).toFloat() / CANVAS_SIZE
 
-    /** Ends at a whole character: half an emoji cannot be encoded, so the sticker would fail to save. */
+    /** Truncates at a grapheme boundary, because an unpaired surrogate cannot be encoded as UTF-8. */
     fun limitText(text: String): String {
         if (text.length <= MAX_TEXT_LENGTH) return text
         val characters = BreakIterator.getCharacterInstance().apply { setText(text) }

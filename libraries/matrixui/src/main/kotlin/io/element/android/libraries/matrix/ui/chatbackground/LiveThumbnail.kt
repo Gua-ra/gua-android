@@ -30,16 +30,15 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.UnitPoint
 
-/** One of a screen's [thumbnails]: covers the tile's still while they animate it. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 internal fun LiveThumbnail(artwork: ChatArtwork, thumbnails: LiveThumbnails) {
     val isLight = ElementTheme.isLightTheme
     var placedBounds by remember { mutableStateOf<IntRect?>(null) }
     var isVisible by remember { mutableStateOf(false) }
-    // A lazy row can keep a tile that has left it composed but not placed, and then its last bounds still lie in the row.
+    // A lazy row can keep an off-screen tile composed without placing it, which leaves a stale position in placedBounds.
     val bounds = remember { derivedStateOf { placedBounds.takeIf { isVisible } } }
-    // A plate belongs to one appearance, so the other one starts again from its still.
+    // Only the plate depends on the appearance. Tiles without a plate are retained when it changes.
     val tile = remember(thumbnails, artwork, isLight || !artwork.hasPlate) { LiveThumbnailTile(artwork, isLight, bounds) }
     DisposableEffect(thumbnails, tile) {
         thumbnails.add(tile)
@@ -63,13 +62,12 @@ private fun LiveThumbnailLayer(run: LiveThumbnailRun, anchor: UnitPoint) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // An offscreen layer caches the frame, so the shader runs once per tile frame, not on every redraw of the gallery.
+            // The offscreen layer caches the rendered frame, avoiding shader execution when the gallery redraws.
             .graphicsLayer {
                 alpha = run.clock.opacity
                 clip = true
                 compositingStrategy = CompositingStrategy.Offscreen
             }
-            // Inside the layer, so it fades with the frame and the still under it keeps only its own grain.
             .wallpaperGrain(rememberWallpaperGrain())
             .drawBehind {
                 val frame = liveWallpaperFrame(size, anchor)

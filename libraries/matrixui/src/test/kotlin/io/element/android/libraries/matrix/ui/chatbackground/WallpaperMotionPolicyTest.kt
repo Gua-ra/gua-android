@@ -22,7 +22,7 @@ class WallpaperMotionPolicyTest {
     )
 
     @Test
-    fun `a chat on screen with nothing over it animates`() {
+    fun `a visible chat that is not covered animates`() {
         assertThat(animating.motion).isEqualTo(WallpaperMotion.Animating)
     }
 
@@ -32,12 +32,12 @@ class WallpaperMotionPolicyTest {
     }
 
     @Test
-    fun `a sheet or the message menu over the chat pauses it`() {
+    fun `a covered chat pauses`() {
         assertThat(animating.copy(isCovered = true).motion).isEqualTo(WallpaperMotion.Paused)
     }
 
     @Test
-    fun `remove animations shows the still`() {
+    fun `disabled system animations show the still`() {
         assertThat(animating.copy(animationsEnabled = false).motion).isEqualTo(WallpaperMotion.Still)
     }
 
@@ -47,7 +47,7 @@ class WallpaperMotionPolicyTest {
     }
 
     @Test
-    fun `a thermal status of moderate or worse throttles`() {
+    fun `a thermal status of moderate or higher is treated as throttling`() {
         assertThat(isThermalThrottling(PowerManager.THERMAL_STATUS_NONE)).isFalse()
         assertThat(isThermalThrottling(PowerManager.THERMAL_STATUS_LIGHT)).isFalse()
         listOf(
@@ -67,18 +67,18 @@ class WallpaperMotionPolicyTest {
     }
 
     @Test
-    fun `a tripped frame watchdog shows the still`() {
+    fun `an exceeded frame budget shows the still`() {
         assertThat(animating.copy(isOverFrameBudget = true).motion).isEqualTo(WallpaperMotion.Still)
     }
 
     @Test
-    fun `the still wins over a pause`() {
+    fun `the still takes precedence over a pause`() {
         val policy = animating.copy(isOnScreen = false, isCovered = true, isPowerSaveMode = true)
         assertThat(policy.motion).isEqualTo(WallpaperMotion.Still)
     }
 
     @Test
-    fun `the still shows until the shader has drawn, and whenever the policy asks for it`() {
+    fun `the still is shown whenever the live view may not fully cover it`() {
         assertThat(liveArtShowsStill(WallpaperMotion.Animating, hasDrawn = false)).isTrue()
         assertThat(liveArtShowsStill(WallpaperMotion.Paused, hasDrawn = false)).isTrue()
         assertThat(liveArtShowsStill(WallpaperMotion.Animating, hasDrawn = true)).isFalse()

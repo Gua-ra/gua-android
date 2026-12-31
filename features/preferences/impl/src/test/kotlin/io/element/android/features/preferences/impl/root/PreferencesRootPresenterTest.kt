@@ -162,7 +162,7 @@ class PreferencesRootPresenterTest {
     }
 
     @Test
-    fun `present - the Chat theme row follows the chat backgrounds flag`() = runTest {
+    fun `present - the Chat themes item is shown only when the feature flag is enabled`() = runTest {
         createPreferencesRootPresenter(
             featureFlagService = FakeFeatureFlagService().apply {
                 setFeatureEnabled(FeatureFlags.ChatBackgrounds, false)

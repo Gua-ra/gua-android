@@ -333,7 +333,7 @@ class RoomDetailsViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1500dp")
     @Test
-    fun `the chat theme row names a chat without a theme of its own Default`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the chat theme row displays Default when the room has no theme`() = runAndroidComposeUiTest<ComponentActivity> {
         setRoomDetailView(
             state = aRoomDetailsState(
                 eventSink = EventsRecorder(expectEvents = false),
@@ -345,7 +345,7 @@ class RoomDetailsViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1500dp")
     @Test
-    fun `the chat theme row names a photo this build lacks after its fallback`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the chat theme row displays the fallback preset name for an unavailable photo`() = runAndroidComposeUiTest<ComponentActivity> {
         val wolf = ChatArtwork.PhotoManedWolfSmiling
         setRoomDetailView(
             state = aRoomDetailsState(
@@ -359,7 +359,7 @@ class RoomDetailsViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1500dp")
     @Test
-    fun `the chat theme row still opens the theme without permission`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the chat theme row opens the theme screen even without permission to change the theme`() = runAndroidComposeUiTest<ComponentActivity> {
         ensureCalledOnce { callback ->
             setRoomDetailView(
                 state = aRoomDetailsState(

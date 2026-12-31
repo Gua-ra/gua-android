@@ -74,7 +74,6 @@ internal fun ExpressionPanelView(
     val isSearchFocused by searchInteractionSource.collectIsFocusedAsState()
     val isImeVisible = WindowInsets.isImeVisible
     var wasImeVisible by remember { mutableStateOf(isImeVisible) }
-    // The keyboard coming back for the composer, not for the panel's own search, means the user went back to typing.
     LaunchedEffect(isImeVisible) {
         if (isImeVisible && !wasImeVisible && !isSearchFocused) state.eventSink(ExpressionPanelEvent.Close)
         wasImeVisible = isImeVisible

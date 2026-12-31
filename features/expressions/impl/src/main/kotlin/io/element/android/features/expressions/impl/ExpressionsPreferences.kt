@@ -18,7 +18,6 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import kotlinx.coroutines.CoroutineScope
 import java.io.File
 
-/** This device's sticker and GIF data, in the session's directory, which signing out deletes. */
 @SingleIn(SessionScope::class)
 @Inject
 class ExpressionsPreferences(

@@ -35,9 +35,9 @@ sealed class StickerSendException(cause: Throwable) : Exception(cause) {
 }
 
 interface StickerSender {
-    /** Uploads [file] as plain media, never encrypted, so the image can be reused in any chat. */
+    /** Uploads [file] unencrypted, because the image is reused across encrypted and unencrypted rooms. */
     suspend fun upload(file: StickerFile): Result<StickerImage>
 
-    /** Sends an image the server already has; there is no local echo while it sends. */
+    /** [image] must already be uploaded. The event is sent without a local echo. */
     suspend fun send(image: StickerImage, relation: StickerRelation): Result<EventId>
 }

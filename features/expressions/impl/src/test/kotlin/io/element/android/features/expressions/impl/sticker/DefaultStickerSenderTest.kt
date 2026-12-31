@@ -30,7 +30,7 @@ class DefaultStickerSenderTest {
     )
 
     @Test
-    fun `an image is sent as an m-sticker event with its info`() = runTest {
+    fun `sends the image and its info in a sticker event`() = runTest {
         val sends = mutableListOf<Pair<String, String>>()
         val sender = createSender(sendRawResult = { type, content ->
             sends += type to content
@@ -46,7 +46,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `a reply and a thread add their relation`() = runTest {
+    fun `sets the event relation for replies and threads`() = runTest {
         val contents = mutableListOf<String>()
         val sender = createSender(sendRawResult = { _, content ->
             contents += content
@@ -65,7 +65,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `a failed send is a send failure`() = runTest {
+    fun `returns SendFailed when sending fails`() = runTest {
         val sender = createSender(sendRawResult = { _, _ -> Result.failure(Exception("offline")) })
 
         val result = sender.send(cat, StickerRelation.None)
@@ -74,7 +74,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `an upload returns the image at its display size`() = runTest {
+    fun `returns the uploaded image with its display dimensions`() = runTest {
         val matrixClient = FakeMatrixClient().apply { givenUploadMediaResult(Result.success("mxc://gua.global/new")) }
         val sender = createSender(matrixClient = matrixClient)
 
@@ -90,7 +90,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `a failed upload is an upload failure`() = runTest {
+    fun `returns UploadFailed when the upload fails`() = runTest {
         val matrixClient = FakeMatrixClient().apply { givenUploadMediaResult(Result.failure(Exception("offline"))) }
         val sender = createSender(matrixClient = matrixClient)
 

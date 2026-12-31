@@ -13,8 +13,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class StoredChatBackground(
     @SerialName("content") val contentJson: String,
-    /** Null for no event, or a server reply without one. */
     @SerialName("event_id") val eventId: String?,
-    /** The event's server timestamp, or the previous one plus 1 ms for a change sent from this device that the server has not echoed yet. */
+    /** `origin_server_ts` in milliseconds. A local change uses the previous timestamp plus 1 until the server confirms it. */
     @SerialName("ts") val timestamp: Long,
 )
