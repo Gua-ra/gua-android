@@ -49,7 +49,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a card is read with the token in its header`() = runTest {
+    fun `a card request sends the token in the Authorization header`() = runTest {
         server.enqueue(json(aCardJson("Pottery")))
 
         val answer = (api.card(service, A_TOKEN, "pottery") as ApiResult.Success).value
@@ -64,7 +64,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `the code and the verifier leave in the body only`() = runTest {
+    fun `the authorization code and verifier are sent only in the request body`() = runTest {
         server.enqueue(json("""{"token": "$A_TOKEN", "expires_in": 3600}"""))
 
         val issued = (api.connect(service, code = "a-code", verifier = "a-verifier") as ApiResult.Success).value
@@ -79,7 +79,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a refused code is a failure, whatever its status`() = runTest {
+    fun `a rejected authorization code fails for every error status`() = runTest {
         listOf(400, 401, 404, 409, 413, 503).forEach { status ->
             server.enqueue(json("""{"error": "invalid_grant"}""").setResponseCode(status))
             assertWithMessage("$status").that(api.connect(service, "a-code", "a-verifier")).isEqualTo(ApiResult.Failed())
@@ -87,7 +87,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a token that a header cannot hold is refused`() = runTest {
+    fun `a connection response with an invalid token or lifetime is rejected`() = runTest {
         listOf(
             """{"expires_in": 3600}""",
             """{"token": "$A_TOKEN"}""",
@@ -104,7 +104,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a connection is ended with its own token, and a failure is ignored`() = runTest {
+    fun `disconnect sends the token and ignores failures`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         api.disconnect(service, A_TOKEN)
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
@@ -116,7 +116,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `an offer and the sheet have their own addresses`() = runTest {
+    fun `the payment offer and payment sheet are requested from their endpoints`() = runTest {
         server.enqueue(json("""{"state": "paid", "title": "Pottery"}"""))
         assertThat(api.paymentOffer(service, A_TOKEN, "pottery")).isInstanceOf(ApiResult.Success::class.java)
         assertThat(server.takeRequest().path).isEqualTo("/api/gua/v1/cards/pottery/payment")
@@ -128,7 +128,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a code is asked for with the amount the person saw`() = runTest {
+    fun `a payment code request includes the option and displayed amount`() = runTest {
         server.enqueue(json(aCodeJson(minor = 84_000)))
 
         val answer = (api.paymentCode(service, A_TOKEN, "pottery", optionId = "adults", minor = 84_000) as ApiResult.Success).value
@@ -140,13 +140,13 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a code for another amount is a failure`() = runTest {
+    fun `a payment code for a different amount is rejected`() = runTest {
         server.enqueue(json(aCodeJson(minor = 84_001)))
         assertThat(api.paymentCode(service, A_TOKEN, "pottery", "adults", minor = 84_000)).isEqualTo(ApiResult.Failed())
     }
 
     @Test
-    fun `a conflict brings the new offer, and only for a code`() = runTest {
+    fun `a conflict returns the changed offer only for payment code requests`() = runTest {
         val conflict = """
             {"error": "changed", "message": "The amount changed.",
              "payment": {"state": "open", "title": "Pottery", "options": [{"id": "adults", "label": "Adult tickets", "minor": 100}]}}
@@ -162,7 +162,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `an ended connection and an unknown card are told apart from failures`() = runTest {
+    fun `unauthorized and not found statuses are distinguished from other failures`() = runTest {
         listOf(
             401 to ApiResult.Unauthorized,
             404 to ApiResult.NotFound,
@@ -178,7 +178,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `too many requests say how long to wait, within an hour`() = runTest {
+    fun `the retry delay defaults to one minute and is capped at one hour`() = runTest {
         listOf<Pair<String?, Duration>>(
             "120" to 2.minutes,
             "864000" to 1.hours,
@@ -194,7 +194,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a redirect is not followed`() = runTest {
+    fun `redirects are not followed`() = runTest {
         val elsewhere = MockWebServer()
         listOf(301, 302, 307, 308).forEach { status ->
             server.enqueue(MockResponse().setResponseCode(status).setHeader("Location", elsewhere.url("/api/gua/v1/cards/pottery")))
@@ -206,7 +206,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `an answer that is not a json object is a failure`() = runTest {
+    fun `an invalid or non-JSON response is rejected`() = runTest {
         listOf(
             json(""),
             json("{"),
@@ -224,13 +224,13 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `brackets inside a text do not count as depth`() = runTest {
+    fun `brackets inside a JSON string do not count towards the nesting depth`() = runTest {
         server.enqueue(json(aCardJson(title = "\\\"[[[[[[[[[[[[[[[[[[[[[[[[")))
         assertThat(api.card(service, A_TOKEN, "pottery")).isInstanceOf(ApiResult.Success::class.java)
     }
 
     @Test
-    fun `an answer is read up to its limit, whatever length it declares`() = runTest {
+    fun `a response that exceeds the size limit is rejected regardless of its declared length`() = runTest {
         fun card(size: Int) = aCardJson().dropLast(1).let { start -> start + " ".repeat(size - start.length - 1) + "}" }
         server.enqueue(json(card(32 * 1024)))
         assertThat(api.card(service, A_TOKEN, "pottery")).isInstanceOf(ApiResult.Success::class.java)
@@ -246,7 +246,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `a sheet that this version cannot show is not there`() = runTest {
+    fun `an unsupported payment sheet is reported as not found`() = runTest {
         server.enqueue(json("""{"v": 1, "locale": "pt-BR", "currency": "BRL", "texts": {}, "apps": []}"""))
         assertThat(api.paymentSheet(service, A_TOKEN)).isEqualTo(ApiResult.NotFound)
         server.enqueue(MockResponse().setResponseCode(500))
@@ -254,7 +254,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `no request is repeated after a lost connection`() = runTest {
+    fun `a payment code request is not retried after a lost connection`() = runTest {
         server.enqueue(json(aCardJson()))
         api.card(service, A_TOKEN, "pottery")
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
@@ -265,7 +265,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `cancelling stops a request that the service does not answer`() = runTest {
+    fun `cancellation aborts a pending request`() = runTest {
         server.enqueue(json(aCardJson()).setBodyDelay(1, TimeUnit.HOURS))
         val job = CoroutineScope(Dispatchers.IO).launch { api.card(service, A_TOKEN, "pottery") }
         assertThat(server.takeRequest(5, TimeUnit.SECONDS)).isNotNull()
@@ -274,7 +274,7 @@ class DefaultServiceCardApiTest {
     }
 
     @Test
-    fun `the client follows no redirect and keeps no cookie, no cache and no interceptor`() {
+    fun `the HTTP client has no redirects, cookies, cache or interceptors`() {
         val client = ServiceCardHttpClient.create().okHttpClient
         assertThat(client.followRedirects).isFalse()
         assertThat(client.followSslRedirects).isFalse()

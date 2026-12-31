@@ -11,9 +11,9 @@ import io.element.android.features.servicecards.api.sheet.ConnectReason
 
 data class ConnectQuestionState(
     val reason: ConnectReason,
-    /** Address of the service, shown for the user to verify before signing in. */
+    /** Service address, displayed for the user to verify before signing in. */
     val address: String,
-    /** Null when the display name of the sender is not suitable for the title. */
+    /** Null when the sender's display name is missing or not allowed in the title. */
     val serviceName: String?,
     val canPay: Boolean,
     val canOpenPortal: Boolean,

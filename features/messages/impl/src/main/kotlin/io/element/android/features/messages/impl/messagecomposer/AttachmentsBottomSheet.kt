@@ -112,7 +112,7 @@ private fun AttachmentSourcePickerMenu(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TakePhoto())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_camera_photo)) },
         )
-        // GUA FORK: a payment receipt can only be a photo or a file.
+        // GUA FORK: a payment receipt can only come from the camera, the gallery or a file.
         val isReceipt = state.receipt != null
         if (!isReceipt) {
             ListItem(

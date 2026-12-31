@@ -71,13 +71,13 @@ import io.element.android.libraries.designsystem.theme.messageFromOtherBackgroun
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
-/** [onSeeCurrentValuesClick] is null on screens without a connect sheet. */
+/** [onSeeCurrentValuesClick] is null on screens that do not host the service card sheet. The button is then hidden. */
 @Composable
 fun ServiceCardView(
     state: ServiceCardViewState,
     onSeeCurrentValuesClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** True while the message is a selection toggle. */
+    /** True in selection mode, where the message is exposed to accessibility services as a checkbox. */
     hideActionFromAccessibility: Boolean = false,
 ) {
     val isInsideMessage = state.card.replaces == CardReplaces.Quote
@@ -188,14 +188,14 @@ private fun CurrentContent(state: ServiceCardViewState) {
     CardRows(rows = content.rows, isDimmed = false)
 }
 
-/** Omits the status, the progress and the note of the message, which can be outdated. */
+/** Omits the status, progress and note of the message because they may be outdated. */
 @Composable
 private fun ColumnScope.NotAvailableContent(state: ServiceCardViewState, freshness: CardFreshness) {
     val content = state.content
     StatusHeading(CardStatus(tone = CardTone.Neutral, text = stringResource(R.string.gua_service_card_unavailable), icon = CardIcon.Info))
     AgeLine(freshness)
     val valueRow = content.value?.let { value ->
-        // The text after the dot repeats the labels of the rows below.
+        // The text after the middle dot duplicates the labels of the rows below.
         CardRow(label = value.label.substringBefore('·').trimEnd(), text = value.amount(), detail = value.detail, tone = CardTone.Neutral, isSeparated = false)
     }
     CardRows(rows = (listOfNotNull(valueRow) + content.rows).toImmutableList(), isDimmed = true)
@@ -293,7 +293,7 @@ private fun ProgressBar(percent: Int, isDescribed: Boolean) {
             .clip(CircleShape)
             .background(ServiceCardColors.track)
             .border(1.dp, ServiceCardColors.trackBorder, CircleShape)
-            // The progress text next to the status describes the same value.
+            // The progress text already exposes this value to accessibility services.
             .then(if (isDescribed) Modifier.clearAndSetSemantics { } else Modifier.progressSemantics(fraction)),
     ) {
         Box(
@@ -392,7 +392,10 @@ private fun CardRowView(row: CardRow, isDimmed: Boolean) {
     }
 }
 
-/** Keeps only the no-break spaces of amounts when a group of joined words is wider than the card, to prevent a line break inside a word. */
+/**
+ * When a segment is wider than the card, drops the no-break spaces supplied by the service because the text would otherwise wrap inside a word.
+ * Those added by [withNoBreakSpaces] remain.
+ */
 @Composable
 private fun RowDetail(detail: String) {
     val style = ElementTheme.typography.fontBodyMdRegular
@@ -477,7 +480,7 @@ private fun CardTone.backgroundColor(): Color = when (this) {
     CardTone.Positive -> ServiceCardColors.positiveBackground
 }
 
-/** The order for screen readers. The status comes before the amount, although it is displayed below it. */
+/** Traversal order for screen readers. The status precedes the amount, although it is displayed below it. */
 private object ReadingOrder {
     const val TITLE = 0f
     const val STATUS = 1f

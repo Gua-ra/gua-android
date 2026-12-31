@@ -220,14 +220,14 @@ private fun Warning(text: String, sheet: PaymentSheet, modifier: Modifier = Modi
     )
 }
 
-/** Leaves room above the notice for the pinned amount, which would cover it. */
+/** Scrolls the notice into view, leaving space above it for the pinned amount that would otherwise cover it. */
 @Composable
 private fun Modifier.comesIntoView(noticeCount: Int): Modifier {
     val requester = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val room = with(LocalDensity.current) { 64.dp.scaledWithText().toPx() }
     LaunchedEffect(noticeCount) {
-        // A new notice has no position until the next frame.
+        // A new notice is not laid out until the next frame.
         withFrameNanos { }
         requester.bringIntoView(Rect(left = 0f, top = -room, right = size.width.toFloat(), bottom = size.height.toFloat()))
     }
@@ -326,7 +326,7 @@ private fun AppFailure(failure: PaymentAppFailure, state: PaymentState, sheet: P
         modifier = modifier.comesIntoView(state.noticeCount),
         link = failure.storeTarget?.let {
             {
-                // Less prominent for a missing app, to avoid the installation of a wrong app.
+                // De-emphasized for a missing app to discourage installing the wrong one.
                 PaymentLink(
                     text = sheet.texts[PaymentSheetText.StoreAndroid],
                     icon = CompoundIcons.PopOut().takeIf { !failure.isMissing },
@@ -386,7 +386,7 @@ private fun PaymentAppButton(
     val pngLogo = if (isLight) app.logo else app.darkLogo ?: app.logo
     val logo = rememberLogo(pngLogo)
     val background = app.background?.let { Color(it) }
-        // A logo without a dark variant is designed for a light background.
+        // Logos without a dark variant are designed for a light background.
         ?: if (pngLogo != null && pngLogo == app.logo) Color.White else ElementTheme.colors.bgCanvasDefault
     val textColor = if (background.luminance() < DARK_BACKGROUND_LUMINANCE) Color.White else Color.Black
     val description = listOfNotNull(app.name, targetName, lastOpenedText).joinToString()
@@ -432,7 +432,7 @@ private fun PaymentAppButton(
     }
 }
 
-/** Logos of the same area look equally large. */
+/** Normalizes the area to give logos with different aspect ratios the same visual size. */
 private fun ImageBitmap.shownSize(): DpSize {
     val ratio = width.toFloat() / height
     val shownHeight = sqrt(LOGO_AREA / ratio).coerceAtMost(MAX_LOGO_HEIGHT)
@@ -449,7 +449,7 @@ private fun Color.contrastWith(other: Color): Float {
 
 private const val MIN_OUTLINE_CONTRAST = 3f
 
-/** Luminance at which white and black text have the same contrast. */
+/** Luminance at which white and black text have equal contrast. */
 private const val DARK_BACKGROUND_LUMINANCE = 0.179f
 
 @Composable

@@ -141,7 +141,7 @@ internal fun aPaymentStateToPay(note: String? = null, eventSink: (PaymentEvent) 
     )
 }
 
-/** Null [details] represent a code that is still being requested. */
+/** Null [details] represents a pending code request. */
 internal fun aSmallerPaymentState(
     details: PaymentDetails? = anIssuedCode(minor = 50_000, balance = PaymentBalance(open = AN_AMOUNT, after = 109_000)).details(),
 ) = aPaymentState(

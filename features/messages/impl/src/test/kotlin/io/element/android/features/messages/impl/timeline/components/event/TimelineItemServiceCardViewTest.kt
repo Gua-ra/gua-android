@@ -65,7 +65,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     )
 
     @Test
-    fun `the pay button opens the sheet, the question or the page`() {
+    fun `the pay button opens the payment sheet, connect prompt or payment page depending on the pay action`() {
         val expectedEvents = mapOf(
             CardPayAction.OpenSheet to ServiceCardSheetEvent.Pay(target),
             CardPayAction.Connect to ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay),
@@ -89,7 +89,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without a pay action the other buttons stay`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `only the pay button is hidden when there is no pay action`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(CardPayAction.None)
         onAllNodesWithText(A_PAY_ACTION.label).assertCountEquals(0)
         onNodeWithText(A_DETAILS_ACTION.label).performClick()
@@ -97,14 +97,14 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the current values ask to connect first`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `requesting current values opens the connect prompt`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(CardPayAction.Connect)
         onNodeWithText(SEE_CURRENT_VALUES).performClick()
         sheetEvents.assertSingle(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.SeeCurrentValues))
     }
 
     @Test
-    fun `holding a button of the card is a long click on the message and opens nothing`() {
+    fun `long-pressing a card button triggers the message long-press action without opening the URL`() {
         for (label in listOf(A_PAY_ACTION.label, A_DETAILS_ACTION.label, SEE_CURRENT_VALUES)) {
             ensureCalledOnce { onLongClick ->
                 runAndroidComposeUiTest<ComponentActivity> {
@@ -118,7 +118,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `holding the card beside its buttons is left to the bubble`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the card does not handle a long press outside its buttons`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(CardPayAction.Connect, onLongClick = EnsureNeverCalled())
         onNodeWithText(target.title, useUnmergedTree = true).performTouchInput { longClick() }
         links.assertEmpty()
@@ -127,7 +127,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "+en")
-    fun `the card speaks the language of its approval`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the card uses the approved service locale`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(CardPayAction.Connect, locale = ServiceLocale.BrazilianPortuguese, senderDisplayName = "Craft")
         onNodeWithText("Ver valores atuais").performClick()
         sheetEvents.assertSingle(
@@ -139,7 +139,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a screen without a sheet opens the page`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the pay button opens the payment page on a screen without a sheet`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(CardPayAction.OpenSheet, hasSheet = false)
         onAllNodesWithText(SEE_CURRENT_VALUES).assertCountEquals(0)
         onNodeWithText(A_PAY_ACTION.label).performClick()
@@ -147,7 +147,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `everything that can be tapped is hidden from screen readers while the row is a selection toggle`() {
+    fun `card buttons are hidden from accessibility services only in selection mode`() {
         val hiddenAncestor = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
         val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
         for (isToggle in listOf(false, true)) {
@@ -161,7 +161,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the touch targets of the buttons are 48 dp high and do not overlap`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `button touch targets are at least 48 dp high and do not overlap`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(CardPayAction.OpenSheet)
         val (pay, details) = listOf(A_PAY_ACTION, A_DETAILS_ACTION).map { action ->
             onNodeWithText(action.label).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).fetchSemanticsNode().touchBoundsInRoot
@@ -171,7 +171,7 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `in the bubble the card stands for the text, and the time is below the buttons`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the card replaces the message text and the timestamp is placed below its buttons`() = runAndroidComposeUiTest<ComponentActivity> {
         val event = aTimelineItemEvent(isMine = false, content = content)
         setSafeContent(clearAndroidUiDispatcher = true) {
             CompositionLocalProvider(LocalTimelineItemPresenterFactories provides aFakeTimelineItemPresenterFactories()) {

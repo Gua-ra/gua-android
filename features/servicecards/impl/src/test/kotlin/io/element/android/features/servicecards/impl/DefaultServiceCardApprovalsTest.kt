@@ -23,14 +23,14 @@ class DefaultServiceCardApprovalsTest {
     private val otherService = source.copy(service = aServiceOrigin("https://other.example.org"))
 
     @Test
-    fun `an empty list approves nothing and turns the feature off`() {
+    fun `an empty allowlist approves no source and disables the feature`() {
         val approvals = approvals("")
         assertThat(approvals.isEmpty).isTrue()
         assertThat(approvals.isApproved(source)).isFalse()
     }
 
     @Test
-    fun `an entry approves one sender, service and room together`() {
+    fun `a room-specific entry approves only the exact sender, service and room`() {
         val approvals = approvals(source.approvalEntries().first())
         assertThat(approvals.isEmpty).isFalse()
         assertThat(approvals.isApproved(source)).isTrue()
@@ -38,7 +38,7 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `the entry for any room still fixes the sender and the service`() {
+    fun `a wildcard entry approves the sender and service in every room`() {
         val approvals = approvals(source.approvalEntries().last())
         assertThat(approvals.isApproved(source)).isTrue()
         assertThat(approvals.isApproved(otherRoom)).isTrue()
@@ -46,14 +46,14 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `a list may hold more than one entry, with spaces`() {
+    fun `comma-separated entries can be surrounded by whitespace`() {
         val approvals = approvals(" ${otherSender.approvalEntries().first()} ,\n${source.approvalEntries().first()},")
         assertThat(approvals.isApproved(source)).isTrue()
         assertThat(approvals.isApproved(otherSender)).isTrue()
     }
 
     @Test
-    fun `anything that is not a lower-case hash is left out`() {
+    fun `entries without a valid lower-case hash are ignored`() {
         val entry = source.approvalEntries().first()
         listOf(entry.uppercase(), entry.dropLast(1), entry + "0", "*", "@craft:example.org", " , ,").forEach { list ->
             assertThat(approvals(list).isEmpty).isTrue()
@@ -61,7 +61,7 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `an entry may name the language of its cards`() {
+    fun `an entry can specify the service locale`() {
         val entry = source.approvalEntries().first()
         mapOf(
             "pt-BR" to ServiceLocale.BrazilianPortuguese,
@@ -77,7 +77,7 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `a language the app does not ship still approves`() {
+    fun `an entry with an unsupported language approves the source without a locale`() {
         val entry = source.approvalEntries().first()
         listOf("de", "pt", "pt-PT", "", "pt-BR:fr", "x").forEach { suffix ->
             val approvals = approvals("$entry:$suffix")
@@ -87,7 +87,7 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `the entry of the room comes before the one of every room`() {
+    fun `the locale of a room-specific entry takes precedence over that of a wildcard entry`() {
         val (room, anyRoom) = source.approvalEntries()
         approvals("$anyRoom:fr, $room:pt-BR").let {
             assertThat(it.locale(source)).isEqualTo(ServiceLocale.BrazilianPortuguese)
@@ -97,7 +97,7 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `a language approves nothing without a hash`() {
+    fun `a language without a valid hash is ignored`() {
         val entry = source.approvalEntries().first()
         listOf("pt-BR", ":pt-BR", "${entry.uppercase()}:pt-BR").forEach { list ->
             assertThat(approvals(list).isEmpty).isTrue()
@@ -105,7 +105,7 @@ class DefaultServiceCardApprovalsTest {
     }
 
     @Test
-    fun `the languages the app ships`() {
+    fun `language tags resolve to the supported service locales`() {
         mapOf(
             "en" to ServiceLocale.English,
             "en-GB" to ServiceLocale.English,

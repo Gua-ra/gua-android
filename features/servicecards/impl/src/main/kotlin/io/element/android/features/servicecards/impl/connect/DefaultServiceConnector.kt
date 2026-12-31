@@ -64,7 +64,7 @@ class DefaultServiceConnector(
     override fun handleReturn(intent: Intent): Boolean {
         val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && ConnectReturnLink.matches(it) } ?: return false
         val attempt = pending.get()
-        // Any app can send this intent. A wrong state must not end the pending attempt.
+        // Any app can send this intent. An invalid state must not cancel the pending attempt.
         if (attempt != null && uri.single("state")?.let(attempt::hasState) == true && pending.compareAndSet(attempt, null)) {
             onReturned(attempt, uri)
         }
@@ -97,7 +97,7 @@ class DefaultServiceConnector(
             } else {
                 ServiceConnectState.Failed(attempt.source, ServiceConnectFailure.Unavailable)
             }
-            // Keeps the current state when the user closed this attempt or started another one.
+            // No effect if the user has closed this attempt or started another one.
             _state.compareAndSet(connecting, result)
         }
     }
@@ -110,7 +110,7 @@ class DefaultServiceConnector(
         }
         val replaced = store.save(attempt.sessionId, issued.toConnection(attempt.source))
         if (replaced != null) appCoroutineScope.launch { api.disconnect(service, replaced.token) }
-        // Check after saving. If the account signs out later, SignedOutAccountsCleaner removes the connection.
+        // Check after saving to detect a sign-out during the exchange. SignedOutAccountsCleaner handles any later sign-out.
         if (!isSignedIn(attempt.sessionId)) store.remove(attempt.sessionId, service, issued.token)
         val isSaved = store.connection(attempt.sessionId, service)?.token == issued.token
         if (!isSaved) api.disconnect(service, issued.token)

@@ -18,7 +18,7 @@ import io.element.android.libraries.di.annotations.ApplicationContext
 
 /** [ADDRESS] must match the intent filter in the app manifest, and assetlinks.json on gua.global must list this app. */
 interface ConnectReturnLink {
-    /** Do not start a connection when this returns false, because another app would receive the code. */
+    /** Returns false if another app would open the return link and receive the authorization code. Do not start an attempt in that case. */
     fun opensThisApp(): Boolean
 
     companion object {
@@ -33,7 +33,7 @@ interface ConnectReturnLink {
 class DefaultConnectReturnLink(@ApplicationContext private val context: Context) : ConnectReturnLink {
     override fun opensThisApp(): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, ConnectReturnLink.ADDRESS.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-        // An unverified link resolves to the browser, or to the system chooser on older Android versions.
+        // An unverified App Link resolves to the browser, or to the system chooser on older Android versions.
         val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
         return resolved?.activityInfo?.packageName == context.packageName
     }

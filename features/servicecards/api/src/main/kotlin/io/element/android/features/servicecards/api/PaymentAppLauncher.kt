@@ -10,13 +10,13 @@ package io.element.android.features.servicecards.api
 import androidx.compose.ui.graphics.ImageBitmap
 import io.element.android.features.servicecards.api.payment.PaymentTarget
 
-/** Do not log or send which payment apps are installed. */
+/** The set of installed payment apps is private user information and must not be logged or transmitted. */
 interface PaymentAppLauncher {
     fun isInstalled(target: PaymentTarget): Boolean
 
     fun open(target: PaymentTarget): Boolean
 
-    /** Call only after a tap on the store button. */
+    /** Call only in response to a tap on the store button. */
     fun openStore(target: PaymentTarget): Boolean
 
     suspend fun icon(target: PaymentTarget): ImageBitmap?

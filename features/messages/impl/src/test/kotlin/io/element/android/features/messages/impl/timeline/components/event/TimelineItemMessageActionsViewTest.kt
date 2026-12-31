@@ -45,7 +45,7 @@ class TimelineItemMessageActionsViewTest : RobolectricTest() {
     private val message = aTimelineItemTextContent(body = "Autumn programme").copy(actions = persistentListOf(first, second))
 
     @Test
-    fun `clicking an action opens its url through the link flow`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `clicking an action button invokes the link click callback with its URL`() = runAndroidComposeUiTest<ComponentActivity> {
         val onLinkClick = EventsRecorder<Link>()
         setContent {
             TimelineItemMessageActionsView(actions = persistentListOf(first, second), onLinkClick = onLinkClick, onLongClick = EnsureNeverCalled())
@@ -55,7 +55,7 @@ class TimelineItemMessageActionsViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `holding an action is a long click on the message and opens nothing`() {
+    fun `long-pressing an action button triggers the message long-press action without opening the URL`() {
         listOf(first, second).forEach { action ->
             ensureCalledOnce { onLongClick ->
                 runAndroidComposeUiTest<ComponentActivity> {
@@ -67,7 +67,7 @@ class TimelineItemMessageActionsViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `holding the message beside its actions is one long click too`() = ensureCalledOnce { onLongClick ->
+    fun `long-pressing the message outside its action buttons triggers the long-press action once`() = ensureCalledOnce { onLongClick ->
         runAndroidComposeUiTest<ComponentActivity> {
             setMessage(onLinkClick = EventsRecorder(expectEvents = false), onLongClick = onLongClick)
             onNodeWithTag(TestTags.messageBubble.value).performTouchInput { longClick(Offset(8f, 8f)) }
@@ -75,7 +75,7 @@ class TimelineItemMessageActionsViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `an action still opens after it was held`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `clicking an action button after a long press opens its URL`() = runAndroidComposeUiTest<ComponentActivity> {
         val onLinkClick = EventsRecorder<Link>()
         setMessage(onLinkClick = onLinkClick, onLongClick = {})
         onNodeWithText(first.label).performTouchInput { longClick() }
@@ -85,7 +85,7 @@ class TimelineItemMessageActionsViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `each action is a button with a 48 dp touch target`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `each action is a button with a touch target of at least 48 dp`() = runAndroidComposeUiTest<ComponentActivity> {
         setContent {
             TimelineItemMessageActionsView(
                 actions = persistentListOf(first, second),

@@ -30,7 +30,7 @@ object ServiceCardCodec {
     private const val MAX_ROWS = 6
     private const val MAX_REFRESH_SECONDS = 86_400L
 
-    /** The caller must check the card against the rest of the message. */
+    /** Callers must also validate the card against the message that contains it. */
     fun decodeCard(card: JsonElement?): ServiceCard? {
         if (card !is JsonObject || card.isNestedDeeperThan(MAX_LEVELS) || card.toString().toByteArray().size > MAX_BYTES) return null
         return card.readStrictly {

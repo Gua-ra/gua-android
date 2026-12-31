@@ -16,23 +16,26 @@ import io.element.android.features.servicecards.api.payment.PaymentSheet
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration
 
-/** Card reads run in the session scope: they continue when a card scrolls off screen, and copies of the same card share them. */
+/** Card requests run in the session scope. They outlive the timeline item that triggered them and are shared by all copies of a card. */
 interface ServiceCardService {
     /** Call once per session. */
     fun start()
 
     /**
-     * Collect the flow only while the card is on screen: collection triggers a read when the values are missing or expired, and each
-     * time the app returns to the foreground.
+     * Collect only while the card is on screen. Collection fetches the card if its cached response is missing or expired. A collected card
+     * is also refetched each time the app returns to the foreground.
      */
     fun liveCard(source: ServiceCardSource, ref: String): Flow<LiveCardState>
 
     fun lastLiveCard(source: ServiceCardSource, ref: String): LiveCardState
 
-    /** Concurrent calls for the same card share one read. */
+    /** Concurrent calls for the same card share one request. */
     suspend fun refresh(source: ServiceCardSource, ref: String)
 
-    /** A card newer than the saved values triggers a new read. [sentAt] is homeserver time, in milliseconds. */
+    /**
+     * Reports a card message shown in the timeline. Visible cards of the same service are refetched if their values predate it.
+     * [sentAt] is the `origin_server_ts` of the message, in milliseconds.
+     */
     fun cardSeen(source: ServiceCardSource, sentAt: Long)
 
     suspend fun paymentOffer(source: ServiceCardSource, ref: String): ServiceAnswer<PaymentOffer>
@@ -41,14 +44,17 @@ interface ServiceCardService {
     suspend fun paymentCode(source: ServiceCardSource, ref: String, optionId: String, minor: Long): ServiceAnswer<PaymentCodeAnswer>
 
     /**
-     * Call it each time the sheet opens and do not save the result.
-     * With [ServiceAnswer.NotAvailable], the app must open the payment page of the service instead.
+     * Fetch the sheet each time it opens and do not persist it.
+     * On [ServiceAnswer.NotAvailable], which includes an invalid response, open the payment page of the service instead.
      */
     suspend fun paymentSheet(source: ServiceCardSource): ServiceAnswer<PaymentSheet>
 
     suspend fun openedPaymentApps(source: ServiceCardSource): OpenedPaymentApps
 
-    /** Saves [chosenTargetId] to ask the user only once which of two installed apps to open. Null when there was no choice. */
+    /**
+     * Stores the last opened app and the user's choice between two installed targets, which is reused for later payments.
+     * A null [chosenTargetId] leaves the stored selection unchanged.
+     */
     suspend fun setPaymentAppOpened(source: ServiceCardSource, appId: String, chosenTargetId: String?)
 }
 
@@ -63,7 +69,7 @@ sealed interface LiveCardState {
         val hasFailed: Boolean,
     ) : LiveCardState
 
-    /** The service no longer has this card for the connected user. */
+    /** The service returned 404. The card does not exist or is not accessible to the connected user. */
     data object NotAvailable : LiveCardState
 }
 
@@ -71,18 +77,18 @@ sealed interface LiveCardState {
 sealed interface ServiceAnswer<out T> {
     data class Success<T>(val value: T) : ServiceAnswer<T>
 
-    /** There is no connection, or the service rejected its token. */
+    /** The source is not approved, there is no connection, or the service rejected the token. */
     data object NotConnected : ServiceAnswer<Nothing>
 
     data object NotAvailable : ServiceAnswer<Nothing>
 
-    /** The request failed or the response was invalid. [retryAfter] is the delay requested by the service, or null. */
+    /** The request failed or the response was invalid. [retryAfter] is the rate-limit delay, or null if the request was not rate limited. */
     data class Failed(val retryAfter: Duration?) : ServiceAnswer<Nothing>
 }
 
 @Immutable
 data class OpenedPaymentApps(
     val lastAppId: String? = null,
-    /** Keyed by app id. */
+    /** Keyed by app ID. */
     val chosenTargetIds: Map<String, String> = emptyMap(),
 )

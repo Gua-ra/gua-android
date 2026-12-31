@@ -14,7 +14,7 @@ import org.junit.Test
 
 class NoBreakSpacesTest {
     @Test
-    fun `a currency sign and its number stay on one line`() {
+    fun `keeps a currency symbol and its amount on the same line`() {
         val expectedTexts = mapOf(
             "of R$ 4.350,00 in all" to "of R$\u00A04.350,00 in all",
             "R$ 1,00 and R$ 2,00" to "R$\u00A01,00 and R$\u00A02,00",
@@ -26,13 +26,13 @@ class NoBreakSpacesTest {
     }
 
     @Test
-    fun `a line does not start with a separating dot`() {
+    fun `prevents a line break before a middle dot used as a separator`() {
         assertThat("Pottery class · Adults".withNoBreakSpaces()).isEqualTo("Pottery class\u00A0· Adults")
         assertThat("a·b ·c".withNoBreakSpaces()).isEqualTo("a·b ·c")
     }
 
     @Test
-    fun `it holds for every text of a card and of a payment`() {
+    fun `applies to the decoded text of cards and payment offers`() {
         val content = checkNotNull(ServiceCardCodec.decodeCard(checkNotNull(parseJsonObject(CARD)))).content
         assertThat(content.note).isEqualTo("R$\u00A01,00 is left")
         assertThat(content.rows.single().text).isEqualTo("R$\u00A02,00")

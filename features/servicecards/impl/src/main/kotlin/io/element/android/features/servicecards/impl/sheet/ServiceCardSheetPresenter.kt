@@ -76,8 +76,8 @@ class ServiceCardSheetPresenter(
         var action by mutableStateOf<SheetAction?>(null)
 
         /**
-         * Leaving the connect question cancels its sign-in. Do not reset the connector on dispose, because Android can recreate the
-         * screen while the browser is open.
+         * Leaving the connect prompt cancels the pending sign-in. Do not reset the connector on dispose, because Android can recreate
+         * the screen while the browser is open.
          */
         fun show(next: SheetRequest?) {
             if (request is SheetRequest.ConnectQuestion) connector.reset()
@@ -85,7 +85,7 @@ class ServiceCardSheetPresenter(
         }
     }
 
-    /** Ignores calls after [request] is no longer shown, because a response can arrive after the user closed or changed the sheet. */
+    /** Ignores calls once [request] is no longer displayed. A response can arrive after the sheet was closed or replaced. */
     private class Navigator(private val sheet: Sheet, private val request: SheetRequest) : ServiceCardSheetNavigator {
         override fun askToConnect(target: ServiceCardSheetTarget, reason: ConnectReason) = ifShown {
             sheet.show(SheetRequest.ConnectQuestion(target, reason))

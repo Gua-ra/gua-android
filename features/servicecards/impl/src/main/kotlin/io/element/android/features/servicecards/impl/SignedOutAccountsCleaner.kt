@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Compares the saved accounts with the session store, because a sign-out event is lost when the app stops before handling it. */
+/** Reconciles stored connections with the session store. Sign-out events are lost if the app stops before handling them. */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class)
 class SignedOutAccountsCleaner(

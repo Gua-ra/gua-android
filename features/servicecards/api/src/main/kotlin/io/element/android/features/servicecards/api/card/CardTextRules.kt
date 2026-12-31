@@ -7,7 +7,10 @@
 
 package io.element.android.features.servicecards.api.card
 
-/** Applies to cards and to service responses, except payment codes and the texts of the payment sheet. */
+/**
+ * Rejects links, addresses, payment keys, long numbers and invisible characters in text supplied by a service.
+ * Payment codes and the strings of the payment sheet are exempt. Services and the iOS app must apply the same rules.
+ */
 object CardTextRules {
     private const val PAYMENT_KEY_MARKER = "br.gov.bcb.pix"
     private const val LONG_NUMBER = 11
@@ -22,7 +25,7 @@ object CardTextRules {
         Character.SURROGATE,
     ).map { it.toInt() }.toSet()
 
-    // Invisible letters and marks: the combining grapheme joiner and the Hangul fillers.
+    // Invisible code points not matched by HIDDEN_TYPES: the combining grapheme joiner and the Hangul fillers.
     private val BLANK_CODE_POINTS = setOf(0x034F, 0x115F, 0x1160, 0x3164, 0xFFA0)
 
     fun isAllowed(text: String): Boolean {
@@ -34,13 +37,13 @@ object CardTextRules {
             text.codePoints().noneMatch(::isHidden)
     }
 
-    /** Checks the lines as one text to find a number that is split across the line break. */
+    /** Joins the lines before the check to detect a number that is split across the line break. */
     fun isAllowedDetail(text: String): Boolean {
         val lines = text.split('\n')
         return lines.size <= MAX_DETAIL_LINES && lines.none { it.isBlank() } && isAllowed(lines.joinToString(" "))
     }
 
-    // Only a letter ends a number. Spaces, punctuation, symbols and marks can separate its digits.
+    // Only alphabetic characters reset the count. Digits separated by spaces, punctuation or symbols are treated as one number.
     private fun hasLongNumber(text: String): Boolean {
         var digits = 0
         for (codePoint in text.codePoints().toArray()) {

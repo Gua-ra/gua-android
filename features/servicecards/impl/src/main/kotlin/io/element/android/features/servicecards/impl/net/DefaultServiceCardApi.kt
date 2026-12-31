@@ -42,7 +42,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         }
         val request = Request.Builder().url(service.endpoint("connection")).post(OneShotJson(body))
         return when (val result = send(request) { answer -> answer.json.toIssuedToken() }) {
-            // No connection exists yet. These statuses mean that the code was rejected.
+            // No connection exists yet. These statuses indicate that the authorization code was rejected.
             ApiResult.Unauthorized,
             ApiResult.NotFound -> ApiResult.Failed()
             else -> result
@@ -124,7 +124,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         return parseJsonObject(text)?.let { json -> JsonAnswer(status = code, text = text, json = json) }
     }
 
-    /** Supports a delay in seconds only. An HTTP date results in [DEFAULT_RETRY_AFTER]. */
+    /** Supports only the delay-seconds format. An HTTP date falls back to [DEFAULT_RETRY_AFTER]. */
     private fun Response.retryAfter(): Duration {
         val seconds = header("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
         return (seconds?.seconds ?: DEFAULT_RETRY_AFTER).coerceAtMost(MAX_RETRY_AFTER)
@@ -148,7 +148,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         override fun toString(): String = "JsonAnswer(redacted)"
     }
 
-    /** Body that OkHttp must not send twice. A connection code is valid once, and each payment code request issues a new code. */
+    /** Prevents OkHttp from retrying the request. Authorization codes are single-use, and each payment code request issues a new code. */
     private class OneShotJson(json: JsonObject) : RequestBody() {
         private val bytes = json.toString().toByteArray()
 
@@ -177,7 +177,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         val MAX_RETRY_AFTER = 3600.seconds
         val JSON_TYPE = "application/json".toMediaType()
 
-        // Visible ASCII, as allowed in a header. Tokens issued by services are much shorter than the maximum.
+        // Restricted to visible ASCII, which is safe in a header.
         val TOKEN = Regex("[\\x21-\\x7E]{16,1024}")
     }
 }

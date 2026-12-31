@@ -11,7 +11,7 @@ import androidx.compose.runtime.Immutable
 import java.nio.ByteBuffer
 import kotlin.io.encoding.Base64
 
-/** Only the header is validated. The size limits bound the memory needed to decode the image. */
+/** Validates the PNG header only. The size limits bound the memory required to decode the image. */
 @Immutable
 class PngLogo private constructor(private val png: ByteArray) {
     fun toByteArray(): ByteArray = png.copyOf()
@@ -24,7 +24,7 @@ class PngLogo private constructor(private val png: ByteArray) {
         private const val MAX_BYTES = 40 * 1024
         private const val MAX_SIDE = 1024
 
-        // Padded Base64 has four characters for every three bytes.
+        // Padded Base64 encodes every three bytes as four characters.
         private const val MAX_CHARACTERS = (MAX_BYTES + 2) / 3 * 4
         private const val HEADER_LENGTH = 13
         private const val SIZE_END = 24

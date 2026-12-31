@@ -15,7 +15,7 @@ import okhttp3.Response
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
-/** Runs [read] before resuming, because cancellation must also stop the download of the body. */
+/** Calls [read] before resuming so that cancellation also aborts the download of the response body. */
 internal suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {

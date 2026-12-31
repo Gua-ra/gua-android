@@ -55,7 +55,7 @@ class PaymentViewTest : RobolectricTest() {
     private val events = EventsRecorder<PaymentEvent>()
 
     @Test
-    fun `a row selects its option`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `clicking an option row selects the option`() = runAndroidComposeUiTest<ComponentActivity> {
         setPayment(aPaymentState(step = PaymentStep.Choose, eventSink = events))
         events.assertEmpty()
         onNodeWithText("Child tickets", substring = true).performClick()
@@ -63,7 +63,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a receipt can only be sent where the conversation takes messages`() {
+    fun `receipt buttons are displayed only when receipts can be sent`() {
         val offer = aPaymentOffer(warning = PaymentWarning("A warning.", "Send a receipt"))
         val state = aPaymentState(step = PaymentStep.Choose, offer = offer, eventSink = events)
         runAndroidComposeUiTest<ComponentActivity> {
@@ -82,7 +82,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `an amount is typed and confirmed`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `entering an amount emits an event and an empty amount cannot be confirmed`() = runAndroidComposeUiTest<ComponentActivity> {
         setPayment(aPaymentState(step = PaymentStep.Amount, option = AN_OPTION_TO_TYPE, eventSink = events))
         onNodeWithText("Continue").assertIsNotEnabled()
         onNodeWithContentDescription("How much do you want to pay?").performTextInput("10")
@@ -90,7 +90,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the code is copied by the button, and written out only when that failed`() {
+    fun `the code is displayed for manual copying only after a failed copy`() {
         val code = anIssuedCode().code
         runAndroidComposeUiTest<ComponentActivity> {
             setPayment(aPaymentStateToPay(eventSink = events))
@@ -116,7 +116,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a changed amount names the earlier one, and an amount the person chose has its own text`() {
+    fun `each amount notice displays its own message`() {
         val changed = "The amount changed. Copy the new code. Don’t use the earlier one, of R$\u00A04.350,00."
         val selectedOther = "You chose another amount. Copy the new code before you open the bank."
         val expectedTexts = mapOf<AmountNotice?, String?>(
@@ -135,7 +135,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without a text for it, another amount that the person chose is not mentioned`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the notice for another selected amount is omitted when the service provides no message for it`() = runAndroidComposeUiTest<ComponentActivity> {
         val sheet = aPaymentSheet()
         val state = aPaymentStateToPay().copy(
             sheet = sheet.copy(texts = sheet.texts.copy(selectedOther = null)),
@@ -147,7 +147,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `an amount in a sentence stands out with its currency sign`() {
+    fun `amounts in a sentence are bold including their currency symbol`() {
         for (text in listOf("Now it is R$\u00A0590,00.", "Now it is 590,00\u00A0€, not more.")) {
             val bold = text.withBoldAmounts().spanStyles.single()
             assertThat(text.substring(bold.start, bold.end)).isAnyOf("R$\u00A0590,00", "590,00\u00A0€")
@@ -156,7 +156,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `an app is a button with its name and what is known about it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `an app button is described by its name and whether it was opened last`() = runAndroidComposeUiTest<ComponentActivity> {
         setPayment(aPaymentStateToPay(eventSink = events).copy(copy = CodeCopy.Copied, lastAppId = "app2"))
         onNodeWithContentDescription("Other Bank, Opened last time").performScrollTo().performClick()
         events.assertSingle(PaymentEvent.OpenApp(somePaymentApps()[1]))
@@ -165,13 +165,13 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `the tag of the last opened app has its room inside the tile at every text size, and the tile beside it is as high`() {
+    fun `the last opened tag increases the height of the whole tile row at normal and large font scales`() {
         for ((fontScale, hasTileBeside) in listOf(1f to true, 1.3f to true, 2f to false)) {
             runAndroidComposeUiTest<ComponentActivity> {
                 val state = mutableStateOf(aPaymentStateToPay())
                 setSafeContent(clearAndroidUiDispatcher = true) {
                     CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = fontScale)) {
-                        // Wraps the tag onto a second line to exceed the minimum tile height.
+                        // The narrow width wraps the tag onto a second line, which exceeds the minimum tile height.
                         PaymentView(state = state.value, canSendReceipt = true, modifier = Modifier.width(200.dp))
                     }
                 }
@@ -186,7 +186,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a notice comes into view after each tap it answers, below the amount that stays in place`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a notice scrolls into view below the pinned amount each time it is displayed`() = runAndroidComposeUiTest<ComponentActivity> {
         val app = somePaymentApps()[2]
         val toPay = aPaymentStateToPay()
         val copyFirst = toPay.copy(isCopyFirstShown = true, noticeCount = 1)
@@ -212,14 +212,14 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `there is no amount and no button to copy until the service has answered`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the amount is hidden and the copy button is disabled until the code is issued`() = runAndroidComposeUiTest<ComponentActivity> {
         setPayment(aPaymentState(step = PaymentStep.Pay, option = aChildTicket()))
         onAllNodesWithText("1.590,00", substring = true).assertCountEquals(0)
         onNodeWithText("Getting the code…").assertIsNotEnabled()
     }
 
     @Test
-    fun `the store only opens from its own button`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the store opens only when its button is clicked`() = runAndroidComposeUiTest<ComponentActivity> {
         val app = somePaymentApps()[2]
         val failure = PaymentAppFailure(app.missingText, isMissing = true, storeTarget = app.targets.first())
         setPayment(aPaymentStateToPay(eventSink = events).copy(copy = CodeCopy.Copied, appFailure = failure))
@@ -229,7 +229,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the question about two apps sends the answer`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `selecting a target in the dialog emits the choice`() = runAndroidComposeUiTest<ComponentActivity> {
         val state = aPaymentStateWithQuestion().copy(eventSink = events)
         setPayment(state)
         onNodeWithText("Example Bank Business").performClick()
@@ -237,7 +237,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a smaller payment stands between what is open and what stays open`() {
+    fun `a partial payment is displayed between the current balance and the balance after payment`() {
         for (step in listOf(PaymentStep.Pay, PaymentStep.OtherDevice)) {
             runAndroidComposeUiTest<ComponentActivity> {
                 setPayment(aSmallerPaymentState().copy(step = step))
@@ -254,7 +254,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the balance is not said once the person is back, nor when nothing stays open`() {
+    fun `the balance is omitted for a full payment and on the return and expired steps`() {
         val balanceTexts = listOf("Current balance", "Balance after this payment", "This balance only counts once the payment is made and recorded.")
         val states = listOf(
             aSmallerPaymentState().copy(step = PaymentStep.Return),
@@ -273,7 +273,7 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `the box of a smaller payment keeps its height when the code arrives`() {
+    fun `the partial payment box keeps its height when the code is issued`() {
         val nextStepTops = mutableListOf<Float>()
         for (state in listOf(aSmallerPaymentState(details = null), aSmallerPaymentState())) {
             runAndroidComposeUiTest<ComponentActivity> {
@@ -287,7 +287,7 @@ class PaymentViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w400dp-h1600dp")
-    fun `the box of a smaller payment keeps its height when the code arrives, also at a large text size`() {
+    fun `the partial payment box keeps its height at normal and large font scales when the code is issued`() {
         // Density applies the platform's nonlinear font scaling, as on a device.
         for ((fontScale, width) in listOf(1f to 320.dp, 1.3f to 360.dp, 2f to 400.dp)) {
             val boxHeights = mutableListOf<Float>()
@@ -310,7 +310,7 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a balance row keeps its height when its amount arrives, at any width and text size`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a balance row keeps its height across widths and font scales when its amount is loaded`() = runAndroidComposeUiTest<ComponentActivity> {
         val sheet = aPaymentSheet()
         val widest = aSmallerPaymentState().maxMinor
         // Includes a short amount, which can fit beside its label at widths where the widest amount wraps below it.
@@ -338,7 +338,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `nothing in the box is read while the code is requested`() {
+    fun `the amount box is hidden from accessibility services while the code is requested`() {
         val boxTexts = listOf(
             "Current balance",
             "To pay",
@@ -358,7 +358,7 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `at a large text size nothing in the box is cut, and the amount to pay stays the largest`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `amounts are not truncated at a large font scale and the payment amount is the largest`() = runAndroidComposeUiTest<ComponentActivity> {
         setSafeContent(clearAndroidUiDispatcher = true) {
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f)) {
                 PaymentView(state = aSmallerPaymentState(), canSendReceipt = true, modifier = Modifier.width(320.dp))
@@ -378,7 +378,7 @@ class PaymentViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the return and the end of a code have their own ways on`() {
+    fun `the return and expired steps offer different follow-up actions`() {
         val expectedEvents = mapOf(
             PaymentStep.Return to ("I haven’t paid yet" to PaymentEvent.NotPaid),
             PaymentStep.Expired to ("Get a new code" to PaymentEvent.RequestNewCode),

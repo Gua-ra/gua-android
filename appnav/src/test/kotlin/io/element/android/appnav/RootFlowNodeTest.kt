@@ -178,7 +178,7 @@ class RootFlowNodeTest : RobolectricTest() {
     }
 
     @Test
-    fun `given no session, when the service connector consumes a return link, then it is not handled as a login link`() = runTest {
+    fun `given no session, when the service connector handles the intent, then it is not processed further`() = runTest {
         val handleReturnResult = lambdaRecorder<Intent, Boolean> { true }
         val rootFlowNode = createRootFlowNode(
             loginEntryPoint = FakeLoginEntryPoint { buildContext, _ -> node(buildContext) {} },

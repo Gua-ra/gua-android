@@ -21,7 +21,7 @@ class PaymentSheetTest {
     private val sheet = aSheet()
 
     @Test
-    fun `an amount is read whether its decimals follow a point or a comma`() {
+    fun `parses amounts with a point or a comma as the decimal separator`() {
         val amounts = mapOf(
             "10" to 1_000L,
             "10," to 1_000L,
@@ -42,28 +42,28 @@ class PaymentSheetTest {
     }
 
     @Test
-    fun `anything else is no amount`() {
+    fun `returns null for malformed amounts`() {
         val otherTexts = listOf("", ",", ".", " ", "a", "-1", "1e3", "1 000", "١٠", "99999999999999999999")
         val wrongGroups = listOf("1.00.0", "10,50.5", "1.0000", "1000.000", "12.34.567", ".100.000")
         (otherTexts + wrongGroups).forEach { text -> assertWithMessage(text).that(sheet.parse(text)).isNull() }
     }
 
     @Test
-    fun `a currency without decimals reads every separator as a group`() {
+    fun `treats a separator as a grouping separator in a currency without decimals`() {
         val yen = aSheet(currency = "JPY")
         assertThat(yen.parse("1.000")).isEqualTo(1_000)
         assertThat(yen.parse("10,5")).isNull()
     }
 
     @Test
-    fun `a written amount is read back as the same one`() {
+    fun `parses a formatted amount back to the same value`() {
         for (minor in listOf(1L, 99L, 100L, 159_000L, 123_456_789L)) {
             assertThat(sheet.parse(sheet.format(minor).removePrefix(sheet.currencySymbol).trim { !it.isDigit() })).isEqualTo(minor)
         }
     }
 
     @Test
-    fun `the time follows the locale of the sheet`() {
+    fun `formats the time with the locale of the sheet`() {
         val epochMillis = LocalDateTime.of(2026, 12, 1, 14, 32).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertThat(sheet.formatTime(epochMillis)).isEqualTo("14:32")
         assertThat(aSheet(locale = "en-US").formatTime(epochMillis)).matches("2:32\\hPM")

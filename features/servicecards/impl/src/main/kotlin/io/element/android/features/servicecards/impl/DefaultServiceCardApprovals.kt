@@ -40,6 +40,6 @@ class DefaultServiceCardApprovals(private val config: ServiceCardsConfig) : Serv
 
     override fun isApproved(source: ServiceCardSource): Boolean = !isEmpty && source.approvalEntries().any { it in config.approvedEntries }
 
-    /** A room-specific entry takes precedence over the entry for any room. */
+    /** Prefers the locale of a room-specific entry and falls back to that of the wildcard entry. */
     override fun locale(source: ServiceCardSource): ServiceLocale? = source.approvalEntries().firstNotNullOfOrNull { config.approvedEntries[it] }
 }

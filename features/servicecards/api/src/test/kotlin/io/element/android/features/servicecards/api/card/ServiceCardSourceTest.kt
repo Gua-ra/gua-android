@@ -14,7 +14,7 @@ import org.junit.Test
 
 class ServiceCardSourceTest {
     @Test
-    fun `a source is approved by the entry of its room or by the one of any room`() {
+    fun `derives one approval entry for the room and one for any room`() {
         val source = ServiceCardSource(
             sender = UserId("@craft:example.org"),
             service = checkNotNull(ServiceOrigin.parse("https://craft.example.org")),

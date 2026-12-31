@@ -78,14 +78,14 @@ internal fun BodyText(text: String, modifier: Modifier = Modifier, textAlign: Te
     )
 }
 
-/** Reserves the space while [details] are null to avoid a layout shift. */
+/** Reserves space while [details] is null to avoid a layout shift. */
 @Composable
 internal fun PaymentAmountBox(
     sheet: PaymentSheet,
     label: PaymentSheetText,
     details: PaymentDetails?,
     modifier: Modifier = Modifier,
-    /** Omit the balance once the user may have paid, because it is then uncertain. */
+    /** Must be false on the return and expired steps, where the balance is uncertain because the user may already have paid. */
     hasBalance: Boolean = false,
     widestBalance: Long = 0,
 ) {
@@ -140,7 +140,7 @@ private fun BoxRow(label: String, value: @Composable () -> Unit) {
     )
 }
 
-/** Reserves the width of [widest] to avoid a layout shift when the amount arrives. */
+/** Reserves the width of [widest] to avoid a layout shift when the amount loads. */
 @Composable
 internal fun BalanceRow(sheet: PaymentSheet, label: PaymentSheetText, minor: Long?, widest: Long) {
     BoxRow(sheet.texts[label]) {
@@ -171,7 +171,7 @@ internal fun TextPlaceholder(width: Dp, height: Dp, modifier: Modifier = Modifie
     )
 }
 
-/** Reserves the space with real text, because a height converted from the line height is too small with nonlinear font scaling. */
+/** Reserves space with invisible text. Converting the line height to dp underestimates it with nonlinear font scaling. */
 @Composable
 private fun InvisibleText(text: String, style: TextStyle) {
     Text(text = text, style = style, color = Color.Transparent, modifier = Modifier.clearAndSetSemantics { })

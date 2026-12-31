@@ -738,7 +738,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - add receipt opens the attachment picker with the service locale`() = runTest {
+    fun `present - adding a receipt opens the attachment picker with the approved service locale`() = runTest {
         val presenter = createPresenter()
         presenter.test {
             val initialState = awaitFirstItem()
@@ -752,7 +752,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - previews a receipt in the service locale and the next attachment in the app language`() = runTest {
+    fun `present - the service locale applies to the receipt preview but not to the next attachment`() = runTest {
         val room = FakeJoinedRoom(
             typingNoticeResult = { Result.success(Unit) }
         )

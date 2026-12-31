@@ -39,7 +39,7 @@ class ServiceCardFactory(
         val cardEvent = event.latestJsonProvider()?.let(ServiceCardEvent::parse) ?: return null
         val card = cardEvent.card
         val source = ServiceCardSource(sender = event.sender, service = card.service, roomId = room.roomId)
-        // Check the approval first, to limit the checks on the whole message to approved senders.
+        // The approval must be checked first so that only approved senders can trigger the expensive consistency check.
         if (!approvals.isApproved(source) || !room.isEncrypted() || !cardEvent.isConsistentWith(content.body, content.actions)) return null
         val message = MessageServiceCard(
             source = source,
@@ -57,7 +57,7 @@ class ServiceCardFactory(
 
     private fun EventTimelineItem.mayShowCard(): Boolean = isRemote && !isOwn && hasTrustedSender()
 
-    // Do not use the strict shield. It reports an unsigned device as UnverifiedIdentity, which this check accepts.
+    // Do not use the strict shield. It reports unsigned devices as UnverifiedIdentity, which this check accepts.
     private fun EventTimelineItem.hasTrustedSender(): Boolean = when (messageShieldProvider(strict = false)) {
         null,
         is MessageShield.UnverifiedIdentity,
@@ -71,7 +71,7 @@ class ServiceCardFactory(
 
     private suspend fun BaseRoom.isEncrypted(): Boolean = info().isEncrypted ?: getUpdatedIsEncrypted().getOrDefault(false)
 
-    /** Null when there is no trailing quote or when it contains another quote. */
+    /** Returns null unless the document ends with a blockquote that contains no nested blockquote. */
     private fun Document.withoutLastQuote(): Document? {
         val copy = clone()
         val body = copy.body()

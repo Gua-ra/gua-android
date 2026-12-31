@@ -62,7 +62,7 @@ class ServiceCardPresenter(
     override fun present(): ServiceCardViewState {
         val scope = rememberCoroutineScope()
         val liveCard = card.ref?.let { ref -> liveCard(ref) } ?: LiveCardState.NotConnected
-        // Include cards without a ref, such as a payment confirmation. The payment changes the values of other cards.
+        // Report cards without a ref as well. A payment confirmation has no ref, but the payment changes the values of other cards.
         LaunchedEffect(message.source, message.sentAt) { service.cardSeen(message.source, message.sentAt) }
 
         fun handleEvent(event: ServiceCardViewEvent) {
@@ -80,7 +80,7 @@ class ServiceCardPresenter(
         )
     }
 
-    /** Keyed by source and [ref] to keep the state when the timeline recreates the presenter of the same card. */
+    /** Keyed by source and [ref] to retain the state when the timeline recreates the presenter for the same card. */
     @Composable
     private fun liveCard(ref: String): LiveCardState = key(message.source, ref) {
         val states = remember { service.liveCard(message.source, ref) }
@@ -100,7 +100,7 @@ class ServiceCardPresenter(
 
     private fun payAction(liveCard: LiveCardState): CardPayAction = when {
         card.payUrl == null -> CardPayAction.None
-        // Payment requests need a ref.
+        // The payment API requires a ref.
         card.ref == null -> CardPayAction.OpenUrl
         else -> when (liveCard) {
             LiveCardState.NotConnected -> CardPayAction.Connect
@@ -130,13 +130,13 @@ class ServiceCardPresenter(
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(it).format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
     } ?: dateFormatter.format(epochMillis, DateFormatterMode.TimeOnly)
 
-    /** Formats a date for use inside a sentence. [DateFormatterMode.Day] includes the weekday and starts with a capital letter. */
+    /** Formats a date for use within a sentence. [DateFormatterMode.Day] adds the weekday and capitalizes the first letter. */
     private fun formatDay(day: LocalDate): String {
         val locale = locale ?: Locale.getDefault()
         val isThisYear = day.year == clock.epochMillis().toLocalDate().year
         val pattern = DateFormat.getBestDateTimePattern(locale, if (isThisYear) "dMMMM" else "dMMMMy")
         val text = DateTimeFormatter.ofPattern(pattern, locale).format(day)
-        // Portuguese and French write the first day of the month as an ordinal. The locale patterns do not.
+        // Portuguese and French use an ordinal for the first day of the month, which the locale patterns do not produce.
         val firstDay = FIRST_DAY_OF_MONTH[locale.language]
         return if (day.dayOfMonth == 1 && firstDay != null) text.replaceFirst("1", firstDay) else text
     }

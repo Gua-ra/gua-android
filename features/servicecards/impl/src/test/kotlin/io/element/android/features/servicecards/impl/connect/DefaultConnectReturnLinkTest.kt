@@ -24,7 +24,7 @@ class DefaultConnectReturnLinkTest : RobolectricTest() {
     private val returnLink = DefaultConnectReturnLink(context)
 
     @Test
-    fun `the address opens this app only when the system says so`() {
+    fun `the return link opens this app only when the system resolves it to this package`() {
         assertThat(returnLink.opensThisApp()).isFalse()
 
         resolveTo("org.example.browser")

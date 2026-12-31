@@ -124,7 +124,7 @@ class DefaultServiceConnectionStore(
         }
     }
 
-    /** Returns false and keeps the saved connections when encryption fails, because keystore errors can be temporary. */
+    /** Returns false and retains the stored connections when encryption fails, because keystore errors can be transient. */
     private suspend fun MutablePreferences.write(key: Preferences.Key<String>, connections: List<StoredConnection>): Boolean {
         if (connections.isEmpty()) {
             remove(key)
@@ -144,7 +144,7 @@ class DefaultServiceConnectionStore(
         encryptionDecryptionService.encrypt(secretKey, json.encodeToString(connections).toByteArray()).toBase64()
     }
 
-    /** Returns an empty list when the data cannot be decrypted, for example after a backup restore. The user then has to connect again. */
+    /** Returns an empty list when decryption fails, for example after a backup restore. The user must then reconnect. */
     private suspend fun open(sealed: String?): List<StoredConnection> {
         if (sealed == null) return emptyList()
         return tryOrNull {

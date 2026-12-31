@@ -67,7 +67,7 @@ class DefaultServiceCardServiceTest {
     private val matrixClient = FakeMatrixClient(roomMembershipObserver = roomMembershipObserver)
 
     @Test
-    fun `without a connection nothing is asked and the card keeps its own values`() = runTest {
+    fun `a card without a connection sends no request`() = runTest {
         val states = show(createService())
 
         assertThat(states).containsExactly(LiveCardState.NotConnected)
@@ -75,7 +75,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a card of a source that is not approved asks nothing, even when the service is connected`() = runTest {
+    fun `an unapproved source sends no request even with a stored connection`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         approvals.approved = emptySet()
         val service = createService()
@@ -89,7 +89,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a connected card is read when it appears, and the answer is saved`() = runTest {
+    fun `a connected card is read when displayed and its response is stored`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         val answer = CompletableDeferred<ApiResult<CardAnswer>>()
         api.cardResult = { token, _ ->
@@ -107,7 +107,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a saved answer is shown at once and only read again when it is old`() = runTest {
+    fun `a stored response is displayed immediately and refreshed only when stale`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000 - 59_999)
         api.cardResult = { _, _ -> aCardAnswer("New") }
         val service = createService()
@@ -121,7 +121,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a saved answer is not parsed by whoever shows the card`() = runTest {
+    fun `a stored response is parsed on the computation dispatcher`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val waiting = ArrayDeque<Runnable>()
         val parsing = object : CoroutineDispatcher() {
@@ -137,14 +137,14 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `an answer from the future is old, as after the clock was set back`() = runTest {
+    fun `a stored response with a future timestamp is treated as stale`() = runTest {
         connectWithAnswer("Saved", receivedAt = 2_000_000)
         api.cardResult = { _, _ -> aCardAnswer("New") }
         assertThat(show(createService()).last()).isEqualTo(connected("New"))
     }
 
     @Test
-    fun `two copies of a card share one request`() = runTest {
+    fun `concurrent reads of the same card share one request`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         val answer = CompletableDeferred<ApiResult<CardAnswer>>()
         api.cardResult = { _, _ -> answer.await() }
@@ -164,7 +164,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a card that scrolled away is known by its last state until its connection ends`() = runTest {
+    fun `the last state of a card is retained until its connection ends`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val service = createService()
         service.start()
@@ -182,7 +182,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a request goes on when its card scrolls away`() = runTest {
+    fun `a request continues after its card scrolls off screen`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         val answer = CompletableDeferred<ApiResult<CardAnswer>>()
         api.cardResult = { _, _ -> answer.await() }
@@ -198,7 +198,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a failure keeps the last answer and is not repeated at once`() = runTest {
+    fun `a failed read retains the last response and is not retried immediately`() = runTest {
         connectWithAnswer("Saved", receivedAt = 0)
         api.cardResult = { _, _ -> ApiResult.Failed() }
         val service = createService()
@@ -214,7 +214,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `too many requests pause every read of the service`() = runTest {
+    fun `a rate limit pauses all reads of the service`() = runTest {
         connectWithAnswer("Saved", receivedAt = 0)
         api.cardResult = { _, _ -> ApiResult.Failed(retryAfter = 2.minutes) }
         val service = createService()
@@ -233,7 +233,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a limit on codes does not pause the reads`() = runTest {
+    fun `a rate limit on payment codes does not pause reads`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         api.cardResult = { _, _ -> aCardAnswer() }
         api.paymentCodeResult = { _, _ -> ApiResult.Failed(retryAfter = 2.minutes) }
@@ -245,7 +245,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `an ended connection deletes the token and every saved value`() = runTest {
+    fun `an unauthorized card read removes the connection and its stored responses`() = runTest {
         connectWithAnswer("Saved", receivedAt = 0)
         api.cardResult = { _, _ -> ApiResult.Unauthorized }
 
@@ -257,7 +257,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `every call ends the connection on a 401`() = runTest {
+    fun `an unauthorized payment request removes the connection`() = runTest {
         val service = createService()
         api.paymentOfferResult = { ApiResult.Unauthorized }
         api.paymentCodeResult = { _, _ -> ApiResult.Unauthorized }
@@ -274,7 +274,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `the payment sheet is written in the language of the card's approval`() = runTest {
+    fun `the payment sheet is formatted in the approved service locale`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         api.paymentSheetResult = { ApiResult.Success(aPaymentSheet().copy(locale = Locale.US)) }
         val service = createService()
@@ -287,7 +287,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a card that is gone loses its saved values and says so`() = runTest {
+    fun `a not found response removes the stored response and makes the card unavailable`() = runTest {
         connectWithAnswer("Saved", receivedAt = 0)
         store.update(A_SESSION_ID, source.service, A_TOKEN) { it.copy(answers = it.answers + ("drawing" to it.answers.getValue(A_CARD_REF))) }
         api.cardResult = { _, _ -> ApiResult.NotFound }
@@ -298,7 +298,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a card that comes back is shown again`() = runTest {
+    fun `an unavailable card becomes available after a successful read`() = runTest {
         connectWithAnswer("Saved", receivedAt = 0)
         api.paymentOfferResult = { ApiResult.NotFound }
         api.cardResult = { _, _ -> aCardAnswer("New") }
@@ -315,7 +315,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a connection past its date on this phone is still used`() = runTest {
+    fun `a connection past its local expiry is still used`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection(expiresAt = 1_000_000))
         api.cardResult = { _, _ -> aCardAnswer("Pottery") }
 
@@ -325,7 +325,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `an answer that arrives after the sign-out is dropped`() = runTest {
+    fun `a response received after sign-out is discarded`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         val card = CompletableDeferred<ApiResult<CardAnswer>>()
         val code = CompletableDeferred<ApiResult<PaymentCodeAnswer>>()
@@ -348,7 +348,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a new connection reads the cards on screen, whatever the old one was doing`() = runTest {
+    fun `a replaced connection refreshes visible cards and ignores responses to the previous token`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection(token = A_TOKEN))
         val old = CompletableDeferred<ApiResult<CardAnswer>>()
         api.cardResult = { token, _ -> if (token == A_TOKEN) old.await() else aCardAnswer("New") }
@@ -367,7 +367,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `coming back to the app reads the cards on screen, and only those`() = runTest {
+    fun `returning to the foreground refreshes only visible cards`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         api.cardResult = { _, ref -> aCardAnswer("New $ref") }
         val service = createService()
@@ -390,7 +390,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a newer card reads the card on screen again, once`() = runTest {
+    fun `a newer card message refreshes the visible card once`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         api.cardResult = { _, _ -> aCardAnswer("New") }
         val service = createService()
@@ -407,7 +407,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a card sent before the answer reads nothing`() = runTest {
+    fun `a card message older than the response does not trigger a read`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val service = createService()
         show(service)
@@ -419,7 +419,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a service clock behind the homeserver still reads`() = runTest {
+    fun `a card message within the clock skew margin triggers a read`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         api.cardResult = { _, _ -> aCardAnswer("New") }
         val service = createService()
@@ -432,7 +432,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `answers off screen are read when their card appears, however fresh they are`() = runTest {
+    fun `an off-screen card is refreshed when displayed after a newer card message`() = runTest {
         val saved = StoredAnswer(receivedAt = 1_000_000, json = aCardJson("Saved"))
         store.save(A_SESSION_ID, aStoredConnection(answers = listOf(A_CARD_REF, "drawing", "weaving").associateWith { saved }))
         api.cardResult = { _, _ -> aCardAnswer("New") }
@@ -447,7 +447,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a newer card is not forgotten when its read fails`() = runTest {
+    fun `a failed refresh for a newer card message is retried when the card is displayed again`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         api.cardResult = { _, _ -> ApiResult.Failed() }
         val service = createService()
@@ -465,7 +465,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `an answer asked for before a newer card and received after it is read again`() = runTest {
+    fun `a read that started before a newer card message is repeated`() = runTest {
         connectWithAnswer("Saved", receivedAt = 0)
         val late = CompletableDeferred<ApiResult<CardAnswer>>()
         api.cardResult = { _, _ -> if (api.cardRequests.size == 1) late.await() else aCardAnswer("New") }
@@ -484,7 +484,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a card dated far ahead does not hide the ones after it`() = runTest {
+    fun `a card message with a far-future timestamp does not suppress later ones`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         api.cardResult = { _, _ -> aCardAnswer("New") }
         val service = createService()
@@ -500,7 +500,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a newer card of a source that is not approved reads nothing`() = runTest {
+    fun `a newer card message from an unapproved source does not trigger a read`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val service = createService()
         show(service)
@@ -512,7 +512,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `leaving the room ends the connection and tells the service`() = runTest {
+    fun `leaving the room removes the connection and disconnects from the service`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val service = createService()
         service.start()
@@ -527,7 +527,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `being removed from the room ends the connection`() = runTest {
+    fun `being banned from the room removes the connection`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val info = MutableStateFlow(Optional.of(aRoomInfo(id = source.roomId, currentUserMembership = CurrentUserMembership.JOINED)))
         matrixClient.getRoomInfoFlowLambda = { info }
@@ -542,7 +542,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a room that was left while the app was closed is noticed at the start`() = runTest {
+    fun `a connection is removed on start when its room was left while the app was closed`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         matrixClient.getRoomInfoLambda = { Result.success(aRoomInfo(id = it, currentUserMembership = CurrentUserMembership.LEFT)) }
         createService().start()
@@ -551,7 +551,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `the connection stays while another room still uses it`() = runTest {
+    fun `the connection is retained until the last room that uses it is left`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         val service = createService()
         service.start()
@@ -567,7 +567,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a connection whose approval is gone is removed at the start`() = runTest {
+    fun `a connection without an approved source is removed on start`() = runTest {
         connectWithAnswer("Saved", receivedAt = 1_000_000)
         approvals.approved = setOf(otherRoom)
         createService().start()
@@ -578,7 +578,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `the payment apps that were opened are kept with the connection`() = runTest {
+    fun `opened payment apps are stored with the connection`() = runTest {
         val service = createService()
         service.setPaymentAppOpened(source, appId = "app1", chosenTargetId = "app1a")
         assertThat(service.openedPaymentApps(source)).isEqualTo(OpenedPaymentApps())
@@ -590,7 +590,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `a code is passed on with the option and the amount the person saw`() = runTest {
+    fun `a payment code request includes the selected option and displayed amount`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
         val asked = mutableListOf<Pair<String, Long>>()
         api.paymentCodeResult = { optionId, minor ->
@@ -599,7 +599,7 @@ class DefaultServiceCardServiceTest {
         }
         assertThat(createService().paymentCode(source, A_CARD_REF, "adults", 84_000)).isEqualTo(ServiceAnswer.Success(aCode()))
         assertThat(asked).containsExactly("adults" to 84_000L)
-        // Payment codes must not be saved.
+        // Payment codes must not be stored.
         assertThat(store.current(A_SESSION_ID)).containsExactly(aStoredConnection())
     }
 
@@ -608,7 +608,7 @@ class DefaultServiceCardServiceTest {
     }
 
     @Test
-    fun `expired payment codes leave the clipboard from the start, unless nothing is approved`() = runTest {
+    fun `clipboard expiry is monitored on start only when a source is approved`() = runTest {
         val service = createService()
         approvals.approved = emptySet()
         service.start()

@@ -80,7 +80,7 @@ fun ServiceCardSheetView(
     }
 }
 
-/** Takes less height than the Material drag handle to leave more room for the payment. */
+/** Shorter than the Material drag handle to leave more space for the payment content. */
 @Composable
 private fun DragHandle() {
     Box(

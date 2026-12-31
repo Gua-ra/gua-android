@@ -20,7 +20,7 @@ import kotlinx.serialization.Serializable
 
 private const val MAX_ANSWERS = 24
 
-/** Make each change in one transaction, because a late write must not restore a removed connection. */
+/** Implementations must apply each change in a single transaction. Otherwise a late write could restore a removed connection. */
 interface ServiceConnectionStore {
     fun connections(sessionId: SessionId): Flow<List<StoredConnection>>
 
@@ -46,10 +46,10 @@ data class StoredConnection(
     val expiresAt: Long,
     /** The connection ends when the last source is removed. */
     val sources: Set<StoredSource>,
-    /** Saved responses by card ref. */
+    /** Stored responses keyed by card ref. */
     val answers: Map<String, StoredAnswer> = emptyMap(),
     val lastAppId: String? = null,
-    /** Chosen target id by app id, for apps with two targets. */
+    /** Selected target IDs keyed by app ID, for apps with two targets. */
     val chosenTargetIds: Map<String, String> = emptyMap(),
 ) {
     override fun toString(): String = "StoredConnection(redacted)"
@@ -70,10 +70,10 @@ data class StoredAnswer(
     override fun toString(): String = "StoredAnswer(redacted)"
 }
 
-/** Null when the saved response is not valid for this app version. */
+/** Returns null when the stored response is not valid for this app version. */
 fun StoredAnswer.card(): LiveCard? = parseJsonObject(json)?.let(ServiceCardCodec::decodeLiveCard)
 
-/** Keeps only the newest responses, because each change rewrites the whole entry. */
+/** Retains only the newest responses because every update rewrites the whole entry. */
 fun StoredConnection.withAnswer(ref: String, answer: StoredAnswer): StoredConnection {
     val newest = (answers - ref + (ref to answer)).entries.sortedByDescending { it.value.receivedAt }.take(MAX_ANSWERS)
     return copy(answers = newest.associate { it.key to it.value })

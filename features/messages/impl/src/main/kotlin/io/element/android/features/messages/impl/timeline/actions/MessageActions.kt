@@ -86,9 +86,9 @@ object MessageActions {
     private val NAMED_REFERENCES = listOf("&amp;", "&lt;", "&gt;", "&quot;", "&apos;", "&nbsp;")
     private val SURROGATES = Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code
 
-    /** Removes the fallback link from [document]. Call this before deriving displayed text from [document]. */
+    /** Removes the fallback link from [document] in place. Call this before deriving the displayed text from [document]. */
     fun extract(formatted: FormattedBody?, document: Document?, latestJsonProvider: LatestJsonProvider?): ExtractedMessageActions {
-        // The checks need formatted_body as sent, which only the event JSON guarantees.
+        // Validation requires the original formatted_body, which is only available in the event JSON.
         if (formatted?.format != MessageFormat.HTML || latestJsonProvider == null) return ExtractedMessageActions()
         val parsed = fromEventJson(latestJsonProvider())
         val sourceDocument = parsed.fallback?.let { fallback -> document?.let { hideFallbackLink(it, fallback) } }
@@ -109,9 +109,9 @@ object MessageActions {
             ?.takeIf(::isStrictForm)
         val candidates = (displayed?.get(CONTENT_KEY) as? JsonArray).orEmpty().take(MAX_ACTIONS).mapNotNull { it.toAction() }
         if (formattedBody == null || candidates.isEmpty()) return ParsedActions()
-        // jsoup does not normalise line breaks as the WHATWG input stream does.
+        // jsoup does not perform the newline normalisation that the WHATWG HTML specification requires.
         val sentHtml = formattedBody.replace("\r\n", "\n").replace('\r', '\n')
-        // The strict form produces the same tree in every HTML parser.
+        // HTML in the strict form parses to the same tree in every HTML parser.
         val sentBody = Jsoup.parseBodyFragment(sentHtml).body()
         val hrefs = sentBody.select("a[href]").mapTo(HashSet()) { it.attr("href") }
         val actions = candidates.filter { it.url in hrefs }.distinctBy { it.url }.toImmutableList()
@@ -124,7 +124,7 @@ object MessageActions {
 
     private fun hideFallbackLink(document: Document, fallback: MessageAction): Document? {
         val body = document.body()
-        // The label was checked on the sent HTML. The displayed text can differ: a mention gets an @.
+        // Match by URL only. The label was validated against the original HTML and can differ here: mentions are displayed with a leading @.
         val link = body.trailingLink()?.takeIf { it.attr("href") == fallback.url } ?: return null
         val sourceDocument = document.clone()
         link.removeFromEndOf(body)
@@ -150,7 +150,7 @@ object MessageActions {
         return open.isEmpty()
     }
 
-    /** jsoup treats a literal U+FFFF as the end of its input. */
+    /** Noncharacters are rejected because jsoup treats a literal U+FFFF as the end of the input. */
     private fun Int.isRejectedScalar(): Boolean = Character.isISOControl(this) && this !in ALLOWED_CONTROLS || isNoncharacter()
 
     private fun Int.isNoncharacter(): Boolean = this in 0xFDD0..0xFDEF || this % 0x10000 >= 0xFFFE
@@ -236,7 +236,7 @@ object MessageActions {
 
     private fun Element.isLinkTo(action: MessageAction): Boolean = attr("href") == action.url && textContent().trimWhiteSpace() == action.label
 
-    /** WHATWG textContent ignores <br>. wholeText() of jsoup returns a line feed for it. */
+    /** Equivalent to the DOM textContent, which ignores <br>. jsoup's wholeText() returns a line feed for it. */
     private fun Element.textContent(): String = buildString { forEachNode { node -> if (node is TextNode) append(node.wholeText) } }
 
     private fun JsonObject.isReplacement(): Boolean = (this["m.relates_to"] as? JsonObject)?.string("rel_type") == "m.replace"

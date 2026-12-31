@@ -24,7 +24,7 @@ class AttachmentsPreviewViewTest : RobolectricTest() {
     /** Dialog windows use the app language unless their strings are resolved outside the dialog. */
     @Test
     @Config(qualifiers = "+en")
-    fun `previews a receipt and its dialogs in the service locale`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a receipt preview and its dialogs use the approved service locale`() = runAndroidComposeUiTest<ComponentActivity> {
         setPreview(ServiceLocale.BrazilianPortuguese)
         onNodeWithText("Adicionar mídia").assertExists()
         onNodeWithText("Enviando…").assertExists()
@@ -34,7 +34,7 @@ class AttachmentsPreviewViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "+en")
-    fun `previews other attachments in the app language`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of other attachments uses the app language`() = runAndroidComposeUiTest<ComponentActivity> {
         setPreview(serviceLocale = null)
         onNodeWithText("Add media").assertExists()
         onNodeWithText("Sending…").assertExists()

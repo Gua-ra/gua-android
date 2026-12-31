@@ -48,7 +48,7 @@ fun ServiceAmountText(
             }
         },
         style = style.copy(color = ElementTheme.colors.textPrimary),
-        // A wrapped or truncated amount can be read as a different amount.
+        // A wrapped or truncated amount could be misread.
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
         modifier = modifier,

@@ -32,7 +32,7 @@ class LeftRooms(private val matrixClient: MatrixClient) {
         roomIds.distinctUntilChanged().flatMapLatest { ids -> ids.map(::followRoom).merge() },
     )
 
-    /** A room unknown to the client does not count as left, because the room list may still be loading. */
+    /** A room unknown to the client is not treated as left because the room list may still be loading. */
     private fun followRoom(roomId: RoomId): Flow<RoomId> = flow {
         emit(matrixClient.getRoomInfo(roomId).getOrNull())
         emitAll(matrixClient.getRoomInfoFlow(roomId).map { it.getOrNull() })

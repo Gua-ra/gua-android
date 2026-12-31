@@ -16,11 +16,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
 class CardTextRulesTest {
-    // The services and the iOS app test the same rules with other example texts.
     private val cases: JsonObject = json(checkNotNull(javaClass.classLoader?.getResource("card-texts.json")).readText())
 
     @Test
-    fun `every refused text of the shared cases is refused`() {
+    fun `rejects every refused sample in the shared fixture`() {
         val refused = texts("refused")
         assertThat(refused).hasSize(34)
         refused.forEachIndexed { index, text ->
@@ -29,7 +28,7 @@ class CardTextRulesTest {
     }
 
     @Test
-    fun `every accepted text of the shared cases is allowed`() {
+    fun `allows every accepted sample in the shared fixture`() {
         val accepted = texts("accepted")
         assertThat(accepted).hasSize(7)
         accepted.forEachIndexed { index, text ->
@@ -38,20 +37,20 @@ class CardTextRulesTest {
     }
 
     @Test
-    fun `a letter ends a number and nothing else does`() {
+    fun `counts digits across punctuation and combining marks and resets the count at a letter`() {
         assertThat(CardTextRules.isAllowed("123456 a 78901")).isTrue()
         assertThat(CardTextRules.isAllowed("123456 / 78901")).isFalse()
         assertThat(CardTextRules.isAllowed("123456\u030178901")).isFalse()
     }
 
     @Test
-    fun `half of a surrogate pair is refused`() {
+    fun `rejects an unpaired surrogate`() {
         assertThat(CardTextRules.isAllowed("Adults \uD83D")).isFalse()
         assertThat(CardTextRules.isAllowed("Adults \uD83D\uDE00")).isTrue()
     }
 
     @Test
-    fun `only a detail may take two lines`() {
+    fun `allows a line break only in a detail with two non-blank lines`() {
         assertThat(CardTextRules.isAllowed("Adults\nChildren")).isFalse()
         assertThat(CardTextRules.isAllowedDetail("Adults\nChildren")).isTrue()
         assertThat(CardTextRules.isAllowedDetail("Adults\nChildren\nWeekend")).isFalse()
@@ -60,7 +59,7 @@ class CardTextRulesTest {
     }
 
     @Test
-    fun `a number does not hide across the lines of a detail`() {
+    fun `rejects a long number split across the lines of a detail`() {
         assertThat(CardTextRules.isAllowedDetail("123456\n78901")).isFalse()
         assertThat(CardTextRules.isAllowedDetail("123456 a\n78901")).isTrue()
     }

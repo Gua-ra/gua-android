@@ -46,7 +46,7 @@ class PaymentSheetCodecTest {
     private val sheet = json("""{"v": 1, "locale": "pt-BR", "currency": "BRL"}""").with("texts", texts.toString()).with("apps", "[$app]")
 
     @Test
-    fun `every text and app of a sheet is read`() {
+    fun `decodes every string and app of a sheet`() {
         val decoded = checkNotNull(PaymentSheetCodec.decode(sheet))
         PaymentSheetText.entries.forEach { text -> assertThat(decoded.texts[text]).startsWith("Text ${text.key}") }
         val decodedApp = decoded.apps.single()
@@ -65,14 +65,14 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `a missing text refuses the sheet`() {
+    fun `rejects a sheet with a missing required string`() {
         PaymentSheetText.entries.forEach { text ->
             assertWithMessage(text.key).that(PaymentSheetCodec.decode(sheet.withIn("texts", text.key, null))).isNull()
         }
     }
 
     @Test
-    fun `only the text for another amount may be missing, and it follows the same rules`() {
+    fun `accepts a missing selected_other string but rejects an invalid one`() {
         fun decodeWith(selectedOther: String?) = PaymentSheetCodec.decode(sheet.withIn("texts", "selected_other", selectedOther))
         for (missing in listOf(null, "null")) {
             assertThat(checkNotNull(decodeWith(missing)).texts.selectedOther).isNull()
@@ -84,14 +84,14 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `the texts around a smaller payment have their own keys`() {
+    fun `maps the balance strings to their JSON keys`() {
         val keys = listOf(PaymentSheetText.BalanceLabel, PaymentSheetText.AfterLabel, PaymentSheetText.AfterNote).map { it.key }
         assertThat(keys).containsExactly("balance_label", "after_label", "after_note").inOrder()
         assertThat(PaymentSheetText.entries.map { it.key }).doesNotContain("open_label")
     }
 
     @Test
-    fun `a text is refused above 240 characters, or when it is blank`() {
+    fun `rejects a string that is blank, of the wrong type or longer than 240 characters`() {
         assertThat(PaymentSheetCodec.decode(sheet.withIn("texts", "copy", "\"${"a".repeat(240)}\""))).isNotNull()
         assertThat(PaymentSheetCodec.decode(sheet.withIn("texts", "copy", "\"${"a".repeat(241)}\""))).isNull()
         assertThat(PaymentSheetCodec.decode(sheet.withIn("texts", "copy", "\" \""))).isNull()
@@ -99,14 +99,14 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `a value takes the place its text defines`() {
+    fun `substitutes a value only in strings that define a placeholder`() {
         val decoded = checkNotNull(PaymentSheetCodec.decode(sheet.withIn("texts", "changed", "\"It was {amount}. Look again.\"")))
         assertThat(decoded.texts.with(PaymentSheetText.Changed, "R$ 5")).isEqualTo("It was R$ 5. Look again.")
         assertThat(decoded.texts.with(PaymentSheetText.Copy, "R$ 5")).isEqualTo(decoded.texts[PaymentSheetText.Copy])
     }
 
     @Test
-    fun `amounts follow the locale and the currency of the sheet`() {
+    fun `formats amounts with the locale and currency of the sheet`() {
         val brazilian = checkNotNull(PaymentSheetCodec.decode(sheet))
         assertThat(brazilian.format(minor = 280_000).replace('\u00a0', ' ')).isEqualTo("R$ 2.800,00")
         val yen = checkNotNull(PaymentSheetCodec.decode(sheet.with("locale", "\"en-US\"").with("currency", "\"JPY\"")))
@@ -114,7 +114,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `a locale or a currency that does not exist refuses the sheet`() {
+    fun `rejects an unsupported version, locale or currency`() {
         listOf(
             "v" to "2",
             "locale" to "\"\"",
@@ -128,7 +128,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `only valid package names are kept`() {
+    fun `rejects invalid package names and Play Store IDs`() {
         listOf(
             "https://example.org/open/",
             "bank",
@@ -149,7 +149,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `an app may have no package here and no store page`() {
+    fun `accepts a target without Android packages or a Play Store ID`() {
         val decoded = decodeTarget(target.with("android_packages", null).with("play_store", null).with("detail", null))?.apps?.single()?.targets?.single()
         assertThat(decoded?.packageNames).isEmpty()
         assertThat(decoded?.playStoreId).isNull()
@@ -157,7 +157,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `an app with two targets says how to choose`() {
+    fun `requires one or two targets, and choice strings when there are two`() {
         val two = app.with("targets", "[$target, ${target.with("id", "\"app1b\"")}]")
         assertThat(decodeApp(two)).isNull()
         val choiceRead = decodeApp(two.with("choose", choice))?.apps?.single()?.choice
@@ -168,7 +168,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `at most eight apps, each with its own ids`() {
+    fun `accepts up to eight apps with unique app and target IDs`() {
         fun apps(count: Int) = List(count) { index ->
             app.with("id", "\"app$index\"").with("targets", "[${target.with("id", "\"target$index\"")}]")
         }
@@ -179,7 +179,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `a logo or a colour that cannot be used is left out`() {
+    fun `ignores an invalid logo or background colour`() {
         val decoded = decodeApp(app.with("logo", "\"!\"").with("logo_dark", "\"${png(24, 24)}\"").with("background", "\"red\""))?.apps?.single()
         assertThat(decoded?.logo).isNull()
         assertThat(decoded?.darkLogo).isNotNull()
@@ -187,7 +187,7 @@ class PaymentSheetCodecTest {
     }
 
     @Test
-    fun `only a png within its limits is a logo`() {
+    fun `accepts only PNG logos within the size limits`() {
         assertThat(PngLogo.fromBase64(png(1024, 1024))?.toByteArray()).hasLength(24)
         assertThat(PngLogo.fromBase64(png(1, 1, size = 40 * 1024))).isNotNull()
         listOf(

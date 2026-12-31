@@ -19,7 +19,7 @@ import java.time.format.FormatStyle
 import java.util.Currency
 import java.util.Locale
 
-/** Supplied by the service for one opening of the sheet. Do not save it. */
+/** Supplied by the service for a single presentation of the sheet. Must not be persisted. */
 @Immutable
 data class PaymentSheet(
     val locale: Locale,
@@ -30,18 +30,18 @@ data class PaymentSheet(
     fun format(minor: Long): String {
         val format = NumberFormat.getCurrencyInstance(locale)
         format.currency = currency
-        // A change of currency does not update the fraction digits, which come from the default currency of the locale.
+        // Setting the currency does not update the fraction digits, which default to those of the locale's currency.
         format.minimumFractionDigits = currency.defaultFractionDigits
         format.maximumFractionDigits = currency.defaultFractionDigits
         return format.format(minor.toBigDecimal().movePointLeft(currency.defaultFractionDigits))
     }
 
-    /** Must match the symbol in the output of [format], because the UI searches for it to style it. */
+    /** Must match the symbol in the output of [format], because the UI locates it by substring search to style it. */
     val currencySymbol: String get() = currency.getSymbol(locale)
 
     /**
-     * Returns minor units. A point and a comma are equivalent because the keyboard and the sheet can use different locales. The last one
-     * starts the decimals when at most `defaultFractionDigits` digits follow it. The others separate thousands.
+     * Returns minor units, or null for an invalid amount. Accepts both '.' and ',' because the keyboard and the sheet can use different locales.
+     * The last separator is the decimal separator when at most `defaultFractionDigits` digits follow it. All others are grouping separators.
      */
     fun parse(text: String): Long? {
         val parts = text.split('.', ',')
@@ -69,7 +69,7 @@ data class PaymentSheet(
 @Immutable
 data class PaymentSheetTexts(
     private val values: ImmutableMap<PaymentSheetText, String>,
-    /** Null for services that do not send it yet. */
+    /** Optional for compatibility with services that do not send it yet. */
     val selectedOther: String?,
 ) {
     init {
@@ -107,7 +107,7 @@ data class PaymentAppChoice(
     val switchText: String,
 )
 
-/** Do not add a URL, an amount or a payment code. The app is opened by package name only. */
+/** Must not contain a URL, an amount or a payment code. The app is launched by package name only. */
 @Immutable
 data class PaymentTarget(
     val id: String,

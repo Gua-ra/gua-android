@@ -16,10 +16,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Do not include the value of the field in the message. */
+/** The exception message must not contain the field value, which can be sensitive. */
 internal class InvalidFieldException(field: String) : Exception("Invalid $field")
 
-/** Unknown fields are ignored, and `null` counts as absent. */
+/** Unknown fields are ignored. `null` and blank text are treated as absent. Any other invalid value throws [InvalidFieldException]. */
 internal class StrictFields(private val json: JsonObject) {
     fun string(key: String): String = optionalString(key) ?: throw InvalidFieldException(key)
 
@@ -35,7 +35,7 @@ internal class StrictFields(private val json: JsonObject) {
         return text.takeIf { it.lengthInCodePoints() <= maxLength && isAllowed(it) }?.withNoBreakSpaces() ?: throw InvalidFieldException(key)
     }
 
-    /** Not checked with [CardTextRules]. */
+    /** Not validated with [CardTextRules]. */
     fun freeText(key: String, maxLength: Int): String = optionalFreeText(key, maxLength) ?: throw InvalidFieldException(key)
 
     fun optionalFreeText(key: String, maxLength: Int): String? {
@@ -95,7 +95,7 @@ internal inline fun <T> JsonObject.readStrictly(read: StrictFields.() -> T): T? 
     null
 }
 
-/** Check the depth before printing or comparing an untrusted element. Both operations recurse and can overflow the stack. */
+/** Call this before `toString()` or `equals()` on an untrusted element. Both are recursive and can overflow the stack. */
 internal fun JsonElement.isNestedDeeperThan(levels: Int): Boolean = when (this) {
     is JsonPrimitive -> false
     is JsonObject -> levels == 0 || values.any { it.isNestedDeeperThan(levels - 1) }

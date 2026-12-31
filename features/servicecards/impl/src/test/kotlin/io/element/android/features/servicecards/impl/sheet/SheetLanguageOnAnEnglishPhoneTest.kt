@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 class SheetLanguageOnAnEnglishPhoneTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "+en")
-    fun `the sign-in question and every payment step are drawn in the language of the card`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the connect prompt and payment steps use the approved service locale when the app is in English`() = runAndroidComposeUiTest<ComponentActivity> {
         val questions = ConnectQuestionStatePreviewParam().values.mapIndexed { index, state ->
             "sign-in question ${index + 1}" to SheetContent.ConnectQuestion(state.copy(serviceName = state.serviceName?.let { "Ateliê" }))
         }

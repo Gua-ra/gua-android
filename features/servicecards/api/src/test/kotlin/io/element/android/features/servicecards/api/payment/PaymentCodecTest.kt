@@ -43,7 +43,7 @@ class PaymentCodecTest {
     )
 
     @Test
-    fun `every field of an offer is read`() {
+    fun `decodes every field of an offer`() {
         assertThat(PaymentCodec.decodeOffer(offer)).isEqualTo(
             PaymentOffer(
                 standing = PaymentStanding.Open,
@@ -62,7 +62,7 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `only an open offer has options`() {
+    fun `requires options in an open offer and rejects them in any other state`() {
         val paid = json("""{"state": "paid", "title": "Pottery", "message": "Nothing to pay", "detail": "All booked."}""")
         assertThat(PaymentCodec.decodeOffer(paid)?.standing).isEqualTo(PaymentStanding.Paid)
         assertThat(PaymentCodec.decodeOffer(paid.with("state", "\"review\""))?.standing).isEqualTo(PaymentStanding.Review)
@@ -72,7 +72,7 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `an option has one amount or a range, never both`() {
+    fun `rejects options with an invalid amount, ID or label`() {
         listOf(
             """{"id": "a", "label": "A"}""",
             """{"id": "a", "label": "A", "minor": 1, "min": 1, "max": 2}""",
@@ -93,7 +93,7 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `the texts of an offer follow the content rules`() {
+    fun `rejects an offer with disallowed text, an invalid ref or a missing action`() {
         listOf(
             "title" to "\"pay@craft.example\"",
             "message" to "\"See https://craft.example\"",
@@ -108,7 +108,7 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `every field of a code is read`() {
+    fun `decodes every field of a payment code response`() {
         val decoded = checkNotNull(PaymentCodec.decodeCode(code, minor = 50_000))
         assertThat(decoded.code).isEqualTo("00020126580014EXAMPLE")
         assertThat(decoded.minor).isEqualTo(50_000)
@@ -121,17 +121,17 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `a code never prints itself`() {
+    fun `redacts the payment code response in toString`() {
         assertThat(PaymentCodec.decodeCode(code, minor = 50_000).toString()).isEqualTo("Issued(redacted)")
     }
 
     @Test
-    fun `a code for another amount is refused`() {
+    fun `rejects a payment code for a different amount`() {
         assertThat(PaymentCodec.decodeCode(code, minor = 50_001)).isNull()
     }
 
     @Test
-    fun `a code that cannot be copied as it is, or that has no payee, is refused`() {
+    fun `rejects a payment code response with a missing or invalid field`() {
         listOf(
             "code" to "\"\"",
             "code" to "\"000201\\n26\"",
@@ -152,14 +152,14 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `a code for all that is open has no balance`() {
+    fun `decodes a null balance when the open and after amounts are absent or null`() {
         val whole = code.with("open", null).with("after", null)
         assertThat(checkNotNull(PaymentCodec.decodeCode(whole, minor = 50_000)).balance).isNull()
         assertThat(checkNotNull(PaymentCodec.decodeCode(whole.with("open", "null").with("after", "null"), minor = 50_000)).balance).isNull()
     }
 
     @Test
-    fun `a balance that does not add up, or that has one amount only, refuses the code`() {
+    fun `rejects an inconsistent or incomplete balance`() {
         listOf(
             "84000" to null,
             null to "34000",
@@ -178,12 +178,12 @@ class PaymentCodecTest {
     }
 
     @Test
-    fun `a code never stays on screen for more than an hour`() {
+    fun `caps the display time of a payment code at one hour`() {
         assertThat(PaymentCodec.decodeCode(code.with("show_for", "86400"), minor = 50_000)?.showFor).isEqualTo(1.hours)
     }
 
     @Test
-    fun `a change brings the new offer`() {
+    fun `decodes a changed response only with a valid updated offer`() {
         val change = json("""{"error": "changed", "message": "The amount changed."}""").with("payment", offer.toString())
         val decoded = checkNotNull(PaymentCodec.decodeChange(change))
         assertThat(decoded.message).isEqualTo("The amount changed.")

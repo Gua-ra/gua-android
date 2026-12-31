@@ -38,7 +38,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-/** After the sheet closes, the payment code must remain only in the clipboard. */
+/** The payment code must not be retained after the sheet closes, except in the clipboard. */
 internal class PaymentFlow(
     target: ServiceCardSheetTarget,
     private val navigator: ServiceCardSheetNavigator,
@@ -60,7 +60,7 @@ internal class PaymentFlow(
     private var expiry: Job? = null
     private var codeExpiresAt: Long? = null
 
-    /** Also set when copying failed and the code was shown for manual copying. */
+    /** Also set when copying failed and the code was displayed for manual copying. */
     private var lastCopy: CopiedAmount? = null
     private var copiedAt: Long? = null
     private var leftAt: Long? = null
@@ -74,7 +74,7 @@ internal class PaymentFlow(
         load()
     }
 
-    /** Keeps the copied code in the clipboard, because the user may still paste it in a payment app. */
+    /** Does not clear the clipboard because the user may still paste the code into a payment app. */
     fun stop() {
         dropCode()
         setOf(firstRef, target.ref).forEach(::refreshCard)
@@ -155,7 +155,7 @@ internal class PaymentFlow(
     private fun onNoAnswer(answer: ServiceAnswer<*>) {
         when (answer) {
             ServiceAnswer.NotConnected -> navigator.askToConnect(target, ConnectReason.Pay)
-            // The card in the timeline shows that it is not available.
+            // The timeline card already displays the unavailable state.
             ServiceAnswer.NotAvailable -> navigator.close()
             is ServiceAnswer.Failed,
             is ServiceAnswer.Success -> state = state.copy(step = PaymentStep.Unavailable)
@@ -167,7 +167,7 @@ internal class PaymentFlow(
         if (state.minor == null) load() else requestCode()
     }
 
-    /** The service contract allows one request per card at a time. */
+    /** Serializes offer and code requests because the service contract allows only one request at a time per card. */
     private fun startRequest(block: suspend () -> Unit) {
         val previous = request
         request = scope.launch {
@@ -176,7 +176,7 @@ internal class PaymentFlow(
         }
     }
 
-    /** Throws when the request was cancelled, even if a lower layer caught the cancellation and returned a result. */
+    /** Rethrows cancellation even if a lower layer caught it and returned a result. */
     private suspend fun <T> awaitAnswer(request: suspend () -> ServiceAnswer<T>): ServiceAnswer<T> {
         val answer = request()
         currentCoroutineContext().ensureActive()
@@ -271,7 +271,7 @@ internal class PaymentFlow(
         state = state.copy(step = PaymentStep.OtherDevice, isCodeShown = false, isCopyFirstShown = false, appFailure = null)
     }
 
-    /** Checks the clock, because the expiry timer pauses while the device sleeps. */
+    /** Checks the clock because the expiry timer is suspended while the device sleeps. */
     private fun expireIfOver() {
         if (codeExpiresAt?.let { it <= clock.epochMillis() } == true) expire()
     }
@@ -350,7 +350,7 @@ internal class PaymentFlow(
             return
         }
         state = state.copy(step = PaymentStep.Return, lastAppId = app.id)
-        // The scope of the sheet can be cancelled before the write completes.
+        // The sheet's scope can be cancelled before the write completes.
         sessionCoroutineScope.launch { service.setPaymentAppOpened(source, app.id, chosenTargetId = state.chosenTargetIds[app.id]) }
     }
 
@@ -375,7 +375,7 @@ internal class PaymentFlow(
         }
     }
 
-    /** [isOutdated] means that the service has reported changed amounts since the copy. */
+    /** [isOutdated] is true when the service has reported changed amounts since the code was copied. */
     private data class CopiedAmount(val minor: Long, val isOutdated: Boolean = false) {
         fun noticeFor(newMinor: Long): AmountNotice? = when {
             newMinor == minor -> null

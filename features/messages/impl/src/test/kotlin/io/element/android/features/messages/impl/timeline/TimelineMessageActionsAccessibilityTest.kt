@@ -47,7 +47,7 @@ class TimelineMessageActionsAccessibilityTest : RobolectricTest() {
     )
 
     @Test
-    fun `the action buttons are hidden from screen readers only while the row toggles the selection`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `action buttons are hidden from accessibility services only in selection mode`() = runAndroidComposeUiTest<ComponentActivity> {
         var selectionState: SelectionState by mutableStateOf(SelectionState.Disabled)
         setTimeline { selectionState }
         val hiddenAncestor = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
@@ -58,7 +58,7 @@ class TimelineMessageActionsAccessibilityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a screen reader reads the label once, on the button, and the icon adds no description`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `an action button exposes its label once and no icon description`() = runAndroidComposeUiTest<ComponentActivity> {
         setTimeline()
         onAllNodesWithText(LABEL).assertCountEquals(1)
         onNodeWithText(LABEL)
@@ -68,7 +68,7 @@ class TimelineMessageActionsAccessibilityTest : RobolectricTest() {
     }
 
     @Test
-    fun `the timestamp stays below the touch target of the button`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the timestamp does not overlap the touch target of the action button`() = runAndroidComposeUiTest<ComponentActivity> {
         setTimeline()
         val button = onNodeWithText(LABEL).fetchSemanticsNode()
         val timestamp = onNodeWithText(event.sentTime, useUnmergedTree = true).fetchSemanticsNode()

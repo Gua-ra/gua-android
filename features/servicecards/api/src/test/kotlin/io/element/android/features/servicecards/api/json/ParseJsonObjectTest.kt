@@ -13,7 +13,7 @@ import org.junit.Test
 
 class ParseJsonObjectTest {
     @Test
-    fun `only an object is read`() {
+    fun `parses only a valid JSON object`() {
         assertThat(parseJsonObject("""{"a": [1, {"b": "c"}]}""")?.keys).containsExactly("a")
         listOf("", "{", "[]", "null", "1", "\"a\"", "{} {}", "{\"a\": }").forEach { text ->
             assertWithMessage(text).that(parseJsonObject(text)).isNull()
@@ -21,7 +21,7 @@ class ParseJsonObjectTest {
     }
 
     @Test
-    fun `nesting that would overflow the stack is refused`() {
+    fun `rejects nesting deeper than 32 levels without overflowing the stack`() {
         listOf("[", "{\"a\":").forEach { opening ->
             assertThat(parseJsonObject("""{"a": """ + opening.repeat(100_000))).isNull()
         }
@@ -30,7 +30,7 @@ class ParseJsonObjectTest {
     }
 
     @Test
-    fun `brackets inside a text do not count`() {
+    fun `ignores brackets inside strings when measuring the nesting depth`() {
         assertThat(parseJsonObject("""{"a": "\"${"[{".repeat(100)}"}""")).isNotNull()
         assertThat(parseJsonObject("""{"a": "\\", "b": ${"[".repeat(100_000)}""")).isNull()
     }

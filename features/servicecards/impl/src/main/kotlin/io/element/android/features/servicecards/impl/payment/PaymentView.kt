@@ -99,7 +99,7 @@ private fun PaymentTitle(state: PaymentState) {
         PaymentStep.Settled -> null
     } ?: state.cardTitle.orEmpty()
     Row(
-        // Aligns the icon of the back button, without its touch area, with the texts below.
+        // Aligns the back icon, excluding its touch target, with the text below.
         modifier = Modifier
             .padding(start = if (state.canGoBack) 4.dp else 16.dp, end = 16.dp, bottom = 2.dp)
             .heightIn(min = 48.dp),
@@ -117,7 +117,7 @@ private fun PaymentTitle(state: PaymentState) {
     }
 }
 
-/** Scrolls with the step to save space at large font scales. */
+/** Placed inside the scrollable content to save space at large font scales. */
 @Composable
 private fun PaymentReference(state: PaymentState) {
     val reference = when (state.step) {
@@ -152,7 +152,7 @@ private fun PinnedAmount(state: PaymentState) {
         color = ElementTheme.colors.bgCanvasDefault,
         modifier = Modifier
             .fillMaxWidth()
-            // Screen readers get this content from the amount box.
+            // Screen readers read these values in the amount box.
             .clearAndSetSemantics { },
     ) {
         Column {

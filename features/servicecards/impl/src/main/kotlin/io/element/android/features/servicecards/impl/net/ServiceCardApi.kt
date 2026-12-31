@@ -46,7 +46,7 @@ data class IssuedToken(val token: String, val expiresIn: Duration) {
     override fun toString(): String = "IssuedToken(redacted)"
 }
 
-/** [json] is the unmodified response body. It is saved and validated again on each read. */
+/** [json] is the unmodified response body, which is stored and revalidated each time it is read. */
 data class CardAnswer(val json: String, val card: LiveCard) {
     override fun toString(): String = "CardAnswer(redacted)"
 }

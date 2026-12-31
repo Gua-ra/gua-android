@@ -56,7 +56,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     )
 
     @Test
-    fun `the page is the service's own, with a challenge and no secret`() = runTest {
+    fun `the authorization URL contains the PKCE challenge but not the verifier`() = runTest {
         val connector = createConnector()
         val page = connector.startAttempt()
 
@@ -80,7 +80,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a returned code is exchanged once and the connection is saved`() = runTest {
+    fun `a returned authorization code is exchanged once and the connection is stored`() = runTest {
         val connector = createConnector()
         val page = connector.startAttempt()
 
@@ -96,7 +96,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a return with another state does nothing, and the attempt goes on`() = runTest {
+    fun `a return with an invalid state does not affect the pending attempt`() = runTest {
         val connector = createConnector()
         val page = connector.startAttempt()
         val state = checkNotNull(page.getQueryParameter("state"))
@@ -121,7 +121,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a return without an attempt is consumed and does nothing`() = runTest {
+    fun `a return without a pending attempt is consumed without effect`() = runTest {
         val connector = createConnector()
         assertThat(connector.handleReturn(aLink("${ConnectReturnLink.ADDRESS}?code=a-code&state=${"a".repeat(43)}"))).isTrue()
         runCurrent()
@@ -130,7 +130,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `any other link is left to the rest of the app`() = runTest {
+    fun `links other than the return address are not handled`() = runTest {
         val connector = createConnector()
         val state = connector.startAttempt().getQueryParameter("state")
         listOf(
@@ -152,7 +152,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a refusal and a return without a usable code end the attempt`() = runTest {
+    fun `a declined authorization or an invalid code fails the attempt`() = runTest {
         listOf(
             "error=access_denied" to ServiceConnectFailure.Declined,
             "error=other" to ServiceConnectFailure.Unavailable,
@@ -172,7 +172,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `an attempt lasts ten minutes`() = runTest {
+    fun `an attempt expires after ten minutes or when the clock is set back`() = runTest {
         val connector = createConnector()
         val inTime = connector.startAttempt()
         clock.epochMillisResult += 600_000
@@ -192,7 +192,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a new attempt replaces the one before, and closing forgets it`() = runTest {
+    fun `starting a new attempt or resetting the connector discards the previous attempt`() = runTest {
         val connector = createConnector()
         val first = connector.startAttempt()
         val second = connector.startAttempt()
@@ -209,7 +209,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `nothing is opened when the return address would open another app, or without an approval`() = runTest {
+    fun `start fails without an approval or when the return link opens another app`() = runTest {
         val connector = createConnector()
         opensThisApp = false
         assertThat(connector.start(A_SESSION_ID, source)).isNull()
@@ -222,7 +222,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a refused exchange saves nothing`() = runTest {
+    fun `a failed code exchange stores no connection`() = runTest {
         api.connectResult = { _, _ -> ApiResult.Failed() }
         val connector = createConnector()
         connector.handleReturn(aReturn(connector.startAttempt()))
@@ -232,7 +232,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `connecting again ends the connection it replaces, and does not wait for it`() = runTest {
+    fun `reconnecting disconnects the replaced connection without waiting for the response`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection(token = ANOTHER_TOKEN))
         api.disconnectResult = { awaitCancellation() }
         val connector = createConnector()
@@ -244,7 +244,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `signing out during the exchange leaves no connection behind`() = runTest {
+    fun `signing out during the code exchange removes and disconnects the new connection`() = runTest {
         val exchange = CompletableDeferred<ApiResult<IssuedToken>>()
         api.connectResult = { _, _ -> exchange.await() }
         val connector = createConnector()
@@ -261,7 +261,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
     }
 
     @Test
-    fun `an exchange that ends after a new attempt started does not change its state`() = runTest {
+    fun `a late exchange result does not change the state of a newer attempt`() = runTest {
         val exchange = CompletableDeferred<ApiResult<IssuedToken>>()
         api.connectResult = { _, _ -> exchange.await() }
         val connector = createConnector()

@@ -7,7 +7,7 @@
 
 package io.element.android.features.servicecards.api.payment
 
-/** [key] is the JSON field name of a required text. */
+/** Localized strings that the service must supply for the payment sheet. [key] is the JSON field name. */
 enum class PaymentSheetText(val key: String, val placeholder: String? = null) {
     Title("title"),
     Choose("choose"),

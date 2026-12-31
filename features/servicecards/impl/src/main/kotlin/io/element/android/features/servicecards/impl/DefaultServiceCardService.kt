@@ -83,7 +83,7 @@ class DefaultServiceCardService(
     private val sessionId = matrixClient.sessionId
     private val isStarted = AtomicBoolean()
 
-    /** Counts the visible copies per card, because two screens can show the same card during a transition. */
+    /** Number of visible instances per card. Two screens can display the same card during a transition. */
     private val visibleCards = MutableStateFlow(emptyMap<CardKey, Int>())
     private val readings = MutableStateFlow(emptyMap<CardKey, Reading>())
 
@@ -92,13 +92,13 @@ class DefaultServiceCardService(
     private val runningReads = HashMap<CardRead, Job>()
     private val runningReadsLock = Mutex()
 
-    /** End of the rate-limit pause per service, in milliseconds since the epoch. */
+    /** End of the rate-limit backoff per service, in milliseconds since the epoch. */
     private val pauses = ConcurrentHashMap<ServiceOrigin, Long>()
 
-    /** Send times of the card messages per service, on the homeserver's clock. Append only, because [seenCardsAtRead] refers to list positions. */
+    /** Homeserver timestamps of the card messages per service. Append-only because [seenCardsAtRead] stores offsets into the list. */
     private val seenCards = ConcurrentHashMap<ServiceOrigin, List<Long>>()
 
-    /** Size of the [seenCards] list when the read that produced the saved response started. */
+    /** Size of the [seenCards] list at the start of the request that produced the stored response. */
     private val seenCardsAtRead = ConcurrentHashMap<CardKey, Int>()
 
     override fun start() {
@@ -109,7 +109,7 @@ class DefaultServiceCardService(
         }
         sessionCoroutineScope.launch { followTokens() }
         sessionCoroutineScope.launch { followForeground() }
-        // A code copied before the last app exit can still be in the clipboard.
+        // A payment code copied by a previous app process can still be in the clipboard.
         if (!approvals.isEmpty) sessionCoroutineScope.launch { paymentCodeClipboard.followExpiry() }
     }
 
@@ -162,8 +162,8 @@ class DefaultServiceCardService(
     }
 
     /**
-     * Formats amounts and times in the approved service locale, which also applies to the surrounding app texts. A sheet in another
-     * language is accepted, because rejecting it would block the payment.
+     * Formats amounts and times in the approved service locale, which also applies to the surrounding app strings. A sheet in a
+     * different language is accepted because rejecting it would block the payment.
      */
     override suspend fun paymentSheet(source: ServiceCardSource): ServiceAnswer<PaymentSheet> {
         val answer = askToRead(source, ref = null) { token -> api.paymentSheet(source.service, token) }
@@ -223,7 +223,7 @@ class DefaultServiceCardService(
         }
     }
 
-    /** Compares server times only, because the device clock can be wrong. */
+    /** Compares server timestamps only. The device clock is not trusted. */
     private fun missesNewerCard(key: CardKey, card: LiveCard): Boolean {
         return seenCards[key.service].orEmpty()
             .drop(seenCardsAtRead[key] ?: 0)
@@ -280,7 +280,7 @@ class DefaultServiceCardService(
         }
     }
 
-    /** Payment codes have a separate rate limit and use [ask] directly. */
+    /** Applies the rate-limit backoff shared by all reads. Payment codes have a separate rate limit and use [ask] directly. */
     private suspend fun <T> askToRead(source: ServiceCardSource, ref: String?, request: suspend (String) -> ApiResult<T>): ServiceAnswer<T> {
         val wait = remainingPause(source.service)
         if (wait != null) return ServiceAnswer.Failed(retryAfter = wait)
@@ -316,7 +316,7 @@ class DefaultServiceCardService(
         setReading(key) { Reading(isNotAvailable = true, endedAt = clock.epochMillis()) }
     }
 
-    /** Do not check [StoredConnection.expiresAt]: it depends on the device clock, which can be wrong. The service rejects an expired token with a 401. */
+    /** Does not check [StoredConnection.expiresAt], which depends on the untrusted device clock. The service rejects expired tokens with a 401. */
     private suspend fun connection(service: ServiceOrigin): StoredConnection? = store.connection(sessionId, service)
 
     private fun List<StoredConnection>.usable(service: ServiceOrigin): StoredConnection? = find { it.service == service.value }
@@ -336,7 +336,7 @@ class DefaultServiceCardService(
     private suspend fun followTokens() {
         var known: Map<String, String>? = null
         store.connections(sessionId).map { connections -> connections.associate { it.service to it.token } }.collect { tokens ->
-            // The first value contains saved connections. Their cards are refreshed when they appear, if the saved response is old.
+            // The first value contains stored connections. Their cards are refreshed when displayed if the stored response is stale.
             val changed = tokens.filter { (service, token) -> known?.get(service) != token }.keys.takeIf { known != null }.orEmpty()
             val ended = known.orEmpty().keys - tokens.keys
             known = tokens
@@ -381,7 +381,7 @@ class DefaultServiceCardService(
 
     private data class CardKey(val service: ServiceOrigin, val ref: String)
 
-    /** Includes the token because a read for a new connection must not join a read of the previous connection. */
+    /** Includes the token to prevent a read for a new connection from joining one started with the previous token. */
     private data class CardRead(val key: CardKey, val token: String) {
         override fun toString(): String = "CardRead(redacted)"
     }
@@ -398,10 +398,10 @@ class DefaultServiceCardService(
     private companion object {
         const val MIN_READ_INTERVAL_MILLIS = 10_000L
 
-        /** Tolerated lead of a service's clock over its homeserver's clock. */
+        /** Maximum tolerated clock skew of a service ahead of its homeserver. */
         const val SERVICE_CLOCK_MARGIN_MILLIS = 30_000L
     }
 }
 
-/** False for a time in the future, for example after the clock was set back. */
+/** Returns false for a timestamp in the future, which can occur after the device clock is set back. */
 private fun Long.isWithin(millis: Long, now: Long): Boolean = now - this in 0 until millis

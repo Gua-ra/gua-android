@@ -1602,7 +1602,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - exposes the service card sheet state`() = runTest {
+    fun `present - exposes the state of the service card sheet`() = runTest {
         val sheetState = aServiceCardSheetState()
         createMessagesPresenter(serviceCardSheetState = sheetState).testWithLifecycleOwner {
             assertThat(awaitItem().serviceCardSheetState).isSameInstanceAs(sheetState)

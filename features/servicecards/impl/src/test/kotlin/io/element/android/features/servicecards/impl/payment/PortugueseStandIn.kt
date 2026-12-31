@@ -19,7 +19,7 @@ import io.element.android.features.servicecards.api.payment.PaymentTarget
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 
-/** Fails on a text without a translation, because an English service text would look like an untranslated app text. */
+/** Fails on missing translations, because an English service string would be indistinguishable from an untranslated app string. */
 internal fun PaymentState.inPortuguese(): PaymentState = copy(
     title = title?.let(::pt),
     sheet = sheet?.inPortuguese(),

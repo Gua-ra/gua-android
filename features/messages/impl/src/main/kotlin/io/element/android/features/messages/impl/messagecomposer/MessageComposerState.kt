@@ -26,7 +26,7 @@ data class MessageComposerState(
     val mode: MessageComposerMode,
     val isInThreadTimeline: Boolean,
     val showAttachmentSourcePicker: Boolean,
-    /** GUA FORK: null unless the user is attaching a payment receipt. */
+    /** GUA FORK: set when the attachment menu is opened for a payment receipt, null for other attachments. */
     val receipt: ComposerReceipt?,
     val showTextFormatting: Boolean,
     val canShareLocation: Boolean,

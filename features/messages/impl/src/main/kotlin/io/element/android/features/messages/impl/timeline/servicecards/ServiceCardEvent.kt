@@ -16,12 +16,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.jsoup.Jsoup
 
-/** Call [isConsistentWith] before displaying [card], because decoding does not compare the card with the rest of the message. */
+/** Parsing validates only the card itself. Callers must check [isConsistentWith] before displaying [card]. */
 internal class ServiceCardEvent private constructor(
     private val content: JsonObject,
     val card: ServiceCard,
 ) {
-    /** [body] and [buttons] are the values of the displayed message. */
+    /** [body] and [buttons] must be the displayed values, which can differ from those in the event JSON. */
     fun isConsistentWith(body: String, buttons: List<MessageAction>): Boolean {
         val amounts = listOfNotNull(card.content.value?.text) + card.content.rows.map { it.text }
         val shownBody = body.withNoBreakSpaces()
@@ -38,8 +38,8 @@ internal class ServiceCardEvent private constructor(
     }
 
     /**
-     * Returns a URL that follows another one without a space twice: as part of the first one and separately.
-     * Keep the result lazy, because its total length can far exceed the length of [text].
+     * Yields every absolute URL in [text]. A URL embedded in another one is also yielded separately.
+     * The sequence must stay lazy because its total length can be quadratic in the length of [text].
      */
     private fun writtenAddresses(text: String): Sequence<String> = sequence {
         var separator = text.indexOf(SCHEME_SEPARATOR)

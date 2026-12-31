@@ -27,13 +27,13 @@ data class TimelineItemTextContent(
     val sourceHtmlBody: String? = null,
     val sourceFormattedBody: CharSequence? = null,
     val sourcePlainText: String? = null,
-    // GUA FORK: rendered instead of the text or its trailing quote. The other properties still contain the full text.
+    // GUA FORK: displayed in place of the text or its trailing quote. The other properties still contain the full text.
     val serviceCard: MessageServiceCard? = null,
 ) : TimelineItemTextBasedContent {
     override val type: String = "TimelineItemTextContent"
     override val plainText: String = htmlDocument?.toPlainText() ?: body
 
-    // GUA FORK: the editor needs the HTML with the fallback link.
+    // GUA FORK: the editor requires the HTML including the fallback link.
     override val htmlBody: String?
         get() = sourceHtmlBody ?: htmlDocument?.body()?.html()
 }

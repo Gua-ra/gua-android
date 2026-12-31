@@ -43,7 +43,7 @@ class AndroidPaymentCodeClipboardTest : RobolectricTest() {
     }
 
     @Test
-    fun `only a code from here is removed`() {
+    fun `clear removes only payment codes copied by this app`() {
         clipboard.copy("A code", expiresAt = NOW + 1_000)
         clipboard.clear()
         assertThat(text()).isNull()
@@ -54,7 +54,7 @@ class AndroidPaymentCodeClipboardTest : RobolectricTest() {
     }
 
     @Test
-    fun `a code leaves the clipboard when its time is over`() = runTest {
+    fun `a copied code is removed when it expires`() = runTest {
         follow()
         clipboard.copy("A code", expiresAt = NOW + 60_000)
         pass(59_999)
@@ -64,7 +64,7 @@ class AndroidPaymentCodeClipboardTest : RobolectricTest() {
     }
 
     @Test
-    fun `a newer code has its own time`() = runTest {
+    fun `a newly copied code uses its own expiry`() = runTest {
         follow()
         clipboard.copy("A code", expiresAt = NOW + 60_000)
         pass(30_000)
@@ -76,7 +76,7 @@ class AndroidPaymentCodeClipboardTest : RobolectricTest() {
     }
 
     @Test
-    fun `what was copied after the code stays`() = runTest {
+    fun `other content copied after the code is retained`() = runTest {
         follow()
         clipboard.copy("A code", expiresAt = NOW + 60_000)
         runCurrent()
@@ -86,7 +86,7 @@ class AndroidPaymentCodeClipboardTest : RobolectricTest() {
     }
 
     @Test
-    fun `nothing is removed while another app is open, and an expired code goes on the return`() = runTest {
+    fun `an expired code is removed when the app returns to the foreground`() = runTest {
         follow()
         clipboard.copy("A code", expiresAt = NOW + 60_000)
         runCurrent()
@@ -100,7 +100,7 @@ class AndroidPaymentCodeClipboardTest : RobolectricTest() {
     }
 
     @Test
-    fun `a code from before the app was closed is removed too`() = runTest {
+    fun `an expired code copied by a previous app process is removed`() = runTest {
         AndroidPaymentCodeClipboard(context, clock, foreground).copy("A code", expiresAt = NOW + 60_000)
         clock.epochMillisResult = NOW + 60_000
         follow()

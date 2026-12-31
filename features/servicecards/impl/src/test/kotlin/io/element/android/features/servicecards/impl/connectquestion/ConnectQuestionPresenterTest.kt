@@ -45,7 +45,7 @@ class ConnectQuestionPresenterTest {
     private val service = FakeServiceCardService(refreshResult = { _, ref -> refreshedRefs += ref })
 
     @Test
-    fun `the question names the address of the service`() = runTest {
+    fun `the connect prompt displays the service address and closes when dismissed`() = runTest {
         createPresenter().test {
             val state = awaitItem()
             assertThat(state.address).isEqualTo("craft.example.org")
@@ -58,7 +58,7 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `the title names the service only with a usable name`() = runTest {
+    fun `the service name is omitted when the sender display name is not allowed`() = runTest {
         mapOf(
             "Craft" to "Craft",
             "  Craft  " to "Craft",
@@ -78,13 +78,13 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `the message mentions the payment only when the card has one`() = runTest {
+    fun `payment is offered only when the card has a pay URL`() = runTest {
         createPresenter().test { assertThat(awaitItem().canPay).isTrue() }
         createPresenter(target = target.copy(payUrl = null)).test { assertThat(awaitItem().canPay).isFalse() }
     }
 
     @Test
-    fun `what became of an earlier question is not shown`() = runTest {
+    fun `the result of an earlier attempt is not displayed`() = runTest {
         connector.state.value = ServiceConnectState.Failed(target.source, ServiceConnectFailure.Unavailable)
         createPresenter().test {
             assertThat(awaitItem().hasFailed).isFalse()
@@ -93,7 +93,7 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `signing in opens the page of the service and waits`() = runTest {
+    fun `signing in opens the service page and displays progress`() = runTest {
         createPresenter().test {
             awaitItem().eventSink(ConnectQuestionEvent.SignIn)
             connector.state.value = ServiceConnectState.Connecting(target.source)
@@ -104,7 +104,7 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `without a page to sign in on the question says that it failed`() = runTest {
+    fun `signing in fails when the attempt cannot be started`() = runTest {
         page = null
         createPresenter().test {
             awaitItem().eventSink(ConnectQuestionEvent.SignIn)
@@ -114,7 +114,7 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `a failed sign in is shown, and a refused one is not`() = runTest {
+    fun `a failed sign-in displays an error but a declined one does not`() = runTest {
         createPresenter().test {
             awaitItem().eventSink(ConnectQuestionEvent.SignIn)
             connector.state.value = ServiceConnectState.Connecting(target.source)
@@ -130,13 +130,13 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `somebody who wanted to see the values goes back to the card`() = runTest {
+    fun `connecting to see current values closes the sheet`() = runTest {
         connect(ConnectReason.SeeCurrentValues)
         assertThat(navigator.steps).containsExactly(Step.OpenConnectPage(A_PAGE), Step.Close).inOrder()
     }
 
     @Test
-    fun `somebody who wanted to pay goes on the way the service says`() = runTest {
+    fun `connecting to pay continues according to the pay mode`() = runTest {
         val expectedSteps = mapOf(
             PayMode.Sheet to Step.ShowPayment(target),
             PayMode.Portal to Step.LeaveTo(A_PAY_URL),
@@ -151,14 +151,14 @@ class ConnectQuestionPresenterTest {
     }
 
     @Test
-    fun `when the card cannot be read the payment sheet says so`() = runTest {
+    fun `connecting to pay opens the payment sheet when the card cannot be read`() = runTest {
         service.liveCards.value = LiveCardState.Connected(card = null, isReading = false, hasFailed = true)
         connect(ConnectReason.Pay)
         assertThat(navigator.steps.last()).isEqualTo(Step.ShowPayment(target))
     }
 
     @Test
-    fun `the portal opens on the page that fits the reason`() = runTest {
+    fun `the portal URL depends on the connect reason`() = runTest {
         for ((reason, url) in mapOf(ConnectReason.Pay to A_PAY_URL, ConnectReason.SeeCurrentValues to A_DETAILS_URL)) {
             createPresenter(reason).test {
                 val state = awaitItem()
@@ -179,7 +179,7 @@ class ConnectQuestionPresenterTest {
         createPresenter(reason).test {
             awaitItem().eventSink(ConnectQuestionEvent.SignIn)
             connector.state.value = ServiceConnectState.Connected(target.source)
-            // The question keeps loading until the sheet shows the next content.
+            // The prompt displays progress until the sheet is closed or replaced.
             assertThat(awaitConnecting().isConnecting).isTrue()
             cancelAndIgnoreRemainingEvents()
         }

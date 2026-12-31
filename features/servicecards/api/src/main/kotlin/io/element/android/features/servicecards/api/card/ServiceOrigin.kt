@@ -9,12 +9,12 @@ package io.element.android.features.servicecards.api.card
 
 import java.util.Locale
 
-/** [value] keeps the exact text of the card because approvals are hashes of that text. */
+/** [value] preserves the exact string from the card, because approval hashes are computed from it. */
 @JvmInline
 value class ServiceOrigin private constructor(val value: String) {
     val address: String get() = value.removePrefix(SCHEME)
 
-    /** Does not use a URL parser, because a parser can repair a malformed URL. */
+    /** Avoids a URL parser, because parsers can normalize a malformed URL into one with this origin. */
     fun owns(url: String): Boolean {
         if (!url.startsWith(SCHEME)) return false
         val originEnd = url.indexOfAny(AUTHORITY_ENDS, startIndex = SCHEME.length).takeIf { it >= 0 } ?: url.length

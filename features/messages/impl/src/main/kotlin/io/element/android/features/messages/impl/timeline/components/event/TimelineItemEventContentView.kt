@@ -84,7 +84,7 @@ fun TimelineItemEventContentView(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
-    // GUA FORK: true while the row acts as a toggle in selection mode.
+    // GUA FORK: true in selection mode, where the row is exposed to accessibility services as a checkbox.
     hideActionsFromAccessibility: Boolean = false,
 ) {
     val hideMediaContent = remember(eventId, isMine, timelineProtectionState.protectionState) {
@@ -161,7 +161,7 @@ fun TimelineItemEventContentView(
                     )
                 }
                 is TimelineItemTextBasedContent -> {
-                    // GUA FORK: keep the text and the actions as direct children of EqualWidthColumn to give them equal widths.
+                    // GUA FORK: the actions must be siblings of the text because EqualWidthColumn equalizes the widths of its direct children.
                     val actions = content.messageActions
                     if (content.displaysBody) {
                         TimelineItemTextView(

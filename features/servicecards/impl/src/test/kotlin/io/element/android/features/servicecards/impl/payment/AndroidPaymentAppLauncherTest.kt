@@ -28,7 +28,7 @@ class AndroidPaymentAppLauncherTest : RobolectricTest() {
     private val launcher = AndroidPaymentAppLauncher(context, CoroutineDispatchers.Default)
 
     @Test
-    fun `an app that is not installed does not open, and no address is opened instead`() {
+    fun `opening an app that is not installed starts no activity`() {
         val target = aTarget("org.example.bank")
         assertThat(launcher.isInstalled(target)).isFalse()
         assertThat(launcher.open(target)).isFalse()
@@ -36,7 +36,7 @@ class AndroidPaymentAppLauncherTest : RobolectricTest() {
     }
 
     @Test
-    fun `the first installed package opens on its start screen, with nothing added`() {
+    fun `the launcher activity of the first installed package is opened without data or extras`() {
         install("org.example.second")
         install("org.example.third")
         val target = aTarget("org.example.first", "org.example.second", "org.example.third")
@@ -53,7 +53,7 @@ class AndroidPaymentAppLauncherTest : RobolectricTest() {
     }
 
     @Test
-    fun `the store opens by package name`() {
+    fun `the store listing is opened by package name`() {
         assertThat(launcher.openStore(aTarget(playStoreId = null))).isFalse()
         assertThat(shadowOf(context as Application).nextStartedActivity).isNull()
 
@@ -62,13 +62,13 @@ class AndroidPaymentAppLauncherTest : RobolectricTest() {
     }
 
     @Test
-    fun `a phone without a store says so`() {
+    fun `opening the store fails when no store app is installed`() {
         shadowOf(context as Application).checkActivities(true)
         assertThat(launcher.openStore(aTarget(playStoreId = "org.example.bank"))).isFalse()
     }
 
     @Test
-    fun `an app that is not installed has no icon`() = runTest {
+    fun `the icon is null for an app that is not installed`() = runTest {
         install("org.example.bank")
         assertThat(launcher.icon(aTarget("org.example.bank"))).isNotNull()
         assertThat(launcher.icon(aTarget("org.example.other"))).isNull()

@@ -53,7 +53,7 @@ internal fun PaymentTargetDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = modifier.padding(horizontal = 28.dp),
     ) {
-        // A dialog resets to the app language. See ProvideServiceLocale.
+        // Dialogs reset the locale to the app language. See ProvideServiceLocale.
         ProvideServiceLocale(locale) {
             Surface(
                 shape = RoundedCornerShape(28.dp),

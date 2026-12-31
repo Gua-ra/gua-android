@@ -90,8 +90,8 @@ private fun ServiceCardButtons(
 ) {
     val shownActions = actions.filter { state.payAction != CardPayAction.None || it.url != state.card.payUrl }
     if (shownActions.isEmpty()) return
-    // The minimum touch size adds no margin to a button taller than 48 dp, as with large text.
-    // Fixed spacing separates the touch targets at every text size.
+    // The minimum interactive size adds no margin around buttons taller than 48 dp, which occur at large font scales.
+    // Fixed spacing keeps the touch targets apart at every font scale.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Column(modifier = modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shownActions.forEach { action ->
@@ -169,5 +169,5 @@ private fun CardPayAction.sheetEvent(target: ServiceCardSheetTarget): ServiceCar
 
 private val MAX_WIDTH = 400.dp
 
-/** Fits the longest label, 40 characters, at the largest text size. */
+/** Sized for a 40-character label at the largest font scale. */
 private const val MAX_BUTTON_LINES = 4

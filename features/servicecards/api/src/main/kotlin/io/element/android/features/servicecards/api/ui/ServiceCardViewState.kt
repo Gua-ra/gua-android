@@ -14,7 +14,7 @@ import io.element.android.features.servicecards.api.card.ServiceCard
 @Immutable
 data class ServiceCardViewState(
     val card: ServiceCard,
-    /** The content of the last response, or of [card] when not connected, not available or before the first response. */
+    /** Content of the last response, or of [card] if the card is not connected, not available or not fetched yet. */
     val content: CardContent,
     /** Null for a card that cannot be refreshed. */
     val freshness: CardFreshness?,

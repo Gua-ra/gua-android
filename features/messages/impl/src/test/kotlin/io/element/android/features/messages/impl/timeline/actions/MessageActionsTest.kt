@@ -38,7 +38,7 @@ class MessageActionsTest : RobolectricTest() {
     private val permalinkParser = FakePermalinkParser(result = { PermalinkData.FallbackLink(Uri.parse(it)) })
 
     @Test
-    fun `the shared fixtures give the expected actions and fallback`() {
+    fun `the shared fixtures produce the expected actions and fallback visibility`() {
         val fixtures = readFixtures()
         assertThat(fixtures).hasSize(FIXTURE_COUNT)
         val mismatches = fixtures.mapNotNull { fixture ->
@@ -59,7 +59,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `the event JSON is not read when the message has no HTML body`() {
+    fun `the event JSON is not read for a message without an HTML body`() {
         listOf(null, FormattedBody(format = MessageFormat.UNKNOWN, body = A_HTML)).forEach { formatted ->
             val result = MessageActions.extract(formatted, null, LatestJsonProvider { error("The event JSON must not be read") })
             assertThat(result.actions).isEmpty()
@@ -67,7 +67,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `the actions are kept when the sanitised document lost the link or is missing`() {
+    fun `actions are extracted when the sanitised document is missing or lacks the link`() {
         listOf(htmlDocument("Total: 10<br>"), null).forEach { document ->
             val result = MessageActions.extract(anHtmlBody(A_HTML), document, anEventJsonProvider(html = A_HTML))
             assertThat(result.actions).containsExactly(AN_ACTION)
@@ -76,7 +76,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `missing or malformed event JSON gives no actions`() {
+    fun `missing or malformed event JSON yields no actions`() {
         listOf(null, "{", "[]", "{\"content\": 1}", "{\"content\": {\"global.gua.actions\": 1}}").forEach { eventJson ->
             val document = htmlDocument(A_HTML)
             val result = MessageActions.extract(anHtmlBody(A_HTML), document, LatestJsonProvider { eventJson })
@@ -86,7 +86,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `the url grammar is checked on the raw string`() {
+    fun `action URLs are validated against the specification grammar`() {
         val valid = listOf(
             "https://example.org",
             "https://a.b-c.example.org:443/x?q=1#frag",
@@ -123,31 +123,31 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `hiding the fallback also removes the line breaks and spaces around it`() {
+    fun `hiding the fallback link removes the surrounding line breaks and spaces`() {
         val document = extractWithAction("<strong>Programme</strong><br>Total: 10 <br> <a href=\"$URL\">$LABEL</a><br>")
         assertThat(document.body().html()).isEqualTo("<strong>Programme</strong><br>Total: 10")
     }
 
     @Test
-    fun `hiding the fallback trims the text and no-break spaces before it`() {
+    fun `hiding the fallback link trims preceding no-break spaces`() {
         val document = extractWithAction("Total: 10&nbsp;<br> <a href=\"$URL\">$LABEL</a>")
         assertThat(document.body().html()).isEqualTo("Total: 10")
     }
 
     @Test
-    fun `hiding the fallback removes the paragraph it leaves empty`() {
+    fun `hiding the fallback link removes the emptied paragraph`() {
         val document = extractWithAction("<p>Programme</p><p><a href=\"$URL\">$LABEL</a></p>")
         assertThat(document.body().html()).isEqualTo("<p>Programme</p>")
     }
 
     @Test
-    fun `a trailing link inside a sent div is hidden although the sanitiser drops the div`() {
+    fun `a trailing link in a div is hidden when the sanitiser removes the div`() {
         val document = extractWithAction("Total: 10<div><span><a href=\"$URL\">$LABEL</a></span></div>")
         assertThat(document.body().html()).isEqualTo("Total: 10")
     }
 
     @Test
-    fun `a trailing link inside other formatting is kept`() {
+    fun `a trailing link inside inline formatting is not hidden`() {
         listOf(
             "Total: 10<br><strong><a href=\"$URL\">$LABEL</a></strong>",
             "Total: 10<br><em><a href=\"$URL\">$LABEL</a></em>",
@@ -157,7 +157,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a link followed by an empty container in the sent HTML is kept`() {
+    fun `a link followed by an empty container in the original HTML is not hidden`() {
         listOf("<p></p>", "<div></div>", "<span></span>").forEach { suffix ->
             val html = A_HTML + suffix
             val document = htmlDocument(A_HTML)
@@ -168,13 +168,13 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a trailing link inside every kind of container is hidden`() {
+    fun `a trailing link inside nested div, p and span containers is hidden`() {
         val document = extractWithAction("Total: 10<div><div><div><p><span><span><span>$A_LINK</span></span></span></p></div></div></div>")
         assertThat(document.body().html()).doesNotContain(URL)
     }
 
     @Test
-    fun `a link the displayed document shows differently is hidden by its href`() {
+    fun `a fallback link displayed as a mention is matched by its href`() {
         val mentionUrl = "https://matrix.to/#/@support:example.org"
         val html = "Hello<br><a href=\"$mentionUrl\">Contact support</a>"
         val mentionParser = FakePermalinkParser(result = { PermalinkData.UserLink(UserId("@support:example.org")) })
@@ -187,7 +187,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a displayed trailing link with another href is kept`() {
+    fun `a trailing link with a different href in the displayed document is not hidden`() {
         val document = htmlDocument("Total: 10<br><a href=\"$OTHER_URL\">$LABEL</a>")
         val result = MessageActions.extract(anHtmlBody(A_HTML), document, anEventJsonProvider(html = A_HTML))
         assertThat(result.actions).containsExactly(AN_ACTION)
@@ -259,7 +259,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 rejects noncharacters written as is or as a reference`() {
+    fun `rule 1 rejects literal and escaped noncharacters`() {
         val kept = listOf(0xFDCF, 0xFDF0, 0xFFFD, 0x10FFFD)
         val rejected = listOf(0xFDD0, 0xFDEF, 0xFFFE, 0xFFFF, 0x1FFFE, 0x1FFFF, 0x10FFFE, 0x10FFFF)
         (kept + rejected).forEach { codePoint ->
@@ -280,7 +280,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 decodes the references of an href before it is compared`() {
+    fun `rule 1 decodes character references in an href before comparison`() {
         val url = "https://craft.example.org/s?a=1&b=2"
         listOf("&amp;", "&#38;", "&#x26;", "&#X26;", "&#0038;").forEach { ampersand ->
             val html = "Total: 10<br><a href=\"https://craft.example.org/s?a=1${ampersand}b=2\">$LABEL</a>"
@@ -293,7 +293,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 keeps every allowed spelling of a tag`() {
+    fun `rule 1 accepts every permitted tag syntax`() {
         listOf(
             "Total: 10<br><a href='$URL'>$LABEL</a>",
             "Total: 10<br><a href=\"https://craft.example.org/a'b\">Other</a> $A_LINK",
@@ -312,7 +312,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 keeps every allowed element nested as written`() {
+    fun `rule 1 accepts every permitted element with valid nesting`() {
         val html = "<blockquote><h1>A</h1><h2>B</h2><h3>C</h3><h4>D</h4><h5>E</h5><h6>F</h6>" +
             "<div><p><b>a</b> <i>b</i> <em>c</em> <strong>d</strong> <u>e</u> <s>f</s> <code>g</code> <del>h</del> <sub>i</sub> <sup>j</sup> " +
             "<span>k</span></p><ul><li>l<ol><li><p>m</p></li></ol></li></ul></div></blockquote>" +
@@ -321,7 +321,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 rejects every other spelling of a tag`() {
+    fun `rule 1 rejects any other tag syntax`() {
         listOf(
             "$A_HTML<!-- sent by a bot -->",
             "$A_HTML<![CDATA[ ]]>",
@@ -369,7 +369,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 rejects elements that do not nest as written`() {
+    fun `rule 1 rejects unbalanced or misnested elements`() {
         listOf(
             "<b>Total <i>10</b></i><br>$A_LINK",
             "<b>Total: 10<br>$A_LINK",
@@ -381,13 +381,13 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 allows 200 start tags, br included`() {
+    fun `rule 1 allows up to 200 start tags including br`() {
         assertThat(extract("Total" + "<br>".repeat(199) + A_LINK)).containsExactly(AN_ACTION)
         assertThat(extract("Total" + "<br>".repeat(200) + A_LINK)).isEmpty()
     }
 
     @Test
-    fun `rule 1 allows 20 open elements`() {
+    fun `rule 1 allows up to 20 open elements`() {
         val names = listOf("div", "blockquote", "span", "b", "i", "em", "strong").flatMap { listOf(it, it, it) }
         mapOf(20 to true, 21 to false).forEach { (depth, kept) ->
             val wrappers = names.take(depth)
@@ -397,7 +397,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 allows 3 open elements with the same name`() {
+    fun `rule 1 allows up to 3 open elements with the same name`() {
         mapOf(
             "<b><i><b><i><b>Total</b></i></b></i></b><br>$A_LINK" to true,
             "<b>Total</b><b>:</b><b> 10</b><b>.</b><br>$A_LINK" to true,
@@ -408,7 +408,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 keeps paragraphs free of blocks, lists and headings`() {
+    fun `rule 1 rejects block, list and heading elements inside a paragraph`() {
         assertThat(extract("<div><p>Total</p></div><p><span><b>10</b></span></p><ul><li><p>Open</p></li></ul><br>$A_LINK")).containsExactly(AN_ACTION)
         (listOf("blockquote", "div", "ol", "p", "ul") + HEADINGS).forEach { name ->
             listOf("<p>Total<$name>10</$name></p>$A_LINK", "<p><b>Total<$name>10</$name></b></p>$A_LINK").forEach { html ->
@@ -418,7 +418,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 keeps each list item directly inside a list`() {
+    fun `rule 1 requires a list as the parent of each list item`() {
         mapOf(
             "<ul><li>Total</li></ul><ol><li><b>10</b></li></ol><br>$A_LINK" to true,
             "<li>Total</li>$A_LINK" to false,
@@ -431,7 +431,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 allows only list items and HTML spaces written as is directly inside a list`() {
+    fun `rule 1 allows only list items and literal whitespace directly inside a list`() {
         val kept = listOf("\t", "\n", "\u000C", "\r", " ", "\r\n").flatMap { space ->
             listOf("ul", "ol").map { list -> "<$list>$space<li>Total</li>$space<li>10</li>$space</$list>" }
         } + listOf(
@@ -449,7 +449,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 keeps headings and links out of their own kind`() {
+    fun `rule 1 rejects nested headings and nested links`() {
         assertThat(extract("<h1><b>Total</b></h1><div><h2>10</h2></div><a href=\"$URL\"><b>$LABEL</b></a>")).containsExactly(AN_ACTION)
         val nested = HEADINGS.flatMap { name -> listOf("<h1>Total <$name>10</$name></h1>$A_LINK", "<$name>Total <b><h1>10</h1></b></$name>$A_LINK") } +
             "<a href=\"$OTHER_URL\">Total <a href=\"$URL\">$LABEL</a></a>" +
@@ -460,7 +460,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `the white space set is the one the spec lists`() {
+    fun `the white space set matches the specification`() {
         val expected = ('\u0009'..'\u000D') + ' ' + '\u0085' + '\u00A0' + '\u1680' + ('\u2000'..'\u200A') +
             '\u2028' + '\u2029' + '\u202F' + '\u205F' + '\u3000'
         val actual = (Char.MIN_VALUE..Char.MAX_VALUE).filter { it.toString().isWhiteSpaceOnly() }
@@ -468,7 +468,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `the source document keeps the hidden link`() {
+    fun `the source document retains the hidden link`() {
         val document = htmlDocument(A_HTML)
         val result = MessageActions.extract(anHtmlBody(A_HTML), document, anEventJsonProvider(html = A_HTML))
         assertThat(document.body().html()).doesNotContain(URL)
@@ -476,7 +476,7 @@ class MessageActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `an event nested too deeply to parse has no actions`() {
+    fun `an event that exceeds the parser nesting depth yields no actions`() {
         val nested = "{\"content\":{\"global.gua.actions\":" + "[".repeat(20_000) + "]".repeat(20_000) + "}}"
         val result = MessageActions.extract(anHtmlBody(A_HTML), htmlDocument(A_HTML), LatestJsonProvider { nested })
         assertThat(result.actions).isEmpty()

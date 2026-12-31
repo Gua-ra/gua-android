@@ -41,7 +41,7 @@ class DefaultServiceConnectionStoreTest {
     private val dataStore: DataStore<Preferences> = FakePreferenceDataStoreFactory().create("test")
 
     @Test
-    fun `a connection is read back after a restart`() = runTest {
+    fun `a connection persists across app restarts`() = runTest {
         val connection = aStoredConnection(answers = mapOf("pottery" to StoredAnswer(receivedAt = 5, json = aCardJson())))
             .copy(lastAppId = "app1", chosenTargetIds = mapOf("app1" to "app1a"))
         createStore().save(sam, connection)
@@ -53,7 +53,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `what is written does not show the account, the service, the token or the values`() = runTest {
+    fun `stored data does not expose the account, service, token or card values`() = runTest {
         createStore().save(sam, aStoredConnection(answers = mapOf("pottery" to StoredAnswer(receivedAt = 5, json = aCardJson()))))
 
         val written = dataStore.data.first().asMap().entries.joinToString { "${it.key.name}=${it.value}" }
@@ -62,13 +62,13 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `nothing about a connection is printed`() {
+    fun `string representations are redacted`() {
         assertThat(aStoredConnection().toString()).isEqualTo("StoredConnection(redacted)")
         assertThat(StoredAnswer(receivedAt = 5, json = aCardJson()).toString()).isEqualTo("StoredAnswer(redacted)")
     }
 
     @Test
-    fun `each account has its own connection to a service`() = runTest {
+    fun `connections are isolated per account`() = runTest {
         val store = createStore()
         store.save(sam, aStoredConnection(token = A_TOKEN))
         store.save(robin, aStoredConnection(token = ANOTHER_TOKEN))
@@ -80,7 +80,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `a new connection replaces the one of the same service with its answers`() = runTest {
+    fun `saving a connection replaces the previous connection and responses of the same service`() = runTest {
         val store = createStore()
         val old = aStoredConnection(answers = mapOf("pottery" to StoredAnswer(receivedAt = 5, json = aCardJson())))
         val other = aStoredConnection(service = "https://other.example.org", token = "other-0123456789")
@@ -93,7 +93,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `a late change cannot bring a removed or replaced connection back`() = runTest {
+    fun `a late update does not restore a removed or replaced connection`() = runTest {
         val store = createStore()
         val late = { connection: StoredConnection -> connection.withAnswer("pottery", StoredAnswer(receivedAt = 5, json = aCardJson())) }
         store.save(sam, aStoredConnection(token = A_TOKEN))
@@ -109,7 +109,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `only the accounts that are signed in are kept`() = runTest {
+    fun `retainAccounts removes the connections of other accounts`() = runTest {
         val store = createStore()
         store.save(sam, aStoredConnection(token = A_TOKEN))
         store.save(robin, aStoredConnection(token = ANOTHER_TOKEN))
@@ -123,7 +123,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `data sealed with a lost key reads as not connected and can be replaced`() = runTest {
+    fun `data encrypted with a lost key is treated as missing and can be replaced`() = runTest {
         createStore().save(sam, aStoredConnection())
         val restored = createStore(keys = SimpleSecretKeyRepository())
 
@@ -133,7 +133,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `a key store that cannot seal keeps the saved connections`() = runTest {
+    fun `an encryption failure retains the stored connections`() = runTest {
         val connection = aStoredConnection()
         createStore().save(sam, connection)
 
@@ -143,7 +143,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `a change that cannot be sealed is not reported as done`() = runTest {
+    fun `save and remove report no change when encryption fails`() = runTest {
         val other = aStoredConnection(service = "https://other.example.org")
         createStore().save(sam, aStoredConnection())
         createStore().save(sam, other)
@@ -155,7 +155,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `a connection saved by earlier builds is read`() {
+    fun `connections stored by earlier builds remain readable`() {
         val saved = """[{"service":"https://craft.example.org","token":"$A_TOKEN","expiresAt":1797000000000,""" +
             """"sources":[{"sender":"@craft:example.org","roomId":"!craft:example.org"}],"lastAppId":"app1"}]"""
 
@@ -167,7 +167,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `only the newest answers are kept`() {
+    fun `only the newest 24 responses are retained`() {
         val connection = (1..30L).fold(aStoredConnection()) { current, index ->
             current.withAnswer("ref-$index", StoredAnswer(receivedAt = index, json = aCardJson()))
         }
@@ -175,7 +175,7 @@ class DefaultServiceConnectionStoreTest {
     }
 
     @Test
-    fun `a saved answer is checked again`() {
+    fun `a stored response is validated again when read`() {
         assertThat(StoredAnswer(receivedAt = 5, json = aCardJson()).card()?.content?.title).isEqualTo("Pottery")
         assertThat(StoredAnswer(receivedAt = 5, json = aCardJson(title = "pay@craft.example")).card()).isNull()
         assertThat(StoredAnswer(receivedAt = 5, json = "{").card()).isNull()

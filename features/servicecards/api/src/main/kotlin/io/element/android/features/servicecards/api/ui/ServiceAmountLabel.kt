@@ -22,11 +22,11 @@ import io.element.android.libraries.designsystem.theme.components.Text
 @Composable
 fun ServiceAmountLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        // Uppercase letters depend on the language, such as the dotted I in Turkish.
+        // Uppercase mapping is locale-sensitive, for example the dotted I in Turkish.
         text = text.toUpperCase(LocalServiceLocale.current?.let { Locale(it.languageTag) } ?: Locale.current),
         style = ElementTheme.typography.fontBodySmMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.05.em),
         color = ServiceCardColors.secondaryText,
-        // Screen readers can spell uppercase text letter by letter.
+        // Screen readers may spell out uppercase text letter by letter.
         modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
     )
 }

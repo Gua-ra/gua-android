@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonObject
 
 private const val MAX_LEVELS = 32
 
-/** Checks the depth first because the recursive parser can overflow the stack. */
+/** Checks the nesting depth before parsing, because the recursive parser can overflow the stack. */
 fun parseJsonObject(text: String): JsonObject? {
     if (text.isNestedDeeperThan(MAX_LEVELS)) return null
     return tryOrNull { Json.parseToJsonElement(text) as? JsonObject }

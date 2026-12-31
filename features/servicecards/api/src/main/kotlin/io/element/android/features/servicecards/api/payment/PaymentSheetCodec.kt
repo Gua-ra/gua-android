@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.util.Currency
 import java.util.Locale
 
-/** A missing [PaymentSheetText] or an invalid package name rejects the whole sheet. An invalid logo or colour is ignored. */
+/** Any invalid field rejects the entire sheet. Logos and colours that cannot be decoded are ignored. */
 object PaymentSheetCodec {
     private const val VERSION = 1L
     private const val MAX_TEXT = 240
@@ -35,7 +35,7 @@ object PaymentSheetCodec {
         whole("v", VERSION..VERSION)
         val apps = fieldsList("apps", MAX_APPS).map { app -> app.toApp() }
         val texts = fields("texts")
-        // Target ids must be unique in the whole sheet.
+        // Target IDs must be unique across all apps.
         requireDistinct(apps.map { it.id })
         requireDistinct(apps.flatMap { app -> app.targets.map { it.id } })
         PaymentSheet(
@@ -43,7 +43,7 @@ object PaymentSheetCodec {
             currency = currency(string("currency")),
             texts = PaymentSheetTexts(
                 values = PaymentSheetText.entries.associateWith { texts.freeText(it.key, MAX_TEXT) }.toImmutableMap(),
-                // A blank text is invalid. optionalFreeText would accept it as missing.
+                // A blank string is invalid. optionalFreeText would treat it as absent.
                 selectedOther = texts.optionalString(SELECTED_OTHER)?.let { texts.freeText(SELECTED_OTHER, MAX_TEXT) },
             ),
             apps = apps.toImmutableList(),
@@ -72,7 +72,6 @@ object PaymentSheetCodec {
         switchText = freeText("switch", MAX_TEXT),
     )
 
-    // Do not read the iOS links of the response. A target must not contain a URL.
     private fun StrictFields.toTarget() = PaymentTarget(
         id = id(),
         name = freeText("name", MAX_TEXT),
@@ -99,7 +98,7 @@ object PaymentSheetCodec {
         } catch (_: IllegalArgumentException) {
             null
         }
-        // Codes that are not currencies, such as XXX, have no minor unit.
+        // Pseudo-currencies such as XXX report a negative number of fraction digits.
         return currency?.takeIf { it.defaultFractionDigits >= 0 } ?: throw InvalidFieldException("currency")
     }
 }

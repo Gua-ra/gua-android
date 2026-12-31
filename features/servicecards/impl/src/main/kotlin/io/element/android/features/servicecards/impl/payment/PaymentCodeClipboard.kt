@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Do not remove clipboard content other than payment codes copied by this app. */
+/** Implementations must not remove clipboard content other than payment codes copied by this app. */
 interface PaymentCodeClipboard {
     /** [expiresAt] is in milliseconds since the epoch. */
     fun copy(code: String, expiresAt: Long): Boolean
@@ -56,7 +56,7 @@ class AndroidPaymentCodeClipboard(
         }
         return runCatchingExceptions {
             clipboardManager.setPrimaryClip(clip)
-            // Read the clip back, because a blocked copy does not throw. Android shows no clipboard notice for a clip copied by the same app.
+            // Read the clip back because a blocked copy does not throw. Android displays no access notice for the app's own clip.
             clipboardManager.primaryClip?.getItemAt(0)?.text?.toString() == code
         }.getOrDefault(false).also { copies.update { it + 1 } }
     }
@@ -81,7 +81,7 @@ class AndroidPaymentCodeClipboard(
         }
     }
 
-    /** Android returns an empty clipboard until the app has window focus, which can happen shortly after it enters the foreground. */
+    /** Polls because Android returns an empty clipboard until the app gains window focus, shortly after it enters the foreground. */
     private suspend fun awaitExpiryOfOwnCode(): Long? {
         repeat(READ_ATTEMPTS) {
             expiryOfOwnCode()?.let { return it }
@@ -95,7 +95,7 @@ class AndroidPaymentCodeClipboard(
     }.getOrNull()
 
     private companion object {
-        // ClipDescription.EXTRA_IS_SENSITIVE requires API 33. The extra can be set on earlier versions.
+        // ClipDescription.EXTRA_IS_SENSITIVE requires API 33, but the extra can be set on earlier versions.
         const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
         const val EXTRA_EXPIRES_AT = "global.gua.payment_code_expires_at"
         const val READ_ATTEMPTS = 10

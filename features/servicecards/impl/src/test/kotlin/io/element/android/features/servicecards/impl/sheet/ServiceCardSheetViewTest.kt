@@ -34,7 +34,7 @@ class ServiceCardSheetViewTest : RobolectricTest() {
     private val events = EventsRecorder<ServiceCardSheetEvent>()
 
     @Test
-    fun `each action runs once and is then done`() {
+    fun `each action is executed once and then reported as done`() {
         ensureCalledOnceWithParam("https://craft.example.org/pay") { callback ->
             runAndroidComposeUiTest<ComponentActivity> {
                 setSheet(action = SheetAction.OpenUrl("https://craft.example.org/pay"), onOpenUrl = callback)
@@ -58,7 +58,7 @@ class ServiceCardSheetViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the question is drawn in the sheet`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the sheet displays the connect prompt and forwards its events`() = runAndroidComposeUiTest<ComponentActivity> {
         val questionEvents = EventsRecorder<ConnectQuestionEvent>()
         setSheet(content = SheetContent.ConnectQuestion(aConnectQuestionState(eventSink = questionEvents)))
         clickOn(R.string.gua_service_connect_sign_in)
@@ -69,7 +69,7 @@ class ServiceCardSheetViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "+en")
-    fun `the sheet speaks the language of the card's approval`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the sheet uses the approved service locale`() = runAndroidComposeUiTest<ComponentActivity> {
         setSheet(
             content = SheetContent.ConnectQuestion(aConnectQuestionState(serviceName = "Craft", canPay = true)),
             locale = ServiceLocale.BrazilianPortuguese,
@@ -83,7 +83,7 @@ class ServiceCardSheetViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "+pt-rBR")
-    fun `without a language the sheet follows the app`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the sheet uses the app language without an approved service locale`() = runAndroidComposeUiTest<ComponentActivity> {
         setSheet(content = SheetContent.ConnectQuestion(aConnectQuestionState()))
         onNodeWithText("Entrar").assertExists()
     }

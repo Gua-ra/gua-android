@@ -249,7 +249,7 @@ private fun ColumnScope.OfferNotices(state: PaymentState, offer: PaymentOffer, s
             modifier = Modifier.padding(bottom = 4.dp),
             action = warning.action?.takeIf { canSendReceipt }?.let { action ->
                 {
-                    // The notice has enough space around the button to skip the minimum touch target size.
+                    // The notice provides enough space around the button without the minimum interactive size.
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                         SendReceiptButton(
                             text = action,
@@ -345,7 +345,7 @@ internal fun ColumnScope.OtherDeviceStep(state: PaymentState, sheet: PaymentShee
         hasBalance = state.leavesBalance,
         widestBalance = state.maxMinor,
     )
-    // Keep the background white in every theme. Some cameras do not read inverted QR codes.
+    // Keep the background white in every theme. Some scanners cannot read inverted QR codes.
     Box(
         modifier = Modifier
             .padding(vertical = 12.dp)
@@ -376,7 +376,7 @@ internal fun ColumnScope.ReturnStep(state: PaymentState, sheet: PaymentSheet, ca
     val isExpired = state.step == PaymentStep.Expired
     val text = when {
         isExpired -> PaymentSheetText.Expired
-        // A note means that the service checks the receipt manually.
+        // A note indicates that the service reviews the receipt manually.
         state.details?.note != null -> PaymentSheetText.ReturnTextManual
         else -> PaymentSheetText.ReturnText
     }

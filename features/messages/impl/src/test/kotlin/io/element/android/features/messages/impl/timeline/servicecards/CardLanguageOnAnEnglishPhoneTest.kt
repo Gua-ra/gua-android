@@ -53,7 +53,7 @@ import org.robolectric.annotation.Config
 class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "+en")
-    fun `the card and its receipt are drawn in the language of the card`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `service cards and receipt screens use the approved service locale when the app is in English`() = runAndroidComposeUiTest<ComponentActivity> {
         var draw: @Composable () -> Unit by mutableStateOf<@Composable () -> Unit>({})
         setSafeContent(clearAndroidUiDispatcher = true) { draw() }
         val report = DrawnLanguageReport(AppLanguageCheck.brazilianPortuguese)

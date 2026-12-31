@@ -33,7 +33,7 @@ class DefaultServiceCardSheetRenderer : ServiceCardSheetRenderer {
         ServiceCardSheetView(
             state = state,
             onOpenUrl = onOpenUrl,
-            // A regular tab shares the browser session and keeps the user signed in on the service's page.
+            // Do not use an ephemeral tab. A regular tab shares the browser's cookies, which keeps the user signed in to the service.
             onOpenConnectPage = { url, language ->
                 activity?.openUrlInChromeCustomTab(session = null, darkTheme = isDark, url = url, language = language)
             },

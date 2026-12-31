@@ -10,7 +10,7 @@ package io.element.android.features.servicecards.api
 import io.element.android.features.servicecards.api.card.ServiceCardSource
 import io.element.android.features.servicecards.api.card.ServiceLocale
 
-/** Access to the data of a service also requires a connection. */
+/** Allowlist of service card sources. Approval does not grant access to the service's data, which also requires a connection. */
 interface ServiceCardApprovals {
     /** An empty allowlist disables service cards. */
     val isEmpty: Boolean

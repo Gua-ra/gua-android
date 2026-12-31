@@ -12,7 +12,7 @@ import io.element.android.features.servicecards.api.card.CardIcon
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.time.Duration
 
-/** Amounts are in minor units. Do not display amounts computed in the app. */
+/** Amounts are in minor units and calculated by the service. The app must not calculate amounts for display. */
 @Immutable
 data class PaymentOffer(
     val standing: PaymentStanding,
@@ -71,14 +71,14 @@ data class PaymentBalance(
 
 @Immutable
 sealed interface PaymentCodeAnswer {
-    /** Do not save or log this response. */
+    /** Must not be persisted or logged. */
     data class Issued(
         val code: String,
         val minor: Long,
         val payeeName: String,
         val payeeBank: String,
         val reference: String,
-        /** Null when the payment settles the full open amount. */
+        /** Null when the payment settles the entire outstanding balance. */
         val balance: PaymentBalance?,
         val showFor: Duration,
         val note: String?,
@@ -86,7 +86,7 @@ sealed interface PaymentCodeAnswer {
         override fun toString(): String = "Issued(redacted)"
     }
 
-    /** No code was issued, because the option or its amount changed. */
+    /** No code was issued because the option or its amount has changed. [offer] contains the current options. */
     data class Changed(
         val message: String,
         val offer: PaymentOffer,

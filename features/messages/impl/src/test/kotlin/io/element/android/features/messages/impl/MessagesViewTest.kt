@@ -1088,7 +1088,7 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking the pay button of a service card emits the expected sheet event`() = runAndroidComposeUiTest {
+    fun `clicking the pay button of a service card emits the expected event`() = runAndroidComposeUiTest {
         val sheetEvents = EventsRecorder<ServiceCardSheetEvent>()
         val event = aTimelineItemEvent(isMine = false, content = aContentWithServiceCard())
         val state = aMessagesState(

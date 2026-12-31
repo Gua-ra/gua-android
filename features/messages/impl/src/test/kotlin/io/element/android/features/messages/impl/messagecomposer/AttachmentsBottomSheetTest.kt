@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 class AttachmentsBottomSheetTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "+en")
-    fun `shows only photo and file sources for a receipt, in the service locale`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a receipt offers only camera photo, gallery and file sources in the approved service locale`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = EventsRecorder<MessageComposerEvent>()
         setSheet(
             aMessageComposerState(
@@ -44,7 +44,7 @@ class AttachmentsBottomSheetTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "+en")
-    fun `shows all attachment sources in the app language without a receipt`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `other attachments also offer video recording and polls in the app language`() = runAndroidComposeUiTest<ComponentActivity> {
         setSheet(aMessageComposerState(showAttachmentSourcePicker = true, eventSink = EventsRecorder(expectEvents = false)))
         onNodeWithText("Take photo").assertExists()
         onNodeWithText("Record video").assertExists()

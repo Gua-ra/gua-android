@@ -52,7 +52,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     fun tearDown() = Locale.setDefault(initialLocale)
 
     @Test
-    fun `a card that is not connected shows the values and the date of its message`() = runTest {
+    fun `a disconnected card displays the values and date of its message`() = runTest {
         createPresenter().test {
             val state = awaitItem()
             assertThat(state.card).isEqualTo(content.serviceCard?.card)
@@ -63,7 +63,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the answer of the service replaces the values, and the text around them stays`() = runTest {
+    fun `a live card replaces the content and retains the original card`() = runTest {
         createPresenter().test {
             awaitItem()
             val asOf = millis(2026, 12, 20, hour = 9)
@@ -77,7 +77,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed read keeps the last answer, and can be tried again`() = runTest {
+    fun `a failed read retains the last response and can be retried`() = runTest {
         service.liveCards.value = LiveCardState.Connected(aLiveCard(asOf = millis(2026, 12, 19, hour = 23)), isReading = false, hasFailed = true)
         createPresenter().test {
             skipItems(1)
@@ -93,7 +93,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `before the first answer the values are still the ones of the message`() = runTest {
+    fun `the message values are displayed until the first response`() = runTest {
         service.liveCards.value = LiveCardState.Connected(card = null, isReading = true, hasFailed = false)
         createPresenter().test {
             skipItems(1)
@@ -105,7 +105,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `an older answer has its date, with the year when it is another one`() = runTest {
+    fun `an older response displays its date and includes the year when it differs from the current one`() = runTest {
         for ((asOf, date) in mapOf(millis(2026, 12, 18) to "December 18", millis(2025, 12, 20) to "December 20, 2025")) {
             service.liveCards.value = LiveCardState.Connected(aLiveCard(asOf = asOf), isReading = false, hasFailed = false)
             createPresenter().test {
@@ -116,7 +116,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the date is written the way it stands in a sentence`() = runTest {
+    fun `dates are formatted for use within a sentence`() = runTest {
         for ((language, date) in mapOf("pt-BR" to "1º de dezembro", "fr" to "1er décembre", "es" to "1 de diciembre")) {
             Locale.setDefault(Locale.forLanguageTag(language))
             createPresenter().test {
@@ -126,7 +126,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the dates follow the language of the card's approval, not the phone's`() = runTest {
+    fun `dates use the approved service locale instead of the device locale`() = runTest {
         Locale.setDefault(Locale.US)
         val portuguese = content.copy(serviceCard = content.serviceCard?.copy(locale = ServiceLocale.BrazilianPortuguese))
         createPresenter(portuguese).test {
@@ -137,7 +137,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card that is gone shows its message and cannot be paid`() = runTest {
+    fun `an unavailable card displays the message date and has no pay action`() = runTest {
         service.liveCards.value = LiveCardState.NotAvailable
         createPresenter().test {
             skipItems(1)
@@ -148,7 +148,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the service says what the pay button does`() = runTest {
+    fun `the pay action follows the pay mode of the live card`() = runTest {
         val expectedActions = mapOf(
             PayMode.Sheet to CardPayAction.OpenSheet,
             PayMode.Portal to CardPayAction.OpenUrl,
@@ -164,7 +164,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card without a reference never asks the service`() = runTest {
+    fun `a card without a ref does not request live values`() = runTest {
         service.liveCards.value = LiveCardState.Connected(aLiveCard(content = aCardContent("Current")), isReading = false, hasFailed = false)
         createPresenter(aContentWithServiceCard(card = aServiceCard(ref = null, payUrl = A_PAY_ACTION.url))).test {
             val state = awaitItem()
@@ -176,14 +176,14 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card without a pay button has nothing to open`() = runTest {
+    fun `a card without a pay URL has no pay action`() = runTest {
         createPresenter(aContentWithServiceCard(card = aServiceCard(payUrl = null))).test {
             assertThat(awaitItem().payAction).isEqualTo(CardPayAction.None)
         }
     }
 
     @Test
-    fun `a card that scrolls back starts with its last values, even when its message was built again`() = runTest {
+    fun `a recreated presenter starts with the last live values`() = runTest {
         service.liveCards.value = LiveCardState.Connected(aLiveCard(content = aCardContent("Current")), isReading = false, hasFailed = false)
         createPresenter().test {
             skipItems(1)
@@ -195,7 +195,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `an edit that names another card leaves nothing of the earlier one`() = runTest {
+    fun `an edit that changes the ref discards the state of the previous card`() = runTest {
         val cards = mapOf(
             A_CARD_REF to LiveCardState.Connected(aLiveCard(content = aCardContent("Current")), isReading = false, hasFailed = false),
             "drawing" to LiveCardState.NotConnected,
@@ -213,7 +213,7 @@ class ServiceCardPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card without a ref is seen too, as it can report a change to another one`() = runTest {
+    fun `a card without a ref is reported as seen`() = runTest {
         val seen = mutableListOf<Pair<ServiceCardSource, Long>>()
         val service = FakeServiceCardService(cardSeenResult = { source, sentAt -> seen += source to sentAt })
         val confirmation = aContentWithServiceCard(card = aServiceCard(ref = null), sentAt = sentAt)

@@ -13,7 +13,7 @@ import org.junit.Test
 
 class ServiceOriginTest {
     @Test
-    fun `an origin is a scheme, a host and an optional port`() {
+    fun `parses an origin with an https scheme, a host and an optional port`() {
         listOf("https://craft.example.org", "https://craft.example.org:8443", "https://localhost").forEach { value ->
             assertWithMessage(value).that(ServiceOrigin.parse(value)?.value).isEqualTo(value)
         }
@@ -21,7 +21,7 @@ class ServiceOriginTest {
     }
 
     @Test
-    fun `anything else is not an origin`() {
+    fun `rejects non-https URLs, malformed origins and URLs with additional components`() {
         listOf(
             "",
             "craft.example.org",
@@ -51,7 +51,7 @@ class ServiceOriginTest {
     }
 
     @Test
-    fun `an origin owns only the addresses under it`() {
+    fun `owns only URLs with the same scheme, host and port`() {
         val origin = checkNotNull(ServiceOrigin.parse("https://craft.example.org"))
         listOf(
             "https://craft.example.org",

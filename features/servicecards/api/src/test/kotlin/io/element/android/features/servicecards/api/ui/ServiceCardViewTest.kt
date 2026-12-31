@@ -35,7 +35,7 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class ServiceCardViewTest : RobolectricTest() {
     @Test
-    fun `a card that is not connected offers the current values`() = ensureCalledOnce { callback ->
+    fun `clicking See current values on a disconnected card invokes the callback`() = ensureCalledOnce { callback ->
         runAndroidComposeUiTest<ComponentActivity> {
             setCard(aServiceCardViewState(), onSeeCurrentValuesClick = callback)
             onNodeWithText("Values from December 1", substring = true).assertExists()
@@ -44,13 +44,13 @@ class ServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `where nothing can be opened the offer is not shown`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the See current values button is hidden without a callback`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(aServiceCardViewState(), onSeeCurrentValuesClick = null)
         assertNoNodeWithText(R.string.gua_service_card_see_current_values)
     }
 
     @Test
-    fun `the age says when the values are from`() {
+    fun `the card shows when its values were last updated`() {
         val expectedTexts = mapOf(
             CardAge.Today("14:32") to "Updated today at 14:32",
             CardAge.Yesterday("14:32") to "Updated yesterday at 14:32",
@@ -67,7 +67,7 @@ class ServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed update keeps the values and can be tried again`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a failed refresh keeps the values and offers a retry`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = EventsRecorder<ServiceCardViewEvent>()
         setCard(aServiceCardViewState(freshness = aConnectedCard(hasFailed = true), eventSink = events))
         onNodeWithText("4.350,00", substring = true).assertExists()
@@ -77,18 +77,18 @@ class ServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card that is gone says so and offers nothing`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a card that is no longer available hides its caption and refresh buttons`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(aServiceCardViewState(freshness = CardFreshness.NotAvailable(CardAge.MessageDate("December 1"))))
         onNodeWithText("No longer available", substring = true).assertExists()
         onAllNodesWithText("Starts on March 15", substring = true).assertCountEquals(0)
-        // Without "· Adults and children", which repeats the labels of the rows.
+        // The suffix "· Adults and children" is omitted because it duplicates the row labels.
         onNodeWithText("All tickets").assertExists()
         assertNoNodeWithText(R.string.gua_service_card_see_current_values)
         assertNoNodeWithText(R.string.gua_service_card_try_again)
     }
 
     @Test
-    fun `the parts of a detail stay together only where they fit`() {
+    fun `a row detail keeps its no-break spaces only when every segment fits`() {
         val detail = "R$\u00A01,00\u00A0for\u00A0Adults and R$\u00A02,00\u00A0for\u00A0Children"
         val row = CardRow("Paid now", "R$\u00A03,00", detail, CardTone.Neutral, isSeparated = false)
         val state = aServiceCardViewState(content = aServiceCardViewState().content.copy(rows = persistentListOf(row)))
@@ -105,13 +105,13 @@ class ServiceCardViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card without a reference says nothing about its age`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a card that cannot be refreshed does not show the age of its values`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(aServiceCardViewState(freshness = null))
         onAllNodesWithText("Values from", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun `a screen reader hears the share that is paid once`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `progress is exposed to accessibility services only through its text`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(ServiceCardViewStatePreviewParam().values.first { it.content.progress != null })
         onNodeWithText("36% paid", substring = true).assertExists()
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true).assertCountEquals(0)

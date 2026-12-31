@@ -70,7 +70,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     private val source = aServiceCardSource()
 
     @Test
-    fun `every shared case shows a card or none as the services expect`() = runTest {
+    fun `the shared fixture cases yield a card only when expected`() = runTest {
         assertThat(cases).hasSize(41)
         cases.forEach { case ->
             val name = case.string("name")
@@ -80,7 +80,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `the approval of the shared cases is the one this app computes`() {
+    fun `the computed approval entries match the shared fixture`() {
         val approval = fixture.getValue("approval").jsonObject
         val shared = ServiceCardSource(
             sender = UserId(approval.string("sender")),
@@ -92,7 +92,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card that stands for the whole text leaves the message as it was`() = runTest {
+    fun `a card that replaces the body does not change the message content`() = runTest {
         val message = display(aMessage(places))
         val withoutCard = display(aMessage(places), approvals = FakeServiceCardApprovals())
 
@@ -110,7 +110,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card keeps the language of its approval and the name of its sender`() = runTest {
+    fun `a card includes the approved service locale and the sender display name`() = runTest {
         val approvals = FakeServiceCardApprovals(source).apply { locales = mapOf(source to ServiceLocale.BrazilianPortuguese) }
         val serviceCard = checkNotNull(display(aMessage(places), approvals = approvals).serviceCard)
         assertThat(serviceCard.locale).isEqualTo(ServiceLocale.BrazilianPortuguese)
@@ -119,7 +119,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `a card that stands for the quote keeps the text above it`() = runTest {
+    fun `a card that replaces the quote retains the preceding text`() = runTest {
         val message = display(aMessage(confirmation))
 
         val above = checkNotNull(message.serviceCard?.textAbove)
@@ -131,7 +131,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `a quote with nothing above it leaves the card alone`() = runTest {
+    fun `a card has no preceding text when the message contains only the quote`() = runTest {
         val html = confirmation.string("formatted_body").substringAfter("1.550,00.")
         val serviceCard = display(aMessage(confirmation.with("formatted_body", html))).serviceCard
         assertThat(serviceCard).isNotNull()
@@ -139,7 +139,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `only the quote at the end is replaced, and a quote inside a quote is left alone`() = runTest {
+    fun `only a trailing quote without nested quotes can be replaced`() = runTest {
         val html = confirmation.string("formatted_body")
         val twoQuotes = html.replace("<blockquote>", "<blockquote>Earlier</blockquote>Then<blockquote>")
         assertThat(display(aMessage(confirmation.with("formatted_body", twoQuotes))).serviceCard?.textAbove?.plainText).contains("Earlier")
@@ -149,14 +149,14 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `nothing is shown when nothing is approved, and the event is not even read`() = runTest {
+    fun `the event JSON is not read when there are no approvals`() = runTest {
         val message = aMessage(places).copy(latestJsonProvider = LatestJsonProvider { error("The event was read") })
         val content = display(aMessage(places))
         assertThat(factory(FakeServiceCardApprovals()).create(message, content)).isNull()
     }
 
     @Test
-    fun `an approval holds for its own sender, service and room only`() = runTest {
+    fun `an approval applies only to its sender, service and room`() = runTest {
         listOf(
             source.copy(sender = UserId("@other:example.org")),
             source.copy(service = aServiceOrigin("https://other.example.org")),
@@ -167,19 +167,19 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `the room has to be encrypted`() = runTest {
+    fun `a card requires an encrypted room`() = runTest {
         assertThat(display(aMessage(places), isEncrypted = false).serviceCard).isNull()
         assertThat(display(aMessage(places), isEncrypted = null).serviceCard).isNull()
     }
 
     @Test
-    fun `own messages and local echoes never show a card`() = runTest {
+    fun `own messages and local echoes do not display a card`() = runTest {
         assertThat(display(aMessage(places).copy(isOwn = true)).serviceCard).isNull()
         assertThat(display(aMessage(places).copy(isRemote = false)).serviceCard).isNull()
     }
 
     @Test
-    fun `the shield says whether the sender can be trusted`() = runTest {
+    fun `the non-strict message shield determines whether the sender is trusted`() = runTest {
         listOf(
             null to true,
             MessageShield.UnverifiedIdentity(isCritical = false) to true,
@@ -196,7 +196,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `an edited message is judged by its edited content`() = runTest {
+    fun `an edited message is validated against its replacement content`() = runTest {
         val edited = places.withCard("title", JsonPrimitive("Corrected"))
         assertThat(display(aMessage(edited, eventContent = anEdit(edited))).serviceCard?.card?.content?.title).isEqualTo("Corrected")
 
@@ -208,13 +208,13 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `the amounts are looked for in the text that is displayed`() = runTest {
+    fun `card amounts must appear in the displayed body`() = runTest {
         val message = aMessage(places.with("body", "Another text"), eventContent = places)
         assertThat(display(message).serviceCard).isNull()
     }
 
     @Test
-    fun `links of the service and mentions of users are the only ones allowed`() = runTest {
+    fun `only service links and user mentions are allowed`() = runTest {
         val html = places.string("formatted_body")
         val body = places.string("body")
         listOf(
@@ -244,7 +244,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `a link that is not a web address is refused`() = runTest {
+    fun `a message with a relative or non-web link yields no card`() = runTest {
         listOf("mailto:sam@example.org", "tel:123", "/book", "#book", "").forEach { address ->
             val content = places.with("formatted_body", places.string("formatted_body") + "<br><a href=\"$address\">More</a>")
             assertWithMessage(address).that(display(aMessage(content)).serviceCard).isNull()
@@ -252,13 +252,13 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `an address behind another one is judged too`() = runTest {
+    fun `a URL appended to another URL is validated separately`() = runTest {
         val content = places.with("body", places.string("body") + ",https://other.example.org")
         assertThat(display(aMessage(content)).serviceCard).isNull()
     }
 
     @Test
-    fun `every button belongs to the service`() = runTest {
+    fun `a message with a button for another service yields no card`() = runTest {
         val event = aMessage(places)
         val content = display(event)
         val foreign = MessageAction(label = "More", url = "https://other.example.org/a")
@@ -267,12 +267,12 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `an event of another type shows no card`() = runTest {
+    fun `a notice does not display a card`() = runTest {
         assertThat(display(aMessage(places, eventContent = places.with("msgtype", "m.notice"))).serviceCard).isNull()
     }
 
     @Test
-    fun `a message without a formatted text can show a card without buttons`() = runTest {
+    fun `a plain text message can display a card that replaces its body`() = runTest {
         val card = JsonObject(places.getValue(CARD_KEY).jsonObject - "pay")
         val plain = JsonObject(places - "formatted_body" - "format" - "global.gua.actions" + (CARD_KEY to card))
         assertThat(display(aMessage(plain)).serviceCard).isNotNull()
@@ -280,7 +280,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `json that is not an event is ignored`() = runTest {
+    fun `malformed event JSON yields no card`() = runTest {
         val content = display(aMessage(places))
         listOf(
             null,
@@ -297,7 +297,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `the timeline shows cards and other places do not`() = runTest {
+    fun `service cards are created for timeline events but not for summaries`() = runTest {
         val card = JsonObject(places.getValue(CARD_KEY).jsonObject - "pay")
         val plain = JsonObject(places - "formatted_body" - "format" - "global.gua.actions" + (CARD_KEY to card))
         val message = aMessage(plain)
@@ -360,7 +360,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
         featureFlagService = FakeFeatureFlagService(),
     )
 
-    /** [content] is the displayed content and [eventContent] is the content of the latest event, as in the SDK. */
+    /** As in the SDK, [content] is the displayed content and [eventContent] is the content of the latest event JSON. */
     private fun aMessage(content: JsonObject, eventContent: JsonObject = content): EventTimelineItem {
         val event = buildJsonObject {
             put("type", "m.room.message")

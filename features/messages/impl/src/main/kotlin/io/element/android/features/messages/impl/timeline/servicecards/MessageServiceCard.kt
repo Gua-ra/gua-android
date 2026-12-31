@@ -20,7 +20,7 @@ data class MessageServiceCard(
     val card: ServiceCard,
     /** Milliseconds since the epoch. */
     val sentAt: Long,
-    /** The message text without the quote that the card replaces, or null when there is no other text. */
+    /** Message text without the quote that the card replaces. Null when no other text remains or the card replaces the whole body. */
     val textAbove: TimelineItemTextContent?,
     val locale: ServiceLocale? = null,
     val senderDisplayName: String? = null,

@@ -19,18 +19,18 @@ data class ServiceCard(
     val replaces: CardReplaces,
     val eyebrow: CardEyebrow?,
     val content: CardContent,
-    /** Must also be the URL of one of the message buttons. */
+    /** Must match the URL of one of the message buttons. */
     val payUrl: String?,
 )
 
 enum class CardReplaces {
     Body,
 
-    /** The last quote of the text. */
+    /** The trailing block quote of the formatted body. */
     Quote,
 }
 
-/** A service response replaces the whole content, including fields that are missing from the response. */
+/** A live response replaces the entire content. Fields missing from the response are cleared. */
 @Immutable
 data class CardContent(
     val title: String,
@@ -64,7 +64,7 @@ data class CardStatus(
     val icon: CardIcon?,
 )
 
-/** [detail] is the only card text that can contain a line break. */
+/** [detail] is the only card field that can contain a line break. */
 @Immutable
 data class CardRow(
     val label: String,

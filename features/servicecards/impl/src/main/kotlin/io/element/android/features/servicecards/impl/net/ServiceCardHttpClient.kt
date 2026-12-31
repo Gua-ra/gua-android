@@ -10,7 +10,7 @@ package io.element.android.features.servicecards.impl.net
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-/** Do not reuse other clients of the app, because their interceptors may log requests. */
+/** Must not share the app's other HTTP clients, whose interceptors may log requests. */
 class ServiceCardHttpClient(factory: () -> OkHttpClient) {
     val okHttpClient: OkHttpClient by lazy(factory)
 
@@ -19,7 +19,7 @@ class ServiceCardHttpClient(factory: () -> OkHttpClient) {
 
         fun create(): ServiceCardHttpClient = ServiceCardHttpClient { newBuilder().build() }
 
-        /** Do not follow redirects, because the token and the code must only be sent to the approved service. Do not add a cache or a cookie jar. */
+        /** Redirects are disabled because the token and authorization code must only be sent to the approved service. Do not add a cache or a cookie jar. */
         fun newBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
             .followRedirects(false)
             .followSslRedirects(false)

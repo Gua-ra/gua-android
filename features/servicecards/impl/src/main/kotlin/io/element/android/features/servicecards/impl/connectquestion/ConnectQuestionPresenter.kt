@@ -56,7 +56,7 @@ class ConnectQuestionPresenter(
 
     @Composable
     override fun present(): ConnectQuestionState {
-        // Until the user signs in here, the connector state belongs to an earlier question.
+        // The connector is shared. Until the user starts an attempt here, its state belongs to an earlier attempt and is ignored.
         var hasStarted by remember { mutableStateOf(false) }
         var hasNoPage by remember { mutableStateOf(false) }
         val connectorState by connector.state.collectAsState()
@@ -101,7 +101,7 @@ class ConnectQuestionPresenter(
             is LiveCardState.Connected -> when (card.card?.payMode) {
                 PayMode.Portal -> navigator.leaveTo(target.payUrl)
                 PayMode.None -> navigator.close()
-                // The payment sheet loads the offer again and shows any error.
+                // The payment sheet reloads the offer and displays any error.
                 PayMode.Sheet,
                 null -> navigator.showPayment(target)
             }
@@ -111,5 +111,5 @@ class ConnectQuestionPresenter(
     }
 }
 
-/** Same limit as the label of a card. */
+/** Matches the maximum label length of a service card. */
 private const val MAX_SERVICE_NAME = 40

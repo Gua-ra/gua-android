@@ -7,7 +7,7 @@
 
 package io.element.android.features.messages.impl.timeline.actions
 
-/** URL grammar of the message actions specification. Do not use a URL parser: parsers disagree on edge cases. */
+/** Implements the URL grammar of the message actions specification. URL parsers are not used because they disagree on edge cases. */
 internal object MessageActionUrl {
     private const val MAX_LENGTH = 2048
     private const val SCHEME = "https://"

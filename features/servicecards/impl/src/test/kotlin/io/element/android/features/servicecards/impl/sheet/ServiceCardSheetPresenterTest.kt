@@ -52,7 +52,7 @@ class ServiceCardSheetPresenterTest {
     private val navigators = mutableListOf<ServiceCardSheetNavigator>()
 
     @Test
-    fun `the sheet stays closed until a card asks for it, and closes again`() = runTest {
+    fun `a card event opens the sheet and dismissing closes it`() = runTest {
         createPresenter().test {
             val closed = awaitItem()
             assertThat(closed.content).isEqualTo(SheetContent.None)
@@ -66,7 +66,7 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
-    fun `signing in opens the page once and keeps the question open`() = runTest {
+    fun `signing in opens the service page once and keeps the connect prompt open`() = runTest {
         createPresenter().test {
             awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay))
             (awaitItem().content as SheetContent.ConnectQuestion).state.eventSink(ConnectQuestionEvent.SignIn)
@@ -80,7 +80,7 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
-    fun `leaving the question ends the sign in, and a screen that is drawn again does not`() = runTest {
+    fun `dismissing the connect prompt cancels the sign-in but disposing the presenter does not`() = runTest {
         val waiting = ServiceConnectState.Waiting(target.source)
         createPresenter().test {
             awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay))
@@ -100,7 +100,7 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
-    fun `the sheet and the sign-in page take the language of the card's approval`() = runTest {
+    fun `the sheet and sign-in page use the approved service locale`() = runTest {
         val portuguese = target.copy(locale = ServiceLocale.BrazilianPortuguese)
         createPresenter().test {
             awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(portuguese, ConnectReason.Pay))
@@ -112,7 +112,7 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
-    fun `the payment follows the sign in`() = runTest {
+    fun `a successful sign-in opens the payment sheet`() = runTest {
         service.liveCards.value = LiveCardState.Connected(aLiveCard(payMode = PayMode.Sheet), isReading = false, hasFailed = false)
         createPresenter().test {
             awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay))
@@ -124,7 +124,7 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
-    fun `leaving for a page or for a receipt closes the sheet first`() = runTest {
+    fun `opening a page or sending a receipt closes the sheet`() = runTest {
         createPresenter().test {
             awaitItem().eventSink(ServiceCardSheetEvent.AskToConnect(target, ConnectReason.Pay))
             (awaitItem().content as SheetContent.ConnectQuestion).state.eventSink(ConnectQuestionEvent.OpenPortal)
@@ -144,7 +144,7 @@ class ServiceCardSheetPresenterTest {
     }
 
     @Test
-    fun `an answer that arrives as the sheet closes or goes on changes nothing`() = runTest {
+    fun `a late navigation call after the sheet is closed or replaced is ignored`() = runTest {
         val late = listOf<ServiceCardSheetNavigator.() -> Unit>(
             { askToConnect(target, ConnectReason.Pay) },
             { showPayment(target) },

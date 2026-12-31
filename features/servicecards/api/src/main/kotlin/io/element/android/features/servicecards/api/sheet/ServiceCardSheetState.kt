@@ -37,5 +37,5 @@ data class ServiceCardSheetTarget(
     val senderDisplayName: String? = null,
 )
 
-/** Null on screens without a payment sheet. The pay button then opens its URL. */
+/** Null on screens that do not host the service card sheet. The pay button then opens its URL. */
 val LocalServiceCardSheetSink = compositionLocalOf<((ServiceCardSheetEvent) -> Unit)?> { null }

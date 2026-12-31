@@ -23,7 +23,7 @@ import io.element.android.features.servicecards.api.card.ServiceLocale
 
 val LocalServiceLocale = staticCompositionLocalOf<ServiceLocale?> { null }
 
-/** Dialogs and sheets use the resources of the app. Wrap their content again with the value of [LocalServiceLocale]. */
+/** Dialogs and bottom sheets reset the resources to the app locale. Wrap their content again, passing [LocalServiceLocale]. */
 @Composable
 fun ProvideServiceLocale(locale: ServiceLocale?, content: @Composable () -> Unit) {
     if (locale == null) {
@@ -45,7 +45,7 @@ fun ProvideServiceLocale(locale: ServiceLocale?, content: @Composable () -> Unit
     )
 }
 
-/** Keeps the activity as the base context, which is needed to open pages and apps. A configuration context has no activity. */
+/** Keeps the activity in the base context chain, which is required to open URLs and other apps. A configuration context does not retain it. */
 private class LocalizedContext(base: Context, private val localizedResources: Resources) : ContextWrapper(base) {
     override fun getResources(): Resources = localizedResources
 }

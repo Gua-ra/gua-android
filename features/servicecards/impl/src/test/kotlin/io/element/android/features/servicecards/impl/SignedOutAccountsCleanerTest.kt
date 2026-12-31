@@ -28,7 +28,7 @@ class SignedOutAccountsCleanerTest {
     private val api = FakeServiceCardApi()
 
     @Test
-    fun `signing out deletes the account's connection and asks the service to end it`() = runTest {
+    fun `signing out removes the account's connection and disconnects from the service`() = runTest {
         connectBoth()
         startCleaner()
         assertThat(store.current(sam)).hasSize(1)
@@ -43,7 +43,7 @@ class SignedOutAccountsCleanerTest {
     }
 
     @Test
-    fun `a session that ended on the server counts as signed out`() = runTest {
+    fun `an account with an invalid token is treated as signed out`() = runTest {
         connectBoth()
         startCleaner()
 
@@ -55,7 +55,7 @@ class SignedOutAccountsCleanerTest {
     }
 
     @Test
-    fun `a sign-out that was not cleaned up is caught at the next start`() = runTest {
+    fun `connections of accounts that signed out before the start are removed`() = runTest {
         connectBoth()
         sessions.removeSession(sam.value)
 

@@ -11,7 +11,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import java.security.MessageDigest
 
-/** An approval covers the sender and the service together, in one room or in any room. */
+/** Approval applies to the combination of sender and service, either in one room or in any room. */
 data class ServiceCardSource(
     val sender: UserId,
     val service: ServiceOrigin,

@@ -49,7 +49,7 @@ class ServiceCardCodecTest {
     )
 
     @Test
-    fun `every field of a card is read`() {
+    fun `decodes every field of a card`() {
         assertThat(ServiceCardCodec.decodeCard(card)).isEqualTo(
             ServiceCard(
                 service = checkNotNull(ServiceOrigin.parse("https://craft.example.org")),
@@ -75,7 +75,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `only the version, the service, the place and the title are required`() {
+    fun `requires only the version, service, replaces and title fields`() {
         val smallest = json("""{"v": 1, "service": "https://craft.example.org", "replaces": "quote", "title": "Pottery"}""")
         val decoded = checkNotNull(ServiceCardCodec.decodeCard(smallest))
         assertThat(decoded.replaces).isEqualTo(CardReplaces.Quote)
@@ -87,7 +87,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `null counts as absent`() {
+    fun `treats null fields as absent`() {
         val decoded = ServiceCardCodec.decodeCard(card.with("ref", "null").with("rows", "null").with("progress", "null").with("status", "null"))
         assertThat(decoded?.ref).isNull()
         assertThat(decoded?.content?.rows).isEmpty()
@@ -96,7 +96,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `unknown fields, tones and icons do not refuse the card`() {
+    fun `ignores unknown fields, tones and icons`() {
         val decoded = ServiceCardCodec.decodeCard(
             card.with("new_field", """{"any": ["https://other.example.org"]}""")
                 .withIn("status", "tone", "\"urgent\"")
@@ -106,7 +106,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `a value of another type refuses the card`() {
+    fun `rejects a card when a field has an invalid type or value`() {
         listOf(
             "v" to "2",
             "v" to "\"1\"",
@@ -140,7 +140,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `progress is a whole number from 0 to 99`() {
+    fun `accepts only integer progress from 0 to 99`() {
         listOf("0" to 0, "99" to 99).forEach { (value, expected) ->
             assertThat(ServiceCardCodec.decodeCard(card.with("progress", value))?.content?.progress).isEqualTo(expected)
         }
@@ -150,7 +150,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `texts are counted in characters and refused above their limit`() {
+    fun `enforces text length limits in code points`() {
         listOf(
             60 to { text: String -> card.with("title", text) },
             120 to { text: String -> card.with("caption", text) },
@@ -174,7 +174,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `every text follows the content rules`() {
+    fun `applies the content rules to every text field`() {
         val refused = "\"pay@craft.example\""
         listOf(
             card.with("title", refused),
@@ -196,7 +196,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `a ref is one path segment`() {
+    fun `accepts a ref only if it is a valid path segment and meets the content rules`() {
         listOf("a", "pottery", "A.b_c-9", "x".repeat(64)).forEach { ref ->
             assertWithMessage(ref).that(ServiceCardCodec.decodeCard(card.with("ref", "\"$ref\""))?.ref).isEqualTo(ref)
         }
@@ -206,11 +206,11 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `at most six rows and eight kilobytes`() {
+    fun `limits a card to six rows and 8 KiB`() {
         val row = """{"label": "Adults", "text": "1"}"""
         assertThat(ServiceCardCodec.decodeCard(card.with("rows", List(6) { row }.toString()))?.content?.rows).hasSize(6)
         assertThat(ServiceCardCodec.decodeCard(card.with("rows", List(7) { row }.toString()))).isNull()
-        // The limit is in bytes and includes unknown fields.
+        // The limit applies to the UTF-8 byte length and includes unknown fields.
         val rest = card.with("extra", "\"\"").toString().toByteArray().size
         assertThat(ServiceCardCodec.decodeCard(card.with("extra", "\"${"a".repeat(8192 - rest)}\""))).isNotNull()
         assertThat(ServiceCardCodec.decodeCard(card.with("extra", "\"${"a".repeat(8193 - rest)}\""))).isNull()
@@ -218,19 +218,19 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `deeply nested content is refused before it is printed`() {
+    fun `rejects deeply nested content before serializing it`() {
         assertThat(ServiceCardCodec.decodeCard(JsonObject(card + ("extra" to nested(levels = 100_000))))).isNull()
     }
 
     @Test
-    fun `something that is not an object is not a card`() {
+    fun `rejects a card that is not a JSON object`() {
         listOf(null, JsonPrimitive("card"), JsonPrimitive(1), nested(levels = 1)).forEach { element ->
             assertThat(ServiceCardCodec.decodeCard(element)).isNull()
         }
     }
 
     @Test
-    fun `an answer is read with the same rules as a card`() {
+    fun `decodes a live response and applies the content rules to it`() {
         val decoded = checkNotNull(ServiceCardCodec.decodeLiveCard(live))
         assertThat(decoded.asOf).isEqualTo(1_765_800_000_000)
         assertThat(decoded.refreshAfter).isEqualTo(1.minutes)
@@ -241,7 +241,7 @@ class ServiceCardCodecTest {
     }
 
     @Test
-    fun `an answer names how to pay and how long it lasts`() {
+    fun `validates the pay mode, timestamp and refresh interval of live responses`() {
         assertThat(ServiceCardCodec.decodeLiveCard(live.with("pay", "\"portal\""))?.payMode).isEqualTo(PayMode.Portal)
         assertThat(ServiceCardCodec.decodeLiveCard(live.with("pay", "\"none\""))?.payMode).isEqualTo(PayMode.None)
         assertThat(ServiceCardCodec.decodeLiveCard(live.with("refresh_after", "0"))?.refreshAfter).isEqualTo(Duration.ZERO)

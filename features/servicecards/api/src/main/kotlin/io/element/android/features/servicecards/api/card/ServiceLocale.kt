@@ -9,7 +9,7 @@ package io.element.android.features.servicecards.api.card
 
 import java.util.Locale
 
-/** A null service locale means the app language. */
+/** Supported service locales. A null locale falls back to the app language. */
 enum class ServiceLocale(val languageTag: String) {
     English("en"),
     BrazilianPortuguese("pt-BR"),

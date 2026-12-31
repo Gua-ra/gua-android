@@ -31,7 +31,7 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class ServiceCardSheetTest : RobolectricTest() {
     @Test
-    fun `a receipt starts with the attachments of the composer, in the language of its card`() {
+    fun `sending a receipt opens the composer attachments with the approved service locale`() {
         val composerEvents = EventsRecorder<MessageComposerEvent>()
         val sendReceipt = checkNotNull(sendReceiptOf(aMessagesState(composerState = aMessageComposerState(eventSink = composerEvents))))
         sendReceipt(ServiceLocale.BrazilianPortuguese)
@@ -42,7 +42,7 @@ class ServiceCardSheetTest : RobolectricTest() {
     }
 
     @Test
-    fun `where there is no composer there is no receipt to send`() {
+    fun `sending a receipt is unavailable without a composer`() {
         assertThat(sendReceiptOf(aMessagesState(userEventPermissions = aUserEventPermissions(canSendMessage = false)))).isNull()
         assertThat(sendReceiptOf(aMessagesState(successorRoom = SuccessorRoom(roomId = A_ROOM_ID_2, reason = null)))).isNull()
     }

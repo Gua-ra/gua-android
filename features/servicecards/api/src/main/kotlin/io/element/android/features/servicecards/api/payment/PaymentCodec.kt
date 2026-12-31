@@ -26,13 +26,13 @@ object PaymentCodec {
     private const val MAX_SHOW_SECONDS = 3600L
     private val AMOUNTS = 1L..999_999_999_999L
 
-    // Unlike a ref, an option id is not part of a URL path and can contain any visible ASCII character.
+    // Option IDs are sent in the request body. Unlike refs, they can contain any visible ASCII character.
     private val OPTION_ID = Regex("""[\x21-\x7E]{1,64}""")
     private val CODE = Regex("""[\x20-\x7E]{1,$MAX_CODE}""")
 
     fun decodeOffer(answer: JsonObject): PaymentOffer? = answer.readStrictly { offer() }
 
-    /** Rejects a code for an amount other than [minor], the amount displayed to the user. */
+    /** Rejects a payment code whose amount differs from [minor], the amount displayed to the user. */
     fun decodeCode(answer: JsonObject, minor: Long): PaymentCodeAnswer.Issued? = answer.readStrictly {
         val payee = fields("payee")
         PaymentCodeAnswer.Issued(
@@ -42,7 +42,6 @@ object PaymentCodec {
             payeeBank = payee.text("bank", MAX_TEXT),
             reference = text("reference", MAX_TEXT),
             balance = balance(minor),
-            // A duration above the maximum is capped instead of rejected.
             showFor = whole("show_for", 1..Int.MAX_VALUE.toLong()).coerceAtMost(MAX_SHOW_SECONDS).seconds,
             note = optionalText("note", MAX_TEXT),
         )
