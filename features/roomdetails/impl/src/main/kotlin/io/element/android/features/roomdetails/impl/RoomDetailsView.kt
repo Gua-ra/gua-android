@@ -747,7 +747,7 @@ private fun ChatBackgroundItem(
         },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Theme())),
         trailingContent = ListItemContent.Text(stringResource(row.theme.resolved(rememberUnavailableArtworks()).nameRes(ElementTheme.isLightTheme))),
-        // Stays enabled without permission so members can reach a photo's credits.
+        // Enabled even without permission, because the screen also displays the photo credits.
         onClick = onClick,
     )
 }

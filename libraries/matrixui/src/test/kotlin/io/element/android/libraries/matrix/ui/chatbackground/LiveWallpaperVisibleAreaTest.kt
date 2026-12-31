@@ -39,7 +39,7 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class LiveWallpaperVisibleAreaTest : RobolectricTest() {
     @Test
-    fun `a chat screen's area runs from its top bar to its composer and follows the keyboard, while the canvas stays put`() =
+    fun `the chat area spans from the top bar to the composer and follows the keyboard`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val area = LiveWallpaperVisibleArea()
             var composerHeight by mutableStateOf(56.dp)
@@ -67,7 +67,7 @@ class LiveWallpaperVisibleAreaTest : RobolectricTest() {
         }
 
     @Test
-    fun `a preview's area ends at the top of its controls`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a preview's chat area ends at the top of its controls`() = runAndroidComposeUiTest<ComponentActivity> {
         val area = LiveWallpaperVisibleArea()
         var controlsHeight by mutableStateOf(180.dp)
         var canvas = Rect.Zero
@@ -85,7 +85,7 @@ class LiveWallpaperVisibleAreaTest : RobolectricTest() {
     }
 
     @Test
-    fun `the spot lands in the chat above the composer and the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the origin is inside the chat area above the composer and the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
         val area = LiveWallpaperVisibleArea()
         var canvas = Rect.Zero
         setContent {
@@ -113,7 +113,7 @@ class LiveWallpaperVisibleAreaTest : RobolectricTest() {
     }
 
     @Test
-    fun `the area's edges are taken from the canvas's top`() {
+    fun `the chat area edges are relative to the top of the canvas`() {
         val area = LiveWallpaperVisibleArea().apply {
             top = 240f
             bottom = 1900f
@@ -124,20 +124,20 @@ class LiveWallpaperVisibleAreaTest : RobolectricTest() {
     }
 
     @Test
-    fun `a preview's area has only a bottom, taken from the canvas's top`() {
+    fun `a preview's chat area has a bottom edge but no top edge`() {
         val area = LiveWallpaperVisibleArea().apply { bottom = 1800f }
         assertThat(canvasArea(canvasRootTop = 180f, area)).isEqualTo(LiveWallpaperCanvasArea(top = null, bottom = 1620f, bottomInset = 0f))
     }
 
     @Test
-    fun `without a reported area the canvas keeps its own edges`() {
+    fun `the chat area has no edges when none are reported`() {
         val expected = LiveWallpaperCanvasArea(top = null, bottom = null, bottomInset = 0f)
         assertThat(canvasArea(canvasRootTop = 180f, area = null)).isEqualTo(expected)
         assertThat(canvasArea(canvasRootTop = 180f, area = LiveWallpaperVisibleArea())).isEqualTo(expected)
     }
 
     @Test
-    fun `the fallback inset is the part of the system bottom inset the canvas reaches into`() {
+    fun `the bottom inset includes only the part that overlaps the canvas`() {
         assertThat(canvasArea(canvasRootTop = 180f, area = null, systemBottomInset = 63f, spaceBelowCanvas = 0f).bottomInset).isEqualTo(63f)
         assertThat(canvasArea(canvasRootTop = 180f, area = null, systemBottomInset = 63f, spaceBelowCanvas = 63f).bottomInset).isEqualTo(0f)
         assertThat(canvasArea(canvasRootTop = 180f, area = null, systemBottomInset = 63f, spaceBelowCanvas = 20f).bottomInset).isEqualTo(43f)
@@ -145,7 +145,7 @@ class LiveWallpaperVisibleAreaTest : RobolectricTest() {
     }
 
     @Test
-    fun `a reported bottom wins over the fallback inset`() {
+    fun `a reported bottom edge overrides the bottom inset`() {
         val area = LiveWallpaperVisibleArea().apply { bottom = 1800f }
         val chat = canvasArea(canvasRootTop = 180f, area, systemBottomInset = 63f, spaceBelowCanvas = 0f)
         val canvas = Size(1080f, 2000f)

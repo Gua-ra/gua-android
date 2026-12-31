@@ -50,12 +50,6 @@ import kotlin.math.roundToInt
 
 private val GRAIN_STYLE = wallpaperGrainStyle()
 
-/**
- * The fallback preset shows until the first still loads, and for good if it never does.
- * A new size or appearance keeps the previous still on screen until its own loads.
- * With [live] cues, on Android 13 and up, the artwork tilts with the device and a live one animates. Previews and UI tests always show
- * the still, unmoved.
- */
 @Composable
 internal fun ArtBackground(
     artwork: ChatArtwork,
@@ -87,7 +81,7 @@ private fun MovingArt(
     viewHeightPx: Int,
 ) {
     val sensor = rememberWallpaperTiltSensor()
-    // Overscanned even while a still condition stops the tilt, so the framing never changes on screen.
+    // Keep the overscan while the sensor is stopped, because removing it would change the framing.
     val parallax = sensor?.let {
         WallpaperParallax(it, shift = wallpaperParallaxShift(viewWidthPx.toDouble(), viewHeightPx.toDouble()).roundToInt())
     }
@@ -103,7 +97,6 @@ private fun MovingArt(
     }
 }
 
-/** With a [parallax] the still and its grain overscan the view and move with the tilt. */
 @Composable
 private fun ArtStill(artwork: ChatArtwork, viewWidthPx: Int, viewHeightPx: Int, parallax: WallpaperParallax?) {
     val shift = parallax?.shift ?: 0
@@ -112,7 +105,7 @@ private fun ArtStill(artwork: ChatArtwork, viewWidthPx: Int, viewHeightPx: Int, 
     Box(
         modifier = Modifier
             .then(if (parallax == null) Modifier.fillMaxSize() else Modifier.wallpaperParallax(parallax))
-            // The overscanned box starts at (-shift, -shift), so at rest its tile starts where the live view's does.
+            // Compensates for the parallax offset to align the grain of the still at rest with the grain of the live view.
             .wallpaperGrain(rememberWallpaperGrain(), tileOrigin = Offset(shift.toFloat(), shift.toFloat())),
     ) {
         if (LocalInspectionMode.current) {
@@ -123,7 +116,7 @@ private fun ArtStill(artwork: ChatArtwork, viewWidthPx: Int, viewHeightPx: Int, 
     }
 }
 
-/** A photo has one image for both appearances, so dark mode dims it like a user's own photo. */
+/** Photos have the same image in both appearances and are dimmed in dark mode. */
 internal val ChatArtwork.darkDim: Int?
     get() = if (isPhoto) ChatBackground.Photo.DEFAULT_DIM else null
 
@@ -146,7 +139,7 @@ private fun LoadedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int) {
     )
 }
 
-/** In a preview Coil answers every request with the preview handler's sample image, so the still is decoded in place. */
+/** Decodes the asset directly, because the Coil preview handler installed by ElementPreview returns a sample image. */
 @Composable
 private fun InspectedArtStill(artwork: ChatArtwork, widthPx: Int, heightPx: Int) {
     val isLight = ElementTheme.isLightTheme
@@ -173,7 +166,6 @@ internal fun wallpaperStillRequest(context: Context, file: String, widthPx: Int,
     .useExistingImageAsPlaceholder(true)
     .build()
 
-/** Decodes on the calling thread; null if the asset cannot be read. */
 internal fun decodeWallpaperStill(context: Context, file: String, widthPx: Int, heightPx: Int): ImageBitmap? = runCatchingExceptions {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.assets.open(wallpaperAssetPath(file)).use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -193,12 +185,11 @@ internal fun wallpaperSampleSize(imageWidth: Int, imageHeight: Int, frameWidth: 
 
 private fun wallpaperAssetPath(file: String) = "${ChatArtwork.ASSETS_FOLDER}/$file"
 
-/** Null until the tile has loaded off the main thread. */
 @Composable
 internal fun rememberWallpaperGrain(): ImageBitmap? {
     val context = LocalContext.current
     if (LocalInspectionMode.current) {
-        // A screenshot is a single frame, so decode now rather than depend on which preview filled the cache first.
+        // Decode synchronously, because a screenshot captures a single frame.
         return remember(context) { WallpaperNoise.cached ?: WallpaperNoise.decode(context) }
     }
     val tile by produceState(initialValue = WallpaperNoise.cached, context) {

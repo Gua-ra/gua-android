@@ -91,7 +91,7 @@ fun MessagesReactionButton(
     Surface(
         modifier = modifier
             .background(Color.Transparent)
-            // Outer border, same colour as background; with a chat background there is no single colour to match.
+            // Outer border, same colour as background
             .border(
                 BorderStroke(2.dp, if (LocalChatBackgroundActive.current) Color.Transparent else ElementTheme.colors.bgCanvasDefault),
                 shape = RoundedCornerShape(corner = CornerSize(14.dp))

@@ -32,32 +32,32 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-/** The licence of the smiling maned wolf words its credit, so it reads the same in every language. */
+/** The licence of [ChatArtwork.PhotoManedWolfSmiling] prescribes the credit "Foto: Gabriel Bonfa" in every language. */
 @Config(qualifiers = "w411dp-h1500dp")
 class ChatPhotoCreditTextTest : RobolectricTest() {
     @Test
-    fun `in English the credit is Foto Gabriel Bonfa`() = assertCredits(
+    fun `the credit keeps its prescribed wording in English`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · All rights reserved",
         otherCredit = "Photo: Gerda Arendt",
     )
 
     @Config(qualifiers = "+pt-rBR")
     @Test
-    fun `in Brazilian Portuguese the credit is Foto Gabriel Bonfa`() = assertCredits(
+    fun `the credit keeps its prescribed wording in Brazilian Portuguese`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · Todos os direitos reservados",
         otherCredit = "Foto: Gerda Arendt",
     )
 
     @Config(qualifiers = "+es")
     @Test
-    fun `in Spanish the credit is Foto Gabriel Bonfa`() = assertCredits(
+    fun `the credit keeps its prescribed wording in Spanish`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · Todos los derechos reservados",
         otherCredit = "Foto: Gerda Arendt",
     )
 
     @Config(qualifiers = "+fr")
     @Test
-    fun `in French the credit is Foto Gabriel Bonfa`() = assertCredits(
+    fun `the credit keeps its prescribed wording in French`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · Tous droits réservés",
         otherCredit = "Photo\u00A0: Gerda Arendt",
     )

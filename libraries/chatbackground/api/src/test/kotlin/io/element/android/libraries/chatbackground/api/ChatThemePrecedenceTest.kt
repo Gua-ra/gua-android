@@ -19,7 +19,7 @@ import org.junit.Test
 
 class ChatThemePrecedenceTest {
     @Test
-    fun `the shared precedence fixtures give the expected theme`() {
+    fun `resolves the effective theme for the shared precedence fixtures`() {
         val fixtures = javaClass.classLoader!!.getResource("chat-theme-precedence-fixtures.json")!!.readText()
         val cases = Json.parseToJsonElement(fixtures).jsonObject.getValue("cases").jsonArray
 
@@ -37,7 +37,7 @@ class ChatThemePrecedenceTest {
     }
 
     @Test
-    fun `invite only and knock rooms are private chats, public ones are not`() {
+    fun `treats invite and knock rooms as private, but not public rooms or an unknown join rule`() {
         assertThat(JoinRule.Invite.isPrivateChat()).isTrue()
         assertThat(JoinRule.Knock.isPrivateChat()).isTrue()
         assertThat(JoinRule.Public.isPrivateChat()).isFalse()

@@ -92,7 +92,7 @@ internal fun ChatThemePreviewView(
             )
         },
     ) { padding ->
-        // The controls overlap the frame like the composer, so an artwork is cropped exactly as in the chat.
+        // The preview extends behind the controls to match the crop of the chat wallpaper, which extends behind the composer.
         val framePadding = PaddingValues(top = padding.calculateTopPadding())
         Box(
             modifier = Modifier
@@ -150,7 +150,6 @@ private fun PreviewControls(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
-        // Under large text the send button wraps below the toggle.
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -176,7 +175,6 @@ private fun PreviewControls(
     }
 }
 
-/** Drawn like the composer's send button. */
 @Composable
 private fun PreviewSendButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier) {
@@ -189,7 +187,6 @@ private fun PreviewSendButton(onClick: () -> Unit, modifier: Modifier = Modifier
             Icon(
                 imageVector = CompoundIcons.SendSolid(),
                 contentDescription = stringResource(R.string.gua_chat_theme_preview_send_a11y),
-                // The composer's optical centring of the arrow.
                 modifier = Modifier.padding(start = 2.dp),
                 tint = ElementTheme.colors.iconOnSolidPrimary,
             )

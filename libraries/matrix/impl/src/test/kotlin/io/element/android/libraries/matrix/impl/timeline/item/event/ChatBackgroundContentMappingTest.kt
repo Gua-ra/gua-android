@@ -16,7 +16,7 @@ import org.junit.Test
 
 class ChatBackgroundContentMappingTest {
     @Test
-    fun `the chat background state event carries its content`() {
+    fun `a chat background state event is mapped with its content`() {
         val content = StateContent("", OtherState.Custom(CHAT_BACKGROUND_EVENT_TYPE))
 
         val mapped = content.withChatBackgroundContent {
@@ -27,7 +27,7 @@ class ChatBackgroundContentMappingTest {
     }
 
     @Test
-    fun `an unreadable event gives a chat background without content`() {
+    fun `a chat background event with unreadable JSON is mapped without content`() {
         val content = StateContent("", OtherState.Custom(CHAT_BACKGROUND_EVENT_TYPE))
 
         assertThat(content.withChatBackgroundContent { null }).isEqualTo(StateContent("", OtherState.ChatBackground(null)))
@@ -35,7 +35,7 @@ class ChatBackgroundContentMappingTest {
     }
 
     @Test
-    fun `other custom state, other state keys and other content are left alone`() {
+    fun `other content and chat background events with a non-empty state key are unchanged`() {
         val other = StateContent("", OtherState.Custom("org.example.custom"))
         val withStateKey = StateContent("key", OtherState.Custom(CHAT_BACKGROUND_EVENT_TYPE))
 

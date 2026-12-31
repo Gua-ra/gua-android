@@ -9,20 +9,18 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/** A null [bubble] is the stock outgoing bubble. A null [bubbleDark] is [bubble] in dark appearance too. */
+/** A null [bubble] selects the standard outgoing bubble. A null [bubbleDark] falls back to [bubble] in dark mode. */
 data class ChatTheme(
     val background: ChatBackground = ChatBackground.None,
     val bubble: ChatBubbleColor? = null,
     val bubbleDark: ChatBubbleColor? = null,
 ) {
-    /** [bubbleDark] counts only next to a [bubble]. */
     fun outgoingBubble(isLight: Boolean): ChatBubbleColor? = if (isLight) bubble else bubble?.let { bubbleDark ?: it }
 
-    /** Drops a [bubbleDark] that would not change the dark appearance, the form the wire holds. */
+    /** Canonical form for the wire format. [bubbleDark] is non-null only when [bubble] is set to a different colour. */
     fun normalized(): ChatTheme = if (bubbleDark != null && (bubble == null || bubbleDark == bubble)) copy(bubbleDark = null) else this
 
     companion object {
-        /** The same as no theme at all. */
         val STOCK = ChatTheme()
     }
 }

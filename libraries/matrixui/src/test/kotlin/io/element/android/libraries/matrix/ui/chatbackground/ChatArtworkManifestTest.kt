@@ -25,23 +25,23 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 
 class ChatArtworkManifestTest {
-    // Unit tests run from the module's folder.
+    // Relative to the module directory, which is the working directory of Gradle unit tests.
     private val assets = File("src/main/assets/${ChatArtwork.ASSETS_FOLDER}")
     private val manifest = Json.parseToJsonElement(File(assets, "manifest.json").readText()).jsonObject
     private val artworks = manifest.getValue("artworks").jsonArray.map { it.jsonObject }
 
-    // Set only where the private store is checked out; without it a restricted artwork's files are not checked.
+    // Set only when the private asset store is available. The tests skip restricted files without it.
     private val store = System.getenv("GUA_LICENSED_ASSETS_DIR")?.takeIf { it.isNotEmpty() }?.let { File(it, "wallpapers") }
 
     private fun fileOf(artwork: ChatArtwork, name: String): File? = if (artwork.isRestricted) store?.let { File(it, name) } else File(assets, name)
 
     @Test
-    fun `the catalog lists the manifest's artworks in its order`() {
+    fun `the catalog lists the same artworks as the manifest in the same order`() {
         assertThat(ChatArtwork.entries.map { it.id }).isEqualTo(artworks.map { it.string("id") })
     }
 
     @Test
-    fun `every artwork agrees with the manifest`() {
+    fun `every artwork's metadata matches the manifest`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
             message.that(artwork.section.id).isEqualTo(entry.string("section"))
@@ -64,7 +64,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `a restricted artwork's files are not in the assets`() {
+    fun `the assets contain no restricted artwork files`() {
         ChatArtwork.entries.filter { it.isRestricted }.forEach { artwork ->
             listOf(artwork.lightFile, artwork.darkFile).forEach { file ->
                 assertWithMessage(file).that(File(assets, file).exists()).isFalse()
@@ -73,7 +73,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo has the manifest's credit and no other artwork has one`() {
+    fun `photo credits match the manifest and other artworks have none`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
             val credit = artwork.credit
@@ -92,7 +92,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo carries its credit in XMP and no EXIF`() {
+    fun `every photo contains its credit as XMP metadata and has no EXIF metadata`() {
         ChatArtwork.photos.forEach { photo ->
             val credit = requireNotNull(photo.credit)
             val chunks = webpChunks(fileOf(photo, photo.lightFile) ?: return@forEach)
@@ -112,7 +112,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every artwork's images and Android shader are in the assets with the manifest's checksums`() {
+    fun `the images and Android shaders in the assets match the manifest checksums`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val checksums = entry.obj("sha256")
             listOfNotNull(artwork.lightFile, artwork.darkFile, artwork.shaderFile).forEach { file ->
@@ -124,7 +124,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the assets hold no iOS shaders`() {
+    fun `the assets contain no iOS shaders`() {
         assertThat(assets.list().orEmpty().filter { it.endsWith(".msl") }).isEmpty()
     }
 
@@ -140,7 +140,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the grain tile is in the assets with the manifest's checksum`() {
+    fun `the grain tile in the assets matches the manifest checksum`() {
         val noise = manifest.obj("noise")
         assertThat(noise.string("file")).isEqualTo(ChatArtwork.NOISE_FILE)
         assertThat(sha256(File(assets, ChatArtwork.NOISE_FILE))).isEqualTo(noise.string("sha256"))

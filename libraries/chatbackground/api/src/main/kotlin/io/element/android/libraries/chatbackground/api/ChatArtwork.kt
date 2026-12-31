@@ -9,10 +9,7 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/**
- * In gallery order, as in manifest.json, with the same ids, bubbles, anchors and fallbacks as iOS.
- * Whether an artwork is live comes from here, never from the wire.
- */
+/** Order, IDs, bubbles, anchors and fallbacks must match manifest.json and iOS. */
 enum class ChatArtwork(
     val id: String,
     val section: ChatArtworkSection,
@@ -20,15 +17,15 @@ enum class ChatArtwork(
     @StringRes val nameRes: Int,
     val bubble: ChatBubbleColor,
     val bubbleDark: ChatBubbleColor,
-    /** The point of the image that stays on screen when it is cropped. */
+    /** Focal point for aspect-fill cropping, as fractions of the image from the top left. */
     val anchor: UnitPoint,
-    /** What builds without this artwork show instead. It never changes once shipped. */
+    /** Sent in the event for clients that do not support this artwork. Must not change after release. */
     val fallbackPreset: ChatBackgroundPreset,
-    /** The shader time the stills show, where a live artwork's animation starts. */
+    /** Shader time, in seconds, of the static images and of the first animated frame. */
     val stillTime: Float = 0f,
-    /** Non-null exactly for photos, which must show it wherever they are offered. */
+    /** Non-null only for photos. Must be displayed wherever the photo is offered for selection. */
     val credit: ChatPhotoCredit? = null,
-    /** Its file comes from the private licensed-asset store, so only official builds have it. */
+    /** The file comes from the private licensed-asset store and exists only in official builds. */
     val isRestricted: Boolean = false,
 ) {
     GlassDrops(

@@ -13,12 +13,7 @@ import androidx.compose.runtime.setValue
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.libraries.matrix.api.core.TransactionId
 
-/**
- * Counts the events the user sends from this device while the timeline is open, once per transaction id.
- *
- * Only this device's send queue makes local echoes, and only for new events, so history, edits, reactions and other devices' events
- * never count. An echo restored from an earlier session keeps its older timestamp, which [openedAtMillis] filters out.
- */
+/** Counts messages sent from this device since [openedAtMillis]. Ignores older local echoes, which belong to an earlier session. */
 class OwnNewEventCounter(private val openedAtMillis: Long = System.currentTimeMillis()) {
     var count by mutableIntStateOf(0)
         private set

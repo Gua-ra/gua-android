@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 
 /**
- * Where a screen's chat shows over the live wallpaper, in root coordinates; the send pulse starts in it. An edge the screen does not
- * report is the canvas's own, less the system bottom inset at the bottom.
+ * Visible chat area over the live wallpaper, in root coordinates. A null [top] defaults to the top of the canvas.
+ * A null [bottom] defaults to the bottom of the canvas, excluding the part covered by the system bottom inset.
  */
 @Stable
 class LiveWallpaperVisibleArea {
@@ -40,15 +40,13 @@ fun Modifier.liveWallpaperChatArea(area: LiveWallpaperVisibleArea): Modifier = o
     area.bottom = top + coordinates.size.height
 }
 
-/** Ends the chat area at this element's top, as a preview's controls do. */
 fun Modifier.liveWallpaperChatAreaEnd(area: LiveWallpaperVisibleArea): Modifier = onGloballyPositioned { coordinates ->
     area.bottom = coordinates.positionInRoot().y
 }
 
-/** A chat area in canvas pixels from the canvas's top. [bottomInset] applies when there is no [bottom]. */
+/** Visible chat area in canvas pixels, measured from the top. [bottomInset] applies only when [bottom] is null. */
 internal data class LiveWallpaperCanvasArea(val top: Float?, val bottom: Float?, val bottomInset: Float)
 
-/** [area] on a canvas whose top is at [canvasRootTop] in root coordinates and whose bottom is [spaceBelowCanvas] above the root's. */
 internal fun liveWallpaperCanvasArea(
     canvasRootTop: Float,
     area: LiveWallpaperVisibleArea?,
@@ -57,11 +55,10 @@ internal fun liveWallpaperCanvasArea(
 ): LiveWallpaperCanvasArea = LiveWallpaperCanvasArea(
     top = area?.top?.minus(canvasRootTop),
     bottom = area?.bottom?.minus(canvasRootTop),
-    // Only the part of the inset the canvas reaches into, so a canvas padded for the navigation bar has none.
     bottomInset = (systemBottomInset - spaceBelowCanvas).coerceAtLeast(0f),
 )
 
-/** Lets tests read the visible area a chat background was drawn with; accessibility services ignore it. */
+/** For tests only. */
 val LiveWallpaperVisibleAreaKey = SemanticsPropertyKey<LiveWallpaperVisibleArea>("LiveWallpaperVisibleArea")
 
 internal var SemanticsPropertyReceiver.liveWallpaperVisibleArea by LiveWallpaperVisibleAreaKey

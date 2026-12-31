@@ -254,7 +254,7 @@ android {
             buildConfigFieldStr("FLAVOR_DESCRIPTION", "FDroid")
         }
     }
-    // GUA FORK: only official builds stage licensed artwork here (tools/licensed-assets/stage.mjs); fdroid never reads it.
+    // GUA FORK: tools/licensed-assets/stage.mjs writes artwork here that must not ship in the fdroid flavor.
     sourceSets.getByName("gplay").assets.srcDir("licensed-assets")
 
     packaging {
