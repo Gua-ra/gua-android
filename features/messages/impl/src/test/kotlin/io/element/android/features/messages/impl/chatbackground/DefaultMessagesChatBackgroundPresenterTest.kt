@@ -33,7 +33,7 @@ import org.junit.Test
 
 class DefaultMessagesChatBackgroundPresenterTest {
     @Test
-    fun `the main timeline shows the chat background from its first frame`() = runTest {
+    fun `emits the chat background as the first state of the main timeline`() = runTest {
         val service = FakeChatBackgroundService(ChatBackground.Preset(ChatBackgroundPreset.Ocean))
         val presenter = createDefaultMessagesChatBackgroundPresenter(service = service)
 
@@ -45,7 +45,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `threads keep the default look`() = runTest {
+    fun `does not show a chat background in threads`() = runTest {
         val service = FakeChatBackgroundService(ChatBackground.Preset(ChatBackgroundPreset.Ocean))
         val presenter = createDefaultMessagesChatBackgroundPresenter(service = service, timeline = FakeTimeline(mode = Timeline.Mode.Thread(A_THREAD_ID)))
 
@@ -57,7 +57,7 @@ class DefaultMessagesChatBackgroundPresenterTest {
     }
 
     @Test
-    fun `the newest background event in the timeline is reported once`() = runTest {
+    fun `passes the latest background event to the service once`() = runTest {
         val items = MutableStateFlow<List<MatrixTimelineItem>>(
             listOf(
                 aBackgroundItem("\$old", timestamp = 10, contentJson = "{}"),

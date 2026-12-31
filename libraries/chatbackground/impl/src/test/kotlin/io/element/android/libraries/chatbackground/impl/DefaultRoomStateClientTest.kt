@@ -33,7 +33,7 @@ class DefaultRoomStateClientTest {
     }
 
     @Test
-    fun `the state is read as an event, with the session token and an empty state key`() = runTest {
+    fun `fetches the full state event with the access token and an empty state key`() = runTest {
         server.enqueue(MockResponse().setBody(AN_EVENT))
 
         val result = client.chatBackground(A_ROOM_ID)
@@ -48,7 +48,7 @@ class DefaultRoomStateClientTest {
     }
 
     @Test
-    fun `a room v12 id without a server name is sent unchanged`() = runTest {
+    fun `sends a room version 12 ID, which has no server name, unchanged`() = runTest {
         server.enqueue(MockResponse().setBody(AN_EVENT))
 
         client.chatBackground(RoomId("!31hneApxJ_1o-63DmFrpeqnkFfWppnzWso1JvH3ogLM"))
@@ -58,7 +58,7 @@ class DefaultRoomStateClientTest {
     }
 
     @Test
-    fun `bare content is read with a zero timestamp`() = runTest {
+    fun `uses a zero timestamp when the response contains only the event content`() = runTest {
         server.enqueue(MockResponse().setBody("""{"v":1,"kind":"preset","preset":"sky"}"""))
 
         assertThat(client.chatBackground(A_ROOM_ID)).isEqualTo(
@@ -67,14 +67,14 @@ class DefaultRoomStateClientTest {
     }
 
     @Test
-    fun `404 means no background`() = runTest {
+    fun `maps a 404 response to NotFound`() = runTest {
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"errcode":"M_NOT_FOUND"}"""))
 
         assertThat(client.chatBackground(A_ROOM_ID)).isEqualTo(RoomStateResult.NotFound)
     }
 
     @Test
-    fun `server errors and 401 are failures`() = runTest {
+    fun `maps 401 and 500 responses to Failed`() = runTest {
         server.enqueue(MockResponse().setResponseCode(500))
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"errcode":"M_UNKNOWN_TOKEN"}"""))
 

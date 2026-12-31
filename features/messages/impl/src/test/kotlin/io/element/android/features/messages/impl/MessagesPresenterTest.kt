@@ -1573,7 +1573,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - a photo background is hidden while the chat hides media, and a preset still shows`() = runTest {
+    fun `present - hides photo backgrounds but not presets when media is hidden`() = runTest {
         val hidingMedia = ProtectionState.RenderOnly(persistentSetOf())
         createMessagesPresenter(protectionState = hidingMedia, chatBackground = aChatBackgroundPhoto()).testWithLifecycleOwner {
             assertThat(consumeItemsUntilTimeout().last().chatBackground).isEqualTo(ChatBackground.None)
@@ -1585,7 +1585,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - a photo background shows while the chat shows media`() = runTest {
+    fun `present - shows a photo background when media is visible`() = runTest {
         val photo = aChatBackgroundPhoto()
         createMessagesPresenter(protectionState = ProtectionState.RenderAll, chatBackground = photo).testWithLifecycleOwner {
             assertThat(consumeItemsUntilTimeout().last().chatBackground).isEqualTo(photo)

@@ -42,7 +42,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     private val aPhotoUri: Uri = Uri.parse("content://photos/1")
 
     @Test
-    fun `the screen starts on the chat's current background`() = runTest {
+    fun `the current room background is initially selected`() = runTest {
         val presenter = createPresenter(service = FakeChatBackgroundService(ChatBackground.Preset(ChatBackgroundPreset.Sky)))
 
         presenter.test {
@@ -54,7 +54,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo is hidden while the chat hides media`() = runTest {
+    fun `the photo is hidden when media previews are disabled`() = runTest {
         val mediaPreviewConfig = MutableStateFlow(MediaPreviewConfig.DEFAULT)
         val presenter = createPresenter(matrixClient = FakeMatrixClient(mediaPreviewService = FakeMediaPreviewService(mediaPreviewConfig)))
 
@@ -66,7 +66,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `selecting a preset and setting it sends it and finishes`() = runTest {
+    fun `applying a selected preset updates the room background`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createPresenter(service = service)
 
@@ -86,7 +86,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `removing sends no background`() = runTest {
+    fun `remove clears the room background`() = runTest {
         val service = FakeChatBackgroundService(ChatBackground.Preset(ChatBackgroundPreset.Mint))
         val presenter = createPresenter(service = service)
 
@@ -99,7 +99,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chosen photo is previewed, adjusted, uploaded and set`() = runTest {
+    fun `a chosen photo is uploaded with its adjustments and set as the room background`() = runTest {
         val service = FakeChatBackgroundService()
         val upload = aChatBackgroundPhotoUpload(size = 1_000)
         val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }).apply {
@@ -147,7 +147,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `discarding the photo goes back to the picker`() = runTest {
+    fun `discarding the photo returns to the picker`() = runTest {
         val pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) }
         val presenter = createPresenter(
             matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }),
@@ -162,7 +162,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo over the upload limit is refused before the preview`() = runTest {
+    fun `a photo that exceeds the upload limit is rejected before the preview`() = runTest {
         val pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) }
         val presenter = createPresenter(
             matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(500) }),
@@ -181,7 +181,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed upload shows an error and sets nothing`() = runTest {
+    fun `a failed upload shows an error without changing the background`() = runTest {
         val service = FakeChatBackgroundService()
         val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }).apply {
             givenUploadMediaResult(Result.failure(IllegalStateException("upload failed")))
@@ -202,7 +202,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed send keeps the screen open with an error`() = runTest {
+    fun `a failed update shows an error and keeps the current background`() = runTest {
         val presenter = createPresenter(service = FakeChatBackgroundService(setResult = { Result.failure(IllegalStateException("403")) }))
 
         presenter.test {
@@ -214,7 +214,7 @@ class ChatBackgroundPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `without permission nothing can be set or removed`() = runTest {
+    fun `the background cannot be set or removed without permission`() = runTest {
         val service = FakeChatBackgroundService(ChatBackground.Preset(ChatBackgroundPreset.Sky))
         var processedPhotos = 0
         val presenter = createPresenter(

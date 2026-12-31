@@ -48,7 +48,7 @@ class ChatBackgroundViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview names the background it shows`() = runAndroidComposeUiTest {
+    fun `the preview is announced with the name of the background`() = runAndroidComposeUiTest {
         setChatBackgroundView(aChatBackgroundState(current = aChatBackgroundPhoto()))
         val context: Context = activity!!
         onNodeWithContentDescription(
@@ -66,26 +66,26 @@ class ChatBackgroundViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-420dpi")
-    fun `every preset is the same size when the columns do not divide into whole pixels`() = runAndroidComposeUiTest {
+    fun `presets have equal sizes when the available width does not divide evenly`() = runAndroidComposeUiTest {
         setChatBackgroundView(aChatBackgroundState())
         val sizes = ChatBackgroundPreset.entries.map { onNodeWithText(activity!!.getString(it.nameRes)).fetchSemanticsNode().size }
         assertThat(sizes.toSet()).hasSize(1)
     }
 
     @Test
-    fun `the current preset is shown selected`() = runAndroidComposeUiTest {
+    fun `the current preset is marked as selected`() = runAndroidComposeUiTest {
         setChatBackgroundView(aChatBackgroundState(current = ChatBackground.Preset(ChatBackgroundPreset.Sky)))
         onNodeWithText(activity!!.getString(ChatBackgroundPreset.Sky.nameRes)).assertIsSelected()
     }
 
     @Test
-    fun `set does nothing until another background is picked`() = runAndroidComposeUiTest {
+    fun `the set button is disabled until another background is selected`() = runAndroidComposeUiTest {
         setChatBackgroundView(aChatBackgroundState(eventSink = EventsRecorder(expectEvents = false)))
         clickOn(R.string.gua_chat_background_action_set)
     }
 
     @Test
-    fun `set applies the picked background`() = runAndroidComposeUiTest {
+    fun `clicking on set applies the selected background`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ChatBackgroundEvent>()
         setChatBackgroundView(aChatBackgroundState(selection = ChatBackground.Preset(ChatBackgroundPreset.Night), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_background_action_set)
@@ -93,7 +93,7 @@ class ChatBackgroundViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `remove removes the current background`() = runAndroidComposeUiTest {
+    fun `clicking on remove removes the current background`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ChatBackgroundEvent>()
         setChatBackgroundView(aChatBackgroundState(current = ChatBackground.Preset(ChatBackgroundPreset.Sand), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_background_action_remove)
@@ -109,7 +109,7 @@ class ChatBackgroundViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without permission nothing can be picked`() = runAndroidComposeUiTest {
+    fun `presets and photos cannot be selected without permission`() = runAndroidComposeUiTest {
         setChatBackgroundView(aChatBackgroundState(canChange = false, eventSink = EventsRecorder(expectEvents = false)))
         onNodeWithText(activity!!.getString(ChatBackgroundPreset.Mint.nameRes)).performClick()
         scrollToAndClick(R.string.gua_chat_background_choose_photo)
@@ -123,7 +123,7 @@ class ChatBackgroundViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo preview sets the photo, and back discards it`() = runAndroidComposeUiTest {
+    fun `the set button applies the photo and back discards it`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ChatBackgroundEvent>()
         setChatBackgroundView(aChatBackgroundState(photoDraft = aChatBackgroundPhotoDraft(), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_background_preview_dark)
@@ -135,7 +135,7 @@ class ChatBackgroundViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the four move actions move the photo the way they say, and the drag hint is read`() = runAndroidComposeUiTest {
+    fun `accessibility actions move the photo in the labelled direction`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ChatBackgroundEvent>()
         setChatBackgroundView(aChatBackgroundState(photoDraft = aChatBackgroundPhotoDraft(), eventSink = eventsRecorder))
         val context: Context = activity!!
@@ -162,7 +162,7 @@ class ChatBackgroundViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without permission the photo preview cannot set the photo`() = runAndroidComposeUiTest {
+    fun `the photo preview cannot set the photo without permission`() = runAndroidComposeUiTest {
         setChatBackgroundView(
             aChatBackgroundState(photoDraft = aChatBackgroundPhotoDraft(), canChange = false, eventSink = EventsRecorder(expectEvents = false))
         )

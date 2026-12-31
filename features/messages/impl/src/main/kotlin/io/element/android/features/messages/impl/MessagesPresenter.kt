@@ -377,7 +377,7 @@ class MessagesPresenter(
             ),
             showLiveLocationShareBanner = isCurrentlySharingLiveLocationInRoom && timelineState.timelineMode !is Timeline.Mode.Thread,
             redactEventAction = redactEventAction.value,
-            // A photo follows the chat's media previews setting; presets always show.
+            // Photo backgrounds are subject to the media preview setting.
             chatBackground = chatBackground.takeUnless { it is ChatBackground.Photo && timelineProtectionState.protectionState !is ProtectionState.RenderAll }
                 ?: ChatBackground.None,
             eventSink = ::handleEvent,

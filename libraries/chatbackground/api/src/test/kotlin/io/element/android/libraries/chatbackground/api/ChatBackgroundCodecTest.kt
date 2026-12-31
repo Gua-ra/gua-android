@@ -25,7 +25,7 @@ import org.junit.Test
 
 class ChatBackgroundCodecTest {
     @Test
-    fun `the shared fixtures decode as expected`() {
+    fun `decodes the shared fixtures`() {
         val fixtures = javaClass.classLoader!!.getResource("chat-background-fixtures.json")!!.readText()
         val cases = Json.parseToJsonElement(fixtures).jsonObject.getValue("cases").jsonArray
 
@@ -38,25 +38,25 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `invalid json and a missing event mean no background`() {
+    fun `decodes missing or invalid JSON as no background`() {
         assertThat(ChatBackgroundCodec.decode(null)).isEqualTo(ChatBackground.None)
         assertThat(ChatBackgroundCodec.decode("")).isEqualTo(ChatBackground.None)
         assertThat(ChatBackgroundCodec.decode("{not json")).isEqualTo(ChatBackground.None)
     }
 
     @Test
-    fun `presets are written in the shared format`() {
+    fun `encodes a preset in the shared wire format`() {
         assertThat(ChatBackgroundCodec.encode(ChatBackground.Preset(ChatBackgroundPreset.Aurora)))
             .isEqualTo("""{"kind":"preset","preset":"aurora","v":1}""")
     }
 
     @Test
-    fun `removal is written as empty content`() {
+    fun `encodes removal as an empty object`() {
         assertThat(ChatBackgroundCodec.encode(ChatBackground.None)).isEqualTo("{}")
     }
 
     @Test
-    fun `a photo reads back the same as written`() {
+    fun `round-trips a photo with all optional fields`() {
         val photo = ChatBackground.Photo(
             url = "mxc://gua.global/AbCdEf",
             mimetype = "image/jpeg",
@@ -73,7 +73,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `photos are written in the shared format`() {
+    fun `encodes a photo in the shared wire format`() {
         val photo = ChatBackground.Photo(
             url = "mxc://gua.global/AbCdEf",
             mimetype = "image/jpeg",
@@ -90,7 +90,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `a photo without blurhash is written without the field`() {
+    fun `omits the blurhash field when the photo has no blurhash`() {
         val encoded = ChatBackgroundCodec.encode(
             ChatBackground.Photo(url = "mxc://a/b", mimetype = "image/jpeg", width = 1, height = 1, size = 1, blurhash = null)
         )
@@ -99,7 +99,7 @@ class ChatBackgroundCodecTest {
     }
 
     @Test
-    fun `preset ids are unique and valid`() {
+    fun `preset IDs are unique and resolvable`() {
         val ids = ChatBackgroundPreset.entries.map { it.id }
 
         assertThat(ids).containsNoDuplicates()
@@ -131,7 +131,6 @@ private fun ChatBackground.toFixture(): JsonElement = when (this) {
     }
 }.normalized()
 
-// Fixtures may write 1 or 1.0 for the same number, so numbers are compared by value.
 private fun JsonElement.normalized(): JsonElement = when (this) {
     is JsonObject -> JsonObject(mapValues { it.value.normalized() })
     is JsonPrimitive -> if (isString) this else doubleOrNull?.let { JsonPrimitive(it) } ?: this

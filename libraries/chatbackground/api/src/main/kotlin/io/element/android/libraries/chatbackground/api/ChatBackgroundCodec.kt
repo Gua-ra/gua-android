@@ -20,7 +20,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.math.floor
 
-// Keys are written in sorted order so iOS and Android send identical bytes.
+/** Keys are sorted because iOS and Android must produce byte-identical content. */
 object ChatBackgroundCodec {
     const val REMOVED_CONTENT = "{}"
 
@@ -107,7 +107,7 @@ private fun <T> JsonElement?.optional(parse: (JsonElement) -> T?): OptionalField
 
 private fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-/** Reads 800.0 as 800, as iOS does. */
+/** Accepts whole-number floats such as 800.0, as the iOS decoder does. */
 private fun JsonElement?.integerOrNull(): Long? {
     val number = (this as? JsonPrimitive)?.takeUnless { it.isString } ?: return null
     return number.longOrNull ?: number.doubleOrNull?.takeIf { it.isFinite() && it == floor(it) }?.toLong()

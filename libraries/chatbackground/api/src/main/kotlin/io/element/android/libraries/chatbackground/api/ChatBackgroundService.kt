@@ -15,15 +15,13 @@ import kotlinx.coroutines.flow.Flow
 interface ChatBackgroundService {
     fun preload()
 
-    /** The background last known for [roomId], without waiting: the default until the cache has loaded. */
     fun currentBackground(roomId: RoomId): ChatBackground
 
-    /** The cached background first, then the server's, then every newer local change; the server is read again on each return to the foreground. */
     fun backgroundFlow(room: JoinedRoom): Flow<ChatBackground>
 
-    /** Applies only if newer than the current background, so old events reached by scrolling back are ignored. */
+    /** Ignores events older than the current background, because back pagination also delivers historical events. */
     fun onTimelineEvent(roomId: RoomId, eventId: EventId, timestamp: Long, contentJson: String?)
 
-    /** Applies [background] locally as soon as the server accepts it. A photo must be uploaded first. */
+    /** Photos must already be uploaded. */
     suspend fun set(room: JoinedRoom, background: ChatBackground): Result<Unit>
 }

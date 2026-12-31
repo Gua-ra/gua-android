@@ -9,7 +9,7 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/** In picker order. iOS ships the same IDs and colours, all darker than the bubbles of their appearance. */
+/** In picker order. IDs and colours must match iOS. */
 enum class ChatBackgroundPreset(
     val id: String,
     @StringRes val nameRes: Int,
@@ -84,7 +84,7 @@ enum class ChatBackgroundPreset(
     }
 }
 
-/** Colours are sRGB ARGB; points are unit coordinates of the frame from its top left, never mirrored for right-to-left layouts. */
+/** ARGB colours in sRGB. Points are fractions of the frame from the top left and are not mirrored in RTL. */
 sealed interface ChatBackgroundFill {
     data class Solid(val color: Long) : ChatBackgroundFill
 
@@ -95,7 +95,7 @@ sealed interface ChatBackgroundFill {
         }
     }
 
-    /** Two radial glows over [base], each fading to transparent; a radius is a fraction of the frame's longest side. */
+    /** Radii are fractions of the frame's longest side. */
     data class Aurora(val base: Long, val glowA: Long, val glowB: Long) : ChatBackgroundFill {
         companion object {
             val GLOW_A_CENTER = UnitPoint(0.30f, 0.25f)

@@ -137,7 +137,7 @@ class RoomDetailsPresenterTest {
     }
 
     @Test
-    fun `present - the background row is hidden while the feature is off`() = runTest {
+    fun `present - the chat background row is hidden when the feature flag is disabled`() = runTest {
         val presenter = createRoomDetailsPresenter(room = aJoinedRoom(roomPermissions = roomPermissions()))
         presenter.testWithLifecycleOwner(lifecycleOwner = fakeLifecycleOwner) {
             assertThat(awaitItem().chatBackgroundRow).isNull()
@@ -146,7 +146,7 @@ class RoomDetailsPresenterTest {
     }
 
     @Test
-    fun `present - the background row shows the chat's background and who can change it`() = runTest {
+    fun `present - the chat background row contains the current theme and whether the user can change it`() = runTest {
         val room = aJoinedRoom(
             roomPermissions = FakeRoomPermissions(canSendState = { it == StateEventType.Custom(CHAT_BACKGROUND_EVENT_TYPE) }),
         )
@@ -163,7 +163,7 @@ class RoomDetailsPresenterTest {
     }
 
     @Test
-    fun `present - members without the power level see the background row disabled`() = runTest {
+    fun `present - the chat background cannot be changed without the required power level`() = runTest {
         val presenter = createRoomDetailsPresenter(
             room = aJoinedRoom(roomPermissions = FakeRoomPermissions(canSendState = { false })),
             featureFlagService = FakeFeatureFlagService(mapOf(FeatureFlags.ChatBackgrounds.key to true)),
