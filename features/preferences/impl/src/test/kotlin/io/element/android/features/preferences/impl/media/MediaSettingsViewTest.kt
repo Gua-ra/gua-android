@@ -74,7 +74,7 @@ class MediaSettingsViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking on play GIFs automatically turns it off`() = runAndroidComposeUiTest {
+    fun `clicking on GIF autoplay when it is enabled emits an event to disable it`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<MediaSettingsEvent>()
         setMediaSettingsView(
             state = aMediaSettingsState(
@@ -87,7 +87,7 @@ class MediaSettingsViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking on play GIFs automatically turns it back on`() = runAndroidComposeUiTest {
+    fun `clicking on GIF autoplay when it is disabled emits an event to enable it`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<MediaSettingsEvent>()
         setMediaSettingsView(
             state = aMediaSettingsState(

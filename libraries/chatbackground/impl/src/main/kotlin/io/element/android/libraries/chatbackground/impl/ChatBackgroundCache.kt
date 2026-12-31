@@ -28,23 +28,20 @@ import java.io.File
 interface ChatBackgroundCache {
     suspend fun load(): Map<RoomId, StoredChatBackground>
 
-    /** Stores [stored] as the most recently used entry. */
     suspend fun save(roomId: RoomId, stored: StoredChatBackground)
 
     suspend fun loadDefaultTheme(): String?
 
     suspend fun saveDefaultTheme(contentJson: String)
 
-    /** A failure is a record that could not be read, which may still name a photo in use. */
+    /** Fails if the record cannot be read. Callers must then keep all photo files, because one may still be in use. */
     suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?>
 
     suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto): Result<Unit>
 
-    /** Removes the record only while it names [fileName]. */
     suspend fun forgetDefaultPhoto(fileName: String)
 }
 
-// Lives in the session directory, so signing out deletes it.
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DataStoreChatBackgroundCache(

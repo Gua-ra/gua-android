@@ -15,7 +15,7 @@ import org.junit.Test
 
 class StickersFeatureTest {
     @Test
-    fun `stickers are on by default in every build while GIF search stays off`() {
+    fun `stickers are enabled and GIF search is disabled by default in every build`() {
         BuildType.entries.forEach { buildType ->
             listOf("global.gua", "global.gua.dev").forEach { applicationId ->
                 val buildMeta = aBuildMeta(buildType = buildType, applicationId = applicationId)

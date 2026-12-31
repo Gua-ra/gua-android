@@ -26,7 +26,7 @@ data class MessageComposerState(
     val mode: MessageComposerMode,
     val isInThreadTimeline: Boolean,
     val showAttachmentSourcePicker: Boolean,
-    /** GUA FORK: set while the attachment sheet and its pickers are for a receipt. */
+    /** GUA FORK: null unless the user is attaching a payment receipt. */
     val receipt: ComposerReceipt?,
     val showTextFormatting: Boolean,
     val canShareLocation: Boolean,
@@ -37,6 +37,5 @@ data class MessageComposerState(
     val eventSink: (MessageComposerEvent) -> Unit,
 )
 
-/** GUA FORK: a receipt for a service's card, which is picked and previewed in [serviceLocale], or in the app language without one. */
 @Parcelize
 data class ComposerReceipt(val serviceLocale: ServiceLocale?) : Parcelable

@@ -25,7 +25,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultGifLibrarySettingTest {
     @Test
-    fun `the cached favourites show before the store is read`() = runTest {
+    fun `exposes cached favourites when the account data read fails`() = runTest {
         val cache = InMemoryAccountDataCache(mapOf(GifLibraryCodec.EVENT_TYPE to """{"favourites":[{"id":"a","p":"klipy"}],"v":1}"""))
         val setting = createSetting(cache = cache, readResult = { Result.failure(Exception("store")) })
 
@@ -36,7 +36,7 @@ class DefaultGifLibrarySettingTest {
     }
 
     @Test
-    fun `favouriting writes the provider id and keeps other providers`() = runTest {
+    fun `stores favourites with the provider ID and preserves favourites from other providers`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { """{"favourites":[{"id":"a","p":"other"}],"v":1}""" }, writes = writes)
         setting.preload()
@@ -51,7 +51,7 @@ class DefaultGifLibrarySettingTest {
     }
 
     @Test
-    fun `a failed write puts the stored favourites back`() = runTest {
+    fun `rolls back to the stored favourites when the write fails`() = runTest {
         val setting = createSetting(stored = { """{"favourites":[{"id":"a","p":"klipy"}],"v":1}""" }, writeResult = { Result.failure(Exception("offline")) })
         setting.preload()
         runCurrent()

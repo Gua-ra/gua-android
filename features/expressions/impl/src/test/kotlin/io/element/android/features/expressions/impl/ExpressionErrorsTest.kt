@@ -17,7 +17,7 @@ import java.io.IOException
 
 class ExpressionErrorsTest {
     @Test
-    fun `each failure maps to its message`() {
+    fun `each exception maps to its error message`() {
         assertThat(StickerLimitReachedException().expressionErrorMessage()).isEqualTo(R.string.gua_sticker_limit_reached)
         assertThat(StickerSendException.UploadFailed(IOException()).expressionErrorMessage()).isEqualTo(R.string.gua_sticker_send_failed)
         assertThat(StickerSendException.SendFailed(IOException()).expressionErrorMessage()).isEqualTo(R.string.gua_sticker_send_failed)
@@ -27,7 +27,7 @@ class ExpressionErrorsTest {
     }
 
     @Test
-    fun `a failed GIF request says GIFs could not load, unless this build has none`() {
+    fun `a failed GIF request shows a loading error unless GIFs are unavailable`() {
         assertThat(IOException().gifLoadErrorMessage()).isEqualTo(R.string.gua_gifs_load_failed)
         assertThat(GifsUnavailableException().gifLoadErrorMessage()).isEqualTo(R.string.gua_gifs_unavailable)
     }

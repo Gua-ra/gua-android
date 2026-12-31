@@ -45,13 +45,13 @@ class ImageItemViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a media browser cell shows the first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `a gallery item loads only the first frame when GIF autoplay is disabled`() = runAndroidComposeUiTest {
         setImageItem(playGifsAutomatically = false)
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
     }
 
     @Test
-    fun `a media browser cell loads as before when GIFs play automatically`() = runAndroidComposeUiTest {
+    fun `a gallery item loads the full animation when GIF autoplay is enabled`() = runAndroidComposeUiTest {
         setImageItem(playGifsAutomatically = true)
         assertThat(awaitRequest().isFirstFrameOnly).isFalse()
     }

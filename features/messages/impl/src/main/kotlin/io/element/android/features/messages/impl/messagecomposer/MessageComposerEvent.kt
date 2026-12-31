@@ -22,7 +22,6 @@ sealed interface MessageComposerEvent {
     data class SetMode(val composerMode: MessageComposerMode) : MessageComposerEvent
     data object AddAttachment : MessageComposerEvent
 
-    /** GUA FORK: the attachments a receipt can be, in the language of the card it pays. */
     data class AddReceipt(val serviceLocale: ServiceLocale?) : MessageComposerEvent
     data object DismissAttachmentMenu : MessageComposerEvent
     sealed interface PickAttachmentSource : MessageComposerEvent {

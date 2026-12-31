@@ -60,7 +60,6 @@ class TimelineMessageActionsAccessibilityTest : RobolectricTest() {
     @Test
     fun `a screen reader reads the label once, on the button, and the icon adds no description`() = runAndroidComposeUiTest<ComponentActivity> {
         setTimeline()
-        // The bubble merges its children's semantics, but not a clickable child's, so the label must stay on the button alone.
         onAllNodesWithText(LABEL).assertCountEquals(1)
         onNodeWithText(LABEL)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

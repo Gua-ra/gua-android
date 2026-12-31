@@ -23,7 +23,7 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
 
-/** KLIPY's native API. Requests carry no customer id and nothing about the user. */
+/** Client for KLIPY's native API. Requests must not include `customer_id` or other data that identifies the user. */
 class KlipyGifProvider(
     private val config: GifConfig,
     private val httpClient: GifHttpClient,

@@ -12,7 +12,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import io.element.android.compound.theme.ElementTheme
 
-/** The colours of the box and of what stands in it. Around the box only the lines beside the title use one of them. */
 object ServiceCardColors {
     val box: Color
         @Composable @ReadOnlyComposable
@@ -38,7 +37,6 @@ object ServiceCardColors {
         @Composable @ReadOnlyComposable
         get() = pick(light = 0xFF818A95, dark = 0xFF808994)
 
-    /** The number of a step that is not the current one, on [box]. */
     val stepNumber: Color
         @Composable @ReadOnlyComposable
         get() = pick(light = 0xFF0B5490, dark = 0xFF7FC4FF)

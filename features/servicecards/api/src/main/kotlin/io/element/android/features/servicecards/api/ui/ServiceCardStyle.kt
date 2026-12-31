@@ -22,7 +22,6 @@ import io.element.android.features.servicecards.api.card.CardIcon
 
 internal val ServiceCardBoxShape = RoundedCornerShape(10.dp)
 
-/** The box that holds an amount and what belongs to it. */
 @Composable
 fun Modifier.serviceCardBox(): Modifier = this
     .background(ServiceCardColors.box, ServiceCardBoxShape)
@@ -36,6 +35,5 @@ fun CardIcon.vector(): ImageVector = when (this) {
     CardIcon.Info -> CompoundIcons.Info()
 }
 
-/** A size that follows the text beside it. */
 @Composable
 fun Dp.scaledWithText(): Dp = with(LocalDensity.current) { value.sp.toDp() }

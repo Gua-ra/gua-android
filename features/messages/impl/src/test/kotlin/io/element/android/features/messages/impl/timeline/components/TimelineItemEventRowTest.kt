@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TimelineItemEventRowTest : RobolectricTestParameter() {
     @Test
-    fun `the sender name is clear of the bubble and the avatar overlaps its corner`(
+    fun `the avatar overlaps the bubble corner and the sender name does not overlap the bubble`(
         @TestParameter("1.0", "1.3", "2.0") fontScale: Float,
         @TestParameter isOverWallpaper: Boolean,
     ) = runAndroidComposeUiTest<ComponentActivity> {
@@ -48,7 +48,7 @@ class TimelineItemEventRowTest : RobolectricTestParameter() {
         }
 
         val bubbleTop = boundsOf(TestTags.messageBubble).top
-        // Without its capsule, the name is shorter than the avatar at the default text size, so the avatar sets the distance.
+        // At the default font scale without a capsule, the avatar is taller than the name plus its padding, which adds 1 dp to the gap.
         val expectedGap = if (fontScale == 1f && !isOverWallpaper) 4.dp else 3.dp
         assertThat((bubbleTop - boundsOf(TestTags.timelineItemSenderName).bottom).value).isWithin(0.5f).of(expectedGap.value)
         assertThat((bubbleTop - boundsOf(TestTags.timelineItemSenderAvatar).bottom).value).isWithin(0.5f).of(NEGATIVE_MARGIN_FOR_BUBBLE.value)

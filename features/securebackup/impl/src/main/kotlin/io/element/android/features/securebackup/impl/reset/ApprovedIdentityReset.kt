@@ -27,10 +27,7 @@ import timber.log.Timber
 import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Asks the server to approve an identity reset before the SDK is told to start one.
- * Starting it deletes the key backup and secret storage at once, so nothing may start before the approval.
- */
+/** Obtains approval first, because starting an identity reset in the SDK deletes the key backup and secret storage. */
 @Inject
 class ApprovedIdentityReset(
     private val matrixClient: MatrixClient,
@@ -43,7 +40,6 @@ class ApprovedIdentityReset(
         data object Granted : Approval
         data class PageRequired(val url: String) : Approval
 
-        /** The server has no approval page and asks for the account password. */
         data object PasswordRequired : Approval
         data class Failed(val error: Throwable) : Approval
     }
@@ -58,16 +54,14 @@ class ApprovedIdentityReset(
         return if (approveFromApp(url)) Approval.Granted else Approval.PageRequired(url)
     }
 
-    /** An approval that arrives after this is ignored. */
     fun withdraw() {
         isAwaitingApproval.set(false)
     }
 
-    /** Runs the reset once the approval is in. Returns null when no approval was being waited for. */
     suspend fun reset(): Deferred<Result<Unit>>? {
         if (!isAwaitingApproval.getAndSet(false)) return null
         val guard = matrixClient.identityResetGuard
-        // When an earlier reset call is still running, the guard is not acquired and runReset returns that call.
+        // acquire() returns false while an earlier reset is running. runReset() then joins that reset.
         if (guard.acquire()) identityResetPendingStore.markPending()
         return guard.runReset {
             withContext(dispatchers.io) { resetIdentity() }
@@ -77,7 +71,7 @@ class ApprovedIdentityReset(
     private suspend fun resetIdentity(): Result<Unit> {
         return matrixClient.encryptionService.startIdentityReset().flatMap { handle ->
             when (handle) {
-                // The server accepted the new identity at once, because the reset was already approved.
+                // A null handle means that the server accepted the new identity without further authentication.
                 null -> Result.success(Unit)
                 is IdentityOAuthResetHandle -> handle.resetOAuth().onFailure { handle.cancel() }
                 is IdentityPasswordResetHandle -> {
@@ -88,11 +82,6 @@ class ApprovedIdentityReset(
         }
     }
 
-    /**
-     * Asks the server to open the reset window for this account, authenticated with the
-     * session's own access token. False when the server does not offer this (an older
-     * deployment) or refuses, in which case the approval page is the fallback.
-     */
     private suspend fun approveFromApp(approvalUrl: String): Boolean = withContext(dispatchers.io) {
         val accessToken = sessionStore.getSession(matrixClient.sessionId.value)?.accessToken
         if (accessToken.isNullOrEmpty()) return@withContext false
@@ -104,7 +93,7 @@ class ApprovedIdentityReset(
             .header("Authorization", "Bearer $accessToken")
             .post(ByteArray(0).toRequestBody(null))
             .build()
-        // A redirect or another success code comes from something other than the approval endpoint.
+        // Do not follow redirects: only a 204 from the endpoint itself is an approval.
         val client = okHttpClient().newBuilder().followRedirects(false).build()
         runCatchingExceptions { client.newCall(request).execute().use { it.code } }
             .onFailure { Timber.w(it, "App-side approval failed; falling back to the approval page.") }
@@ -121,7 +110,6 @@ class ApprovedIdentityReset(
     }
 
     private companion object {
-        /** The server endpoint that opens the reset window for the caller's own account. */
         const val APP_APPROVAL_PATH = "/api/gua/identity-reset/allow"
     }
 }

@@ -173,7 +173,7 @@ val SENDER_AVATAR_BORDER_WIDTH = 3.dp
 
 private val BUBBLE_INCOMING_OFFSET = 16.dp
 
-// GUA FORK: keeps the bubble, which the negative margin moves up, clear of the sender name or its capsule.
+/** GUA FORK: compensates for the bubble's negative top margin. */
 private val SENDER_NAME_BOTTOM_PADDING = 3.dp - NEGATIVE_MARGIN_FOR_BUBBLE
 
 /** Shared instance so that rows which never slide keep comparing equal, and keep skipping. */
@@ -763,7 +763,7 @@ private fun MessageSenderInformation(
     ) {
         Avatar(
             modifier = Modifier
-                // GUA FORK: a name taller than the avatar grows upwards, so the avatar stays in the corner cut out of the bubble.
+                // GUA FORK: keeps the avatar in the bubble's cut-out when the name is taller than the avatar.
                 .align(Alignment.Bottom)
                 .testTag(TestTags.timelineItemSenderAvatar)
                 .clip(CircleShape)
@@ -946,7 +946,6 @@ private fun MessageEventBubbleContent(
                 ThreadDecoration(
                     modifier = Modifier
                         .padding(top = 8.dp, start = 12.dp, end = 12.dp)
-                        // A sticker has no bubble, so over a chat background the label needs its own.
                         .then(if (event.content is TimelineItemStickerContent) Modifier.legibilityCapsule() else Modifier)
                 )
             }
@@ -1035,7 +1034,6 @@ private fun MessageEventBubbleContent(
         // The invalid content view will be displayed in all these cases, independent of the event content
         TimestampPosition.Aligned
     } else if (event.content.messageActions.isNotEmpty() || event.content.serviceCard != null) {
-        // GUA FORK: like a poll, a message with actions or a card ends with buttons or a box, so its timestamp goes below them.
         TimestampPosition.Below
     } else {
         when (val content = event.content) {

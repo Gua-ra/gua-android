@@ -5,9 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Runs stage.mjs from a copy inside a throwaway checkout, so the real app/licensed-assets is never touched.
-//
-//   node --test tools/licensed-assets/stage.test.mjs
+// Usage: node --test tools/licensed-assets/stage.test.mjs
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -55,7 +53,7 @@ function stage(root, args = [], env = {}) {
 }
 
 describe("stage.mjs", () => {
-  it("copies each restricted file from the store and drops what an earlier run staged", () => {
+  it("copies the restricted files from the store and removes previously staged files", () => {
     const c = checkout();
     const run = stage(c.root, [], { GUA_LICENSED_ASSETS_DIR: c.store });
     assert.equal(run.status, 0, run.stderr);
@@ -63,14 +61,14 @@ describe("stage.mjs", () => {
     assert.deepEqual(fs.readFileSync(path.join(c.staged, "locked.webp")), LOCKED);
   });
 
-  it("takes --dir over the environment", () => {
+  it("prefers --dir over GUA_LICENSED_ASSETS_DIR", () => {
     const c = checkout();
     const run = stage(c.root, ["--require", "--dir", c.store], { GUA_LICENSED_ASSETS_DIR: path.join(c.root, "nowhere") });
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(fs.readdirSync(c.staged), ["locked.webp"]);
   });
 
-  it("fails and stages nothing when the store lacks a file", () => {
+  it("fails without staging any file when the store lacks a restricted file", () => {
     const c = checkout();
     fs.rmSync(path.join(c.store, "wallpapers/locked.webp"));
     const run = stage(c.root, ["--dir", c.store]);
@@ -79,7 +77,7 @@ describe("stage.mjs", () => {
     assert.equal(fs.existsSync(c.staged), false);
   });
 
-  it("fails and stages nothing when a file is not the one the manifest pins", () => {
+  it("fails without staging any file when a checksum does not match the manifest", () => {
     const c = checkout();
     c.write("store/wallpapers/locked.webp", "other bytes");
     const run = stage(c.root, ["--dir", c.store]);
@@ -88,7 +86,7 @@ describe("stage.mjs", () => {
     assert.equal(fs.existsSync(c.staged), false);
   });
 
-  it("without a store stages nothing, names what it omits and succeeds", () => {
+  it("succeeds without a store, clears the staging folder and reports the omitted artworks", () => {
     const c = checkout();
     const run = stage(c.root, [], { GUA_LICENSED_ASSETS_DIR: "" });
     assert.equal(run.status, 0, run.stderr);
@@ -96,7 +94,7 @@ describe("stage.mjs", () => {
     assert.equal(fs.existsSync(c.staged), false);
   });
 
-  it("with --require fails without a store", () => {
+  it("fails without a store when --require is set", () => {
     const c = checkout();
     const run = stage(c.root, ["--require"]);
     assert.equal(run.status, 1);

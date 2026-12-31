@@ -22,10 +22,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
 
-/**
- * Runs [onLongClick] when a button inside a message is held. A button takes the press from the bubble, whose own long click then never runs, and counts
- * the release as a click.
- */
+/** Detects long clicks on message buttons, which consume the press before the bubble's long-click handler receives it. */
 internal fun Modifier.longClickOverButtons(onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) this else this then LongClickOverButtonsElement(onLongClick)
 
@@ -51,7 +48,6 @@ private class LongClickOverButtonsNode(
             SuspendingPointerInputModifierNode {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    // Only a button consumes the press. Anywhere else the bubble still gets it and runs its own long click.
                     if (down.isConsumed && awaitLongPressOrCancellation(down.id) != null) {
                         currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.LongPress)
                         onLongClick()
@@ -62,7 +58,7 @@ private class LongClickOverButtonsNode(
         )
     }
 
-    /** The initial pass comes before the button, which drops its click once the pointer is consumed. */
+    /** Consumes events in the initial pass to cancel the button's click. */
     private suspend fun AwaitPointerEventScope.consumeUntilUp() {
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)

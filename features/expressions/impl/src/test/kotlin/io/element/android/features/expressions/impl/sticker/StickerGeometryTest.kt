@@ -13,7 +13,7 @@ import org.junit.Test
 
 class StickerGeometryTest {
     @Test
-    fun `transparent edges are trimmed to the visible pixels`() {
+    fun `computes the bounds of the non-transparent pixels`() {
         val width = 6
         val height = 5
         val pixels = IntArray(width * height)
@@ -24,12 +24,12 @@ class StickerGeometryTest {
     }
 
     @Test
-    fun `a fully transparent picture has nothing to keep`() {
+    fun `returns no bounds for a fully transparent image`() {
         assertThat(StickerGeometry.opaqueBounds(4, 4, IntArray(16) { 0x00FFFFFF })).isNull()
     }
 
     @Test
-    fun `the picture is fitted inside a 16 px margin of a 512 canvas`() {
+    fun `fits the image in a 512 px canvas with a 16 px margin`() {
         val wide = StickerGeometry.fittedContentSize(width = 1000, height = 500)
         assertThat(wide).isEqualTo(StickerSize(width = 480, height = 240))
         assertThat(StickerGeometry.canvasSize(wide)).isEqualTo(StickerSize(width = 512, height = 272))
@@ -40,7 +40,7 @@ class StickerGeometryTest {
     }
 
     @Test
-    fun `a file that is too large shrinks step by step down to a floor`() {
+    fun `shrinks the canvas in steps until it reaches the minimum size`() {
         val sizes = generateSequence(StickerSize(512, 512)) { StickerGeometry.shrunk(it) }.toList()
 
         assertThat(sizes.first()).isEqualTo(StickerSize(512, 512))

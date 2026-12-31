@@ -67,7 +67,6 @@ class ServiceCardSheetViewTest : RobolectricTest() {
         questionEvents.assertList(listOf(ConnectQuestionEvent.SignIn, ConnectQuestionEvent.OpenPortal, ConnectQuestionEvent.Dismiss))
     }
 
-    /** The sheet is a window of its own, which would start again from the app's language. */
     @Test
     @Config(qualifiers = "+en")
     fun `the sheet speaks the language of the card's approval`() = runAndroidComposeUiTest<ComponentActivity> {

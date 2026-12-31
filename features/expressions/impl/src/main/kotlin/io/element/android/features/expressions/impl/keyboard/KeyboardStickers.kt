@@ -44,15 +44,14 @@ class KeyboardStickers(
         data class Failed(val error: Throwable) : Outcome
     }
 
-    /** Runs inside the receive callback, copying the content while its uri is still readable. */
     fun take(content: KeyboardContent): Received? {
         val mimeType = content.mimeType ?: imageFiles.mimeType(content.uri) ?: return null
         val route = KeyboardContentRules.route(mimeType, content.isFromInputMethod)
         if (route == KeyboardRoute.Unchanged) return null
-        // A sticker's file is stored unencrypted, so a picture becomes one only in a chat that is known not to be encrypted.
+        // Sticker files are uploaded unencrypted. Convert images only in a room that is known to be unencrypted.
         if (route != KeyboardRoute.Gif && room.info().isEncrypted != false) return null
         val file = imageFiles.copy(content.uri) ?: return null
-        // A GIF is sent byte for byte, so a photo with the wrong type would keep the location stored in it.
+        // GIF files are sent unmodified. Verify the format, because a mislabelled photo would expose its EXIF location.
         if (route == KeyboardRoute.Gif && !imageFiles.isGif(file)) {
             file.delete()
             return null
@@ -72,7 +71,7 @@ class KeyboardStickers(
             )
         }
         return try {
-            // Read first: another reply can be started while the sticker is prepared and uploaded.
+            // Capture the reply target now. It may change while the sticker is prepared and uploaded.
             val answered = composer.inReplyToEventId
             val stickerFile = withContext(dispatchers.io) { stickerFile(received) } ?: return Outcome.NotOurs
             val relation = composer.stickerRelation(answered)
@@ -93,11 +92,11 @@ class KeyboardStickers(
     private fun stickerFile(received: Received): StickerFile? {
         val facts = imageFiles.facts(received.file, received.mimeType) ?: return null
         if (received.route == KeyboardRoute.StickerIfTransparent && !KeyboardContentRules.isSticker(facts)) return null
-        // Encoding a sticker again leaves everything private in the file behind, but would keep only the first frame of an animated one.
+        // Re-encoding removes the metadata but keeps only the first frame of an animation.
         if (!facts.isAnimated) {
             return imageFiles.decode(received.file, KeyboardContentRules.MAX_KEYBOARD_STICKER_SIDE)?.let { encoder.fit(it, StickerContent.DEFAULT_BODY) }
         }
-        // The usual route for pictures removes what is private in the file.
+        // Fall back to the regular attachment flow, which strips the metadata.
         if (facts.hasPrivateMetadata) return null
         return StickerFile(
             bytes = received.file.readBytes(),

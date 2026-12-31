@@ -12,7 +12,7 @@ import io.element.android.features.servicecards.api.card.CardIcon
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.time.Duration
 
-/** What the service offers to pay now. Amounts are whole minor units, computed by the service; the app shows none that it worked out itself. */
+/** Amounts are in minor units. Do not display amounts computed in the app. */
 @Immutable
 data class PaymentOffer(
     val standing: PaymentStanding,
@@ -21,7 +21,7 @@ data class PaymentOffer(
     val detail: String?,
     val notice: PaymentNotice?,
     val warning: PaymentWarning?,
-    /** Never empty while the standing is [PaymentStanding.Open], in the order to list them. */
+    /** In display order. Empty unless [standing] is [PaymentStanding.Open]. */
     val options: ImmutableList<PaymentOption>,
     val payFirst: CardToPayFirst?,
 )
@@ -40,7 +40,6 @@ data class PaymentWarning(
     val action: String?,
 )
 
-/** Another card has to be paid first; [ref] names it. */
 @Immutable
 data class CardToPayFirst(
     val ref: String,
@@ -61,11 +60,9 @@ data class PaymentOption(
 sealed interface OptionAmount {
     data class Fixed(val minor: Long) : OptionAmount
 
-    /** The person types an amount between these two. */
     data class Chosen(val min: Long, val max: Long) : OptionAmount
 }
 
-/** What is open before a smaller payment, and what stays open once it is recorded. */
 @Immutable
 data class PaymentBalance(
     val open: Long,
@@ -74,23 +71,22 @@ data class PaymentBalance(
 
 @Immutable
 sealed interface PaymentCodeAnswer {
-    /** A payment code. It is only kept in memory, and its printed form hides everything. */
+    /** Do not save or log this response. */
     data class Issued(
         val code: String,
         val minor: Long,
         val payeeName: String,
         val payeeBank: String,
         val reference: String,
-        /** Null when the payment settles all that is open. */
+        /** Null when the payment settles the full open amount. */
         val balance: PaymentBalance?,
-        /** How long the code may stay on screen. */
         val showFor: Duration,
         val note: String?,
     ) : PaymentCodeAnswer {
         override fun toString(): String = "Issued(redacted)"
     }
 
-    /** The option or the amount no longer matches. No code was issued. */
+    /** No code was issued, because the option or its amount changed. */
     data class Changed(
         val message: String,
         val offer: PaymentOffer,

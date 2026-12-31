@@ -66,7 +66,7 @@ class DefaultServiceConnectionStore(
             replaced = connections.find { it.service == connection.service }
             connections.filter { it.service != connection.service } + connection
         }
-        // A replaced connection that is still saved must keep its token.
+        // If saving failed, the previous connection is still in use and must not be disconnected.
         return replaced.takeIf { isSaved }
     }
 
@@ -103,7 +103,6 @@ class DefaultServiceConnectionStore(
         return removed
     }
 
-    /** [change] runs inside one edit of the data store, which runs its edits one after the other. False when it was not saved. */
     private suspend fun edit(sessionId: SessionId, change: (List<StoredConnection>) -> List<StoredConnection>): Boolean {
         val key = sessionId.preferencesKey()
         var isSaved = true
@@ -125,7 +124,7 @@ class DefaultServiceConnectionStore(
         }
     }
 
-    /** False when nothing was written. A key store that fails once must not cost the connections, so they stay as they were. */
+    /** Returns false and keeps the saved connections when encryption fails, because keystore errors can be temporary. */
     private suspend fun MutablePreferences.write(key: Preferences.Key<String>, connections: List<StoredConnection>): Boolean {
         if (connections.isEmpty()) {
             remove(key)
@@ -145,7 +144,7 @@ class DefaultServiceConnectionStore(
         encryptionDecryptionService.encrypt(secretKey, json.encodeToString(connections).toByteArray()).toBase64()
     }
 
-    /** Reads as empty when the key that sealed the value is gone, as after a restore: the person then connects again. */
+    /** Returns an empty list when the data cannot be decrypted, for example after a backup restore. The user then has to connect again. */
     private suspend fun open(sealed: String?): List<StoredConnection> {
         if (sealed == null) return emptyList()
         return tryOrNull {
@@ -155,7 +154,7 @@ class DefaultServiceConnectionStore(
         }.orEmpty()
     }
 
-    // Hashed, so that the names of the entries do not say which accounts are connected.
+    // Hashed because preference keys are not encrypted and must not reveal the account.
     private fun SessionId.preferencesKey(): Preferences.Key<String> {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
         return stringPreferencesKey(KEY_PREFIX + Base64.UrlSafe.encode(digest))

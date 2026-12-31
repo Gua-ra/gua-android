@@ -23,7 +23,7 @@ import org.junit.Test
 
 class GifRenditionFixturesTest {
     @Test
-    fun `the shared fixtures choose the rendition and body as expected`() {
+    fun `selects the rendition and body defined by the shared fixtures`() {
         val text = GifRenditionFixturesTest::class.java.classLoader!!.getResource("stickers-fixtures.json")!!.readText()
         val cases = Json.parseToJsonElement(text).jsonObject.getValue("gifRendition").jsonArray.map { it.jsonObject }
 

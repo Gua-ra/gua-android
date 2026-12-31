@@ -92,7 +92,7 @@ internal fun ExpressionPanelView(
             ),
         )
         BoxWithConstraints {
-            // Not every search reports its focus, so the keyboard alone decides here.
+            // The emoji search field does not report its focus. Check only the IME visibility.
             if (!isImeVisible || StickerTabRows.hasRoomForTabs(maxHeight)) {
                 ExpressionTabs(selected = state.tab, showsGifs = state.showsGifs, onSelect = { state.panelSink(PanelEvent.SelectTab(it)) })
             }

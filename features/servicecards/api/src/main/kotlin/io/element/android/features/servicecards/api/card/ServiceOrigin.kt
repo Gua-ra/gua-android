@@ -9,13 +9,12 @@ package io.element.android.features.servicecards.api.card
 
 import java.util.Locale
 
-/** The `https` origin of a service, kept exactly as its card writes it, because the approval is a hash of that text. */
+/** [value] keeps the exact text of the card because approvals are hashes of that text. */
 @JvmInline
 value class ServiceOrigin private constructor(val value: String) {
-    /** The address to show to a person, with its port when it has one. */
     val address: String get() = value.removePrefix(SCHEME)
 
-    /** Whether [url] has this origin. The URL is not parsed, so nothing a parser would repair counts as the same origin. */
+    /** Does not use a URL parser, because a parser can repair a malformed URL. */
     fun owns(url: String): Boolean {
         if (!url.startsWith(SCHEME)) return false
         val originEnd = url.indexOfAny(AUTHORITY_ENDS, startIndex = SCHEME.length).takeIf { it >= 0 } ?: url.length
@@ -33,7 +32,6 @@ value class ServiceOrigin private constructor(val value: String) {
         private val AUTHORITY_ENDS = charArrayOf('/', '?', '#')
         private val GRAMMAR = Regex("""https://$LABEL(?:\.$LABEL)*(?::([1-9][0-9]{0,4}))?""")
 
-        /** Null for anything but a scheme, a host name and an optional port: no path, query, fragment or user info. */
         fun parse(value: String): ServiceOrigin? {
             if (value.length > MAX_LENGTH) return null
             val port = GRAMMAR.matchEntire(value)?.groupValues?.get(1) ?: return null

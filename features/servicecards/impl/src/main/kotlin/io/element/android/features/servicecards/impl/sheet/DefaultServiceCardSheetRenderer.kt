@@ -33,7 +33,7 @@ class DefaultServiceCardSheetRenderer : ServiceCardSheetRenderer {
         ServiceCardSheetView(
             state = state,
             onOpenUrl = onOpenUrl,
-            // An ordinary tab, so that somebody who is signed in on the service's page does not sign in again.
+            // A regular tab shares the browser session and keeps the user signed in on the service's page.
             onOpenConnectPage = { url, language ->
                 activity?.openUrlInChromeCustomTab(session = null, darkTheme = isDark, url = url, language = language)
             },

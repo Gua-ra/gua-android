@@ -12,7 +12,7 @@ import org.junit.Test
 
 class KeyboardContentRulesTest {
     @Test
-    fun `GIFs and WhatsApp stickers are recognised from any source, other images only from the keyboard`() {
+    fun `routes GIFs and WhatsApp stickers from any source, but other images only from the keyboard`() {
         assertThat(KeyboardContentRules.route("image/gif", isFromInputMethod = false)).isEqualTo(KeyboardRoute.Gif)
         assertThat(KeyboardContentRules.route("image/webp.wasticker", isFromInputMethod = false)).isEqualTo(KeyboardRoute.Sticker)
         assertThat(KeyboardContentRules.route("image/png", isFromInputMethod = true)).isEqualTo(KeyboardRoute.StickerIfTransparent)
@@ -22,20 +22,20 @@ class KeyboardContentRulesTest {
     }
 
     @Test
-    fun `a keyboard image is a sticker when it is small and partly transparent`() {
+    fun `treats a keyboard image as a sticker only when it has transparency and is at most 1024 px on each side`() {
         assertThat(KeyboardContentRules.isSticker(ImageFacts(1024, 800, isAnimated = false, hasTransparency = true))).isTrue()
         assertThat(KeyboardContentRules.isSticker(ImageFacts(1025, 800, isAnimated = false, hasTransparency = true))).isFalse()
         assertThat(KeyboardContentRules.isSticker(ImageFacts(512, 512, isAnimated = false, hasTransparency = false))).isFalse()
     }
 
     @Test
-    fun `a WhatsApp sticker uploads as WebP`() {
+    fun `uploads WhatsApp stickers with the WebP MIME type`() {
         assertThat(KeyboardContentRules.uploadMimeType("image/webp.wasticker")).isEqualTo("image/webp")
         assertThat(KeyboardContentRules.uploadMimeType("image/png")).isEqualTo("image/png")
     }
 
     @Test
-    fun `a GIF is recognised by its first bytes`() {
+    fun `detects GIFs by their file signature`() {
         assertThat(ImageHeaders.isGif("GIF89a and the rest".toByteArray())).isTrue()
         assertThat(ImageHeaders.isGif("GIF87a and the rest".toByteArray())).isTrue()
         assertThat(ImageHeaders.isGif(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))).isFalse()
@@ -43,7 +43,7 @@ class KeyboardContentRulesTest {
     }
 
     @Test
-    fun `animation is read from the WebP header`() {
+    fun `detects animated WebP images from the VP8X animation flag`() {
         val animated = "RIFF".toByteArray() + ByteArray(4) + "WEBPVP8X".toByteArray() + ByteArray(4) + byteArrayOf(0x12) + ByteArray(11)
         val still = animated.copyOf().also { it[20] = 0x10 }
 

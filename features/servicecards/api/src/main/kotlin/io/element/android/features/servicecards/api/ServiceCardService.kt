@@ -16,61 +16,54 @@ import io.element.android.features.servicecards.api.payment.PaymentSheet
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration
 
-/**
- * Owns the connections of one account and everything read through them. Requests run in the session's scope, so a card that scrolls away
- * or a second copy of it neither stops a request nor sends another one.
- */
+/** Card reads run in the session scope: they continue when a card scrolls off screen, and copies of the same card share them. */
 interface ServiceCardService {
-    /** Starts following the account's rooms and the app's return to the foreground. To be called once per session. */
+    /** Call once per session. */
     fun start()
 
     /**
-     * The state of a card, for as long as it is on screen: collecting this flow is what makes the card visible to the service.
-     * It reads the values when they are missing or older than the service allows, and on each return to the foreground.
+     * Collect the flow only while the card is on screen: collection triggers a read when the values are missing or expired, and each
+     * time the app returns to the foreground.
      */
     fun liveCard(source: ServiceCardSource, ref: String): Flow<LiveCardState>
 
-    /** What [liveCard] said last, for a card that comes back on screen before the flow has said anything. */
     fun lastLiveCard(source: ServiceCardSource, ref: String): LiveCardState
 
-    /** Reads the card now, for when the payment sheet opens or closes. Joins a read of the same card that is already running. */
+    /** Concurrent calls for the same card share one read. */
     suspend fun refresh(source: ServiceCardSource, ref: String)
 
-    /** A card of the service was seen, sent at [sentAt] on the homeserver's clock. Answers read before it may miss a change it reports. */
+    /** A card newer than the saved values triggers a new read. [sentAt] is homeserver time, in milliseconds. */
     fun cardSeen(source: ServiceCardSource, sentAt: Long)
 
     suspend fun paymentOffer(source: ServiceCardSource, ref: String): ServiceAnswer<PaymentOffer>
 
-    /** Asks for a code for [optionId]; [minor] is the amount the person saw. */
+    /** [minor] is the amount displayed to the user, in minor units. */
     suspend fun paymentCode(source: ServiceCardSource, ref: String, optionId: String, minor: Long): ServiceAnswer<PaymentCodeAnswer>
 
     /**
-     * Reads the texts and apps of the payment sheet, once per opening. They are never saved. The answer is not available when this version
-     * of the app cannot show the sheet: only the service's own page can take the payment then.
+     * Call it each time the sheet opens and do not save the result.
+     * With [ServiceAnswer.NotAvailable], the app must open the payment page of the service instead.
      */
     suspend fun paymentSheet(source: ServiceCardSource): ServiceAnswer<PaymentSheet>
 
-    /** The payment apps opened before for this service. */
     suspend fun openedPaymentApps(source: ServiceCardSource): OpenedPaymentApps
 
-    /** [chosenTargetId] is set when the person chose between two installed apps, so that the question is asked once. */
+    /** Saves [chosenTargetId] to ask the user only once which of two installed apps to open. Null when there was no choice. */
     suspend fun setPaymentAppOpened(source: ServiceCardSource, appId: String, chosenTargetId: String?)
 }
 
 @Immutable
 sealed interface LiveCardState {
-    /** The card shows the values of its message. */
     data object NotConnected : LiveCardState
 
     data class Connected(
-        /** The last answer, kept when a later read fails; null before the first one. */
+        /** The last successful response, or null before the first one. */
         val card: LiveCard?,
         val isReading: Boolean,
-        /** Whether the latest read failed. */
         val hasFailed: Boolean,
     ) : LiveCardState
 
-    /** The service no longer has this card for the connected person: the pay button is not shown. */
+    /** The service no longer has this card for the connected user. */
     data object NotAvailable : LiveCardState
 }
 
@@ -78,18 +71,18 @@ sealed interface LiveCardState {
 sealed interface ServiceAnswer<out T> {
     data class Success<T>(val value: T) : ServiceAnswer<T>
 
-    /** There is no connection, or the service ended it. */
+    /** There is no connection, or the service rejected its token. */
     data object NotConnected : ServiceAnswer<Nothing>
 
     data object NotAvailable : ServiceAnswer<Nothing>
 
-    /** Includes an answer that broke a rule. [retryAfter] is set when the service asked to wait. */
+    /** The request failed or the response was invalid. [retryAfter] is the delay requested by the service, or null. */
     data class Failed(val retryAfter: Duration?) : ServiceAnswer<Nothing>
 }
 
 @Immutable
 data class OpenedPaymentApps(
     val lastAppId: String? = null,
-    /** The id of the chosen target by the id of its app. */
+    /** Keyed by app id. */
     val chosenTargetIds: Map<String, String> = emptyMap(),
 )

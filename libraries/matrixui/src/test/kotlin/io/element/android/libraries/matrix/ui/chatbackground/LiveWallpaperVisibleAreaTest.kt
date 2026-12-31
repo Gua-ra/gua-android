@@ -34,7 +34,7 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class LiveWallpaperVisibleAreaTest : RobolectricTest() {
     @Test
-    fun `a chat screen's area runs from its top bar to its composer and follows the keyboard, while the canvas stays put`() =
+    fun `the chat area spans from the top bar to the composer and follows the keyboard`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val area = LiveWallpaperVisibleArea()
             var composerHeight by mutableStateOf(56.dp)

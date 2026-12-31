@@ -34,12 +34,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorCanvasTest : RobolectricTest() {
     @Test
-    fun `the preview has the picture where the saved sticker has it, at every zoom and position`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `renders the preview image at the destination computed by EditorGeometry`() = runAndroidComposeUiTest<ComponentActivity> {
         checkPreview(LayoutDirection.Ltr, someEditorFrames)
     }
 
     @Test
-    fun `a right-to-left layout moves the picture to the same side as the saved sticker`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `does not mirror the preview image position in a right-to-left layout`() = runAndroidComposeUiTest<ComponentActivity> {
         checkPreview(LayoutDirection.Rtl, someEditorFrames.filter { it.scale <= 1f })
     }
 

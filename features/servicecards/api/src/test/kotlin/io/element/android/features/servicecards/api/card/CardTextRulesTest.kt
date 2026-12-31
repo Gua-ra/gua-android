@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
 class CardTextRulesTest {
-    // The same cases as the services and the other app.
+    // The services and the iOS app test the same rules with other example texts.
     private val cases: JsonObject = json(checkNotNull(javaClass.classLoader?.getResource("card-texts.json")).readText())
 
     @Test

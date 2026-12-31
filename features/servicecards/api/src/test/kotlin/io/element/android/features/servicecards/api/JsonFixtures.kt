@@ -15,12 +15,10 @@ import kotlinx.serialization.json.jsonObject
 
 internal fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
-/** The object with [key] set to the JSON [value], or without it when [value] is null. */
 internal fun JsonObject.with(key: String, value: String?): JsonObject {
     return JsonObject(if (value == null) this - key else this + (key to Json.parseToJsonElement(value)))
 }
 
-/** The same as [with], one level down. */
 internal fun JsonObject.withIn(parent: String, key: String, value: String?): JsonObject {
     return JsonObject(this + (parent to getValue(parent).jsonObject.with(key, value)))
 }

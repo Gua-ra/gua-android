@@ -19,7 +19,6 @@ import kotlinx.serialization.json.longOrNull
 
 internal val EMPTY_JSON_OBJECT = JsonObject(emptyMap())
 
-/** Parses account data or state content; anything that is not a JSON object reads as `{}`. */
 fun parseJsonObject(content: String?): JsonObject {
     if (content.isNullOrBlank()) return EMPTY_JSON_OBJECT
     return tryOrNull { Json.parseToJsonElement(content) } as? JsonObject ?: EMPTY_JSON_OBJECT
@@ -45,5 +44,4 @@ internal fun JsonElement.sortedKeys(): JsonElement = when (this) {
     else -> this
 }
 
-/** Account data versions below 1 or of the wrong type are written back as 1. */
 internal fun JsonObject.withVersion(): JsonObject = with("v", JsonPrimitive(int("v")?.coerceAtLeast(1) ?: 1))

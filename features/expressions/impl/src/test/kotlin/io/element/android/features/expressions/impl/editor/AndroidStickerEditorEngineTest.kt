@@ -27,17 +27,17 @@ class AndroidStickerEditorEngineTest : RobolectricTest() {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun `a photo opens upright, whichever way the camera stored it`() = runTest {
+    fun `applies the EXIF orientation when loading a photo`() = runTest {
         checkOpensUpright(width = 96, height = 128, openedWidth = 96, openedHeight = 128)
     }
 
     @Test
-    fun `a large photo, which is read at half its size, opens upright too`() = runTest {
+    fun `applies the EXIF orientation when loading a downsampled photo`() = runTest {
         checkOpensUpright(width = 96, height = 2048, openedWidth = 48, openedHeight = 1024)
     }
 
     @Test
-    fun `the saved sticker has the picture where the geometry puts it`() = runTest {
+    fun `renders the image at the destination computed by EditorGeometry`() = runTest {
         val picture = aQuarteredPicture(width = 120, height = 80)
         val side = EditorGeometry.CANVAS_SIZE.toFloat()
 
@@ -58,10 +58,6 @@ class AndroidStickerEditorEngineTest : RobolectricTest() {
         }
     }
 
-    /**
-     * A JPEG that shows the quartered picture of [width] x [height] once it is turned as [orientation] says.
-     * EXIF names the side of the picture that the first row and the first column of the stored pixels are.
-     */
     private fun aStoredPhoto(width: Int, height: Int, orientation: Int): File {
         val lastX = width - 1
         val lastY = height - 1

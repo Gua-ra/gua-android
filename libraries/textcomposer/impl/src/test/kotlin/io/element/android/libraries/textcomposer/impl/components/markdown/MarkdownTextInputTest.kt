@@ -196,7 +196,7 @@ class MarkdownTextInputTest : RobolectricTest() {
     }
 
     @Test
-    fun `the type of a clip is only used when it has one item`() = runAndroidComposeUiTest {
+    fun `a clip's MIME type is used only when the clip has a single item`() = runAndroidComposeUiTest {
         val received = mutableListOf<RichContent>()
         setMarkdownTextInput(onSelectRichContent = { received += it })
         val gif = Uri.parse("content://files/moving.gif")

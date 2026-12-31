@@ -17,7 +17,6 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlin.math.floor
 
 object ChatThemeContent {
-    /** Never equal to a canonical JSON identity. */
     const val IDENTITY_NONE = "none"
 
     private const val BUBBLE = "bubble"
@@ -41,13 +40,13 @@ object ChatThemeContent {
         is ChatThemeEdit.Wallpaper -> {
             val base = base(current, target)
             val content = wallpaperContent(edit.background).toMutableMap()
-            // Unknown bubble ids are kept only from content of the version this build writes.
+            // Other content versions may define the bubble keys differently.
             if (base["v"].isVersion1()) content.putAll(base.filterKeys { it in BUBBLE_KEYS })
             written(JsonObject(content))
         }
     }
 
-    // Written as the encoder writes the stock theme, so a chat keeps following the default.
+    /** Returns `{}` for content without a wallpaper or bubble colours. A room with `{}` inherits the default theme. */
     private fun written(content: JsonObject): String = canonical(content).takeUnless { it == canonical(NO_WALLPAPER) } ?: ChatBackgroundCodec.REMOVED_CONTENT
 
     fun identity(content: JsonElement?): String {
@@ -58,16 +57,16 @@ object ChatThemeContent {
 
     fun identity(contentJson: String?): String = identity(parse(contentJson))
 
-    /** True even for content that decodes to no theme, since writes start from it. */
+    /** Also true for content that this version cannot decode, because edits preserve it. */
     fun hasContent(contentJson: String?): Boolean = !parse(contentJson).isNullOrEmpty()
 
-    /** Also true for a photo this build cannot show. */
+    /** Also true for photos that this version cannot decode. */
     fun hasPhoto(default: ChatThemeDefaultContent): Boolean = hasPhoto(parse(default.contentJson), default.showsLocalPhoto)
 
-    /** Whole numbers are written as integers: room versions 6 and later reject floats in events. */
+    /** Serializes whole numbers as integers, because room versions 6 and later reject events that contain floats. */
     fun canonical(element: JsonElement): String = normalized(element).toString()
 
-    /** A file URL must never reach room state or account data. */
+    /** Local file URLs must not be written to room state or account data. */
     fun isWritable(contentJson: String): Boolean {
         val photo = parse(contentJson)?.get("photo") ?: return true
         val url = ((photo as? JsonObject)?.get("url") as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -82,7 +81,7 @@ object ChatThemeContent {
         }
     }
 
-    // The default's photo stays private to its owner, so a chat copies only its bubbles.
+    /** The default photo is private and must not be copied to a room. If the default has a photo, only its bubble colours are copied. */
     private fun roomBaseFromDefault(default: JsonObject?, showsLocalPhoto: Boolean): JsonObject {
         if (default.isNullOrEmpty()) return NO_WALLPAPER
         if (!hasPhoto(default, showsLocalPhoto)) return default
@@ -94,7 +93,6 @@ object ChatThemeContent {
         showsLocalPhoto || default != null && ("photo" in default || default["kind"].stringOrNull() == "photo")
 
     private fun wallpaperContent(background: ChatBackground): JsonObject {
-        // The encoder writes no wallpaper and no bubble as no theme at all.
         return parse(ChatBackgroundCodec.encode(ChatTheme(background)))?.takeIf { it.isNotEmpty() } ?: NO_WALLPAPER
     }
 

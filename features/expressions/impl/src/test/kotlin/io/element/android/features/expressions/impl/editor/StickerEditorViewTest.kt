@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 class StickerEditorViewTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun `the reason why a sticker could not be saved shows together with the buttons to try again`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `keeps the error message and the Save button visible on a small screen`() = runAndroidComposeUiTest<ComponentActivity> {
         val picture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
         setContent {
             StickerEditorView(

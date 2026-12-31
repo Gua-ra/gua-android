@@ -192,7 +192,7 @@ class MessageComposerPresenter(
         val isSendGalleryMessagesEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SendGalleryMessages)
             .collectAsState(initial = false)
 
-        // GUA FORK: kept from the receipt's sheet until a picker returns, through a permission request or a recreated activity.
+        // GUA FORK: saved because the activity can be recreated during a permission request or while a picker is open.
         var receipt: ComposerReceipt? by rememberSaveable { mutableStateOf(null) }
         fun takeReceiptLocale(): ServiceLocale? = receipt?.serviceLocale.also { receipt = null }
 

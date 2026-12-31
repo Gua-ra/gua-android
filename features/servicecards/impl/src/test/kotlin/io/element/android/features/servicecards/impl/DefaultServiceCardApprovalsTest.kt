@@ -76,7 +76,6 @@ class DefaultServiceCardApprovalsTest {
         assertThat(approvals(entry).locale(source)).isNull()
     }
 
-    /** A connection is never lost because of the language: the card is still approved, in the app language. */
     @Test
     fun `a language the app does not ship still approves`() {
         val entry = source.approvalEntries().first()

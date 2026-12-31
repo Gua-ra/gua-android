@@ -51,13 +51,13 @@ class AndroidPaymentAppLauncher(
     }
 
     private fun tryToStart(intent: Intent): Boolean = try {
-        // Both intents start a new task, so no activity is needed to start them from.
+        // Both intents have FLAG_ACTIVITY_NEW_TASK, which an application context requires.
         context.startActivity(intent)
         true
     } catch (_: ActivityNotFoundException) {
         false
     } catch (_: SecurityException) {
-        // The app does not let others start it.
+        // The launch activity is not exported or requires a permission.
         false
     }
 }

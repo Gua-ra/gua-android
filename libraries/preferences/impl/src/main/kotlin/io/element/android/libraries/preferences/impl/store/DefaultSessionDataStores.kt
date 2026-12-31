@@ -33,7 +33,7 @@ class DefaultSessionDataStores(
     override fun get(file: File, sessionCoroutineScope: CoroutineScope): DataStore<Preferences> {
         entries.values.removeAll { !it.scope.isActive }
         return entries.getOrPut(file) {
-            // A store gives its file back once its scope has completed, so it must not wait for the rest of the session.
+            // DataStore releases the file when its scope completes. The child scope prevents other session jobs from delaying the release.
             val scope = sessionCoroutineScope.childScope(dispatchers.io, "DataStore-${file.name}")
             Entry(scope, PreferenceDataStoreFactory.create(scope = scope) { file })
         }.store

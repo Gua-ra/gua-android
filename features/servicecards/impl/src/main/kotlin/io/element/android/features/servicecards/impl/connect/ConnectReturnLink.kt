@@ -16,9 +16,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.di.annotations.ApplicationContext
 
-/** The address a service's page returns to. The manifest declares the same one, and gua.global vouches for this app there. */
+/** [ADDRESS] must match the intent filter in the app manifest, and assetlinks.json on gua.global must list this app. */
 interface ConnectReturnLink {
-    /** Whether this phone opens the address in this app. When it does not, a code sent there would reach the browser or another app. */
+    /** Do not start a connection when this returns false, because another app would receive the code. */
     fun opensThisApp(): Boolean
 
     companion object {
@@ -33,7 +33,7 @@ interface ConnectReturnLink {
 class DefaultConnectReturnLink(@ApplicationContext private val context: Context) : ConnectReturnLink {
     override fun opensThisApp(): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, ConnectReturnLink.ADDRESS.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-        // An address that is not verified resolves to the browser, or to the system's chooser on older versions.
+        // An unverified link resolves to the browser, or to the system chooser on older Android versions.
         val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
         return resolved?.activityInfo?.packageName == context.packageName
     }

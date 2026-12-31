@@ -130,11 +130,10 @@ class MessageMenuPresenterTest {
     }
 
     @Test
-    fun `present - a long press on a received sticker offers to save it in the main list`() = runTest {
+    fun `present - a long press on a received sticker offers Save sticker as a primary action`() = runTest {
         val featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to true))
         createMessageMenuPresenter(featureFlagService = featureFlagService).test {
             val initialState = awaitItem()
-            // The flag is read from a flow.
             testScheduler.advanceUntilIdle()
             val event = aMessageEvent(isMine = false, isEditable = false, content = aReceivedStickerContent())
             initialState.eventSink(MessageMenuEvent.Show(event, MessageMenuGesture.LongPress, permissions))
@@ -147,11 +146,10 @@ class MessageMenuPresenterTest {
     }
 
     @Test
-    fun `present - a long press on a hidden sticker does not offer to save it`() = runTest {
+    fun `present - a long press on a hidden sticker does not offer Save sticker`() = runTest {
         val featureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.StickersAndGifs.key to true))
         createMessageMenuPresenter(featureFlagService = featureFlagService).test {
             val initialState = awaitItem()
-            // The flag is read from a flow.
             testScheduler.advanceUntilIdle()
             val event = aMessageEvent(isMine = false, isEditable = false, content = aReceivedStickerContent())
             initialState.eventSink(MessageMenuEvent.Show(event, MessageMenuGesture.LongPress, permissions, isContentHidden = true))

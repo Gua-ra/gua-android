@@ -236,7 +236,6 @@ class LoggedInFlowNode(
                 chatThemeSetting.preload()
                 serviceCardService.start()
                 sessionCoroutineScope.launch {
-                    // The flag can be turned on while the session runs.
                     featureFlagService.isFeatureEnabledFlow(FeatureFlags.StickersAndGifs).first { isEnabled -> isEnabled }
                     stickerPushRules.update()
                     stickerLibrarySetting.preload()
@@ -690,7 +689,6 @@ class LoggedInFlowNode(
         ) {
             CompositionLocalProvider(
                 LocalMapTilerConfig provides mapTilerConfig,
-                // GUA FORK: a wallpaper photo that failed to load is tried again.
                 LocalChatPhotoRetries provides chatBackgroundService.retrySignals,
             ) {
                 val isOnline by syncService.isOnline.collectAsState()

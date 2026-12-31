@@ -42,7 +42,7 @@ class DefaultMessageSummaryFormatter(
 ) : MessageSummaryFormatter {
     override fun format(content: TimelineItemEventContent): String {
         return when (content) {
-            // GUA FORK: a read-only preview keeps the fallback link that the bubble hides behind an action.
+            // GUA FORK: summaries have no action buttons and include the fallback link.
             is TimelineItemTextBasedContent -> content.plainTextWithFallback
             is TimelineItemProfileChangeContent -> content.body
             is TimelineItemStateContent -> content.body

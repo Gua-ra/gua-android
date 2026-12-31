@@ -14,7 +14,6 @@ enum class KeyboardRoute {
     Gif,
     Sticker,
 
-    /** A sticker only when the image turns out to be small and partly transparent. */
     StickerIfTransparent,
     Unchanged,
 }

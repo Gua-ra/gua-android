@@ -20,25 +20,21 @@ import kotlinx.serialization.Serializable
 
 private const val MAX_ANSWERS = 24
 
-/**
- * Keeps connections, saved answers and the payment apps that were opened, per account and service, sealed with a key of this device.
- * Every change is one atomic edit, so nothing written after a removal can bring a connection back.
- */
+/** Make each change in one transaction, because a late write must not restore a removed connection. */
 interface ServiceConnectionStore {
     fun connections(sessionId: SessionId): Flow<List<StoredConnection>>
 
     suspend fun connection(sessionId: SessionId, service: ServiceOrigin): StoredConnection?
 
-    /** Saves a new connection and returns the one it replaced, whose saved answers are gone with it. */
+    /** Returns the replaced connection, or null when there was none or saving failed. */
     suspend fun save(sessionId: SessionId, connection: StoredConnection): StoredConnection?
 
-    /** Changes the connection that holds [token]; does nothing when it is gone or was replaced. */
+    /** Has no effect when the connection with this [token] was removed or replaced. */
     suspend fun update(sessionId: SessionId, service: ServiceOrigin, token: String, change: (StoredConnection) -> StoredConnection)
 
-    /** Removes the connection that holds [token], and returns whether it was there. */
     suspend fun remove(sessionId: SessionId, service: ServiceOrigin, token: String): Boolean
 
-    /** Removes everything of the accounts that are not in [sessionIds], and returns the removed connections. */
+    /** Returns the removed connections. */
     suspend fun retainAccounts(sessionIds: Set<SessionId>): List<StoredConnection>
 }
 
@@ -48,12 +44,12 @@ data class StoredConnection(
     val token: String,
     /** In milliseconds since the epoch, on this device's clock. */
     val expiresAt: Long,
-    /** Where approved cards of this service were shown. The connection ends with the last of them. */
+    /** The connection ends when the last source is removed. */
     val sources: Set<StoredSource>,
-    /** The saved answers by ref. */
+    /** Saved responses by card ref. */
     val answers: Map<String, StoredAnswer> = emptyMap(),
     val lastAppId: String? = null,
-    /** The payment app the person chose where one name stands for two, by the id of that name. */
+    /** Chosen target id by app id, for apps with two targets. */
     val chosenTargetIds: Map<String, String> = emptyMap(),
 ) {
     override fun toString(): String = "StoredConnection(redacted)"
@@ -67,23 +63,22 @@ data class StoredSource(
 
 @Serializable
 data class StoredAnswer(
-    /** In milliseconds since the epoch, on this device's clock, which decides when the answer is old. */
+    /** In milliseconds since the epoch, on this device's clock. */
     val receivedAt: Long,
     val json: String,
 ) {
     override fun toString(): String = "StoredAnswer(redacted)"
 }
 
-/** Null when the saved answer no longer follows the rules of this version of the app. */
+/** Null when the saved response is not valid for this app version. */
 fun StoredAnswer.card(): LiveCard? = parseJsonObject(json)?.let(ServiceCardCodec::decodeLiveCard)
 
-/** Keeps the newest answers only, since the saved data is rewritten as a whole on every change. */
+/** Keeps only the newest responses, because each change rewrites the whole entry. */
 fun StoredConnection.withAnswer(ref: String, answer: StoredAnswer): StoredConnection {
     val newest = (answers - ref + (ref to answer)).entries.sortedByDescending { it.value.receivedAt }.take(MAX_ANSWERS)
     return copy(answers = newest.associate { it.key to it.value })
 }
 
-/** Null for a stored service that is no longer a valid origin. */
 fun StoredConnection.origin(): ServiceOrigin? = ServiceOrigin.parse(service)
 
 fun StoredConnection.cardSources(): List<ServiceCardSource> {

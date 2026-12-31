@@ -23,9 +23,8 @@ import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.TimelineItemContent
 
 class StickerContentMappingTest {
-    /** Saving a received sticker relies on both: plain media carries its JSON too, and the body arrives as the filename. */
     @Test
-    fun `a plain sticker keeps the JSON of its source and passes its body as the filename`() {
+    fun `a sticker is mapped with its source JSON and with its body as the filename`() {
         val url = "mxc://gua.global/wave"
 
         val mapped = TimelineEventContentMapper().map(aRustSticker(url)) as StickerContent
@@ -38,7 +37,7 @@ class StickerContentMappingTest {
     }
 
     @Test
-    fun `a sticker sent as a reply keeps the event it answers`() {
+    fun `a sticker reply is mapped with the event it replies to`() {
         val sticker = aRustSticker(inReplyTo = FakeFfiInReplyToDetails(eventId = $$"$answered"))
 
         val mapped = TimelineEventContentMapper().map(sticker) as StickerContent

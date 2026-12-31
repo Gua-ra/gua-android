@@ -380,7 +380,6 @@ class ThreadedMessagesNode(
                     renderer = serviceCardSheetRenderer,
                     state = state,
                     onOpenUrl = { url ->
-                        // The way the buttons of a message open their page.
                         onLinkClick(activity = activity, darkTheme = isDark, url = url, eventSink = state.timelineState.eventSink, customTab = false)
                     },
                 )

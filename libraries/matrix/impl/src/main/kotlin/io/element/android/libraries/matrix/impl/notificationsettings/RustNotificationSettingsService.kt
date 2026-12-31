@@ -160,7 +160,7 @@ class RustNotificationSettingsService(
             notificationSettings.await().setCustomPushRule(
                 ruleId = ruleId,
                 ruleKind = RuleKind.Underride,
-                // The actions that the SDK gives the default rules in setDefaultRoomNotificationMode.
+                // Must match the actions of the default rules that the SDK writes in setDefaultRoomNotificationMode.
                 actions = if (isNotifying) listOf(Action.Notify, Action.SetTweak(Tweak.Sound("default"))) else emptyList(),
                 conditions = listOf(
                     PushCondition.EventMatch(key = "type", pattern = eventType),

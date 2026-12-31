@@ -12,13 +12,13 @@ import org.junit.Test
 
 class EditorGeometryTest {
     @Test
-    fun `the picture is fitted inside the canvas and centred`() {
+    fun `fits and centres the image in the canvas`() {
         assertThat(EditorGeometry.destination(sourceWidth = 1000, sourceHeight = 500, canvasSide = 512f, frame = EditorFrame.Initial))
             .isEqualTo(FrameRect(left = 0f, top = 128f, right = 512f, bottom = 384f))
     }
 
     @Test
-    fun `zooming scales about the centre and moving shifts by a fraction of the canvas`() {
+    fun `applies zoom around the centre and offsets as fractions of the canvas side`() {
         val frame = EditorFrame(scale = 2f, offsetX = 0.25f, offsetY = -0.125f)
 
         assertThat(EditorGeometry.destination(sourceWidth = 100, sourceHeight = 100, canvasSide = 512f, frame = frame))
@@ -26,7 +26,7 @@ class EditorGeometryTest {
     }
 
     @Test
-    fun `the preview and the output agree at any canvas side`() {
+    fun `scales the destination proportionally to the canvas side`() {
         val frame = EditorFrame(scale = 1.5f, offsetX = 0.1f, offsetY = 0.2f)
         val preview = EditorGeometry.destination(800, 600, canvasSide = 1024f, frame = frame)
         val output = EditorGeometry.destination(800, 600, canvasSide = 512f, frame = frame)
@@ -36,7 +36,7 @@ class EditorGeometryTest {
     }
 
     @Test
-    fun `gestures are measured in pixels of the preview and kept within bounds`() {
+    fun `converts pan gestures from preview pixels to canvas fractions and clamps zoom and offset`() {
         val moved = EditorGeometry.transformed(EditorFrame.Initial, zoom = 2f, panX = 100f, panY = -50f, canvasSide = 400f)
         assertThat(moved).isEqualTo(EditorFrame(scale = 2f, offsetX = 0.25f, offsetY = -0.125f))
 
@@ -46,18 +46,18 @@ class EditorGeometryTest {
     }
 
     @Test
-    fun `the outline is 6 px once the picture is fitted to 512`() {
+    fun `scales the 6 px output outline to source pixels`() {
         assertThat(EditorGeometry.outlineWidth(1024, 512)).isEqualTo(12f)
     }
 
     @Test
-    fun `long text shrinks to stay inside the margins`() {
+    fun `reduces the text size when the text exceeds the available width`() {
         assertThat(EditorGeometry.textSize(measuredWidthAtFullSize = 200f)).isEqualTo(EditorGeometry.TEXT_SIZE)
         assertThat(EditorGeometry.textSize(measuredWidthAtFullSize = 928f)).isEqualTo(EditorGeometry.TEXT_SIZE / 2)
     }
 
     @Test
-    fun `text past the limit ends at a whole character`() {
+    fun `truncates long text at a grapheme cluster boundary`() {
         val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
         val flag = "\uD83C\uDDE7\uD83C\uDDF7"
 

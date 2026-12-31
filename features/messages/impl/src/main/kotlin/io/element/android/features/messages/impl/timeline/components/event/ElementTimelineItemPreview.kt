@@ -24,7 +24,6 @@ import io.element.android.libraries.designsystem.theme.messageFromMeBackground
 internal fun ElementTimelineItemPreview(
     content: @Composable BoxScope.() -> Unit,
 ) = ElementPreview {
-    // GUA FORK: the content sits on an own bubble colour, so its secondary text takes the own-bubble colours.
     CompositionLocalProvider(LocalMessageBubbleIsMine provides true) {
         Box(
             modifier = Modifier

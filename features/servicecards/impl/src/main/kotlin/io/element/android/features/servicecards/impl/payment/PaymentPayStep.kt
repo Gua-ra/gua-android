@@ -91,7 +91,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.sqrt
 
-/** From this font scale on, the names of the apps and what to check need more room than half a line. */
 private const val LARGE_FONT_SCALE = 1.3f
 private const val HUGE_FONT_SCALE = 1.8f
 private const val SMALL_SCREEN_HEIGHT_DP = 700
@@ -178,7 +177,7 @@ private fun CopySection(state: PaymentState, sheet: PaymentSheet, modifier: Modi
     }
 }
 
-/** The app's own inactive button is too pale to read, and this one says what the person waits for. */
+/** Replaces a disabled [Button], whose contrast is too low for the loading text. */
 @Composable
 private fun CodeOnItsWay(text: String) {
     Row(
@@ -221,14 +220,14 @@ private fun Warning(text: String, sheet: PaymentSheet, modifier: Modifier = Modi
     )
 }
 
-/** Scrolls to a notice with each tap that it answers. Above it there is room for the amount that stays in place. */
+/** Leaves room above the notice for the pinned amount, which would cover it. */
 @Composable
 private fun Modifier.comesIntoView(noticeCount: Int): Modifier {
     val requester = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val room = with(LocalDensity.current) { 64.dp.scaledWithText().toPx() }
     LaunchedEffect(noticeCount) {
-        // A new notice only has its place after a frame.
+        // A new notice has no position until the next frame.
         withFrameNanos { }
         requester.bringIntoView(Rect(left = 0f, top = -room, right = size.width.toFloat(), bottom = size.height.toFloat()))
     }
@@ -282,7 +281,7 @@ private fun CopiedRow(state: PaymentState, sheet: PaymentSheet) {
 private fun OpenSection(state: PaymentState, sheet: PaymentSheet, modifier: Modifier = Modifier) {
     val texts = sheet.texts
     val fontScale = LocalDensity.current.fontScale
-    // Where the apps fill the screen, nobody would scroll to what comes after them.
+    // On a small screen or at a large font scale, hints below the apps would be off screen.
     val hintsComeFirst = fontScale >= LARGE_FONT_SCALE || LocalConfiguration.current.screenHeightDp in 1 until SMALL_SCREEN_HEIGHT_DP
     Column(modifier = modifier) {
         StepTitle(number = 2, text = texts[PaymentSheetText.StepOpen], isCurrent = state.hasCodeToPaste)
@@ -327,7 +326,7 @@ private fun AppFailure(failure: PaymentAppFailure, state: PaymentState, sheet: P
         modifier = modifier.comesIntoView(state.noticeCount),
         link = failure.storeTarget?.let {
             {
-                // Next to a missing app the store is the quieter way out, so that nobody installs the wrong one.
+                // Less prominent for a missing app, to avoid the installation of a wrong app.
                 PaymentLink(
                     text = sheet.texts[PaymentSheetText.StoreAndroid],
                     icon = CompoundIcons.PopOut().takeIf { !failure.isMissing },
@@ -373,7 +372,6 @@ private fun Apps(state: PaymentState, sheet: PaymentSheet, fontScale: Float) {
     }
 }
 
-/** A logo on the colour its service gives. No app is preselected, and the tag only says which one was opened last. */
 @Composable
 private fun PaymentAppButton(
     app: PaymentApp,
@@ -388,11 +386,10 @@ private fun PaymentAppButton(
     val pngLogo = if (isLight) app.logo else app.darkLogo ?: app.logo
     val logo = rememberLogo(pngLogo)
     val background = app.background?.let { Color(it) }
-        // A logo without a dark version was made for a light background.
+        // A logo without a dark variant is designed for a light background.
         ?: if (pngLogo != null && pngLogo == app.logo) Color.White else ElementTheme.colors.bgCanvasDefault
     val textColor = if (background.luminance() < DARK_BACKGROUND_LUMINANCE) Color.White else Color.Black
     val description = listOfNotNull(app.name, targetName, lastOpenedText).joinToString()
-    // A colour that stands out from the sheet is its own outline.
     val borderColor = if (background.contrastWith(ElementTheme.colors.bgCanvasDefault) < MIN_OUTLINE_CONTRAST) ServiceCardColors.trackBorder else background
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -435,7 +432,7 @@ private fun PaymentAppButton(
     }
 }
 
-/** Wide and square logos look equally large when they cover the same area. */
+/** Logos of the same area look equally large. */
 private fun ImageBitmap.shownSize(): DpSize {
     val ratio = width.toFloat() / height
     val shownHeight = sqrt(LOGO_AREA / ratio).coerceAtMost(MAX_LOGO_HEIGHT)
@@ -452,7 +449,7 @@ private fun Color.contrastWith(other: Color): Float {
 
 private const val MIN_OUTLINE_CONTRAST = 3f
 
-/** Where white and black text have the same contrast. */
+/** Luminance at which white and black text have the same contrast. */
 private const val DARK_BACKGROUND_LUMINANCE = 0.179f
 
 @Composable
@@ -466,12 +463,12 @@ private fun LastOpenedTag(text: String, modifier: Modifier = Modifier) {
             .background(ElementTheme.colors.bgCanvasDefault, CircleShape)
             .border(1.dp, ServiceCardColors.trackBorder, CircleShape)
             .padding(horizontal = 8.dp, vertical = 1.dp)
-            // The button already says it.
+            // Included in the content description of the button.
             .clearAndSetSemantics { },
     )
 }
 
-/** Null while it is decoded, and when it is not a picture after all: the name is shown then. */
+/** Null while decoding and when the data is not a valid image. */
 @Composable
 private fun rememberLogo(logo: PngLogo?): ImageBitmap? {
     val image by produceState<ImageBitmap?>(initialValue = null, logo) {

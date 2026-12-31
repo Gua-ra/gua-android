@@ -815,7 +815,7 @@ class PaymentPresenterTest {
         payment.send(PaymentEvent.SelectOption(childTickets))
         assertThat(codeRequests).containsExactly(CodeRequest("drawing", "child", 159_000))
         payment.close()
-        // Both changed if the other one was paid.
+        // Paying the other card can change the amounts of both.
         assertThat(refreshedRefs).containsExactly(A_CARD_REF, A_CARD_REF, "drawing").inOrder()
     }
 
@@ -863,7 +863,7 @@ class PaymentPresenterTest {
 
     private fun TestScope.openToPay(): OpenPayment = open().apply { send(PaymentEvent.SelectOption(childTickets)) }
 
-    /** The pause after the copy is already over. */
+    /** Advances the clock past the delay after a copy, during which app taps are ignored. */
     private fun TestScope.openWithCopiedCode(): OpenPayment = openToPay().apply {
         send(PaymentEvent.CopyCode)
         pass(1.seconds)
@@ -876,7 +876,6 @@ class PaymentPresenterTest {
         }
     }
 
-    /** Goes back, and hears on the next request that the amounts changed. */
     private fun OpenPayment.meetChangedAmounts() {
         val codesBefore = codes
         codes = { ServiceAnswer.Success(PaymentCodeAnswer.Changed("The amounts changed", aPaymentOffer())) }
@@ -886,7 +885,7 @@ class PaymentPresenterTest {
         codes = codesBefore
     }
 
-    /** What a layer does that catches the cancellation and answers all the same. */
+    /** Simulates a layer that catches the cancellation and still returns a result. */
     private suspend fun <T> CompletableDeferred<T>.awaitDespiteCancellation(): T = withContext(NonCancellable) { await() }
 
     private inner class OpenPayment(
@@ -910,7 +909,7 @@ class PaymentPresenterTest {
             scope.advanceTimeBy(duration)
         }
 
-        /** Timers stand still while the phone sleeps, and only the clock goes on. */
+        /** Simulates device sleep. The clock advances but coroutine timers do not. */
         fun leaveFor(duration: Duration) {
             foreground.givenIsInForeground(false)
             scope.runCurrent()

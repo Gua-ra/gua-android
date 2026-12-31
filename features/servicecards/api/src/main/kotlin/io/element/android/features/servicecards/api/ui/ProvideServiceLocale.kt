@@ -21,13 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import io.element.android.features.servicecards.api.card.ServiceLocale
 
-/** The language of the card or sheet being drawn, or null for the app language. */
 val LocalServiceLocale = staticCompositionLocalOf<ServiceLocale?> { null }
 
-/**
- * Draws [content] in [locale], or in the app language when it is null. A dialog or a sheet starts again from the app's
- * resources, so its content has to be wrapped as well, with [LocalServiceLocale].
- */
+/** Dialogs and sheets use the resources of the app. Wrap their content again with the value of [LocalServiceLocale]. */
 @Composable
 fun ProvideServiceLocale(locale: ServiceLocale?, content: @Composable () -> Unit) {
     if (locale == null) {
@@ -49,7 +45,7 @@ fun ProvideServiceLocale(locale: ServiceLocale?, content: @Composable () -> Unit
     )
 }
 
-/** Keeps the activity behind it, which a configuration context would not, so that pages and apps still open from it. */
+/** Keeps the activity as the base context, which is needed to open pages and apps. A configuration context has no activity. */
 private class LocalizedContext(base: Context, private val localizedResources: Resources) : ContextWrapper(base) {
     override fun getResources(): Resources = localizedResources
 }

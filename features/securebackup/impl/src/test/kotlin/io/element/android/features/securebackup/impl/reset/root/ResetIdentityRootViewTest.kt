@@ -51,7 +51,7 @@ class ResetIdentityRootViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "h720dp")
-    fun `clicking the reset button asks for a confirmation`() = runAndroidComposeUiTest {
+    fun `clicking the reset button emits the Continue event`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ResetIdentityRootEvent>()
         setResetRootView(
             ResetIdentityRootState(displayConfirmationDialog = false, canRecoverFromOtherDevice = false, eventSink = eventsRecorder),
@@ -62,7 +62,7 @@ class ResetIdentityRootViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "h720dp")
-    fun `clicking the reset button next to the other device option asks for a confirmation`() = runAndroidComposeUiTest {
+    fun `clicking the reset button emits the Continue event when recovery from another device is available`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ResetIdentityRootEvent>()
         setResetRootView(
             ResetIdentityRootState(displayConfirmationDialog = false, canRecoverFromOtherDevice = true, eventSink = eventsRecorder),

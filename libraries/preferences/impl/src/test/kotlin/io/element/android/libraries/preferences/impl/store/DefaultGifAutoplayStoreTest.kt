@@ -22,7 +22,7 @@ class DefaultGifAutoplayStoreTest : RobolectricTest() {
     }
 
     @Test
-    fun `turning it off is kept on the device`() {
+    fun `disabling GIF autoplay is persisted`() {
         val store = DefaultGifAutoplayStore(context)
 
         store.setPlayGifsAutomatically(false)
@@ -32,7 +32,7 @@ class DefaultGifAutoplayStoreTest : RobolectricTest() {
     }
 
     @Test
-    fun `turning it back on is kept on the device`() {
+    fun `enabling GIF autoplay again is persisted`() {
         DefaultGifAutoplayStore(context).setPlayGifsAutomatically(false)
         val store = DefaultGifAutoplayStore(context)
 

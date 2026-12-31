@@ -76,7 +76,7 @@ fun ChatThemeView(
     val noticeCredit = state.licenceNoticeCredit
     val notice = noticeCredit?.notice
     val cancel = { state.eventSink(ChatThemeEvent.Cancel) }
-    // Held here so a screen that another one covers comes back scrolled where it was; each starts at the top again once its screen closes.
+    // Hoisted to preserve the scroll positions while another screen is on top. key() resets a position when its own screen closes.
     val creditsListState = key(state.showsPhotoCredits) { rememberLazyListState() }
     val bubblePickerScrollState = key(page is ChatThemePage.BubblePicker) { rememberScrollState() }
     val galleryScrollState = ChatThemeTilesScrollState(
@@ -271,7 +271,6 @@ private fun ChatThemeOptionsCard(state: ChatThemeState) {
         shape = RoundedCornerShape(12.dp),
     ) {
         Column {
-            // Under large text the second button wraps below the first.
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -327,7 +326,6 @@ internal fun ChatThemeNote(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The notes and captions of the chat theme screens, a step lighter than textSecondary in dark mode only. */
 @OptIn(CoreColorToken::class)
 internal val SemanticColors.guaThemeSecondaryText: Color
     get() = if (isLight) textSecondary else DarkColorTokens.colorGray1000

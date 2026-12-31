@@ -10,13 +10,13 @@ package io.element.android.features.servicecards.api
 import io.element.android.features.servicecards.api.card.ServiceCardSource
 import io.element.android.features.servicecards.api.card.ServiceLocale
 
-/** Says which cards may be drawn. An approval gives no access to a service: that needs a connection. */
+/** Access to the data of a service also requires a connection. */
 interface ServiceCardApprovals {
-    /** True when nothing is approved, which turns the feature off. */
+    /** An empty allowlist disables service cards. */
     val isEmpty: Boolean
 
     fun isApproved(source: ServiceCardSource): Boolean
 
-    /** The language of the texts around the cards of an approved [source], or null for the app language. */
+    /** The approved service locale, or null for the app language. */
     fun locale(source: ServiceCardSource): ServiceLocale? = null
 }

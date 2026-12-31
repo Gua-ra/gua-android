@@ -71,7 +71,7 @@ internal fun StickersTabView(
     modifier: Modifier = Modifier,
 ) {
     val isSearching = state.stickerQuery.isNotBlank()
-    // Another search starts at the top. The same grid would stay at the item it shows and hide the sections that come back above it.
+    // Reset the grid state for each query. A retained state stays anchored to the first visible item and hides sections inserted above it.
     val gridState = key(state.stickerQuery) { rememberLazyGridState() }
     val coroutineScope = rememberCoroutineScope()
     val headerIndices = state.stickerSections.runningFold(0) { index, section ->
@@ -182,7 +182,6 @@ private fun CreateStickerTile(onClick: () -> Unit) {
         ) {
             Icon(imageVector = CompoundIcons.Plus(), contentDescription = null, tint = ElementTheme.colors.iconSecondary, modifier = Modifier.size(20.dp))
             val style = ElementTheme.typography.fontBodyXsMedium
-            // Shrinks rather than clips when large text would not fit two lines in the tile.
             BasicText(
                 text = label,
                 modifier = Modifier.weight(1f, fill = false),

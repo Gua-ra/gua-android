@@ -11,7 +11,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.time.Duration
 
-/** The card of a message. A card without [ref] never refreshes. */
+/** A card without a [ref] cannot be refreshed. */
 @Immutable
 data class ServiceCard(
     val service: ServiceOrigin,
@@ -19,19 +19,18 @@ data class ServiceCard(
     val replaces: CardReplaces,
     val eyebrow: CardEyebrow?,
     val content: CardContent,
-    /** The URL of the message button that pays, always one of the kept buttons. */
+    /** Must also be the URL of one of the message buttons. */
     val payUrl: String?,
 )
 
 enum class CardReplaces {
-    /** The card stands for the whole text. */
     Body,
 
-    /** The card stands for the last quote of the text. */
+    /** The last quote of the text. */
     Quote,
 }
 
-/** The part that an answer of the service replaces as a whole, so a field the answer leaves out is not shown. */
+/** A service response replaces the whole content, including fields that are missing from the response. */
 @Immutable
 data class CardContent(
     val title: String,
@@ -65,7 +64,7 @@ data class CardStatus(
     val icon: CardIcon?,
 )
 
-/** [detail] is the only text of a card that may take two lines. */
+/** [detail] is the only card text that can contain a line break. */
 @Immutable
 data class CardRow(
     val label: String,
@@ -79,10 +78,9 @@ enum class CardTone { Neutral, Attention, Progress, Positive }
 
 enum class CardIcon { Bell, Receipt, Check, Info }
 
-/** An answer of the service for a card, for the connected person. */
 @Immutable
 data class LiveCard(
-    /** When the service computed the values, in milliseconds since the epoch. */
+    /** The time when the service computed the values, in milliseconds since the epoch. */
     val asOf: Long,
     val refreshAfter: Duration,
     val payMode: PayMode,
@@ -90,12 +88,9 @@ data class LiveCard(
 )
 
 enum class PayMode {
-    /** The pay button opens the payment sheet. */
     Sheet,
 
-    /** The pay button opens its URL. */
     Portal,
 
-    /** The pay button is not shown. */
     None,
 }

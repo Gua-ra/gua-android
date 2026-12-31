@@ -43,14 +43,14 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a resumed screen with nothing over it animates`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper animates on a resumed screen that is not covered`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         setContent { motion = rememberWallpaperMotion(isCovered = false) }
         runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Animating) }
     }
 
     @Test
-    fun `an overlay that hides the screen pauses its wallpaper, and hiding the overlay resumes it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper is paused while an overlay hides the screen`() = runAndroidComposeUiTest<ComponentActivity> {
         var isHidden by mutableStateOf(false)
         var motion: WallpaperMotion? = null
         setContent {
@@ -66,7 +66,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a thermal status of moderate shows the still from the next change`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a change to moderate thermal status shows the still`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         var canAnimate: Boolean? = null
         setContent {
@@ -82,7 +82,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a thermal status back below moderate lets the wallpaper move again only after a minute there`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper resumes after the thermal status stays below moderate for one minute`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         setContent { motion = rememberWallpaperMotion(isCovered = false) }
         setThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
@@ -90,12 +90,10 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         setThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
         passTime(millis = 30_000)
         runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Still) }
-        // Back at moderate before the minute is over: the minute starts again from the next fall.
         setThermalStatus(PowerManager.THERMAL_STATUS_MODERATE)
         passTime(millis = 1_000)
         setThermalStatus(PowerManager.THERMAL_STATUS_LIGHT)
         passTime(millis = 40_000)
-        // Changes below moderate do not restart it.
         setThermalStatus(PowerManager.THERMAL_STATUS_NONE)
         passTime(millis = 19_000)
         runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Still) }
@@ -104,7 +102,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a wallpaper that opens before the thermal status has been below moderate for a minute waits for the rest of it`() =
+    fun `a wallpaper opened during the thermal cool-down waits for the remaining time`() =
         runAndroidComposeUiTest<ComponentActivity> {
             var isChatOpen by mutableStateOf(true)
             var chat: WallpaperMotion? = null
@@ -125,7 +123,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         }
 
     @Test
-    fun `a wallpaper that opens after a missed rise to moderate shows the still on every wallpaper and cancels a running minute`() =
+    fun `opening a wallpaper after a missed rise to moderate stops every wallpaper and cancels the cool-down`() =
         runAndroidComposeUiTest<ComponentActivity> {
             var openWallpapers by mutableIntStateOf(1)
             val motions = arrayOfNulls<WallpaperMotion>(3)
@@ -144,7 +142,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         }
 
     @Test
-    fun `a wallpaper that opens after a missed fall below moderate starts the minute, and the next one does not start it again`() =
+    fun `opening a wallpaper after a missed fall below moderate starts a single cool-down`() =
         runAndroidComposeUiTest<ComponentActivity> {
             var openWallpapers by mutableIntStateOf(1)
             val motions = arrayOfNulls<WallpaperMotion>(3)
@@ -165,7 +163,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         }
 
     @Test
-    fun `previews and UI tests never offer a live wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `live wallpapers are disabled in previews and UI tests`() = runAndroidComposeUiTest<ComponentActivity> {
         var inPreview: Boolean? = null
         var inUiTest: Boolean? = null
         setContent {
@@ -183,7 +181,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `battery saver shows the still`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a live wallpaper cannot animate in battery saver mode`() = runAndroidComposeUiTest<ComponentActivity> {
         shadowOf(powerManager).setIsPowerSaveMode(true)
         var canAnimate: Boolean? = null
         setContent { canAnimate = rememberLiveWallpaperCanAnimate(ChatArtwork.GlassDrops) }
@@ -191,7 +189,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `remove animations shows the still`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a live wallpaper cannot animate when system animations are disabled`() = runAndroidComposeUiTest<ComponentActivity> {
         setAnimatorDurationScale(0f)
         var canAnimate: Boolean? = null
         setContent { canAnimate = rememberLiveWallpaperCanAnimate(ChatArtwork.GlassDrops) }
@@ -199,7 +197,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a covered screen pauses but can still animate`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `covering the screen pauses the wallpaper without disabling it`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         var canAnimate: Boolean? = null
         setContent {
@@ -213,7 +211,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `an artwork whose shader failed cannot animate, from the moment it fails`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `an artwork cannot animate after its shader fails`() = runAndroidComposeUiTest<ComponentActivity> {
         var glassDrops: Boolean? = null
         var silk: Boolean? = null
         var stillArtwork: Boolean? = null
@@ -237,7 +235,6 @@ class WallpaperMotionObserversTest : RobolectricTest() {
 
     private fun setThermalStatus(status: Int) = shadowOf(powerManager).setCurrentThermalStatus(status)
 
-    /** Changes the status without calling the listeners, as if the app had missed the callback. */
     private fun missThermalStatus(status: Int) {
         val listeners = shadowOf(powerManager).thermalStatusListeners.map { it as PowerManager.OnThermalStatusChangedListener }
         listeners.forEach { powerManager.removeThermalStatusListener(it) }
@@ -245,10 +242,10 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         listeners.forEach { powerManager.addThermalStatusListener(it) }
     }
 
-    /** The wait runs on the main looper, which the test's clock for frames and effects does not move. */
+    /** The cool-down runs on the main looper, independent of the test's frame clock. */
     private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
-    // setDurationScale is a hidden API that Robolectric implements.
+    // Hidden API, implemented by Robolectric.
     private fun setAnimatorDurationScale(scale: Float) {
         ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, scale)
     }

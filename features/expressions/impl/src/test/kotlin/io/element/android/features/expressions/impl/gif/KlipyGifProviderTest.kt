@@ -29,7 +29,7 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `a search asks for one page of webp and jpg renditions in the device region`() = runTest {
+    fun `requests one page of WebP and JPG renditions for the device region when searching`() = runTest {
         server.enqueue(MockResponse().setBody(A_SEARCH_RESPONSE))
 
         createProvider().search("good morning", page = 2).getOrThrow()
@@ -47,7 +47,7 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `a page keeps the provider's order, skips other types and says whether there is more`() = runTest {
+    fun `parses a page of GIFs in provider order and skips other item types`() = runTest {
         server.enqueue(MockResponse().setBody(A_SEARCH_RESPONSE))
 
         val page = createProvider().search("hi", page = 1).getOrThrow()
@@ -78,7 +78,7 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `items are looked up by slug and returned in the order asked for`() = runTest {
+    fun `fetches items by slug and returns them in the requested order`() = runTest {
         server.enqueue(MockResponse().setBody(A_SEARCH_RESPONSE))
 
         val items = createProvider().items(listOf("wave-12", "gone-1", "hello-hi-662")).getOrThrow()
@@ -90,7 +90,7 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `without a key nothing is requested`() = runTest {
+    fun `does not send requests without an API key`() = runTest {
         val provider = createProvider(config = GifConfig(apiKey = "", proxy = GifProxy.None))
 
         assertThat(provider.isAvailable).isFalse()
@@ -99,14 +99,14 @@ class KlipyGifProviderTest {
     }
 
     @Test
-    fun `an unreadable proxy makes GIFs unavailable`() = runTest {
+    fun `is unavailable when the proxy setting is invalid`() = runTest {
         val provider = createProvider(config = GifConfig(apiKey = "a-key", proxy = GifProxy.Invalid))
 
         assertThat(provider.isAvailable).isFalse()
     }
 
     @Test
-    fun `an error status is a failure`() = runTest {
+    fun `returns a failure for an HTTP error status`() = runTest {
         server.enqueue(MockResponse().setResponseCode(429))
 
         assertThat(createProvider().trending(page = 1).isFailure).isTrue()

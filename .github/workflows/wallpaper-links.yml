@@ -1,7 +1,5 @@
 name: Wallpaper credit links
 
-# Opens every photo credit link signed out and checks its status, its address and that the page names the author and licence.
-
 on:
   schedule:
     - cron: "23 5 * * 1"
@@ -32,7 +30,6 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      # Exit code 2 means only network failures, which say nothing about the change, so they warn instead of failing.
       - name: Check the credit links
         run: |
           node_major="$(node -p 'process.versions.node.split(".")[0]')"

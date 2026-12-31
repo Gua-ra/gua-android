@@ -36,7 +36,7 @@ class DefaultSessionDataStoresTest {
     private val key = stringPreferencesKey("key")
 
     @Test
-    fun `a file has one store while its session lasts`() = runTest {
+    fun `a file has a single store during its session`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val file = aFile()
 
@@ -50,7 +50,7 @@ class DefaultSessionDataStoresTest {
     }
 
     @Test
-    fun `a session that starts after another one has ended reads and writes the same file`() = runTest {
+    fun `a new session can read and write the file after the previous session has ended`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val file = aFile()
         val endedSession = aSessionScope()
@@ -68,7 +68,7 @@ class DefaultSessionDataStoresTest {
     }
 
     @Test
-    fun `a session that starts at once does not wait for what the ended one is still doing`() = runTest {
+    fun `a new session does not wait for pending jobs of the previous session`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val file = aFile()
         val endedSession = aSessionScope()
@@ -81,7 +81,7 @@ class DefaultSessionDataStoresTest {
     }
 
     @Test
-    fun `nothing is written once the session has ended`() = runTest {
+    fun `writes are cancelled after the session has ended`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val file = aFile()
         val session = aSessionScope()
@@ -99,7 +99,7 @@ class DefaultSessionDataStoresTest {
     }
 
     @Test
-    fun `two accounts keep their own data, also when one of them signs out`() = runTest {
+    fun `accounts have separate stores, and signing out of one does not affect the other`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val otherSession = aSessionScope()
         val store = stores.get(aFile(), backgroundScope)

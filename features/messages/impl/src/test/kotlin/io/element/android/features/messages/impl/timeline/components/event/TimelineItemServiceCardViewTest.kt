@@ -125,7 +125,6 @@ class TimelineItemServiceCardViewTest : RobolectricTest() {
         sheetEvents.assertEmpty()
     }
 
-    /** The card and the sheet it opens follow the language of its approval, while the rest of the app keeps its own. */
     @Test
     @Config(qualifiers = "+en")
     fun `the card speaks the language of its approval`() = runAndroidComposeUiTest<ComponentActivity> {

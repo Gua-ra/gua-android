@@ -81,7 +81,7 @@ class ServiceCardViewTest : RobolectricTest() {
         setCard(aServiceCardViewState(freshness = CardFreshness.NotAvailable(CardAge.MessageDate("December 1"))))
         onNodeWithText("No longer available", substring = true).assertExists()
         onAllNodesWithText("Starts on March 15", substring = true).assertCountEquals(0)
-        // The rows below it say what each amount is for.
+        // Without "· Adults and children", which repeats the labels of the rows.
         onNodeWithText("All tickets").assertExists()
         assertNoNodeWithText(R.string.gua_service_card_see_current_values)
         assertNoNodeWithText(R.string.gua_service_card_try_again)

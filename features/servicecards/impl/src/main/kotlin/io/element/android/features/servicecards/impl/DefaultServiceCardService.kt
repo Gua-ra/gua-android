@@ -83,22 +83,22 @@ class DefaultServiceCardService(
     private val sessionId = matrixClient.sessionId
     private val isStarted = AtomicBoolean()
 
-    /** How many copies of each card are on screen, as a screen that slides over another may show the same one. */
+    /** Counts the visible copies per card, because two screens can show the same card during a transition. */
     private val visibleCards = MutableStateFlow(emptyMap<CardKey, Int>())
     private val readings = MutableStateFlow(emptyMap<CardKey, Reading>())
 
-    /** In memory only, and no longer than the connection they come from. */
+    /** Clear the entries of a service when its connection ends or is replaced. */
     private val lastStates: MutableMap<CardKey, LiveCardState> = ConcurrentHashMap()
     private val runningReads = HashMap<CardRead, Job>()
     private val runningReadsLock = Mutex()
 
-    /** Until when a service asked not to be read again. */
+    /** End of the rate-limit pause per service, in milliseconds since the epoch. */
     private val pauses = ConcurrentHashMap<ServiceOrigin, Long>()
 
-    /** When the cards of each service were sent, on the homeserver's clock, in the order they were first seen. */
+    /** Send times of the card messages per service, on the homeserver's clock. Append only, because [seenCardsAtRead] refers to list positions. */
     private val seenCards = ConcurrentHashMap<ServiceOrigin, List<Long>>()
 
-    /** How many of its service's [seenCards] there were when the read that gave each saved answer started. */
+    /** Size of the [seenCards] list when the read that produced the saved response started. */
     private val seenCardsAtRead = ConcurrentHashMap<CardKey, Int>()
 
     override fun start() {
@@ -109,7 +109,7 @@ class DefaultServiceCardService(
         }
         sessionCoroutineScope.launch { followTokens() }
         sessionCoroutineScope.launch { followForeground() }
-        // From the start, as the code may have been copied before the app was closed.
+        // A code copied before the last app exit can still be in the clipboard.
         if (!approvals.isEmpty) sessionCoroutineScope.launch { paymentCodeClipboard.followExpiry() }
     }
 
@@ -119,7 +119,7 @@ class DefaultServiceCardService(
         val saved = store.connections(sessionId)
             .map { connections -> connections.usable(source.service)?.let { SavedCard(it.answers[ref]?.card()) } }
             .distinctUntilChanged()
-            // Reading a saved answer parses it, which is not for the thread that draws the card.
+            // Keeps JSON parsing off the main thread.
             .flowOn(dispatchers.computation)
         return combine(saved, readings) { savedCard, currentReadings -> liveCardState(savedCard, currentReadings[key]) }
             .distinctUntilChanged()
@@ -162,8 +162,8 @@ class DefaultServiceCardService(
     }
 
     /**
-     * The language of the card's approval wins over the sheet's own for amounts and times, so that they match the app's texts around
-     * them. A different one is only logged: a label must never keep anyone from paying.
+     * Formats amounts and times in the approved service locale, which also applies to the surrounding app texts. A sheet in another
+     * language is accepted, because rejecting it would block the payment.
      */
     override suspend fun paymentSheet(source: ServiceCardSource): ServiceAnswer<PaymentSheet> {
         val answer = askToRead(source, ref = null) { token -> api.paymentSheet(source.service, token) }
@@ -213,7 +213,7 @@ class DefaultServiceCardService(
     private fun isOld(key: CardKey, answer: StoredAnswer?, reading: Reading?): Boolean {
         val now = clock.epochMillis()
         val hasJustEnded = reading?.endedAt?.isWithin(MIN_READ_INTERVAL_MILLIS, now) == true
-        // A failed read is not repeated each time its card scrolls back into view.
+        // Prevents a retry each time a card with a failed read scrolls back into view.
         if (hasJustEnded && reading.hasFailed) return false
         val card = answer?.card()
         return when {
@@ -223,14 +223,14 @@ class DefaultServiceCardService(
         }
     }
 
-    /** Whether a card seen since the answer was asked for may report a change. Server times only, as a phone's clock can be off. */
+    /** Compares server times only, because the device clock can be wrong. */
     private fun missesNewerCard(key: CardKey, card: LiveCard): Boolean {
         return seenCards[key.service].orEmpty()
             .drop(seenCardsAtRead[key] ?: 0)
             .any { sentAt -> card.asOf < sentAt + SERVICE_CLOCK_MARGIN_MILLIS }
     }
 
-    /** One read per card at a time: a second caller waits for the read that is running. */
+    /** Concurrent calls for the same card share one read. */
     private suspend fun read(key: CardKey) {
         val read = CardRead(key, token = connection(key.service)?.token ?: return)
         val job = runningReadsLock.withLock {
@@ -246,7 +246,6 @@ class DefaultServiceCardService(
         job.join()
     }
 
-    /** The new values, or null when there are none. */
     private suspend fun readNow(key: CardKey, token: String): LiveCard? {
         if (remainingPause(key.service) != null) {
             setReading(key) { it.copy(hasFailed = true) }
@@ -255,7 +254,7 @@ class DefaultServiceCardService(
         val seenBefore = seenCards[key.service].orEmpty().size
         setReading(key) { it.copy(isRunning = true) }
         val result = api.card(key.service, token, key.ref)
-        // The connection may have ended or been replaced while the service was answering.
+        // The connection can end or be replaced during the request.
         if (connection(key.service)?.token != token) return null
         return when (result) {
             is ApiResult.Success -> {
@@ -281,7 +280,7 @@ class DefaultServiceCardService(
         }
     }
 
-    /** Codes have their own limit, so only reads wait for a pause and start one. */
+    /** Payment codes have a separate rate limit and use [ask] directly. */
     private suspend fun <T> askToRead(source: ServiceCardSource, ref: String?, request: suspend (String) -> ApiResult<T>): ServiceAnswer<T> {
         val wait = remainingPause(source.service)
         if (wait != null) return ServiceAnswer.Failed(retryAfter = wait)
@@ -292,7 +291,6 @@ class DefaultServiceCardService(
         if (!approvals.isApproved(source)) return ServiceAnswer.NotConnected
         val connection = connection(source.service) ?: return ServiceAnswer.NotConnected
         val result = request(connection.token)
-        // The account may have signed out, or the connection may have ended, while the service was answering.
         if (connection(source.service)?.token != connection.token) return ServiceAnswer.NotConnected
         return when (result) {
             is ApiResult.Success -> ServiceAnswer.Success(result.value)
@@ -318,7 +316,7 @@ class DefaultServiceCardService(
         setReading(key) { Reading(isNotAvailable = true, endedAt = clock.epochMillis()) }
     }
 
-    /** The expiry date is not checked: it was computed on this phone's clock, which can be set ahead. The service's refusal ends a connection. */
+    /** Do not check [StoredConnection.expiresAt]: it depends on the device clock, which can be wrong. The service rejects an expired token with a 401. */
     private suspend fun connection(service: ServiceOrigin): StoredConnection? = store.connection(sessionId, service)
 
     private fun List<StoredConnection>.usable(service: ServiceOrigin): StoredConnection? = find { it.service == service.value }
@@ -335,11 +333,10 @@ class DefaultServiceCardService(
         readings.update { current -> current + (key to change(current[key] ?: Reading())) }
     }
 
-    /** A new connection starts afresh: the cards on screen are read with its token, whatever happened with the previous one. */
     private suspend fun followTokens() {
         var known: Map<String, String>? = null
         store.connections(sessionId).map { connections -> connections.associate { it.service to it.token } }.collect { tokens ->
-            // The first set is what was saved before, which cards read by its age when they appear.
+            // The first value contains saved connections. Their cards are refreshed when they appear, if the saved response is old.
             val changed = tokens.filter { (service, token) -> known?.get(service) != token }.keys.takeIf { known != null }.orEmpty()
             val ended = known.orEmpty().keys - tokens.keys
             known = tokens
@@ -350,7 +347,7 @@ class DefaultServiceCardService(
     }
 
     private suspend fun followForeground() {
-        // The first value is where the app already was.
+        // The first value is the current state, not a return to the foreground.
         appForegroundStateService.isInForeground.drop(1).filter { it }.collect {
             visibleCards.value.keys.forEach { key -> sessionCoroutineScope.launch { read(key) } }
         }
@@ -366,13 +363,12 @@ class DefaultServiceCardService(
         connections.forEach { connection -> keepSources(connection) { it.roomId != roomId } }
     }
 
-    /** Ends the connection when none of its sources is left. */
     private suspend fun keepSources(connection: StoredConnection, predicate: (ServiceCardSource) -> Boolean) {
         val service = connection.origin() ?: return
         val kept = connection.cardSources().filter(predicate).map { it.stored() }.toSet()
         when {
             kept.isEmpty() -> if (store.remove(sessionId, service, connection.token)) {
-                // Outside the session, which may be ending.
+                // The session scope can be cancelled before this request completes.
                 appCoroutineScope.launch { api.disconnect(service, connection.token) }
             }
             kept.size < connection.sources.size -> store.update(sessionId, service, connection.token) { it.copy(sources = kept) }
@@ -385,7 +381,7 @@ class DefaultServiceCardService(
 
     private data class CardKey(val service: ServiceOrigin, val ref: String)
 
-    /** A replaced connection may still have a read running, which the new one must not wait for. */
+    /** Includes the token because a read for a new connection must not join a read of the previous connection. */
     private data class CardRead(val key: CardKey, val token: String) {
         override fun toString(): String = "CardRead(redacted)"
     }
@@ -402,10 +398,10 @@ class DefaultServiceCardService(
     private companion object {
         const val MIN_READ_INTERVAL_MILLIS = 10_000L
 
-        /** A service's clock may run this far behind its homeserver's. */
+        /** Tolerated lead of a service's clock over its homeserver's clock. */
         const val SERVICE_CLOCK_MARGIN_MILLIS = 30_000L
     }
 }
 
-/** False for a time in the future, as after the clock was set back. */
+/** False for a time in the future, for example after the clock was set back. */
 private fun Long.isWithin(millis: Long, now: Long): Boolean = now - this in 0 until millis

@@ -52,7 +52,6 @@ sealed interface ExpressionOverlay {
 
     data class GifPreview(val item: GifItem, val isSending: Boolean) : ExpressionOverlay
 
-    /** [id] tells apart the editors opened one after another. */
     data class Editor(val id: Int, val editor: StickerEditorState) : ExpressionOverlay
 
     data class TimelineSticker(val image: StickerImage, val packName: String?) : ExpressionOverlay

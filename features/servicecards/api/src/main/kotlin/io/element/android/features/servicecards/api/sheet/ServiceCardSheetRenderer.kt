@@ -12,10 +12,7 @@ import androidx.compose.ui.Modifier
 import io.element.android.features.servicecards.api.card.ServiceLocale
 
 interface ServiceCardSheetRenderer {
-    /**
-     * [onSendReceipt] opens the attachment picker of the conversation in the language of the card the receipt is for, and is null
-     * where nothing can be sent.
-     */
+    /** [onSendReceipt] is null when the user cannot send messages. */
     @Composable
     fun Render(
         state: ServiceCardSheetState,

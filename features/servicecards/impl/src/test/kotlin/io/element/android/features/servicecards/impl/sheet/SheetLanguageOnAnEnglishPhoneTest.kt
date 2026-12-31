@@ -28,7 +28,6 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
 class SheetLanguageOnAnEnglishPhoneTest : RobolectricTest() {
-    /** For a card approved in Portuguese, every text and label of its sheets is Portuguese while the phone and the app are in English. */
     @Test
     @Config(qualifiers = "+en")
     fun `the sign-in question and every payment step are drawn in the language of the card`() = runAndroidComposeUiTest<ComponentActivity> {

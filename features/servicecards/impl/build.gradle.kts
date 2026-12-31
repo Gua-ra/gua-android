@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        // Empty in the repository, which turns the feature off.
+        // An empty value disables service cards.
         buildConfigFieldStr(
             "SERVICE_CARD_APPROVALS",
             environmentOrGradleValue("SERVICE_CARD_APPROVALS", "gua.serviceCardApprovals", defaultValue = ""),

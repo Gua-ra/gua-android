@@ -38,7 +38,6 @@ import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 
-/** One name stands for two installed apps: asks which one the person uses. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PaymentTargetDialog(
@@ -50,11 +49,11 @@ internal fun PaymentTargetDialog(
     val locale = LocalServiceLocale.current
     BasicAlertDialog(
         onDismissRequest = { eventSink(PaymentEvent.DismissTargetQuestion) },
-        // The platform's width would break the title on most phones.
+        // With the platform default width, the title wraps on most devices.
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = modifier.padding(horizontal = 28.dp),
     ) {
-        // A dialog is a window of its own, which starts again from the app's language.
+        // A dialog resets to the app language. See ProvideServiceLocale.
         ProvideServiceLocale(locale) {
             Surface(
                 shape = RoundedCornerShape(28.dp),

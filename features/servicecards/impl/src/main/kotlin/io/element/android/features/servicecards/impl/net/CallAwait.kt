@@ -15,7 +15,7 @@ import okhttp3.Response
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
-/** Runs the call and reads its answer with [read] before it resumes, so that cancelling the coroutine also stops a slow body. */
+/** Runs [read] before resuming, because cancellation must also stop the download of the body. */
 internal suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {

@@ -19,20 +19,20 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Duration.Companion.seconds
 
-/** Reads the answers about a payment. One field that breaks a rule refuses the whole answer. */
+/** One invalid field rejects the whole response. */
 object PaymentCodec {
     private const val MAX_OPTIONS = 20
     private const val MAX_CODE = 4096
     private const val MAX_SHOW_SECONDS = 3600L
     private val AMOUNTS = 1L..999_999_999_999L
 
-    // The service chooses the ids; the app only sends them back, in a JSON body.
+    // Unlike a ref, an option id is not part of a URL path and can contain any visible ASCII character.
     private val OPTION_ID = Regex("""[\x21-\x7E]{1,64}""")
     private val CODE = Regex("""[\x20-\x7E]{1,$MAX_CODE}""")
 
     fun decodeOffer(answer: JsonObject): PaymentOffer? = answer.readStrictly { offer() }
 
-    /** [minor] is the amount the person saw: a code for any other amount is refused. */
+    /** Rejects a code for an amount other than [minor], the amount displayed to the user. */
     fun decodeCode(answer: JsonObject, minor: Long): PaymentCodeAnswer.Issued? = answer.readStrictly {
         val payee = fields("payee")
         PaymentCodeAnswer.Issued(
@@ -42,7 +42,7 @@ object PaymentCodec {
             payeeBank = payee.text("bank", MAX_TEXT),
             reference = text("reference", MAX_TEXT),
             balance = balance(minor),
-            // A longer time is shortened rather than refused, since the code only leaves the screen earlier.
+            // A duration above the maximum is capped instead of rejected.
             showFor = whole("show_for", 1..Int.MAX_VALUE.toLong()).coerceAtMost(MAX_SHOW_SECONDS).seconds,
             note = optionalText("note", MAX_TEXT),
         )
@@ -53,7 +53,6 @@ object PaymentCodec {
         PaymentCodeAnswer.Changed(message = text("message", MAX_TEXT), offer = fields("payment").offer())
     }
 
-    /** The two amounts stand beside the one to pay, so they have to add up. Without both there is nothing to show. */
     private fun StrictFields.balance(minor: Long): PaymentBalance? {
         val open = optionalWhole("open", AMOUNTS)
         val after = optionalWhole("after", AMOUNTS)

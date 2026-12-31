@@ -37,7 +37,7 @@ class DefaultServiceConnectionStoreTest {
     private val service = aServiceOrigin()
     private val keys = SimpleSecretKeyRepository()
 
-    /** One file for every store of a test, as after a restart. */
+    /** Shared by all stores of a test to simulate an app restart. */
     private val dataStore: DataStore<Preferences> = FakePreferenceDataStoreFactory().create("test")
 
     @Test
@@ -142,7 +142,6 @@ class DefaultServiceConnectionStoreTest {
         assertThat(createStore().connection(sam, service)).isEqualTo(connection)
     }
 
-    /** Otherwise a caller would end on the service a connection that is still saved. */
     @Test
     fun `a change that cannot be sealed is not reported as done`() = runTest {
         val other = aStoredConnection(service = "https://other.example.org")
@@ -155,7 +154,6 @@ class DefaultServiceConnectionStoreTest {
         assertThat(createStore().connections(sam).first()).containsExactly(aStoredConnection(), other)
     }
 
-    /** Connections in the format of earlier builds, which an update must keep reading. */
     @Test
     fun `a connection saved by earlier builds is read`() {
         val saved = """[{"service":"https://craft.example.org","token":"$A_TOKEN","expiresAt":1797000000000,""" +
@@ -196,7 +194,6 @@ class DefaultServiceConnectionStoreTest {
     )
 }
 
-/** A key store that opens what it sealed before, but cannot seal anything now. */
 private class SealingFails(private val aes: EncryptionDecryptionService = AESEncryptionDecryptionService()) : EncryptionDecryptionService by aes {
     override fun encrypt(key: SecretKey, input: ByteArray): EncryptionResult = throw ProviderException("Keystore operation failed")
 }

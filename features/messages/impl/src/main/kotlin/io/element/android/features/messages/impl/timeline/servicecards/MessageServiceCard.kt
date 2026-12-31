@@ -14,18 +14,15 @@ import io.element.android.features.servicecards.api.card.ServiceCard
 import io.element.android.features.servicecards.api.card.ServiceCardSource
 import io.element.android.features.servicecards.api.card.ServiceLocale
 
-/** A card that passed every check. The message keeps its own text for copy, reply preview, search and notifications. */
 @Immutable
 data class MessageServiceCard(
     val source: ServiceCardSource,
     val card: ServiceCard,
-    /** When the message was sent, in milliseconds since the epoch. */
+    /** Milliseconds since the epoch. */
     val sentAt: Long,
-    /** What to show above the card in place of the whole text, or null when the card stands alone. */
+    /** The message text without the quote that the card replaces, or null when there is no other text. */
     val textAbove: TimelineItemTextContent?,
-    /** The language its approval names, or null for the app language. */
     val locale: ServiceLocale? = null,
-    /** The sender's name in the room, by which the sign-in question names the service. */
     val senderDisplayName: String? = null,
 )
 

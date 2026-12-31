@@ -55,7 +55,7 @@ internal fun MessageComposerView(
         state.eventSink(MessageComposerEvent.SendUri(uri))
     }
 
-    // GUA FORK: both text fields keep the callback they were created with, and the panel is switched on only after that.
+    // GUA FORK: the text fields retain the callback from their first composition, before the feature flag is loaded.
     val currentOnReceiveContent by rememberUpdatedState(onReceiveContent)
 
     fun receiveContent(content: RichContent) {

@@ -74,9 +74,7 @@ fun interface TimelineItemDebugInfoProvider {
     operator fun invoke(): TimelineItemDebugInfo
 }
 
-/**
- * Provides the JSON of the whole event on demand: its latest edit when there is one, `null` for a local echo.
- */
+/** Returns the JSON of the latest edit, or of the original event if it was not edited. Returns `null` for a local echo. */
 fun interface LatestJsonProvider {
     operator fun invoke(): String?
 }

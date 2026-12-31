@@ -64,7 +64,7 @@ class DefaultServiceConnector(
     override fun handleReturn(intent: Intent): Boolean {
         val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && ConnectReturnLink.matches(it) } ?: return false
         val attempt = pending.get()
-        // Any app can open this address, so an intent with another state neither continues nor ends the attempt.
+        // Any app can send this intent. A wrong state must not end the pending attempt.
         if (attempt != null && uri.single("state")?.let(attempt::hasState) == true && pending.compareAndSet(attempt, null)) {
             onReturned(attempt, uri)
         }
@@ -97,7 +97,7 @@ class DefaultServiceConnector(
             } else {
                 ServiceConnectState.Failed(attempt.source, ServiceConnectFailure.Unavailable)
             }
-            // Not when the person has started another attempt, or closed this one, in the meantime.
+            // Keeps the current state when the user closed this attempt or started another one.
             _state.compareAndSet(connecting, result)
         }
     }
@@ -109,9 +109,8 @@ class DefaultServiceConnector(
             else -> return false
         }
         val replaced = store.save(attempt.sessionId, issued.toConnection(attempt.source))
-        // The person waits for the new connection, not for the end of the old one.
         if (replaced != null) appCoroutineScope.launch { api.disconnect(service, replaced.token) }
-        // Checked after saving: a later sign-out finds the saved connection, and an earlier one is noticed here.
+        // Check after saving. If the account signs out later, SignedOutAccountsCleaner removes the connection.
         if (!isSignedIn(attempt.sessionId)) store.remove(attempt.sessionId, service, issued.token)
         val isSaved = store.connection(attempt.sessionId, service)?.token == issued.token
         if (!isSaved) api.disconnect(service, issued.token)
@@ -127,7 +126,6 @@ class DefaultServiceConnector(
 
     private suspend fun isSignedIn(sessionId: SessionId): Boolean = sessionStore.getSession(sessionId.value)?.isTokenValid == true
 
-    /** Null when the parameter is missing or repeated. */
     private fun Uri.single(name: String): String? = getQueryParameters(name).singleOrNull()
 
     private companion object {

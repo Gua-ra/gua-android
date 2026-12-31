@@ -7,7 +7,7 @@
 
 package io.element.android.features.messages.impl.timeline.actions
 
-// The Unicode White_Space set as the message actions spec lists it, so every platform trims the same characters.
+// The White_Space characters listed in the message actions specification. All platforms must trim the same set.
 private val WHITE_SPACE: Set<Char> = buildSet {
     addAll('\u0009'..'\u000D')
     addAll(listOf(' ', '\u0085', '\u00A0', '\u1680'))

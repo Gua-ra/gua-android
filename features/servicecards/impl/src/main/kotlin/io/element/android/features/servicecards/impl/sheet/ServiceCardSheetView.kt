@@ -56,7 +56,6 @@ fun ServiceCardSheetView(
     if (state.content == SheetContent.None) return
     ModalBottomSheet(
         onDismissRequest = { state.eventSink(InternalServiceCardSheetEvent.Dismiss) },
-        // Each content scrolls by itself, below the parts that stay in place.
         scrollable = false,
         sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
@@ -67,7 +66,6 @@ fun ServiceCardSheetView(
         dragHandle = { DragHandle() },
         modifier = modifier,
     ) {
-        // The sheet is a window of its own, which starts again from the app's language.
         ProvideServiceLocale(state.locale) {
             when (val content = state.content) {
                 is SheetContent.ConnectQuestion -> ConnectQuestionView(state = content.state)
@@ -82,7 +80,7 @@ fun ServiceCardSheetView(
     }
 }
 
-/** Lower than the platform's own, which takes the height of another row from a sheet that has to show a whole payment. */
+/** Takes less height than the Material drag handle to leave more room for the payment. */
 @Composable
 private fun DragHandle() {
     Box(

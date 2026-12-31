@@ -24,7 +24,6 @@ import kotlin.math.roundToInt
 
 @Inject
 class StickerImageEncoder {
-    /** An edited picture: trimmed, then fitted into the canvas with a margin. */
     fun encode(source: Bitmap, body: String): StickerFile? {
         val pixels = IntArray(source.width * source.height)
         source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
@@ -41,7 +40,6 @@ class StickerImageEncoder {
         return encodeShrinking(full, canvasSize, body).also { full.recycle() }
     }
 
-    /** A picture from a keyboard: only scaled down to fit the canvas. */
     fun fit(source: Bitmap, body: String): StickerFile {
         val scale = min(1f, StickerGeometry.CANVAS_SIZE.toFloat() / max(source.width, source.height))
         val size = StickerSize((source.width * scale).roundToInt().coerceAtLeast(1), (source.height * scale).roundToInt().coerceAtLeast(1))
@@ -75,7 +73,7 @@ class StickerImageEncoder {
         val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Bitmap.CompressFormat.WEBP_LOSSY
         } else {
-            // Lossy as well below a quality of 100.
+            // WEBP is lossy below a quality of 100.
             @Suppress("DEPRECATION")
             Bitmap.CompressFormat.WEBP
         }

@@ -40,7 +40,7 @@ class RustNotificationSettingsServiceTest {
     }
 
     @Test
-    fun `a rule for an event type has the actions of normal messages, or none`() = runTest {
+    fun `an event type rule uses the default message actions when notifying and no actions otherwise`() = runTest {
         val setCustomPushRule = lambdaRecorder<String, RuleKind, List<Action>, List<PushCondition>, Unit> { _, _, _, _ -> }
         val sut = createRustNotificationSettingsService(FakeFfiNotificationSettings(setCustomPushRuleResult = setCustomPushRule))
 

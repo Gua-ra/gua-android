@@ -33,7 +33,7 @@ import kotlinx.serialization.json.put
 
 private val DEFAULT_PANEL_HEIGHT = 300.dp
 
-// The panel's grabber, tabs and search field.
+/** Grabber, tabs and search field of the panel. */
 private val SEARCHED_PANEL_MIN_HEIGHT = 136.dp
 
 @Composable
@@ -47,20 +47,12 @@ internal fun rememberLastKeyboardHeight(): Dp {
     return if (lastHeight > 0) with(density) { lastHeight.toDp() } else DEFAULT_PANEL_HEIGHT
 }
 
-/**
- * The part of [layoutHeight], the height above the keyboard, that the composer and the open panel leave to the top bar.
- * An expanded panel may cover the top bar, but the keyboard of the panel's search must not push it off the screen.
- * Where they do not all fit, as in landscape, the search field stays.
- */
 internal fun topBarHeightWithPanel(layoutHeight: Dp, heightAbovePanel: Dp, keyboardHeight: Dp): Dp {
     val left = layoutHeight - heightAbovePanel - SEARCHED_PANEL_MIN_HEIGHT
     return min(TopAppBarDefaults.TopAppBarExpandedHeight, keyboardHeight).coerceIn(0.dp, max(left, 0.dp))
 }
 
-/**
- * A sticker's image object, or null when its media is encrypted: a saved sticker is only a URL, with no key to decrypt the file.
- * Values the sender left out stay out, so the timeline's placeholders are not saved as facts about the file.
- */
+/** Null for non-mxc sources and for encrypted media. A saved sticker stores only the URL, without the decryption key. */
 internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
     val url = mediaSource.safeUrl.takeIf { mediaSource.isPlain() && it.startsWith("mxc://") } ?: return null
     return StickerImage(
@@ -69,7 +61,7 @@ internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
         info = buildJsonObject {
             height?.takeIf { it > 0 }?.let { put("h", it) }
             if (isAnimated) put("is_animated", true)
-            // The factory's placeholder for a sticker without a mimetype.
+            // The timeline factory uses this placeholder for a missing mimetype.
             mimeType.takeUnless { it == MimeTypes.Images }?.let { put("mimetype", it) }
             fileSize?.takeIf { it > 0 }?.let { put("size", it) }
             width?.takeIf { it > 0 }?.let { put("w", it) }
@@ -77,5 +69,5 @@ internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
     )
 }
 
-// The SDK gives every source its JSON, `{"url":..}` for plain media and `{"file":{..}}` for encrypted media.
+/** The SDK source JSON is `{"url":..}` for plain media and `{"file":{..}}` for encrypted media. */
 private fun MediaSource.isPlain(): Boolean = json == null || "url" in parseJsonObject(json)

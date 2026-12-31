@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 interface IdentityResetGuard {
     val isHeld: StateFlow<Boolean>
 
-    /** The reset call that is running now, if any. */
     val runningReset: Deferred<Result<Unit>>?
 
     /**

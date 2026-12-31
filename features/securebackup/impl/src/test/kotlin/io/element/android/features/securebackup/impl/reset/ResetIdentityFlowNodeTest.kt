@@ -46,7 +46,7 @@ class ResetIdentityFlowNodeTest : RobolectricTest() {
     private var verificationCallback: OutgoingVerificationEntryPoint.Callback? = null
 
     @Test
-    fun `a reopened screen closes when the reset that an earlier one started lands`() = runTest {
+    fun `closes a reopened screen when the running reset succeeds`() = runTest {
         val running = CompletableDeferred<Result<Unit>>()
         guard.runningReset = running
         val sut = createFlowNode()
@@ -64,7 +64,7 @@ class ResetIdentityFlowNodeTest : RobolectricTest() {
     }
 
     @Test
-    fun `a reopened screen shows the progress for a limited time and still closes when the reset lands`() = runTest {
+    fun `hides the progress dialog after a timeout and still closes the screen when the running reset succeeds`() = runTest {
         val running = CompletableDeferred<Result<Unit>>()
         guard.runningReset = running
         val sut = createFlowNode()
@@ -80,7 +80,7 @@ class ResetIdentityFlowNodeTest : RobolectricTest() {
     }
 
     @Test
-    fun `a reopened screen stays open when the reset that an earlier one started fails`() = runTest {
+    fun `keeps a reopened screen open when the earlier reset fails`() = runTest {
         guard.runningReset = CompletableDeferred(Result.failure(IllegalStateException("refused")))
         createFlowNode().joinRunningReset()
         runCurrent()
@@ -89,7 +89,7 @@ class ResetIdentityFlowNodeTest : RobolectricTest() {
     }
 
     @Test
-    fun `keys that arrive from another device settle an earlier reset that failed`() = runTest {
+    fun `clears the pending reset after the keys are received from another device`() = runTest {
         pendingStore.markPending()
         val sut = createFlowNode()
         sut.resolve(ResetIdentityFlowNode.NavTarget.RecoverFromOtherDevice, aBuildContext())

@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.element.android.compound.theme.ElementTheme
 
-/** An amount with its currency [symbol] small and raised. */
 @Composable
 fun ServiceAmountText(
     text: String,
@@ -42,14 +41,14 @@ fun ServiceAmountText(
             if (symbol != null && symbolStart >= 0) {
                 val symbolEnd = symbolStart + symbol.length
                 addStyle(symbolStyle, symbolStart, symbolEnd)
-                // A space of the amount's own size would look too wide beside the small symbol.
+                // A full-size space is too wide next to the small symbol.
                 val spaceStyle = SpanStyle(fontSize = 0.65.em, letterSpacing = 0.em)
                 if (text.getOrNull(symbolStart - 1).isSpace()) addStyle(spaceStyle, symbolStart - 1, symbolStart)
                 if (text.getOrNull(symbolEnd).isSpace()) addStyle(spaceStyle, symbolEnd, symbolEnd + 1)
             }
         },
         style = style.copy(color = ElementTheme.colors.textPrimary),
-        // An amount in two lines, or without its end, would read as another one.
+        // A wrapped or truncated amount can be read as a different amount.
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
         modifier = modifier,

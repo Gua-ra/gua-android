@@ -179,7 +179,7 @@ class ConnectQuestionPresenterTest {
         createPresenter(reason).test {
             awaitItem().eventSink(ConnectQuestionEvent.SignIn)
             connector.state.value = ServiceConnectState.Connected(target.source)
-            // It stays busy until the sheet goes on.
+            // The question keeps loading until the sheet shows the next content.
             assertThat(awaitConnecting().isConnecting).isTrue()
             cancelAndIgnoreRemainingEvents()
         }

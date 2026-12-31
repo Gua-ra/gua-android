@@ -48,7 +48,7 @@ class DefaultStickerSender(
 
     private suspend fun sendRaw(content: String): Result<EventId> {
         if (room.roomCoroutineScope.isActive) return room.sendRaw(StickerContent.EVENT_TYPE, content)
-        // The screen's room closes with the screen, which can be left while a sticker uploads.
+        // The injected room is closed if the user left the screen during the upload. Open another instance to send the event.
         return runCatchingExceptions { matrixClient.getJoinedRoom(room.roomId) ?: error("The room ${room.roomId} could not be opened") }
             .flatMap { ownRoom -> ownRoom.use { it.sendRaw(StickerContent.EVENT_TYPE, content) } }
     }

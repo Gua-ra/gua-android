@@ -50,10 +50,7 @@ internal fun StickerImageView(
     AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier, contentScale = ContentScale.Fit)
 }
 
-/**
- * Provider media only ever loads through the GIF client, never the app's own image loader.
- * Without [play] it shows the first frame only; a GIF the user opened plays whatever the setting.
- */
+/** [imageLoader] must use `GifHttpClient`. The default loader would bypass its proxy and host allowlist. */
 @Composable
 internal fun GifImageView(
     file: GifFile,

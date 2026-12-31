@@ -24,10 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Deletes the connections of accounts that are not signed in. It compares with the sessions rather than waiting for a sign-out event, so a
- * sign-out that the app did not live to clean up is caught at its next start.
- */
+/** Compares the saved accounts with the session store, because a sign-out event is lost when the app stops before handling it. */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class)
 class SignedOutAccountsCleaner(
@@ -53,7 +50,6 @@ class SignedOutAccountsCleaner(
     private suspend fun onSignedInAccounts(sessionIds: Set<SessionId>) {
         store.retainAccounts(sessionIds).forEach { connection ->
             val service = connection.origin() ?: return@forEach
-            // The app has already forgotten the token, so nothing waits for the service.
             appCoroutineScope.launch { api.disconnect(service, connection.token) }
         }
     }

@@ -42,7 +42,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         }
         val request = Request.Builder().url(service.endpoint("connection")).post(OneShotJson(body))
         return when (val result = send(request) { answer -> answer.json.toIssuedToken() }) {
-            // Nothing was connected yet, so these only say that this exchange was refused.
+            // No connection exists yet. These statuses mean that the code was rejected.
             ApiResult.Unauthorized,
             ApiResult.NotFound -> ApiResult.Failed()
             else -> result
@@ -93,7 +93,6 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
     private fun get(service: ServiceOrigin, token: String, vararg path: String): Request.Builder =
         Request.Builder().url(service.endpoint(*path)).withToken(token)
 
-    /** [decode] returns null for an answer that breaks a rule. */
     private suspend fun <T : Any> send(
         request: Request.Builder,
         maxBytes: Long = MAX_ANSWER_BYTES,
@@ -118,14 +117,14 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
     private fun Response.jsonAnswer(maxBytes: Long): JsonAnswer? {
         val type = body.contentType()
         if (type?.type != "application" || type.subtype != "json") return null
-        // Counted after decompression, whatever length the answer declares.
+        // The limit applies to the decompressed body. Content-Length is not reliable.
         val source = body.source()
         if (source.request(maxBytes + 1)) return null
         val text = source.readUtf8()
         return parseJsonObject(text)?.let { json -> JsonAnswer(status = code, text = text, json = json) }
     }
 
-    /** Only the form in seconds is read; a date waits for the default time. */
+    /** Supports a delay in seconds only. An HTTP date results in [DEFAULT_RETRY_AFTER]. */
     private fun Response.retryAfter(): Duration {
         val seconds = header("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
         return (seconds?.seconds ?: DEFAULT_RETRY_AFTER).coerceAtMost(MAX_RETRY_AFTER)
@@ -149,7 +148,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         override fun toString(): String = "JsonAnswer(redacted)"
     }
 
-    /** Never sent twice for one call: a connection code works once, and each payment code is a new one. */
+    /** Body that OkHttp must not send twice. A connection code is valid once, and each payment code request issues a new code. */
     private class OneShotJson(json: JsonObject) : RequestBody() {
         private val bytes = json.toString().toByteArray()
 
@@ -178,7 +177,7 @@ class DefaultServiceCardApi(private val httpClient: ServiceCardHttpClient) : Ser
         val MAX_RETRY_AFTER = 3600.seconds
         val JSON_TYPE = "application/json".toMediaType()
 
-        // What a header can hold; the service issues far shorter ones.
+        // Visible ASCII, as allowed in a header. Tokens issued by services are much shorter than the maximum.
         val TOKEN = Regex("[\\x21-\\x7E]{16,1024}")
     }
 }

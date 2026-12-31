@@ -7,10 +7,7 @@
 
 package io.element.android.features.messages.impl.timeline.actions
 
-/**
- * The URL grammar of the message actions spec, checked on the raw string.
- * URL parsers disagree with each other, so no parser is used.
- */
+/** URL grammar of the message actions specification. Do not use a URL parser: parsers disagree on edge cases. */
 internal object MessageActionUrl {
     private const val MAX_LENGTH = 2048
     private const val SCHEME = "https://"
@@ -44,7 +41,6 @@ internal object MessageActionUrl {
             port.toInt() <= MAX_PORT
     }
 
-    // The tail starts with one of AUTHORITY_ENDS, which TAIL_SYMBOLS also allows.
     private fun isValidTail(tail: String): Boolean {
         var index = 0
         while (index < tail.length) {

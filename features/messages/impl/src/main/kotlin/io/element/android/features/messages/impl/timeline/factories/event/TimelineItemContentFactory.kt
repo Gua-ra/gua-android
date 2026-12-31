@@ -75,7 +75,7 @@ class TimelineItemContentFactory(
             senderProfile = eventTimelineItem.senderProfile,
             roomMembers = roomMembers,
         )
-        // GUA FORK: a card is added here, where the whole event is known; summaries and previews never get one.
+        // GUA FORK: service cards are created only for timeline events. Summaries and previews use the other overload.
         if (content !is TimelineItemTextContent) return content
         val serviceCard = serviceCardFactory.create(eventTimelineItem, content) ?: return content
         return content.copy(serviceCard = serviceCard)
@@ -84,7 +84,7 @@ class TimelineItemContentFactory(
     suspend fun create(
         itemContent: EventContent,
         eventId: EventId?,
-        // GUA FORK: null for summaries and previews, which keep the fallback link and show no actions.
+        // GUA FORK: null for summaries and previews, whose content retains the fallback link and has no actions.
         latestJsonProvider: LatestJsonProvider? = null,
         isEditable: Boolean,
         sender: UserId,

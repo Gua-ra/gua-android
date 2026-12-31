@@ -21,10 +21,8 @@ class FakeServiceCardApi(
     var paymentSheetResult: suspend () -> ApiResult<PaymentSheet> = { lambdaError() },
     var disconnectResult: suspend () -> Unit = {},
 ) : ServiceCardApi {
-    /** The tokens the services were asked to end. */
     val disconnected = mutableListOf<String>()
 
-    /** The refs that were asked for, in order. */
     val cardRequests = mutableListOf<String>()
 
     override suspend fun connect(service: ServiceOrigin, code: String, verifier: String) = connectResult(code, verifier)

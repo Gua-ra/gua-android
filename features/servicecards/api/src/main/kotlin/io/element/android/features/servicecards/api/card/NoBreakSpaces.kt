@@ -9,5 +9,5 @@ package io.element.android.features.servicecards.api.card
 
 private val SPACE_THAT_HOLDS = Regex("""(?<=\p{Sc}) (?=\d)|(?<=\d) (?=\p{Sc})| (?=· )""")
 
-/** Keeps a currency sign on the line of its number, and a separating dot from starting a line. The text keeps its length. */
+/** Prevents a line break between a currency sign and its number, and before a middle dot. */
 fun String.withNoBreakSpaces(): String = replace(SPACE_THAT_HOLDS, "\u00A0")

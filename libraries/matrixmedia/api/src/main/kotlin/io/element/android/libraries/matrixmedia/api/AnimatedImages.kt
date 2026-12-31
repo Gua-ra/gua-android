@@ -20,28 +20,22 @@ import coil3.gif.isGif
 import coil3.request.ImageRequest
 import coil3.request.Options
 
-/**
- * The GIF autoplay switch in Media settings: the one check for GIFs and animated stickers that play on their own,
- * whatever the system animation settings. A GIF the user opens plays either way.
- */
+/** The GIF autoplay setting, independent of the system animation scale. */
 val LocalPlayGifsAutomatically = compositionLocalOf { true }
 
-/** [data] as it is when it may play, otherwise a request for its first frame only. */
 fun Context.animatedImageModel(data: Any, play: Boolean): Any = if (play) {
     data
 } else {
     ImageRequest.Builder(this).data(data).firstFrameOnly().build()
 }
 
-/** Decodes only the first frame of an animated image, cached apart from the animated image. */
 fun ImageRequest.Builder.firstFrameOnly(): ImageRequest.Builder = this
     .decoderFactory(FirstFrameDecoderFactory)
     .memoryCacheKeyExtra("frame", "first")
 
 /**
- * Decodes a GIF, animated WebP or animated HEIF as a still of its first frame. It declines anything else, so an SVG or a
- * still image goes on to the image loader's own decoders as if no first frame had been asked for.
- * A single instance, so two first-frame requests for the same data are equal and a recomposition does not reload the image.
+ * Decodes only the first frame of animated formats. Returns null for other formats, which fall back to Coil's registered decoders.
+ * Must be a singleton, because Coil reloads the image when the decoder factory of a request changes.
  */
 object FirstFrameDecoderFactory : Decoder.Factory {
     private val bitmapFactoryDecoderFactory = BitmapFactoryDecoder.Factory()

@@ -55,14 +55,14 @@ class ServiceCardPresenter(
     private val message = requireNotNull(content.serviceCard) { "Only a message with a card has this presenter" }
     private val card = message.card
 
-    /** The language of the card's approval, which its dates follow too. Null for the app language. */
+    /** Null for the app language. */
     private val locale = message.locale?.locale
 
     @Composable
     override fun present(): ServiceCardViewState {
         val scope = rememberCoroutineScope()
         val liveCard = card.ref?.let { ref -> liveCard(ref) } ?: LiveCardState.NotConnected
-        // Cards without a ref too: a confirmation has none, yet it reports a change.
+        // Include cards without a ref, such as a payment confirmation. The payment changes the values of other cards.
         LaunchedEffect(message.source, message.sentAt) { service.cardSeen(message.source, message.sentAt) }
 
         fun handleEvent(event: ServiceCardViewEvent) {
@@ -80,7 +80,7 @@ class ServiceCardPresenter(
         )
     }
 
-    /** A message that was built again has a new presenter in the same place: its card goes on, unless an edit made it another one. */
+    /** Keyed by source and [ref] to keep the state when the timeline recreates the presenter of the same card. */
     @Composable
     private fun liveCard(ref: String): LiveCardState = key(message.source, ref) {
         val states = remember { service.liveCard(message.source, ref) }
@@ -100,7 +100,7 @@ class ServiceCardPresenter(
 
     private fun payAction(liveCard: LiveCardState): CardPayAction = when {
         card.payUrl == null -> CardPayAction.None
-        // Without a reference there is nothing to ask the service about, so its own page takes the payment.
+        // Payment requests need a ref.
         card.ref == null -> CardPayAction.OpenUrl
         else -> when (liveCard) {
             LiveCardState.NotConnected -> CardPayAction.Connect
@@ -130,13 +130,13 @@ class ServiceCardPresenter(
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(it).format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
     } ?: dateFormatter.format(epochMillis, DateFormatterMode.TimeOnly)
 
-    /** The day inside a sentence. [DateFormatterMode.Day] has the day of the week too, and starts with a capital. */
+    /** Formats a date for use inside a sentence. [DateFormatterMode.Day] includes the weekday and starts with a capital letter. */
     private fun formatDay(day: LocalDate): String {
         val locale = locale ?: Locale.getDefault()
         val isThisYear = day.year == clock.epochMillis().toLocalDate().year
         val pattern = DateFormat.getBestDateTimePattern(locale, if (isThisYear) "dMMMM" else "dMMMMy")
         val text = DateTimeFormatter.ofPattern(pattern, locale).format(day)
-        // In these languages the first day of a month is an ordinal, which their patterns leave out.
+        // Portuguese and French write the first day of the month as an ordinal. The locale patterns do not.
         val firstDay = FIRST_DAY_OF_MONTH[locale.language]
         return if (day.dayOfMonth == 1 && firstDay != null) text.replaceFirst("1", firstDay) else text
     }

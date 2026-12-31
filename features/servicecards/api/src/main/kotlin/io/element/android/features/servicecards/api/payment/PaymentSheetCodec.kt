@@ -17,10 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.util.Currency
 import java.util.Locale
 
-/**
- * Reads the texts and apps of the payment sheet. A [PaymentSheetText] that is missing, or an app that could open anything but a listed
- * package, refuses the whole sheet. Only a logo or a colour that cannot be used is left out.
- */
+/** A missing [PaymentSheetText] or an invalid package name rejects the whole sheet. An invalid logo or colour is ignored. */
 object PaymentSheetCodec {
     private const val VERSION = 1L
     private const val MAX_TEXT = 240
@@ -38,7 +35,7 @@ object PaymentSheetCodec {
         whole("v", VERSION..VERSION)
         val apps = fieldsList("apps", MAX_APPS).map { app -> app.toApp() }
         val texts = fields("texts")
-        // The ids of targets name the app that was opened last, so they are unique in the whole sheet.
+        // Target ids must be unique in the whole sheet.
         requireDistinct(apps.map { it.id })
         requireDistinct(apps.flatMap { app -> app.targets.map { it.id } })
         PaymentSheet(
@@ -46,7 +43,7 @@ object PaymentSheetCodec {
             currency = currency(string("currency")),
             texts = PaymentSheetTexts(
                 values = PaymentSheetText.entries.associateWith { texts.freeText(it.key, MAX_TEXT) }.toImmutableMap(),
-                // Unlike optionalFreeText, this refuses a blank one.
+                // A blank text is invalid. optionalFreeText would accept it as missing.
                 selectedOther = texts.optionalString(SELECTED_OTHER)?.let { texts.freeText(SELECTED_OTHER, MAX_TEXT) },
             ),
             apps = apps.toImmutableList(),
@@ -75,7 +72,7 @@ object PaymentSheetCodec {
         switchText = freeText("switch", MAX_TEXT),
     )
 
-    // The links for iOS are not read at all, so no web address can reach a view here.
+    // Do not read the iOS links of the response. A target must not contain a URL.
     private fun StrictFields.toTarget() = PaymentTarget(
         id = id(),
         name = freeText("name", MAX_TEXT),
@@ -102,7 +99,7 @@ object PaymentSheetCodec {
         } catch (_: IllegalArgumentException) {
             null
         }
-        // Codes that are not money, such as XXX, have no minor unit.
+        // Codes that are not currencies, such as XXX, have no minor unit.
         return currency?.takeIf { it.defaultFractionDigits >= 0 } ?: throw InvalidFieldException("currency")
     }
 }

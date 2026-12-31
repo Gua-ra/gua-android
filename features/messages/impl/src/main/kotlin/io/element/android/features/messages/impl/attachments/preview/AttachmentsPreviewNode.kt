@@ -48,7 +48,6 @@ class AttachmentsPreviewNode(
         val attachments: ImmutableList<Attachment>,
         val timelineMode: Timeline.Mode,
         val inReplyToEventId: EventId?,
-        /** GUA FORK: a receipt for a service's card is previewed in that card's language. */
         val serviceLocale: ServiceLocale?,
     ) : NodeInputs
 
@@ -74,7 +73,7 @@ class AttachmentsPreviewNode(
             colors = colors,
         ) {
             val state = presenter.present()
-            // GUA FORK
+            // GUA FORK: payment receipts use the approved service locale.
             ProvideServiceLocale(inputs.serviceLocale) {
                 AttachmentsPreviewView(
                     state = state,

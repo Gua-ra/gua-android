@@ -13,7 +13,7 @@ import io.element.android.features.messages.impl.MessagesState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.servicecards.api.sheet.ServiceCardSheetRenderer
 
-/** What the cards of this conversation open above it. A receipt goes the way of an attachment, so it needs the composer. */
+/** Receipts are sent as attachments and require the composer. */
 @Composable
 internal fun ServiceCardSheet(
     renderer: ServiceCardSheetRenderer,

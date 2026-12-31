@@ -5,10 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Checks check-links.mjs: the static credit checks on the real photos.json and manifest.json and on broken copies,
-// and the online checks against a fake fetch. Nothing here opens the network.
-//
-//   node --test tools/wallpapers/check-links.test.mjs
+// Usage: node --test tools/wallpapers/check-links.test.mjs
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,7 +40,6 @@ after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: tr
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const realData = () => ({ photos: readJson(DEFAULT_PHOTOS), manifest: readJson(DEFAULT_MANIFEST) });
 
-// The Smiling Maned Wolf credit as it shipped before the bundled notice: a licence_url into this repository, no notice.
 function withOldSmilingCredit({ photos, manifest }) {
   for (const credit of [photos.photos.find((p) => p.id === SMILING), manifest.artworks.find((a) => a.id === SMILING).credit]) {
     credit.licence_url = OLD_LICENCE_URL;
@@ -60,7 +56,6 @@ function onePhoto(credit = {}) {
   };
 }
 
-// Answers each URL from a list of replies, one per request, and records every call.
 function fakeFetch(routes) {
   const calls = [];
   let active = 0;
@@ -101,12 +96,12 @@ async function runOnline(data, routes) {
 const lineFor = (lines, url) => lines.find((line) => !line.includes(' static: ') && line.includes(` ${url} `));
 
 describe('static checks', () => {
-  it('pass on photos.json and the Android manifest', () => {
+  it('accepts the committed photos.json and Android manifest', () => {
     const { photos, manifest } = realData();
     assert.deepEqual(staticProblems(photos, manifest), []);
   });
 
-  it('fail on the old Smiling Maned Wolf credit, naming the github.com link and the missing notice', () => {
+  it('rejects an "All rights reserved" credit with a GitHub licence URL and no bundled notice', () => {
     const { photos, manifest } = withOldSmilingCredit(realData());
     const problems = staticProblems(photos, manifest);
     for (const file of ['photos.json', 'manifest.json']) {
@@ -118,13 +113,13 @@ describe('static checks', () => {
     }
   });
 
-  it('reject an http link', () => {
+  it('rejects an HTTP link', () => {
     const { photos, manifest } = onePhoto({ licence_url: 'http://creativecommons.org/publicdomain/zero/1.0/' });
     const problems = staticProblems(photos, manifest);
     assert.ok(problems.some((p) => /licence_url http:\/\/creativecommons\.org\S* is not https/.test(p)), problems.join('\n'));
   });
 
-  it('reject a host off the list and a repository host', () => {
+  it('rejects links to code repositories and to hosts outside the allowlist', () => {
     for (const [link, expected] of [
       ['https://example.org/photo', /is on example\.org, not on creativecommons\.org/],
       ['https://www.flickr.com/photos/x/1', /is on www\.flickr\.com/],
@@ -137,7 +132,7 @@ describe('static checks', () => {
     }
   });
 
-  it('reject a missing or empty author or licence, also on a dark part', () => {
+  it('rejects a missing or empty author or licence, including in dark credits', () => {
     const empty = onePhoto({ author: '  ' });
     assert.ok(staticProblems(empty.photos, empty.manifest).some((p) => p === 'photos.json photo-quebec-ice: author is missing or empty'));
     assert.ok(staticProblems(empty.photos, empty.manifest).some((p) => p === 'manifest.json photo-quebec-ice: author is missing or empty'));
@@ -150,7 +145,7 @@ describe('static checks', () => {
     assert.ok(problems.some((p) => /^manifest\.json \S+ \(dark\): author is missing or empty$/.test(p)), problems.join('\n'));
   });
 
-  it('reject credits that differ between photos.json and the manifest', () => {
+  it('rejects credits that differ between photos.json and the manifest', () => {
     const { photos, manifest } = onePhoto();
     manifest.artworks[0].credit.author = 'Wilfredo Rodriguez (Wilfredor)';
     manifest.artworks[0].credit.licence_notice = 'LicenseRef-Other';
@@ -161,7 +156,7 @@ describe('static checks', () => {
     assert.ok(problems.includes('photo-quebec-ice: licence_notice differs: photos.json null, manifest.json "LicenseRef-Other"'));
   });
 
-  it('reject a photo listed on one side only', () => {
+  it('rejects a photo that is missing from photos.json or the manifest', () => {
     const { photos, manifest } = onePhoto();
     manifest.artworks[0].id = 'photo-other';
     const problems = staticProblems(photos, manifest);
@@ -169,14 +164,14 @@ describe('static checks', () => {
     assert.ok(problems.includes('photos.json: no photo photo-other, which manifest.json lists'));
   });
 
-  it('reject "All rights reserved" with a licence URL even on an allowed host', () => {
+  it('rejects a licence URL on an "All rights reserved" credit, even on an allowed host', () => {
     const { photos, manifest } = onePhoto({ licence: 'All rights reserved', licence_notice: 'LicenseRef-Gabriel-Bonfa-Photo' });
     const problems = staticProblems(photos, manifest);
     assert.ok(problems.some((p) => p.includes(`"All rights reserved" has a licence_url (${CC0_URL})`)), problems.join('\n'));
     assert.ok(!problems.some((p) => p.includes('no licence_notice')), problems.join('\n'));
   });
 
-  it('collect each licence and source link once and leave original_url out', () => {
+  it('collects each licence and source link once and excludes original_url', () => {
     const { photos, manifest } = realData();
     const links = creditLinks(photos, manifest);
     const expected = new Set(photos.photos.flatMap((p) => [p, p.dark]).filter(Boolean).flatMap((v) => [v.licence_url, v.source_url]).filter(Boolean));
@@ -185,7 +180,7 @@ describe('static checks', () => {
     assert.ok(![...links.keys()].some((url) => /upload\.wikimedia\.org|ids\.si\.edu/.test(url)));
   });
 
-  it('exit 1 from the command line on broken files and 0 on good ones, with --offline', async () => {
+  it('returns exit code 1 for invalid credits and 0 for valid credits in offline mode', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gua-check-links-'));
     roots.push(root);
     const write = (name, data) => {
@@ -202,8 +197,8 @@ describe('static checks', () => {
   });
 });
 
-describe('online checks with a fake fetch', () => {
-  it('pass when the deed and the source page show the licence and author, one request at a time with a pause', async () => {
+describe('online checks', () => {
+  it('accepts pages that show the expected licence and author, requesting them sequentially with a pause', async () => {
     const result = await runOnline(onePhoto(), { [CC0_URL]: { body: CC0_DEED }, [SOURCE_URL]: { body: SOURCE_PAGE } });
     assert.equal(result.code, 0, result.lines.join('\n'));
     assert.equal(result.calls.length, 2);
@@ -218,7 +213,7 @@ describe('online checks with a fake fetch', () => {
     assert.equal(lineFor(result.lines, SOURCE_URL), `ok      ${SOURCE_URL}  200, found "Wilfredo Rodríguez (Wilfredor)", "CC0 1.0"`);
   });
 
-  it('fail on a redirect, a 404 and an answer from another address', async () => {
+  it('fails on a redirect, a 404 response or a response from a different URL', async () => {
     const deedEn = `${CC0_URL}deed.en`;
     for (const [reply, expected] of [
       [{ status: 301, headers: { location: deedEn } }, `301 redirect to ${deedEn}`],
@@ -231,7 +226,7 @@ describe('online checks with a fake fetch', () => {
     }
   });
 
-  it('report the old github.com licence link failing', async () => {
+  it('reports the github.com licence link as the only link failure', async () => {
     const data = withOldSmilingCredit(realData());
     const everyMarker = '<title>CC0 1.0 Universal Attribution 4.0 International</title>CC0 1.0 usage--cc0 '
       + data.photos.photos.flatMap((p) => [p.author, p.dark?.author]).filter(Boolean).join(' ');
@@ -244,7 +239,7 @@ describe('online checks with a fake fetch', () => {
     assert.ok(result.sleeps.length === result.calls.length - 1 && result.sleeps.every((ms) => ms >= PAUSE_MS));
   });
 
-  it('retry a 429 after Retry-After and a 503 after a default wait', async () => {
+  it('retries a 429 after the Retry-After delay and a 503 without Retry-After after the default delay', async () => {
     const result = await runOnline(onePhoto(), {
       [CC0_URL]: [{ status: 429, headers: { 'retry-after': '7' } }, { body: CC0_DEED }],
       [SOURCE_URL]: [{ status: 503 }, { body: SOURCE_PAGE }],
@@ -254,7 +249,7 @@ describe('online checks with a fake fetch', () => {
     assert.deepEqual(result.sleeps, [7000, PAUSE_MS, 5000]);
   });
 
-  it('give up after three attempts or a Retry-After over 60 s, as a network failure', async () => {
+  it('reports a network failure after three attempts or when Retry-After exceeds 60 s', async () => {
     const tooLong = await runOnline(onePhoto(), {
       [CC0_URL]: [{ status: 429, headers: { 'retry-after': '120' } }],
       [SOURCE_URL]: { body: SOURCE_PAGE },
@@ -272,7 +267,7 @@ describe('online checks with a fake fetch', () => {
     assert.match(lineFor(busy.lines, CC0_URL), /^NETWORK .*503 after 3 attempts$/);
   });
 
-  it('exit 2 when a server does not answer, and 1 when a check also fails', async () => {
+  it('returns exit code 2 for network failures only and 1 when a check also fails', async () => {
     const dns = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) });
     const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
     const down = await runOnline(onePhoto(), { [CC0_URL]: dns, [SOURCE_URL]: timeout });
@@ -285,7 +280,7 @@ describe('online checks with a fake fetch', () => {
     assert.equal(mixed.code, 1, mixed.lines.join('\n'));
   });
 
-  it('require the author on the source page, ignoring diacritics, case and entities', async () => {
+  it('requires the author on the source page, ignoring diacritics, case and HTML entities', async () => {
     const page = (text) => ({ body: `<p>${text}</p><p>CC0 1.0 Universal Public Domain Dedication</p>` });
     const cases = [
       ['Wilfredo Rodríguez (Wilfredor)', 'WILFREDO RODRIGUEZ (wilfredor)', 0],
@@ -303,9 +298,9 @@ describe('online checks with a fake fetch', () => {
     }
   });
 
-  it('require the licence: a deed in its title, Commons and the National Zoo in the page', async () => {
+  it('requires the licence marker in the title of a deed and in the markup of a Commons or National Zoo page', async () => {
     const byOnCc0Deed = await runOnline(onePhoto({ licence: 'CC BY 4.0', licence_url: CC0_URL, source_url: null }), { [CC0_URL]: { body: CC0_DEED } });
-    assert.equal(byOnCc0Deed.code, 1, 'the CC0 deed footer names Attribution 4.0 International, but its title does not');
+    assert.equal(byOnCc0Deed.code, 1, 'the CC0 deed mentions Attribution 4.0 International only in its footer');
     assert.match(lineFor(byOnCc0Deed.lines, CC0_URL), /title does not show "Attribution 4\.0 International" \(CC BY 4\.0\)/);
 
     const by = await runOnline(onePhoto({ licence: 'CC BY 4.0', licence_url: CC_BY_URL, source_url: null }), { [CC_BY_URL]: { body: CC_BY_DEED } });
@@ -324,7 +319,7 @@ describe('online checks with a fake fetch', () => {
     assert.equal((await zoo(`${credit}<dt>Metadata Usage</dt><dd>CC0</dd>`)).code, 1);
   });
 
-  it('never open a link that is not https', async () => {
+  it('does not request a non-HTTPS link', async () => {
     const result = await runOnline(onePhoto({ source_url: 'http://commons.wikimedia.org/wiki/File:X.jpg' }), { [CC0_URL]: { body: CC0_DEED } });
     assert.equal(result.code, 1);
     assert.match(lineFor(result.lines, 'http://commons.wikimedia.org/wiki/File:X.jpg'), /^FAIL .*not https, not opened$/);

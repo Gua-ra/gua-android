@@ -17,7 +17,6 @@ import androidx.compose.ui.layout.ScaleFactor
 import io.element.android.libraries.designsystem.components.blurhash.rememberBlurHashImage
 import kotlin.math.max
 
-/** A loading photo's blurhash, cropped and aligned as the [width] x [height] photo will be. */
 @Composable
 fun ChatBackgroundBlurHash(
     blurhash: String?,
@@ -37,7 +36,7 @@ fun ChatBackgroundBlurHash(
     )
 }
 
-/** Stretches a blurhash to its photo's shape while drawing, as a layout cannot be as long as a 1 x 8192 photo covering the screen. */
+/** Applies the photo's aspect ratio during drawing, because layout constraints cannot represent ratios such as 1 x 8192. */
 internal data class PhotoShapeCrop(private val width: Int, private val height: Int) : ContentScale {
     override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
         val scale = max(dstSize.width / width, dstSize.height / height)

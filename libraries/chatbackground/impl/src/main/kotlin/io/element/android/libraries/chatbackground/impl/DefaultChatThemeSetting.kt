@@ -53,7 +53,7 @@ internal const val CHAT_THEME_ACCOUNT_DATA_TYPE = "global.gua.chat_theme"
 internal val CHAT_THEME_REFRESH_INTERVAL = 5.seconds
 internal val CHAT_THEME_ECHO_TIMEOUT = 30.seconds
 
-/** One for the settings of all session graphs, as those of one client keep their photos in the same directory. */
+/** Shared by all session graphs, because graphs of the same client use the same photo directory. */
 private val photoMutex = Mutex()
 
 @SingleIn(SessionScope::class)
@@ -80,7 +80,7 @@ class DefaultChatThemeSetting(
     private var writesInFlight = 0
     private var unechoedWrite: String? = null
 
-    // Tells writes apart where the content cannot: every empty theme is the same string.
+    /** Also identifies the latest write, because the content of consecutive writes can be identical. */
     private var successfulWrites = 0L
     private var restartedSinceWrite = false
     private var isEchoOverdue = false
@@ -88,14 +88,13 @@ class DefaultChatThemeSetting(
     private var hasSynced = false
     private var lastStored: String? = null
 
-    /** [lastStored] or a write in flight. Edits start from it. */
     private var shownContent: String? = null
     private var localPhoto: LocalDefaultPhoto? = null
 
-    /** One entry per write in flight that replaces the kept photo. */
+    /** File names of photos being replaced. Each in-flight write that replaces a photo adds one entry. */
     private val photosBeingReplaced = mutableListOf<String>()
 
-    /** Set by the first read or stored write. Until then the content shown is only the cached one, or none. */
+    /** True after the stored default has been read or written successfully. Loading the cached content does not set it. */
     private var isKnown = false
 
     override fun preload() {
@@ -113,7 +112,7 @@ class DefaultChatThemeSetting(
             refresh(isAfterSync = false)
         }
         val roomListService = matrixClient.roomListService
-        // The SDK cannot observe a custom account data type, so the local store is read again after syncs.
+        // The SDK cannot observe custom account data types. Read the local store again after each sync.
         val refreshRequests = Channel<Unit>(Channel.CONFLATED)
         merge(
             roomListService.syncUpdates.onEach { synchronized(lock) { hasSynced = true } },
@@ -123,7 +122,7 @@ class DefaultChatThemeSetting(
                 .map { },
         )
             .onEach {
-                // Noted here because the refresh can run seconds later, when an older sync would pass for a newer one.
+                // Record the sync on receipt. The refresh is throttled and may run after the echo timeout even if the sync preceded it.
                 synchronized(lock) { if (isEchoOverdue) hasSyncedSinceOverdue = true }
                 refreshRequests.trySend(Unit)
             }
@@ -146,7 +145,6 @@ class DefaultChatThemeSetting(
             return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
         }
         val (request, content, replacedPhoto) = synchronized(lock) {
-            // Any edit but bubbles drops the kept photo once its write succeeds.
             val replacedPhoto = localPhoto.takeIf { edit !is ChatThemeEdit.Bubbles }
             replacedPhoto?.let { photosBeingReplaced += it.fileName }
             val content = ChatThemeContent.applyEdit(shownContent, edit, ChatThemeEditTarget.AccountData)
@@ -161,7 +159,7 @@ class DefaultChatThemeSetting(
 
     override suspend fun setLocalPhoto(photo: ChatBackgroundPhotoUpload, dim: Int, alignX: Int, alignY: Int): Result<Unit> {
         loadedPhoto.await()
-        // Without the wallpaper the photo replaces, the first read after a sync looks like a newer choice and drops the photo.
+        // The basis must be the identity of the stored wallpaper. Otherwise the first refresh after a sync deletes the photo.
         if (!hasContentToEdit()) {
             return Result.failure(IllegalStateException("The stored default chat theme has not been read yet"))
         }
@@ -187,7 +185,7 @@ class DefaultChatThemeSetting(
         }.await()
     }
 
-    // Guarded by photoMutex. The record is saved first, so a photo that shows is never one the next session forgets.
+    /** Requires photoMutex. The record must be saved first, because the next session deletes photo files that have no record. */
     private suspend fun keep(photo: LocalDefaultPhoto): Result<Unit> {
         cache.saveDefaultPhoto(photo).onFailure {
             withContext(dispatchers.io) { photoFiles.delete(photo.fileName) }
@@ -205,7 +203,7 @@ class DefaultChatThemeSetting(
 
     private suspend fun write(content: String, request: Long, replacedPhoto: LocalDefaultPhoto?): Result<Unit> = writeMutex.withLock {
         val result = if (ChatThemeContent.isWritable(content)) {
-            // Clearing writes {}: MSC3391 deletion is off on Gua's servers.
+            // Write `{}` instead of deleting the account data, because MSC3391 is disabled on Gua homeservers.
             matrixClient.setAccountData(CHAT_THEME_ACCOUNT_DATA_TYPE, content)
         } else {
             Result.failure(IllegalArgumentException("Only an uploaded photo can be stored in the default chat theme"))
@@ -231,7 +229,7 @@ class DefaultChatThemeSetting(
                     Timber.e(it, "Failed to store the default chat theme")
                     if (request == requestCount) shownContent = lastStored
                 }
-            // A photo kept while the write was in flight is not the one it replaces.
+            // A concurrent update may have stored a newer photo. Delete only the photo replaced by this write.
             val dropped = replacedPhoto?.takeIf { result.isSuccess && localPhoto?.fileName == it.fileName }
             if (dropped != null) localPhoto = null
             showLocked()
@@ -242,7 +240,7 @@ class DefaultChatThemeSetting(
         result
     }
 
-    /** Whether an edit or a local photo can start from the content: it was read, or is a whole theme this device is storing. */
+    /** Returns false if the stored default is still unknown after a refresh. An edit would then overwrite it. */
     private suspend fun hasContentToEdit(): Boolean {
         if (synchronized(lock) { isKnown || writesInFlight > 0 }) return true
         refresh(isAfterSync = synchronized(lock) { hasSynced })
@@ -251,10 +249,10 @@ class DefaultChatThemeSetting(
 
     private suspend fun refresh(isAfterSync: Boolean) {
         loadedPhoto.await()
-        // Taken before the read: a sync or a write that lands during it may not be in what it returns.
+        // Capture this before the read. The result may not reflect a sync or write that completes while the read is in flight.
         val settledWrite = synchronized(lock) { successfulWrites.takeIf { unechoedWrite != null && hasSyncedSinceOverdue } }
         val content = matrixClient.getAccountData(CHAT_THEME_ACCOUNT_DATA_TYPE).getOrElse { return }
-        // Before a sync the store may have been cleared, so only a stored value replaces the cached one.
+        // Before a sync, the SDK store may be empty because its cache was cleared. Keep the cached theme in that case.
         if (content == null && !isAfterSync) return
         val applied = applyStored(content, isAfterSync, settledWrite) ?: return
         if (applied.isChanged) cache.saveDefaultTheme(content ?: ChatBackgroundCodec.REMOVED_CONTENT)
@@ -262,8 +260,9 @@ class DefaultChatThemeSetting(
     }
 
     /**
-     * Reads can be stale until this device's write is echoed back or the room list restarts.
-     * The echo never shows when another device writes before the next read, so a sync settles it after a while.
+     * Ignores stale reads until the store returns this device's last write.
+     * That echo is never received if another device overwrites the value first. A room list restart, or a sync after
+     * [CHAT_THEME_ECHO_TIMEOUT], therefore also ends the wait.
      */
     private fun applyStored(content: String?, isAfterSync: Boolean, settledWrite: Long?): AppliedRead? = synchronized(lock) {
         if (writesInFlight > 0) return null
@@ -278,7 +277,7 @@ class DefaultChatThemeSetting(
         val isChanged = content != lastStored
         lastStored = content
         shownContent = content
-        // Only a read after a sync is authoritative: a different wallpaper there was picked elsewhere.
+        // Only a read after a sync is authoritative. A different identity then means that another device changed the wallpaper.
         val droppedPhoto = localPhoto?.takeIf { isAfterSync && hasSynced && it.basis != ChatThemeContent.identity(content) }
         if (droppedPhoto != null) localPhoto = null
         showLocked()
@@ -288,11 +287,11 @@ class DefaultChatThemeSetting(
     private suspend fun loadPhoto() {
         val photo = photoMutex.withLock {
             runCatchingExceptions {
-                // An unreadable record may name the photo in use, so nothing is cleaned up.
+                // Do not delete any files if the record is unreadable, because it may refer to a photo in use.
                 val stored = cache.loadDefaultPhoto().getOrThrow()
                 val kept = withContext(dispatchers.io) {
                     val kept = stored?.takeIf { photoFiles.file(it.fileName).isFile }
-                    // Files of a change interrupted before its record was saved.
+                    // Delete files left by a change that was interrupted before its record was saved.
                     tryOrNull { photoFiles.deleteAllExcept(kept?.fileName) }
                     kept
                 }
@@ -308,10 +307,7 @@ class DefaultChatThemeSetting(
         }
     }
 
-    /**
-     * The record may name another photo by now: one kept while this one was being dropped, or one kept by the setting of a newer session graph.
-     * The setting of an earlier graph lives as long as the client.
-     */
+    /** Deletes by file name, because the record may already refer to a newer photo, possibly from another session graph. */
     private suspend fun forgetPhoto(photo: LocalDefaultPhoto) = photoMutex.withLock {
         cache.forgetDefaultPhoto(photo.fileName)
         withContext(dispatchers.io) { photoFiles.delete(photo.fileName) }
@@ -328,7 +324,7 @@ class DefaultChatThemeSetting(
         it.fileName !in photosBeingReplaced && it.basis == ChatThemeContent.identity(shownContent)
     }
 
-    // In memory only: a file URL must never reach room state or account data.
+    /** For in-memory use only. The local file URL must not be written to room state or account data. */
     private fun LocalDefaultPhoto.toBackground() = ChatBackground.Photo(
         url = "file://" + photoFiles.file(fileName).absolutePath,
         mimetype = MimeTypes.Jpeg,

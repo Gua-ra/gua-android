@@ -583,7 +583,7 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `an image is animated when its info says so or it is a GIF`() = runTest {
+    fun `marks GIFs and images with the animated flag as animated`() = runTest {
         val sut = createTimelineItemContentMessageFactory()
         fun imageWith(mimetype: String, isAnimated: Boolean?) = createMessageContent(
             type = ImageMessageType(

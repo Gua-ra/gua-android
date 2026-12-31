@@ -97,7 +97,7 @@ internal fun ChatBackgroundPhotoPreviewView(
             )
         },
     ) { padding ->
-        // The controls overlay the frame like the composer does, so the photo crops exactly as in the chat.
+        // The preview extends behind the controls to match the crop of the chat wallpaper, which extends behind the composer.
         Box(
             modifier = Modifier
                 .padding(padding)
@@ -146,7 +146,6 @@ private fun PreviewControls(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Scrolls under the largest text on a small screen, so Set keeps its full height.
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -165,13 +164,12 @@ private fun PreviewControls(
                 onValueChange = { eventSink(ChatThemeEvent.SetPhotoDim((it / DIM_STEP).roundToInt() * DIM_STEP)) },
                 valueRange = 0f..ChatBackground.Photo.MAX_DIM.toFloat(),
                 steps = ChatBackground.Photo.MAX_DIM / DIM_STEP - 1,
-                // TalkBack otherwise reads the position within 0 to 80, so 35 % would sound like "44 percent".
+                // Without a state description, TalkBack announces the position within the slider range instead of the dim percentage.
                 modifier = Modifier.semantics {
                     contentDescription = dimLabel
                     stateDescription = dimValue
                 },
             )
-            // A chat's photo is explained in the confirmation that Set opens.
             if (mode == ChatThemeMode.Default) {
                 Text(
                     text = photoCaption(mode),
@@ -216,7 +214,6 @@ private fun PhotoFrame(
     BoxWithConstraints(
         modifier = modifier
             .background(ElementTheme.colors.bgCanvasDefault)
-            // One screen reader node, so the move actions are reachable and the sample bubbles are not read.
             .clearAndSetSemantics {
                 contentDescription = description
                 customActions = listOf(
@@ -282,7 +279,7 @@ private fun PhotoFrame(
     }
 }
 
-// From the drag's start, so rounding never drops a slow drag.
+/** Uses the total drag distance, because per-event deltas would round to 0 during a slow drag. */
 private fun draggedAlign(start: Int, distance: Float, overflow: Float): Int {
     return if (overflow > 0f) start - (distance / overflow * ChatBackground.Photo.MAX_ALIGN).roundToInt() else start
 }

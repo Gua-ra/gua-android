@@ -7,11 +7,8 @@
 
 package io.element.android.libraries.push.api.notifications
 
-/** The account's push rules for stickers. No default rule covers stickers, so without these they never notify. */
+/** The default push rules do not match stickers. Without these rules, stickers do not trigger notifications. */
 interface StickerPushRules {
-    /**
-     * Makes stickers notify in the chats whose messages notify by default, and in no others.
-     * Call it when a session starts and when the default changes. It does nothing while stickers are off.
-     */
+    /** Call when a session starts and when the default notification mode changes. No-op while stickers are disabled. */
     fun update()
 }

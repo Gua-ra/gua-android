@@ -112,12 +112,10 @@ class ResetIdentityFlowNode(
     private var startResetJob: Job? = null
     private var hasFinished = false
 
-    /** True from the moment the approved reset starts until it has settled one way or the other. */
     private var resetInFlight = false
 
     private var isDestroyed = false
 
-    /** True while the approval is requested or the approved reset runs, so the screen can say so. */
     @VisibleForTesting
     internal val finishing = MutableStateFlow(false)
 
@@ -235,8 +233,7 @@ class ResetIdentityFlowNode(
         when (approval) {
             ApprovedIdentityReset.Approval.Granted -> finishApprovedReset()
             is ApprovedIdentityReset.Approval.PageRequired -> {
-                // GUA FORK: a private tab where the browser supports it, so the page cannot open
-                // under a browser session that belongs to another account.
+                // GUA FORK: use an ephemeral tab. A shared browser session may be signed in to another account and approve the wrong reset.
                 Timber.d("Launching reset confirmation in MAS")
                 val url = sessionEnterpriseService.tweakMasUrl(approval.url).withAppIdentity().withUiLocales()
                 activity.openUrlInChromeCustomTab(null, darkTheme, url, ephemeral = true)
@@ -249,7 +246,7 @@ class ResetIdentityFlowNode(
         }
     }
 
-    /** The SDK deletes the key backup before the password is asked for. No Gua server uses password sign-in. */
+    /** The SDK deletes the key backup before the password is entered. Gua homeservers do not use password login. */
     private suspend fun startPasswordReset() {
         if (!matrixClient.identityResetGuard.acquire()) {
             Timber.d("A reset call from an earlier attempt is still running; not starting another.")
@@ -279,15 +276,12 @@ class ResetIdentityFlowNode(
         }
     }
 
-    /**
-     * Runs the reset once it is approved. The wait is bounded and the call is never cancelled: a
-     * cancelled reset cannot be told apart from a successful one.
-     */
+    /** The reset call must not be cancelled, because the SDK reports a cancelled reset as successful. */
     private fun finishApprovedReset() {
         if (resetInFlight) return
         resetInFlight = true
 
-        // On the SESSION scope, not this node's, so leaving the screen does not cancel the clean-up.
+        // Use the session scope. Dismissing the screen must not cancel result handling and cleanup.
         resetJob = sessionCoroutineScope.launch {
             try {
                 val operation = approvedIdentityReset.reset() ?: return@launch
@@ -318,10 +312,7 @@ class ResetIdentityFlowNode(
         }
     }
 
-    /**
-     * Closes this screen when a reset that an earlier one started has landed. The earlier one still
-     * handles the outcome, on the session scope.
-     */
+    /** Closes this screen when a reset started by an earlier instance succeeds. That instance handles the result. */
     @VisibleForTesting
     internal fun joinRunningReset() {
         val operation = matrixClient.identityResetGuard.runningReset ?: return

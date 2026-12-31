@@ -37,6 +37,5 @@ data class DefaultExpressionPanelState(
 
     val gifQuery: String get() = gifSearch.text.toString()
 
-    // The renderer draws overlays only while the feature is enabled.
     override val isShowingOverlay: Boolean get() = isEnabled && overlay != null
 }

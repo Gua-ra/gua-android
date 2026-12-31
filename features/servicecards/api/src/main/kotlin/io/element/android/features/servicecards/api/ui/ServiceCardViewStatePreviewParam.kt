@@ -23,9 +23,7 @@ import kotlinx.collections.immutable.toImmutableList
 class ServiceCardViewStatePreviewParam : PreviewParameterProvider<ServiceCardViewState> {
     override val values: Sequence<ServiceCardViewState>
         get() = sequenceOf(
-            // The class as announced, on a phone that is not connected.
             aServiceCardViewState(),
-            // The same class with a status that asks for attention, connected.
             aServiceCardViewState(content = anOpenCardContent(tone = CardTone.Attention), freshness = aConnectedCard()),
             aServiceCardViewState(content = aPartlyPaidCardContent(), freshness = aConnectedCard()),
             aServiceCardViewState(content = aCardContentWithAdultsPaid(), freshness = aConnectedCard()),
@@ -34,7 +32,6 @@ class ServiceCardViewStatePreviewParam : PreviewParameterProvider<ServiceCardVie
             aServiceCardViewState(content = aPartlyPaidCardContent(), freshness = aConnectedCard(isReading = true)),
             aServiceCardViewState(content = aPartlyPaidCardContent(), freshness = aConnectedCard(hasFailed = true)),
             aServiceCardViewState(freshness = CardFreshness.NotAvailable(CardAge.MessageDate("December 1")), payAction = CardPayAction.None),
-            // The confirmations of a payment
             aConfirmationCardViewState(
                 aCardContent(
                     text = "Child tickets are paid",

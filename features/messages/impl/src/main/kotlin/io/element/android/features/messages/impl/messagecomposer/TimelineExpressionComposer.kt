@@ -45,17 +45,13 @@ internal class TimelineExpressionComposer(
         return latestEventId
     }
 
-    /**
-     * Carries what a text reply from the main chat carries: a reply to an event in a thread joins that thread as a fallback reply.
-     * A thread root does not belong to its own thread, so a reply to it stays in the main chat.
-     */
+    /** Matches the relation of a text reply. Replies to a thread root are plain replies because the root is not part of the thread. */
     private suspend fun mainChatReply(eventId: EventId): StickerRelation {
         val loadedEvent = timelineState().timelineItems.filterIsInstance<TimelineItem.Event>().firstOrNull { it.eventId == eventId }
         val threadRoot = if (loadedEvent != null) {
-            // The SDK lookup below misses the thread of a sticker; the timeline item has it for every event type.
+            // threadRootIdForEvent does not return the thread of a sticker.
             (loadedEvent.threadInfo as? TimelineItemThreadInfo.ThreadResponse)?.threadRootId
         } else {
-            // An event that cannot be loaded still gets a plain reply rather than a failed send.
             room.threadRootIdForEvent(eventId).getOrNull()
         }
         return if (threadRoot != null) StickerRelation.Thread(rootId = threadRoot, latestEventId = eventId) else StickerRelation.Reply(eventId)

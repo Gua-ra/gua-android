@@ -69,14 +69,14 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a GIF shows its first frame and the GIF badge when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `a GIF shows its first frame and the GIF badge when autoplay is disabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { GifView() }
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
         onNodeWithText(activity!!.getString(R.string.gua_gif_badge)).assertExists()
     }
 
     @Test
-    fun `a GIF plays without the GIF badge when GIFs play automatically, even with the system animations off`() {
+    fun `a GIF plays without the GIF badge when autoplay is enabled, even if system animations are disabled`() {
         withSystemAnimationsOff(RuntimeEnvironment.getApplication()) {
             assertThat(ValueAnimator.areAnimatorsEnabled()).isFalse()
             runAndroidComposeUiTest {
@@ -88,28 +88,28 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a sticker shows its first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `a sticker without the animated flag shows its first frame and no GIF badge when autoplay is disabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { StickerView() }
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
         onGifBadge().assertDoesNotExist()
     }
 
     @Test
-    fun `an animated sticker shows its first frame and the GIF badge when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `an animated sticker shows its first frame and the GIF badge when autoplay is disabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { StickerView(anAnimatedSticker) }
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
         onGifBadge().assertExists()
     }
 
     @Test
-    fun `a GIF sticker sent without the animated flag shows the GIF badge when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `a GIF sticker without the animated flag shows the GIF badge when autoplay is disabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { StickerView(aSticker.copy(mimeType = MimeTypes.Gif)) }
         awaitRequest()
         onGifBadge().assertExists()
     }
 
     @Test
-    fun `an animated sticker plays without the GIF badge when GIFs play automatically`() = runAndroidComposeUiTest {
+    fun `an animated sticker plays without the GIF badge when autoplay is enabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = true) { StickerView(anAnimatedSticker) }
         assertThat(awaitRequest().isFirstFrameOnly).isFalse()
         onGifBadge().assertDoesNotExist()
@@ -123,7 +123,7 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a sticker plays when GIFs play automatically, even with the system animations off`() {
+    fun `a sticker plays when autoplay is enabled, even if system animations are disabled`() {
         withSystemAnimationsOff(RuntimeEnvironment.getApplication()) {
             runAndroidComposeUiTest {
                 setTimelineContent(playGifsAutomatically = true) { StickerView() }
@@ -133,25 +133,25 @@ class TimelineAnimatedImagesTest : RobolectricTest() {
     }
 
     @Test
-    fun `a gallery cell shows the first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `a gallery cell shows the first frame when autoplay is disabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { GalleryView() }
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
     }
 
     @Test
-    fun `a gallery cell loads as before when GIFs play automatically`() = runAndroidComposeUiTest {
+    fun `a gallery cell is not limited to the first frame when autoplay is enabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = true) { GalleryView() }
         assertThat(awaitRequest().isFirstFrameOnly).isFalse()
     }
 
     @Test
-    fun `an image reaction shows the first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `an image reaction shows the first frame when autoplay is disabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = false) { ImageReactionView() }
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
     }
 
     @Test
-    fun `an image reaction loads as before when GIFs play automatically`() = runAndroidComposeUiTest {
+    fun `an image reaction is not limited to the first frame when autoplay is enabled`() = runAndroidComposeUiTest {
         setTimelineContent(playGifsAutomatically = true) { ImageReactionView() }
         assertThat(awaitRequest().isFirstFrameOnly).isFalse()
     }

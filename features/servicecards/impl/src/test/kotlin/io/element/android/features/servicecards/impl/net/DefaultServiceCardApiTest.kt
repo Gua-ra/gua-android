@@ -35,7 +35,6 @@ class DefaultServiceCardApiTest {
     private val service = aServiceOrigin()
     private val server = MockWebServer()
 
-    /** Services are only reached with https: this sends their requests to the local server instead. */
     private val toLocalServer = Interceptor { chain ->
         val url = chain.request().url
         assertThat("${url.scheme}://${url.host}").isEqualTo(service.value)
@@ -239,7 +238,7 @@ class DefaultServiceCardApiTest {
         assertThat(api.card(service, A_TOKEN, "pottery")).isEqualTo(ApiResult.Failed())
         server.enqueue(json("").setChunkedBody(card(1024 * 1024), 8192))
         assertThat(api.card(service, A_TOKEN, "pottery")).isEqualTo(ApiResult.Failed())
-        // The sheet carries the logos.
+        // The payment sheet has a larger limit because it contains logos.
         server.enqueue(json(aSheetJson(padding = 200 * 1024)))
         assertThat(api.paymentSheet(service, A_TOKEN)).isInstanceOf(ApiResult.Success::class.java)
         server.enqueue(json(aSheetJson(padding = 256 * 1024)))

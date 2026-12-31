@@ -200,7 +200,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
         val edited = places.withCard("title", JsonPrimitive("Corrected"))
         assertThat(display(aMessage(edited, eventContent = anEdit(edited))).serviceCard?.card?.content?.title).isEqualTo("Corrected")
 
-        // The card outside the new content is what other apps fall back to.
+        // The card outside m.new_content is a fallback for clients without support for edits.
         val removed = JsonObject(places - CARD_KEY)
         assertThat(display(aMessage(removed, eventContent = JsonObject(anEdit(removed) + (CARD_KEY to places.getValue(CARD_KEY))))).serviceCard).isNull()
         val refused = places.withCard("title", JsonPrimitive("pay@craft.example"))
@@ -317,7 +317,6 @@ class ServiceCardFactoryTest : RobolectricTest() {
         assertThat(inSummary.serviceCard).isNull()
     }
 
-    /** What the timeline shows for [event], through the same steps as in the app. */
     private suspend fun display(
         event: EventTimelineItem,
         approvals: FakeServiceCardApprovals = FakeServiceCardApprovals(source),
@@ -361,7 +360,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
         featureFlagService = FakeFeatureFlagService(),
     )
 
-    /** A message as the SDK gives it: [content] is what it displays and [eventContent] is the content of its latest event. */
+    /** [content] is the displayed content and [eventContent] is the content of the latest event, as in the SDK. */
     private fun aMessage(content: JsonObject, eventContent: JsonObject = content): EventTimelineItem {
         val event = buildJsonObject {
             put("type", "m.room.message")

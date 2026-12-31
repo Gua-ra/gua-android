@@ -87,7 +87,7 @@ class DefaultExpressionPanelPresenterTest {
     )
 
     @Test
-    fun `with the flag off the panel never opens and keyboard content keeps its old path`() = runTest {
+    fun `does not open the panel and delegates keyboard content to the fallback when the feature flag is disabled`() = runTest {
         var fallbacks = 0
         createPresenter(isEnabled = false).test {
             val state = awaitItem()
@@ -101,7 +101,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `the first open shows Stickers, and the tab chosen is remembered`() = runTest {
+    fun `opens on the Stickers tab by default and stores the selected tab`() = runTest {
         val store = InMemoryExpressionPanelStore()
         createPresenter(panelStore = store).test {
             val state = awaitEnabled()
@@ -117,14 +117,14 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `the last tab is restored`() = runTest {
+    fun `restores the last selected tab`() = runTest {
         createPresenter(panelStore = InMemoryExpressionPanelStore(tab = ExpressionTab.Emoji)).test {
             assertThat(awaitEnabled().tab).isEqualTo(ExpressionTab.Emoji)
         }
     }
 
     @Test
-    fun `sections come in order, and search matches bodies and shortcodes across every source`() = runTest {
+    fun `lists sticker sections in order and filters them by body and shortcode`() = runTest {
         createPresenter(
             recents = listOf(cat),
             library = StickerLibrary(favourites = emptyList(), stickers = listOf(OwnSticker("sdog", dog, 1))),
@@ -139,7 +139,8 @@ class DefaultExpressionPanelPresenterTest {
             ).inOrder()
 
             open.stickerSearch.setTextAndPlaceCursorAtEnd("CAFE")
-            // Waiting for the query is not enough: it is read from the field, so a state from before the search has it too.
+            // Wait for the sections to change. stickerQuery reads the shared TextFieldState and returns the new query even for
+            // states emitted before the search.
             val searched = consumeItemsUntilPredicate { state -> state.asDefault().stickerSections.none { it.kind == StickerSectionKind.Mine } }
                 .last()
                 .asDefault()
@@ -158,7 +159,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a sticker is sent with the reply, then goes to recents and ends the reply`() = runTest {
+    fun `adds a sticker to the recents and notifies the composer after sending it as a reply`() = runTest {
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
         val recents = FakeRecentStickersStore()
         val relations = mutableListOf<StickerRelation>()
@@ -180,7 +181,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a sticker that fails to send offers a retry`() = runTest {
+    fun `offers a retry when a sticker cannot be sent`() = runTest {
         val composer = RecordingComposer()
         val snackbarDispatcher = SnackbarDispatcher()
         val sends = mutableListOf<StickerImage>()
@@ -209,7 +210,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `without a key the GIF tab only says GIFs are unavailable`() = runTest {
+    fun `shows the unavailable state in the GIF tab when the provider is not configured`() = runTest {
         createPresenter(gifProvider = FakeGifProvider(isAvailable = false)).test {
             val state = awaitEnabled()
             state.eventSink(ExpressionPanelEvent.Open)
@@ -220,7 +221,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `with GIF search off there is no GIF tab and nothing reaches the GIF provider`() = runTest {
+    fun `hides the GIF tab and ignores GIF events when GIF search is disabled`() = runTest {
         val providerCalls = mutableListOf<String>()
         val sentGifs = mutableListOf<String>()
         createPresenter(
@@ -265,7 +266,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `the search field keeps every letter while the state catches up`() = runTest {
+    fun `preserves search input entered before the state updates`() = runTest {
         createPresenter().test {
             val state = awaitEnabled()
             state.eventSink(ExpressionPanelEvent.Open)
@@ -283,7 +284,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `trending loads first, then pages while there is more`() = runTest {
+    fun `loads trending GIFs and requests further pages until the last page`() = runTest {
         val pages = mutableListOf<Int>()
         val provider = FakeGifProvider(trendingResult = { page ->
             pages += page
@@ -302,7 +303,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a search waits for typing to stop and sends only the last query`() = runTest {
+    fun `debounces the GIF search and requests only the last query`() = runTest {
         val queries = mutableListOf<String>()
         val provider = FakeGifProvider(
             trendingResult = { Result.success(GifPage(emptyList(), 1, false)) },
@@ -323,7 +324,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a GIF error can be tried again`() = runTest {
+    fun `retries loading GIFs after an error`() = runTest {
         var attempts = 0
         val provider = FakeGifProvider(trendingResult = {
             attempts++
@@ -339,7 +340,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a GIF is sent with its caption and reply, then goes to recent GIFs`() = runTest {
+    fun `adds a GIF to the recents and notifies the composer after sending it with a caption and reply`() = runTest {
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
         val recentGifs = FakeRecentGifsStore()
         val sends = mutableListOf<Triple<String, String?, EventId?>>()
@@ -364,7 +365,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `the chat's packs that could not be read are read when the panel opens again, and then no more`() = runTest {
+    fun `reloads the sticker packs of the room on the next open only if the previous request failed`() = runTest {
         val results = ArrayDeque<Result<List<StickerPack>>>(listOf(Result.failure(Exception("offline")), Result.success(listOf(pack))))
         createPresenter(packsResult = { results.removeFirst() }).test {
             val state = awaitEnabled()
@@ -376,7 +377,6 @@ class DefaultExpressionPanelPresenterTest {
             state.eventSink(ExpressionPanelEvent.Open)
             consumeItemsUntilPredicate { open -> open.asDefault().stickerSections.any { it.kind is StickerSectionKind.Pack } }
 
-            // A third read would find no result left.
             state.eventSink(ExpressionPanelEvent.Close)
             consumeItemsUntilPredicate { !it.isOpen }
             state.eventSink(ExpressionPanelEvent.Open)
@@ -386,7 +386,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `the timeline sticker sheet names the chat pack and saves the sticker`() = runTest {
+    fun `shows the pack name of a timeline sticker and saves the sticker from the sheet`() = runTest {
         val added = mutableListOf<StickerImage>()
         createPresenter(
             packs = listOf(pack),
@@ -407,7 +407,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `saving a sticker from the message menu confirms it without opening the sheet`() = runTest {
+    fun `saves a timeline sticker and shows a confirmation without opening the sheet`() = runTest {
         val added = mutableListOf<StickerImage>()
         val snackbarDispatcher = SnackbarDispatcher()
         createPresenter(
@@ -425,7 +425,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a favourite that fails closes the sticker sheet, which would cover the message`() = runTest {
+    fun `closes the sticker sheet and shows an error when adding a favourite fails`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         createPresenter(
             snackbarDispatcher = snackbarDispatcher,
@@ -442,7 +442,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a save that fails after leaving the room is still reported`() = runTest {
+    fun `shows an error when saving a sticker fails after the user leaves the room`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val save = CompletableDeferred<Result<Unit>>()
         createPresenter(
@@ -460,7 +460,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `deleting one of my stickers asks first`() = runTest {
+    fun `requires confirmation before deleting a saved sticker`() = runTest {
         val deleted = mutableListOf<String>()
         createPresenter(stickerLibrarySetting = FakeStickerLibrarySetting(deleteResult = {
             deleted += it
@@ -480,7 +480,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `an emoji goes into the composer`() = runTest {
+    fun `inserts the selected emoji into the composer`() = runTest {
         val composer = RecordingComposer()
         createPresenter(composer = composer).test {
             awaitEnabled().panelSink(PanelEvent.InsertEmoji("🐈"))
@@ -490,7 +490,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a pasted picture keeps its old path while a keyboard GIF is sent as a GIF`() = runTest {
+    fun `delegates a pasted image to the fallback and sends a keyboard GIF`() = runTest {
         var fallbacks = 0
         val sentFiles = mutableListOf<File>()
         val copy = File.createTempFile("keyboard", ".gif")
@@ -511,7 +511,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `of a GIF and a photo dropped together only the GIF is sent as a GIF`() = runTest {
+    fun `sends a dropped GIF and delegates a photo dropped with it to the fallback`() = runTest {
         val gif = Uri.parse("content://files/gif")
         val photo = Uri.parse("content://files/photo")
         val keptOldPath = mutableListOf<Uri>()
@@ -536,7 +536,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `Save and send sends the sticker made in the editor`() = runTest {
+    fun `sends the created sticker when Save and send is selected`() = runTest {
         val made = StickerImage(url = "mxc://gua.global/made", body = "Sticker", info = null)
         val sends = mutableListOf<StickerImage>()
         createPresenter(
@@ -565,7 +565,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a sticker whose text has an emoji across the limit is saved with text that can be encoded`() = runTest {
+    fun `truncates sticker text without splitting a surrogate pair at the length limit`() = runTest {
         val bodies = mutableListOf<String>()
         createPresenter(
             pickerProvider = FakePickerProvider().apply { givenResult(Uri.parse("content://gallery/1")) },
@@ -591,7 +591,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `cancelling while the new sticker uploads keeps it out of My stickers and the chat, and leaves the next sheet open`() = runTest {
+    fun `discards the created sticker and keeps the next sheet open when the editor is closed during the upload`() = runTest {
         val upload = CompletableDeferred<Result<StickerImage>>()
         val added = mutableListOf<StickerImage>()
         val sends = mutableListOf<StickerImage>()
@@ -625,7 +625,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `cancelling while My stickers is written takes the new sticker out again and does not send it`() = runTest {
+    fun `removes the saved sticker and does not send it when the editor is closed during the library update`() = runTest {
         val library = MutableStateFlow(StickerLibrary.EMPTY)
         val writeStarted = CompletableDeferred<Unit>()
         val write = CompletableDeferred<Result<Unit>>()
@@ -667,7 +667,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a cut-out that ends after its editor was closed does not show in the next editor`() = runTest {
+    fun `ignores a cut-out that completes after its editor is closed`() = runTest {
         val firstPicture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
         val nextPicture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
         val nextUri = Uri.parse("content://gallery/2")
@@ -694,7 +694,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `without a connection the editor says that the sticker could not be sent, as it covers the chat's messages`() = runTest {
+    fun `shows the send error in the editor instead of a snackbar when the upload fails`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         createPresenter(
             snackbarDispatcher = snackbarDispatcher,
@@ -713,7 +713,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `without a connection, Save does not say that the sticker could not be sent`() = runTest {
+    fun `shows a generic error when the upload fails during a save without sending`() = runTest {
         createPresenter(
             pickerProvider = aPickerProvider(),
             editorEngine = anEditorEngine(),
@@ -729,7 +729,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `with My stickers full, Save says so in the editor`() = runTest {
+    fun `shows the sticker limit error in the editor when saving to a full library`() = runTest {
         createPresenter(
             pickerProvider = aPickerProvider(),
             editorEngine = anEditorEngine(),
@@ -746,7 +746,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `with My stickers full, Send still sends the sticker and the chat says that it was not kept`() = runTest {
+    fun `sends the created sticker and shows the limit error in a snackbar when the library is full`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val sends = mutableListOf<StickerImage>()
         createPresenter(
@@ -772,7 +772,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a sticker that fails after leaving the room is reported without a retry`() = runTest {
+    fun `shows a send error without a retry action after the user leaves the room`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val send = CompletableDeferred<Result<EventId>>()
         createPresenter(
@@ -792,7 +792,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a new sticker that fails after leaving the room is still reported`() = runTest {
+    fun `shows the send error when the upload of a created sticker fails after the user leaves the room`() = runTest {
         val snackbarDispatcher = SnackbarDispatcher()
         val upload = CompletableDeferred<Result<StickerImage>>()
         createPresenter(
@@ -812,7 +812,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a reply started while a sticker or a GIF is sent is not ended by it`() = runTest {
+    fun `passes the original reply target to onSent when the target changes during a send`() = runTest {
         val composer = RecordingComposer()
         createPresenter(
             composer = composer,
@@ -836,7 +836,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a sticker that is tried again keeps its reply and leaves one started since then open`() = runTest {
+    fun `retries a sticker with its original reply target after the target changes in the composer`() = runTest {
         listOf(null, AN_EVENT_ID).forEach { answered ->
             val composer = RecordingComposer(inReplyToEventId = answered)
             val snackbarDispatcher = SnackbarDispatcher()
@@ -863,7 +863,7 @@ class DefaultExpressionPanelPresenterTest {
     }
 
     @Test
-    fun `a GIF that is tried again keeps its reply and leaves one started since then open`() = runTest {
+    fun `retries a GIF with its original reply target after the target changes in the composer`() = runTest {
         listOf(null, AN_EVENT_ID).forEach { answered ->
             val composer = RecordingComposer(inReplyToEventId = answered)
             val snackbarDispatcher = SnackbarDispatcher()

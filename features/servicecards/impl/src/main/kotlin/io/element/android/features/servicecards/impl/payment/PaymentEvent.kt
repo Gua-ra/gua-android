@@ -18,7 +18,6 @@ sealed interface PaymentEvent {
 
     data object ConfirmAmount : PaymentEvent
 
-    /** Another card has to be paid first. */
     data object PayFirstCard : PaymentEvent
 
     data object CopyCode : PaymentEvent
@@ -29,7 +28,6 @@ sealed interface PaymentEvent {
 
     data class ChooseTarget(val target: PaymentTarget) : PaymentEvent
 
-    /** Asks again which of two apps to open. */
     data class ChangeTarget(val app: PaymentApp) : PaymentEvent
 
     data object DismissTargetQuestion : PaymentEvent

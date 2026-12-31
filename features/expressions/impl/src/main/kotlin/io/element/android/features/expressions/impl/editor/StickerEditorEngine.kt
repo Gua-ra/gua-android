@@ -60,7 +60,7 @@ class AndroidStickerEditorEngine(
             val stored = context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
             }
-            // BitmapFactory leaves out the rotation and mirroring that a photo carries in its metadata.
+            // BitmapFactory ignores the EXIF orientation.
             stored?.rotateToExifMetadataOrientation(orientation(uri))
         }
     }
@@ -129,7 +129,6 @@ class AndroidStickerEditorEngine(
     }
 }
 
-/** Draws the picture both in the editor and in the saved sticker, so that what is saved is what was shown. */
 internal fun Canvas.drawFramed(picture: Bitmap, side: Float, frame: EditorFrame) {
     val destination = EditorGeometry.destination(picture.width, picture.height, side, frame)
     drawBitmap(picture, null, RectF(destination.left, destination.top, destination.right, destination.bottom), Paint(Paint.FILTER_BITMAP_FLAG))

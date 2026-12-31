@@ -33,7 +33,7 @@ class DataStoreChatBackgroundCacheTest {
     private val sky = StoredChatBackground(contentJson = "sky", eventId = "\$sky", timestamp = 2)
 
     @Test
-    fun `the session graphs of one client share the wallpapers and the default`() = runTest {
+    fun `session graphs of the same client share room themes, the default theme and the default photo`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val client = aClient()
         val first = aCache(client, stores)
@@ -57,7 +57,7 @@ class DataStoreChatBackgroundCacheTest {
     }
 
     @Test
-    fun `only the photo the record names is forgotten`() = runTest {
+    fun `removes the default photo record only when the file name matches`() = runTest {
         val cache = aCache(aClient(), DefaultSessionDataStores(testCoroutineDispatchers()))
         cache.saveDefaultPhoto(aPhoto("kept.jpg"))
 
@@ -69,7 +69,7 @@ class DataStoreChatBackgroundCacheTest {
     }
 
     @Test
-    fun `a new client of the same session finds what the ended one stored`() = runTest {
+    fun `a new session scope of the same client reads the data stored by the previous one`() = runTest {
         val stores = DefaultSessionDataStores(testCoroutineDispatchers())
         val client = aClient()
         val endedSession = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext.job))

@@ -38,7 +38,7 @@ import org.junit.Test
 
 class DefaultChatBackgroundServiceTest {
     @Test
-    fun `the cached background comes first, then the server's replaces it`() = runTest {
+    fun `emits the cached background first and then the server state`() = runTest {
         val cache = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to stored("mint", "\$cached", 2_000)))
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(stored("sky", "\$server", 10))), cache = cache)
 
@@ -50,7 +50,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `404 means no background`() = runTest {
+    fun `clears the cached background when the state event does not exist`() = runTest {
         val service = createService(
             roomStateClient = FakeRoomStateClient(RoomStateResult.NotFound),
             cache = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to stored("mint", "\$cached", 2_000))),
@@ -63,7 +63,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a failed read keeps the cached background, and returning to the foreground reads again`() = runTest {
+    fun `keeps the cached background after a failed fetch and refetches when the app returns to the foreground`() = runTest {
         var reads = 0
         val foreground = FakeAppForegroundStateService()
         val service = createService(
@@ -88,7 +88,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a failed read is tried again once after a sync update and once when the connection returns`() = runTest {
+    fun `retries a failed fetch when connectivity is restored and after a sync update`() = runTest {
         var reads = 0
         val roomListService = FakeRoomListService()
         val syncService = FakeSyncService(initialSyncState = SyncState.Offline)
@@ -124,7 +124,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `returning to the foreground replaces the background with the server's`() = runTest {
+    fun `refetches the background when the app returns to the foreground`() = runTest {
         val replies = ArrayDeque(listOf(stored("mint", "\$first", 1), stored("sand", "\$second", 2)))
         val foreground = FakeAppForegroundStateService()
         val service = createService(roomStateClient = FakeRoomStateClient { RoomStateResult.Found(replies.removeFirst()) }, foreground = foreground)
@@ -140,7 +140,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a newer timeline event wins and an older one is ignored`() = runTest {
+    fun `applies newer timeline events and ignores older ones`() = runTest {
         val roomStateClient = FakeRoomStateClient(RoomStateResult.Found(stored("mint", "\$server", 1_000)))
         val service = createService(roomStateClient = roomStateClient)
 
@@ -157,7 +157,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a newer SDK snapshot wins, and empty or incomplete snapshots are ignored`() = runTest {
+    fun `applies newer SDK snapshots and ignores empty, incomplete or older ones`() = runTest {
         val room = FakeJoinedRoom()
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(stored("mint", "\$server", 1_000))))
 
@@ -176,7 +176,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a sent background applies at once and its own event replaces the local stamp`() = runTest {
+    fun `applies a sent background immediately and adopts the timestamp of its timeline event`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val room = FakeJoinedRoom(sendStateEventRawResult = { _, _, _ -> Result.success(EventId("\$sent")) })
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(stored("mint", "\$server", 1_000))), cache = cache)
@@ -200,7 +200,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `the content sent is the encoded background with an empty state key`() = runTest {
+    fun `sends the encoded background with an empty state key`() = runTest {
         val sent = mutableListOf<Triple<String, String, String>>()
         val room = FakeJoinedRoom(
             sendStateEventRawResult = { type, key, content ->
@@ -220,7 +220,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a bubble colour is sent with the wallpaper and shows once the server accepts it`() = runTest {
+    fun `sends and applies the bubble colour with the wallpaper`() = runTest {
         val sent = mutableListOf<String>()
         val room = FakeJoinedRoom(
             sendStateEventRawResult = { _, _, content ->
@@ -240,7 +240,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a bubble change keeps an artwork this build does not know`() = runTest {
+    fun `preserves an unknown artwork when the bubble colour changes`() = runTest {
         val sent = mutableListOf<String>()
         val room = FakeJoinedRoom(
             sendStateEventRawResult = { _, _, content ->
@@ -262,7 +262,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `an edit that keeps part of the theme starts from the server's, and sends nothing when that cannot be read`() = runTest {
+    fun `applies partial edits to the server state and fails when it cannot be fetched`() = runTest {
         val sent = mutableListOf<String>()
         val room = FakeJoinedRoom(
             sendStateEventRawResult = { _, _, content ->
@@ -286,7 +286,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a chat without a theme takes the default's bubbles but never its photo`() = runTest {
+    fun `copies the default bubble colour but not the default photo to a room without a theme`() = runTest {
         val sent = mutableListOf<String>()
         val room = FakeJoinedRoom(
             sendStateEventRawResult = { _, _, content ->
@@ -306,7 +306,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a photo that is not on the server is never sent`() = runTest {
+    fun `rejects a photo without an mxc URL`() = runTest {
         val sent = mutableListOf<String>()
         val room = FakeJoinedRoom(
             sendStateEventRawResult = { _, _, content ->
@@ -325,7 +325,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `an older copy of an event does not undo its redaction`() = runTest {
+    fun `a stale copy of an event does not revert its redaction`() = runTest {
         val redacted = StoredChatBackground(ChatBackgroundCodec.REMOVED_CONTENT, "\$event", 1_000)
         val cache = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to stored("sky", "\$event", 1_000)))
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(redacted)), cache = cache)
@@ -341,7 +341,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a failed send changes nothing`() = runTest {
+    fun `keeps the current background when sending fails`() = runTest {
         val room = FakeJoinedRoom(sendStateEventRawResult = { _, _, _ -> Result.failure(IllegalStateException("403")) })
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(stored("mint", "\$server", 1_000))))
 
@@ -354,7 +354,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a change whose room was closed meanwhile is sent through a room of its own, which is closed again`() = runTest {
+    fun `sends the change through a temporary room, then closes it, when the original room is closed`() = runTest {
         val sent = mutableListOf<String>()
         val closedRoom = FakeJoinedRoom(roomCoroutineScope = CoroutineScope(Job().apply { cancel() }))
         val ownRoom = FakeJoinedRoom(
@@ -377,7 +377,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `an older change seen while the server was being read gives way to the reply`() = runTest {
+    fun `the server response overrides an older event received while the request was in flight`() = runTest {
         val reply = CompletableDeferred<RoomStateResult>()
         val service = createService(roomStateClient = FakeRoomStateClient { reply.await() })
 
@@ -391,7 +391,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a newer change seen while the server was being read is kept over the reply`() = runTest {
+    fun `the server response does not override a newer event received while the request was in flight`() = runTest {
         val reply = CompletableDeferred<RoomStateResult>()
         val service = createService(roomStateClient = FakeRoomStateClient { reply.await() })
 
@@ -406,7 +406,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a stale SDK snapshot on the first open gives way to the server`() = runTest {
+    fun `the server response overrides a stale SDK snapshot`() = runTest {
         val reply = CompletableDeferred<RoomStateResult>()
         val room = FakeJoinedRoom().apply { stateEvents.value = listOf(aStateEvent("sand", eventId = "\$old", timestamp = 10)) }
         val service = createService(roomStateClient = FakeRoomStateClient { reply.await() })
@@ -420,7 +420,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `a background sent while the server was being read is not undone by the reply`() = runTest {
+    fun `the server response does not override a background sent while the request was in flight`() = runTest {
         val reply = CompletableDeferred<RoomStateResult>()
         val room = FakeJoinedRoom(sendStateEventRawResult = { _, _, _ -> Result.success(EventId("\$sent")) })
         val service = createService(roomStateClient = FakeRoomStateClient { reply.await() })
@@ -436,7 +436,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `stored content that shows no theme is still the chat's own, unlike empty content`() = runTest {
+    fun `hasOwnThemeFlow emits true for unsupported content and false for empty content`() = runTest {
         fun cacheOf(content: String) = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to StoredChatBackground(content, "\$cached", 1_000)))
         val room = FakeJoinedRoom()
 
@@ -446,7 +446,7 @@ class DefaultChatBackgroundServiceTest {
     }
 
     @Test
-    fun `the current background is known without waiting once the cache has loaded`() = runTest {
+    fun `returns the cached background synchronously after preloading`() = runTest {
         val cache = InMemoryChatBackgroundCache(mapOf(A_ROOM_ID to stored("mint", "\$cached", 2_000)))
         val service = createService(roomStateClient = FakeRoomStateClient(RoomStateResult.Found(stored("sky", "\$server", 3_000))), cache = cache)
 

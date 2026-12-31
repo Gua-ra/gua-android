@@ -10,7 +10,6 @@ package io.element.android.features.servicecards.impl.sheet
 import io.element.android.features.servicecards.api.sheet.ConnectReason
 import io.element.android.features.servicecards.api.sheet.ServiceCardSheetTarget
 
-/** Moves between what the sheet shows, and out of it. */
 interface ServiceCardSheetNavigator {
     fun askToConnect(target: ServiceCardSheetTarget, reason: ConnectReason)
 
@@ -18,7 +17,7 @@ interface ServiceCardSheetNavigator {
 
     fun openConnectPage(url: String)
 
-    /** Closes the sheet, then opens [url] when there is one. */
+    /** Closes the sheet and opens [url] if it is not null. */
     fun leaveTo(url: String?)
 
     fun sendReceipt()

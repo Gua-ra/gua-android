@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.merge
 import timber.log.Timber
 import kotlin.jvm.optionals.getOrNull
 
-/** Emits the rooms the account has left, from this phone or another one, or was removed from. */
 @Inject
 class LeftRooms(private val matrixClient: MatrixClient) {
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -33,7 +32,7 @@ class LeftRooms(private val matrixClient: MatrixClient) {
         roomIds.distinctUntilChanged().flatMapLatest { ids -> ids.map(::followRoom).merge() },
     )
 
-    /** A room the client does not know is not a left room: its rooms may still be loading. */
+    /** A room unknown to the client does not count as left, because the room list may still be loading. */
     private fun followRoom(roomId: RoomId): Flow<RoomId> = flow {
         emit(matrixClient.getRoomInfo(roomId).getOrNull())
         emitAll(matrixClient.getRoomInfoFlow(roomId).map { it.getOrNull() })

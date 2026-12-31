@@ -22,10 +22,9 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
 class AttachmentsBottomSheetTest : RobolectricTest() {
-    /** A receipt is a photo or a file, offered in the language of its card whatever the app language. */
     @Test
     @Config(qualifiers = "+en")
-    fun `a receipt offers a photo or a file in the language of its card`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `shows only photo and file sources for a receipt, in the service locale`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = EventsRecorder<MessageComposerEvent>()
         setSheet(
             aMessageComposerState(
@@ -45,7 +44,7 @@ class AttachmentsBottomSheetTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "+en")
-    fun `other attachments keep every choice in the app language`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `shows all attachment sources in the app language without a receipt`() = runAndroidComposeUiTest<ComponentActivity> {
         setSheet(aMessageComposerState(showAttachmentSourcePicker = true, eventSink = EventsRecorder(expectEvents = false)))
         onNodeWithText("Take photo").assertExists()
         onNodeWithText("Record video").assertExists()

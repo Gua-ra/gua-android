@@ -16,13 +16,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The message names the field and never quotes what it holds. */
+/** Do not include the value of the field in the message. */
 internal class InvalidFieldException(field: String) : Exception("Invalid $field")
 
-/**
- * Reads the known fields of an object and throws [InvalidFieldException] for one that is missing, of another type or out of its limits.
- * Fields that are not read are ignored, and `null` counts as absent.
- */
+/** Unknown fields are ignored, and `null` counts as absent. */
 internal class StrictFields(private val json: JsonObject) {
     fun string(key: String): String = optionalString(key) ?: throw InvalidFieldException(key)
 
@@ -31,7 +28,6 @@ internal class StrictFields(private val json: JsonObject) {
         return (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw InvalidFieldException(key)
     }
 
-    /** A text that a person reads, checked with [CardTextRules]. */
     fun text(key: String, maxLength: Int): String = optionalText(key, maxLength) ?: throw InvalidFieldException(key)
 
     fun optionalText(key: String, maxLength: Int, isAllowed: (String) -> Boolean = CardTextRules::isAllowed): String? {
@@ -39,7 +35,7 @@ internal class StrictFields(private val json: JsonObject) {
         return text.takeIf { it.lengthInCodePoints() <= maxLength && isAllowed(it) }?.withNoBreakSpaces() ?: throw InvalidFieldException(key)
     }
 
-    /** A text without content rules, only a limit. */
+    /** Not checked with [CardTextRules]. */
     fun freeText(key: String, maxLength: Int): String = optionalFreeText(key, maxLength) ?: throw InvalidFieldException(key)
 
     fun optionalFreeText(key: String, maxLength: Int): String? {
@@ -56,7 +52,6 @@ internal class StrictFields(private val json: JsonObject) {
 
     fun whole(key: String, range: LongRange): Long = optionalWhole(key, range) ?: throw InvalidFieldException(key)
 
-    /** A whole number as written: neither a string, nor a fraction, nor an exponent. */
     fun optionalWhole(key: String, range: LongRange): Long? {
         val value = element(key) ?: return null
         val digits = (value as? JsonPrimitive)?.takeIf { !it.isString }?.content?.takeIf(WHOLE_NUMBER::matches)
@@ -75,7 +70,6 @@ internal class StrictFields(private val json: JsonObject) {
         return StrictFields(value as? JsonObject ?: throw InvalidFieldException(key))
     }
 
-    /** A missing list reads as an empty one. */
     fun list(key: String, maxSize: Int): List<JsonElement> {
         val value = element(key) ?: return emptyList()
         return (value as? JsonArray)?.takeIf { it.size <= maxSize } ?: throw InvalidFieldException(key)
@@ -88,21 +82,20 @@ internal class StrictFields(private val json: JsonObject) {
     private fun element(key: String): JsonElement? = json[key]?.takeUnless { it is JsonNull }
 
     private companion object {
-        // At most 18 digits, which always fit a Long.
+        // Limited to 18 digits to fit in a Long.
         val WHOLE_NUMBER = Regex("0|[1-9][0-9]{0,17}")
     }
 }
 
 internal fun String.lengthInCodePoints(): Int = codePointCount(0, length)
 
-/** Runs [read], or returns null when a field is invalid. */
 internal inline fun <T> JsonObject.readStrictly(read: StrictFields.() -> T): T? = try {
     StrictFields(this).read()
 } catch (_: InvalidFieldException) {
     null
 }
 
-/** Bounded, because printing or comparing a deeply nested element recurses until the stack overflows. */
+/** Check the depth before printing or comparing an untrusted element. Both operations recurse and can overflow the stack. */
 internal fun JsonElement.isNestedDeeperThan(levels: Int): Boolean = when (this) {
     is JsonPrimitive -> false
     is JsonObject -> levels == 0 || values.any { it.isNestedDeeperThan(levels - 1) }

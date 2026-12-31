@@ -16,10 +16,7 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/**
- * Every text and accessibility label drawn now, in every window, as a screen reader gets them.
- * Texts under clearAndSetSemantics are not in the tree: screen readers get the description that replaces them.
- */
+/** Returns the text exposed in the semantics tree. For content under clearAndSetSemantics, this is only the replacement text. */
 fun SemanticsNodeInteractionsProvider.drawnTexts(): List<String> = buildList {
     val nodes = onAllNodes(SemanticsMatcher("any node") { true }, useUnmergedTree = true)
         .fetchSemanticsNodes(atLeastOneRootRequired = false)
@@ -37,48 +34,42 @@ fun SemanticsNodeInteractionsProvider.drawnTexts(): List<String> = buildList {
     }
 }.filter { it.isNotBlank() }
 
-/**
- * Finds what was left in English on a screen that should be in another language, by the app's own texts in the resource files of
- * every module. A text the app has in English and differently or not at all in the language, an English month or weekday, a 12-hour
- * time or an amount written the English way is English.
- */
 class AppLanguageCheck private constructor(
     private val englishTexts: Set<String>,
     private val englishTemplates: List<Pair<String, Regex>>,
     private val englishPhrases: List<String>,
 ) {
-    /** Why [text] is English, or null when it is not. */
+    /** Returns a description of the English content found in [text], or null if there is none. */
     fun englishIn(text: String): String? {
         val parts = listOf(text) + text.lines().filter { it.isNotBlank() && it != text }
-        parts.firstOrNull { it in englishTexts }?.let { return "the app's English text \"$it\"" }
+        parts.firstOrNull { it in englishTexts }?.let { return "matches the English app string \"$it\"" }
         for (part in parts) {
-            englishTemplates.firstOrNull { (_, regex) -> regex.matches(part) }?.let { return "the app's English text \"${it.first}\"" }
+            englishTemplates.firstOrNull { (_, regex) -> regex.matches(part) }?.let { return "matches the English app string \"${it.first}\"" }
         }
-        englishPhrases.firstOrNull { text.containsWords(it) }?.let { return "contains the app's English text \"$it\"" }
-        ENGLISH_DATE.find(text)?.let { return "an English date or time, \"${it.value}\"" }
-        ENGLISH_AMOUNT.find(text)?.let { return "an amount written the English way, \"${it.value}\"" }
+        englishPhrases.firstOrNull { text.containsWords(it) }?.let { return "contains the English app string \"$it\"" }
+        ENGLISH_DATE.find(text)?.let { return "contains an English date or time, \"${it.value}\"" }
+        ENGLISH_AMOUNT.find(text)?.let { return "contains an amount in English format, \"${it.value}\"" }
         return null
     }
 
     companion object {
-        /** Brazilian Portuguese, the language these tests give the cards. Android takes a text missing in values-pt-rBR from values-pt. */
+        /** Includes values-pt, which Android uses as the fallback for strings missing from values-pt-rBR. */
         val brazilianPortuguese: AppLanguageCheck by lazy { load(setOf("values-pt-rBR", "values-pt"), baselineLocale = "pt-rBR") }
 
         private val FORMAT = Regex("""%(\d+\$)?[-#+0,(]*\d*(\.\d+)?[sdfxXeEgGcbo@]|%%""")
 
-        // Jan, Mar, Jun, Jul and Nov are left out, as Portuguese abbreviates those months the same way.
+        // Excludes Jan, Mar, Jun, Jul and Nov, which are also Portuguese abbreviations.
         private val ENGLISH_DATE = Regex(
             """\b(January|February|March|April|May|June|July|August|September|October|November|December|""" +
                 """Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Feb|Apr|Aug|Sept?|Oct|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|""" +
                 """\d[\s\u00A0\u202F]?[AP]M\b"""
         )
 
-        // A comma between thousands, or a point before cents, as in 1,234.50.
         private val ENGLISH_AMOUNT = Regex("""\d,\d{3}(?!\d)|\d\.\d{2}(?![\d.])""")
         private val SKIPPED_FOLDERS = setOf("build", ".git", ".gradle", ".idea", ".kotlin", "node_modules", "screenshots", "tmp")
         private const val PHRASE_WORDS = 3
 
-        /** The keys tools/scripts/translations-baseline.txt records as the same word or a name in [locale], which then keep the English text. */
+        /** Returns the keys whose translation in [locale] is allowed to be identical to the English string. */
         private fun sameInLanguage(root: File, locale: String): Set<String> =
             File(root, "tools/scripts/translations-baseline.txt").readLines()
                 .map { it.trim() }
@@ -99,11 +90,11 @@ class AppLanguageCheck private constructor(
                         in folders -> readStrings(file, translated)
                     }
                 }
-            check(english.isNotEmpty() && translated.isNotEmpty()) { "No texts found under $root" }
-            // A text that is also one of the translations is correct in the language too, such as a name or a borrowed word.
+            check(english.isNotEmpty() && translated.isNotEmpty()) { "No string resources found under $root" }
+            // English strings that are also valid translations, such as names and loanwords, are allowed.
             val translatedValues = translated.values.flatten().toSet()
             val sameWords = sameInLanguage(root, baselineLocale)
-            // A key the language lacks falls back to English.
+            // Includes keys without a translation, which fall back to English.
             val englishOnly = english
                 .filterKeys { it !in sameWords }
                 .flatMap { (key, values) -> values.filter { value -> translated[key]?.contains(value) != true } }
@@ -131,7 +122,7 @@ class AppLanguageCheck private constructor(
             }
         }
 
-        /** A resource text as Android shows it: quotes removed, escapes resolved and spaces outside quotes collapsed. */
+        /** Applies the Android rules for string resources: removes quotes, resolves escapes and collapses unquoted whitespace. */
         private fun androidText(raw: String): String {
             val text = StringBuilder()
             var isQuoted = false
@@ -184,23 +175,22 @@ class AppLanguageCheck private constructor(
     }
 }
 
-/** What a test drew in each of its cases, failing once at the end with every English text in every case. */
 class DrawnLanguageReport(private val check: AppLanguageCheck) {
     private val findings = mutableListOf<String>()
     private val counts = mutableListOf<String>()
 
     fun add(case: String, texts: List<String>) {
         counts += "$case: ${texts.size}"
-        if (texts.isEmpty()) findings += "$case: nothing was drawn"
-        texts.distinct().forEach { text -> check.englishIn(text)?.let { findings += "$case: \"$text\" is $it" } }
+        if (texts.isEmpty()) findings += "$case: no text was rendered"
+        texts.distinct().forEach { text -> check.englishIn(text)?.let { findings += "$case: \"$text\" $it" } }
     }
 
     fun assertNoEnglish() {
-        check(counts.isNotEmpty()) { "No case was drawn" }
+        check(counts.isNotEmpty()) { "No case was rendered" }
         if (findings.isNotEmpty()) {
             throw AssertionError(
-                "${findings.size} English texts or empty cases:\n" + findings.joinToString("\n") +
-                    "\n\nTexts drawn per case:\n" + counts.joinToString("\n")
+                "${findings.size} English strings or empty cases:\n" + findings.joinToString("\n") +
+                    "\n\nRendered strings per case:\n" + counts.joinToString("\n")
             )
         }
     }

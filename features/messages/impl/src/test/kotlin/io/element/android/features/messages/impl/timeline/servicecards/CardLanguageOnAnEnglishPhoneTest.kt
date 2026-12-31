@@ -51,10 +51,6 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
 class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
-    /**
-     * For a card approved in Portuguese, every text and label from the card to the preview of its receipt is Portuguese while the
-     * phone and the app are in English. What the service sends is Portuguese too, as a service approved in Portuguese sends it.
-     */
     @Test
     @Config(qualifiers = "+en")
     fun `the card and its receipt are drawn in the language of the card`() = runAndroidComposeUiTest<ComponentActivity> {
@@ -119,7 +115,6 @@ class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
         }
     }
 
-    // A receipt reaches its choices and its preview with the language of its card, as the card's sheet starts it.
     private fun receiptCases(): List<Pair<String, @Composable () -> Unit>> {
         val choices: @Composable () -> Unit = {
             AttachmentsBottomSheet(

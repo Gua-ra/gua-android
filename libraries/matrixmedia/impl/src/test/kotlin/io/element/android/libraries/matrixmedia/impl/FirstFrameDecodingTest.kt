@@ -34,23 +34,23 @@ class FirstFrameDecodingTest : RobolectricTest() {
     }
 
     @Test
-    fun `a first-frame request decodes a GIF as a still`() {
+    fun `a first-frame request decodes a GIF as a static image`() {
         assertThat(decoderFor(GIF, firstFrameOnly = true)).isInstanceOf(BitmapFactoryDecoder::class.java)
         assertThat(decoderFor(GIF, firstFrameOnly = false)).isInstanceOf(AnimatedImageDecoder::class.java)
     }
 
     @Test
-    fun `a first-frame request decodes an animated WebP as a still`() {
+    fun `a first-frame request decodes an animated WebP as a static image`() {
         assertThat(decoderFor(ANIMATED_WEBP, firstFrameOnly = true)).isInstanceOf(BitmapFactoryDecoder::class.java)
         assertThat(decoderFor(ANIMATED_WEBP, firstFrameOnly = false)).isInstanceOf(AnimatedImageDecoder::class.java)
     }
 
     @Test
-    fun `a first-frame request leaves an SVG to the SVG decoder`() {
+    fun `a first-frame request decodes an SVG with the SVG decoder`() {
         assertThat(decoderFor(SVG, firstFrameOnly = true)).isInstanceOf(SvgDecoder::class.java)
     }
 
-    /** Picks a decoder the way Coil does for [ImageRequest]: the request's own decoder factory first, then the loader's. */
+    /** Mirrors Coil's decoder resolution order: the request's factory takes precedence over the image loader's factories. */
     private fun decoderFor(bytes: ByteArray, firstFrameOnly: Boolean): Decoder? {
         val request = ImageRequest.Builder(context).data(bytes).apply { if (firstFrameOnly) firstFrameOnly() }.build()
         val registry = ComponentRegistry.Builder()

@@ -16,7 +16,6 @@ class FakeServiceCardApprovals(vararg approved: ServiceCardSource) : ServiceCard
 
     override val isEmpty: Boolean get() = approved.isEmpty()
 
-    /** The language each source's approval names. */
     var locales: Map<ServiceCardSource, ServiceLocale> = emptyMap()
 
     override fun isApproved(source: ServiceCardSource): Boolean = source in approved

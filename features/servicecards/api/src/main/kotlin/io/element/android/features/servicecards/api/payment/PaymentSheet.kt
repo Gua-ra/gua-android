@@ -19,7 +19,7 @@ import java.time.format.FormatStyle
 import java.util.Currency
 import java.util.Locale
 
-/** Every text and app of the payment sheet. The service supplies them for one opening of the sheet, and they are kept in memory only. */
+/** Supplied by the service for one opening of the sheet. Do not save it. */
 @Immutable
 data class PaymentSheet(
     val locale: Locale,
@@ -30,18 +30,18 @@ data class PaymentSheet(
     fun format(minor: Long): String {
         val format = NumberFormat.getCurrencyInstance(locale)
         format.currency = currency
-        // Setting the currency keeps the fraction digits of the locale's own one.
+        // A change of currency does not update the fraction digits, which come from the default currency of the locale.
         format.minimumFractionDigits = currency.defaultFractionDigits
         format.maximumFractionDigits = currency.defaultFractionDigits
         return format.format(minor.toBigDecimal().movePointLeft(currency.defaultFractionDigits))
     }
 
-    /** The currency sign, as [format] writes it. */
+    /** Must match the symbol in the output of [format], because the UI searches for it to style it. */
     val currencySymbol: String get() = currency.getSymbol(locale)
 
     /**
-     * Reads a typed amount. The keyboard follows the phone and the sheet its own locale, so a point and a comma mean the same: the last
-     * one starts the decimals when few enough digits follow it, and every other one groups by thousands. Null for anything else.
+     * Returns minor units. A point and a comma are equivalent because the keyboard and the sheet can use different locales. The last one
+     * starts the decimals when at most `defaultFractionDigits` digits follow it. The others separate thousands.
      */
     fun parse(text: String): Long? {
         val parts = text.split('.', ',')
@@ -54,7 +54,6 @@ data class PaymentSheet(
         return (groups.joinToString("") + decimals.padEnd(currency.defaultFractionDigits, '0')).toLongOrNull()
     }
 
-    /** The same sheet, with amounts and times written in [serviceLocale] when there is one. */
     fun formattedIn(serviceLocale: ServiceLocale?): PaymentSheet = serviceLocale?.let { copy(locale = it.locale) } ?: this
 
     fun formatTime(epochMillis: Long): String {
@@ -67,11 +66,10 @@ data class PaymentSheet(
     }
 }
 
-/** Holds every text of [PaymentSheetText]: a sheet with one missing does not exist. */
 @Immutable
 data class PaymentSheetTexts(
     private val values: ImmutableMap<PaymentSheetText, String>,
-    /** Null for a service that does not send it yet. */
+    /** Null for services that do not send it yet. */
     val selectedOther: String?,
 ) {
     init {
@@ -80,25 +78,24 @@ data class PaymentSheetTexts(
 
     operator fun get(text: PaymentSheetText): String = values.getValue(text)
 
-    /** The text with [value] in the place its key defines. */
     fun with(text: PaymentSheetText, value: String): String {
         return text.placeholder?.let { get(text).replace(it, value) } ?: get(text)
     }
 }
 
-/** An app that can receive the payment code. The person picks one; none is preselected. */
+/** Do not preselect a payment app. */
 @Immutable
 data class PaymentApp(
     val id: String,
     val name: String,
-    /** Null when the service gave none that can be shown: the name is then shown as text. */
+    /** Null when the logo is missing or invalid. */
     val logo: PngLogo?,
     val darkLogo: PngLogo?,
     /** Opaque ARGB colour. */
     val background: Int?,
     val failedText: String,
     val missingText: String,
-    /** Never null for an app with two targets. */
+    /** Null for an app with one target. */
     val choice: PaymentAppChoice?,
     val targets: ImmutableList<PaymentTarget>,
 )
@@ -110,13 +107,13 @@ data class PaymentAppChoice(
     val switchText: String,
 )
 
-/** One installable app. Nothing about it can carry an address, an amount or a code. */
+/** Do not add a URL, an amount or a payment code. The app is opened by package name only. */
 @Immutable
 data class PaymentTarget(
     val id: String,
     val name: String,
     val detail: String?,
-    /** Valid package names, in the order to try them. */
+    /** In order of preference. */
     val packageNames: ImmutableList<String>,
     val playStoreId: String?,
 )

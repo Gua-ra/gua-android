@@ -96,7 +96,7 @@ class PaymentViewTest : RobolectricTest() {
             setPayment(aPaymentStateToPay(eventSink = events))
             onAllNodesWithText(code).assertCountEquals(0)
             onAllNodesWithText("Show the code").assertCountEquals(0)
-            // The title of the step has the same words.
+            // Index 0 is the step title, which has the same text.
             onAllNodesWithText("Copy the code")[1].performClick()
             events.assertSingle(PaymentEvent.CopyCode)
         }
@@ -171,7 +171,7 @@ class PaymentViewTest : RobolectricTest() {
                 val state = mutableStateOf(aPaymentStateToPay())
                 setSafeContent(clearAndroidUiDispatcher = true) {
                     CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = fontScale)) {
-                        // Too narrow for the tag in one line, so that it needs more than the least height of a tile.
+                        // Wraps the tag onto a second line to exceed the minimum tile height.
                         PaymentView(state = state.value, canSendReceipt = true, modifier = Modifier.width(200.dp))
                     }
                 }
@@ -288,7 +288,7 @@ class PaymentViewTest : RobolectricTest() {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w400dp-h1600dp")
     fun `the box of a smaller payment keeps its height when the code arrives, also at a large text size`() {
-        // Font scales go through the nonlinear conversion of the platform, as on a phone.
+        // Density applies the platform's nonlinear font scaling, as on a device.
         for ((fontScale, width) in listOf(1f to 320.dp, 1.3f to 360.dp, 2f to 400.dp)) {
             val boxHeights = mutableListOf<Float>()
             for (state in listOf(aSmallerPaymentState(details = null), aSmallerPaymentState())) {
@@ -298,7 +298,7 @@ class PaymentViewTest : RobolectricTest() {
                             PaymentView(state = state, canSendReceipt = true, modifier = Modifier.width(width))
                         }
                     }
-                    // The box is hidden from a screen reader while the code is requested, so its first row is found in the unmerged tree.
+                    // The box clears its semantics while the code is requested. The unmerged tree still contains its rows.
                     val boxTop = onNodeWithText("Current balance", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
                     val nextTop = onAllNodesWithText("Copy the code", useUnmergedTree = true).onFirst().fetchSemanticsNode().positionInRoot.y
                     boxHeights += nextTop - boxTop
@@ -313,7 +313,7 @@ class PaymentViewTest : RobolectricTest() {
     fun `a balance row keeps its height when its amount arrives, at any width and text size`() = runAndroidComposeUiTest<ComponentActivity> {
         val sheet = aPaymentSheet()
         val widest = aSmallerPaymentState().maxMinor
-        // A short balance after the payment fits beside its label where a placeholder as wide as the largest one may not.
+        // Includes a short amount, which can fit beside its label at widths where the widest amount wraps below it.
         val amounts = listOf(PaymentSheetText.BalanceLabel to widest, PaymentSheetText.AfterLabel to 109_000L, PaymentSheetText.AfterLabel to 9_000L)
         val rows = listOf(1f, 1.3f, 2f).flatMap { fontScale ->
             (200..440 step 4).flatMap { width ->
@@ -349,7 +349,7 @@ class PaymentViewTest : RobolectricTest() {
         for (state in listOf(aSmallerPaymentState(details = null), aPaymentState(step = PaymentStep.Pay, option = aChildTicket()))) {
             runAndroidComposeUiTest<ComponentActivity> {
                 setPayment(state)
-                // What a screen reader reads is the merged tree.
+                // Checks the merged tree, which screen readers use.
                 boxTexts.forEach { onAllNodesWithText(it).assertCountEquals(0) }
                 onNodeWithText("Getting the code…").assertIsNotEnabled()
             }
@@ -372,7 +372,7 @@ class PaymentViewTest : RobolectricTest() {
         }
         assertThat(layouts.none { it.hasVisualOverflow }).isTrue()
         val (toPay, before, after) = layouts
-        // The two others have more digits.
+        // The other amounts have more digits and would be wider at the same font size.
         assertThat(toPay.size.width).isGreaterThan(maxOf(before.size.width, after.size.width))
         assertThat(listOf(toPay, before, after).map { it.lineCount }).containsExactly(1, 1, 1)
     }
@@ -397,7 +397,6 @@ class PaymentViewTest : RobolectricTest() {
         const val PASTE = "Choose the option to pay with a code and paste it."
     }
 
-    /** What a screen reader says as one element, in this order. */
     private fun hasSpokenTexts(vararg texts: String) = SemanticsMatcher("says ${texts.joinToString()}") { node ->
         node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } == texts.toList()
     }

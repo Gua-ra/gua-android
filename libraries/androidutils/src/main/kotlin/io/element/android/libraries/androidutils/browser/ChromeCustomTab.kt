@@ -31,7 +31,7 @@ fun Activity.openUrlInChromeCustomTab(
     // GUA FORK: open in a private tab that shares no cookies with the browser, where the browser
     // supports one. See [ephemeralCustomTabsProvider].
     ephemeral: Boolean = false,
-    // GUA FORK: the language to ask the page for, when it is not the app's.
+    // GUA FORK: value of the Accept-Language header. Null selects the app language.
     language: String? = null,
 ) {
     val ephemeralProvider = if (ephemeral) ephemeralCustomTabsProvider(this) else null

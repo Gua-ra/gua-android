@@ -23,7 +23,6 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 
-/** What went wrong with the control above it. */
 @Composable
 fun ServiceErrorLine(text: String, modifier: Modifier = Modifier) {
     Row(

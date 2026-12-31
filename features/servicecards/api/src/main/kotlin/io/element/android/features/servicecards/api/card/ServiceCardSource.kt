@@ -11,7 +11,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import java.security.MessageDigest
 
-/** Who a card comes from. An approval covers these three together, never one of them alone. */
+/** An approval covers the sender and the service together, in one room or in any room. */
 data class ServiceCardSource(
     val sender: UserId,
     val service: ServiceOrigin,
@@ -21,7 +21,7 @@ data class ServiceCardSource(
 private const val ANY_ROOM = "*"
 private const val HEX_DIGITS = "0123456789abcdef"
 
-/** The two entries that approve this source: the one for its room and the one for any room. */
+/** The hash input must match the format in docs/gua/RELEASE_PLAY.md, because SERVICE_CARD_APPROVALS is computed outside the app. */
 fun ServiceCardSource.approvalEntries(): List<String> = listOf(roomId.value, ANY_ROOM).map { room ->
     MessageDigest.getInstance("SHA-256")
         .digest("${sender.value}\n${service.value}\n$room".toByteArray())

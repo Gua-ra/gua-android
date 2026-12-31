@@ -35,7 +35,6 @@ internal fun aStoredConnection(
     answers = answers,
 )
 
-/** An answer whose title tells it from the others. */
 internal fun aCardJson(title: String = "Pottery", refreshAfter: Int = 60): String {
     return """{"v": 1, "as_of": 1000, "refresh_after": $refreshAfter, "pay": "sheet", "title": "$title"}"""
 }

@@ -77,15 +77,15 @@ import io.element.android.libraries.qrcode.QrCodeImage
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.features.servicecards.api.R as ApiR
 
-/** What a QR code can hold with the encoder's defaults. */
+/** Capacity of a QR code at error correction level L, the default of the encoder. */
 private const val MAX_QR_CODE_BYTES = 2953
 
-/** Whether another device can read the code from this screen. The code is ASCII, so each character is one byte. */
+/** Returns true for null to keep the layout stable while the code is requested. The code is ASCII, one byte per character. */
 internal fun PaymentCode?.fitsInQrCode(): Boolean = this == null || value.length <= MAX_QR_CODE_BYTES
 
 @Composable
 internal fun ColumnScope.LoadingStep(sheet: PaymentSheet?) {
-    // The last option has no amount of its own.
+    // The last placeholder represents the option without a fixed amount.
     for ((labelWidth, amountWidth) in listOf(84.dp to 86.dp, 112.dp to 86.dp, 100.dp to 86.dp, 176.dp to 0.dp)) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -119,7 +119,6 @@ internal fun ColumnScope.LoadingStep(sheet: PaymentSheet?) {
     }
 }
 
-/** The service's own texts are not known when their request is the one that failed. */
 @Composable
 internal fun ColumnScope.UnavailableStep(state: PaymentState) {
     val texts = state.sheet?.texts
@@ -136,7 +135,6 @@ internal fun ColumnScope.UnavailableStep(state: PaymentState) {
     )
 }
 
-/** Nothing to pay: the service says why, and only its page has more. */
 @Composable
 internal fun ColumnScope.SettledStep(state: PaymentState, sheet: PaymentSheet) {
     val offer = state.offer ?: return
@@ -152,7 +150,6 @@ internal fun ColumnScope.SettledStep(state: PaymentState, sheet: PaymentSheet) {
     )
 }
 
-/** Stands in the place of the options when there is nothing to choose. */
 @Composable
 private fun Standing(icon: ImageVector, title: String, text: String?) {
     Column(
@@ -252,7 +249,7 @@ private fun ColumnScope.OfferNotices(state: PaymentState, offer: PaymentOffer, s
             modifier = Modifier.padding(bottom = 4.dp),
             action = warning.action?.takeIf { canSendReceipt }?.let { action ->
                 {
-                    // The notice keeps other touch targets away from this one.
+                    // The notice has enough space around the button to skip the minimum touch target size.
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                         SendReceiptButton(
                             text = action,
@@ -348,14 +345,14 @@ internal fun ColumnScope.OtherDeviceStep(state: PaymentState, sheet: PaymentShee
         hasBalance = state.leavesBalance,
         widestBalance = state.maxMinor,
     )
-    // Black on white in every theme: another camera may not read a dark code.
+    // Keep the background white in every theme. Some cameras do not read inverted QR codes.
     Box(
         modifier = Modifier
             .padding(vertical = 12.dp)
             .align(Alignment.CenterHorizontally)
             .border(1.dp, ElementTheme.colors.separatorPrimary, RoundedCornerShape(6.dp))
             .background(Color.White, RoundedCornerShape(6.dp))
-            // The image has the quiet zone of the code around it.
+            // QrCodeImage includes the quiet zone.
             .padding(4.dp),
     ) {
         QrCodeImage(data = code.value, modifier = Modifier.size(200.dp))
@@ -374,13 +371,12 @@ internal fun ColumnScope.OtherDeviceStep(state: PaymentState, sheet: PaymentShee
     if (canSendReceipt) SendReceiptButton(sheet.texts[PaymentSheetText.SendReceipt], state, Modifier.padding(top = 12.dp))
 }
 
-/** After an app opened, after a long absence, or after the code expired. It asks, and never says that something was paid. */
 @Composable
 internal fun ColumnScope.ReturnStep(state: PaymentState, sheet: PaymentSheet, canSendReceipt: Boolean) {
     val isExpired = state.step == PaymentStep.Expired
     val text = when {
         isExpired -> PaymentSheetText.Expired
-        // The service adds a note when it will check the receipt by hand.
+        // A note means that the service checks the receipt manually.
         state.details?.note != null -> PaymentSheetText.ReturnTextManual
         else -> PaymentSheetText.ReturnText
     }

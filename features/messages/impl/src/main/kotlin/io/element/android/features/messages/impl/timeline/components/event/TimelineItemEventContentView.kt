@@ -84,10 +84,9 @@ fun TimelineItemEventContentView(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
-    // GUA FORK: true while the row is a selection toggle; the action buttons are then hidden from screen readers, as the thread summary is.
+    // GUA FORK: true while the row acts as a toggle in selection mode.
     hideActionsFromAccessibility: Boolean = false,
 ) {
-    // GUA FORK: media you sent always shows, whatever the media preview setting.
     val hideMediaContent = remember(eventId, isMine, timelineProtectionState.protectionState) {
         timelineProtectionState.hideMediaContent(eventId, isMine)
     }
@@ -150,7 +149,6 @@ fun TimelineItemEventContentView(
                     onContentLayoutChange = calculatedOnContentLayoutChange,
                 )
                 is TimelineItemTextContent if content.serviceCard != null -> {
-                    // GUA FORK: the card stands for the text, or for a part of it, and has the actions as its own buttons.
                     val presenter: Presenter<ServiceCardViewState> = presenterFactories.rememberPresenter(content)
                     TimelineItemServiceCardView(
                         state = presenter.present(),
@@ -163,7 +161,7 @@ fun TimelineItemEventContentView(
                     )
                 }
                 is TimelineItemTextBasedContent -> {
-                    // GUA FORK: the actions are siblings of the text so the bubble column gives both one width.
+                    // GUA FORK: keep the text and the actions as direct children of EqualWidthColumn to give them equal widths.
                     val actions = content.messageActions
                     if (content.displaysBody) {
                         TimelineItemTextView(

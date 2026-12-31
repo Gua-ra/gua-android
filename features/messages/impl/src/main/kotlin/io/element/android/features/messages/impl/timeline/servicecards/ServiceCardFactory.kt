@@ -26,7 +26,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayNam
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.TextNode
 
-/** Decides whether a message shows its card. When any check fails the message is an ordinary one, and nothing says why. */
 @Inject
 class ServiceCardFactory(
     private val approvals: ServiceCardApprovals,
@@ -40,7 +39,7 @@ class ServiceCardFactory(
         val cardEvent = event.latestJsonProvider()?.let(ServiceCardEvent::parse) ?: return null
         val card = cardEvent.card
         val source = ServiceCardSource(sender = event.sender, service = card.service, roomId = room.roomId)
-        // The approval comes before the checks that read the whole message, so that only approved senders can cause that work.
+        // Check the approval first, to limit the checks on the whole message to approved senders.
         if (!approvals.isApproved(source) || !room.isEncrypted() || !cardEvent.isConsistentWith(content.body, content.actions)) return null
         val message = MessageServiceCard(
             source = source,
@@ -58,7 +57,7 @@ class ServiceCardFactory(
 
     private fun EventTimelineItem.mayShowCard(): Boolean = isRemote && !isOwn && hasTrustedSender()
 
-    // Not the strict shield, which reports an unsigned device as an unverified identity.
+    // Do not use the strict shield. It reports an unsigned device as UnverifiedIdentity, which this check accepts.
     private fun EventTimelineItem.hasTrustedSender(): Boolean = when (messageShieldProvider(strict = false)) {
         null,
         is MessageShield.UnverifiedIdentity,
@@ -72,7 +71,7 @@ class ServiceCardFactory(
 
     private suspend fun BaseRoom.isEncrypted(): Boolean = info().isEncrypted ?: getUpdatedIsEncrypted().getOrDefault(false)
 
-    /** A copy without the quote it ends with, or null when it does not end with one. A quote inside a quote leaves open which one is meant. */
+    /** Null when there is no trailing quote or when it contains another quote. */
     private fun Document.withoutLastQuote(): Document? {
         val copy = clone()
         val body = copy.body()
@@ -82,7 +81,6 @@ class ServiceCardFactory(
         return copy
     }
 
-    /** The same message with only [document] as its text, or null when nothing is left of it. */
     private fun TimelineItemTextContent.showing(document: Document): TimelineItemTextContent? {
         val formattedBody = textPillificator.pillify(htmlConverterProvider.provide().fromDocumentToSpans(document)).safeLinkify()
         val above = TimelineItemTextContent(

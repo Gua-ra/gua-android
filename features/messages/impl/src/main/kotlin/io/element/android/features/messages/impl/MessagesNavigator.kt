@@ -24,7 +24,7 @@ interface MessagesNavigator {
     fun navigateToReportMessage(eventId: EventId, senderId: UserId)
     fun navigateToEditPoll(eventId: EventId)
 
-    /** GUA FORK: [serviceLocale] is the language of the card a receipt is for. */
+    /** GUA FORK: [serviceLocale] is the approved service locale for a payment receipt, or null for the app language. */
     fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?, serviceLocale: ServiceLocale?)
     fun navigateToRoom(roomId: RoomId, eventId: EventId?, serverNames: List<String>)
     fun navigateToMember(userId: UserId)

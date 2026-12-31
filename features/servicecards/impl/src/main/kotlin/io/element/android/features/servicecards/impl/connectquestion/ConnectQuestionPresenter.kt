@@ -45,7 +45,6 @@ class ConnectQuestionPresenter(
         fun create(target: ServiceCardSheetTarget, reason: ConnectReason, navigator: ServiceCardSheetNavigator): ConnectQuestionPresenter
     }
 
-    /** A name that is too long, hides characters or looks like an address names no service, and the title stays neutral. */
     private val serviceName = target.senderDisplayName?.trim()?.takeIf { name ->
         name.isNotEmpty() && name.codePointCount(0, name.length) <= MAX_SERVICE_NAME && CardTextRules.isAllowed(name)
     }
@@ -57,7 +56,7 @@ class ConnectQuestionPresenter(
 
     @Composable
     override fun present(): ConnectQuestionState {
-        // What the connector says before the person signs in from here belongs to an earlier question.
+        // Until the user signs in here, the connector state belongs to an earlier question.
         var hasStarted by remember { mutableStateOf(false) }
         var hasNoPage by remember { mutableStateOf(false) }
         val connectorState by connector.state.collectAsState()
@@ -90,7 +89,6 @@ class ConnectQuestionPresenter(
             canPay = target.payUrl != null,
             canOpenPortal = portalUrl != null,
             isConnecting = isConnected || state is ServiceConnectState.Connecting,
-            // Somebody who refused on the service's page knows why nothing happened.
             hasFailed = hasNoPage || state is ServiceConnectState.Failed && state.reason != ServiceConnectFailure.Declined,
             eventSink = ::handleEvent,
         )
@@ -103,7 +101,7 @@ class ConnectQuestionPresenter(
             is LiveCardState.Connected -> when (card.card?.payMode) {
                 PayMode.Portal -> navigator.leaveTo(target.payUrl)
                 PayMode.None -> navigator.close()
-                // The payment sheet reads for itself, and says so when that fails.
+                // The payment sheet loads the offer again and shows any error.
                 PayMode.Sheet,
                 null -> navigator.showPayment(target)
             }
@@ -113,5 +111,5 @@ class ConnectQuestionPresenter(
     }
 }
 
-/** As long as a label of a card. */
+/** Same limit as the label of a card. */
 private const val MAX_SERVICE_NAME = 40

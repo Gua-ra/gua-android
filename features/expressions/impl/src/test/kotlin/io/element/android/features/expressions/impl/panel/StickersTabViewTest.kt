@@ -44,7 +44,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import io.element.android.features.expressions.api.R as ApiR
 
-/** With Robolectric's own drawing a line of text is about twice as high as on a phone, and the heights here depend on it. */
+/** Native graphics are required for realistic text metrics. Legacy mode measures lines at about twice their device height. */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StickersTabViewTest : RobolectricTest() {
     private val imageLoader by lazy { RecordingImageLoader(RuntimeEnvironment.getApplication()).imageLoader }
@@ -72,8 +72,8 @@ class StickersTabViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `on a small screen a header and most of a found sticker show while the search has the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
-        // What a screen of 360 x 640 dp leaves the panel between the message field and the keyboard.
+    fun `hides the tabs and shortcuts on small screens to keep results visible above the search keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
+        // Height available to the panel above the keyboard on a 360 x 640 dp screen.
         setPanel(height = 166.dp, recents = listOf(dog), library = libraryWithCat)
         openSearchKeyboard()
         searchFor("cat")
@@ -89,7 +89,7 @@ class StickersTabViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `where a found sticker fits below them the tabs stay, and only the shortcuts leave`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `hides only the shortcuts while the search keyboard is open when a full sticker fits below the tabs`() = runAndroidComposeUiTest<ComponentActivity> {
         setPanel(height = 260.dp, recents = listOf(dog), library = libraryWithCat)
         openSearchKeyboard()
         searchFor("cat")
@@ -100,7 +100,7 @@ class StickersTabViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a search shows neither the Create sticker tile nor a section without a match`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `hides the Create sticker tile and sections without matches while searching`() = runAndroidComposeUiTest<ComponentActivity> {
         setPanel(recents = listOf(dog), library = libraryWithCat)
         onNode(createSticker).assertIsDisplayed()
 
@@ -117,7 +117,7 @@ class StickersTabViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `when a search ends the sections above the found ones show again`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `scrolls back to the first section when the search is cleared`() = runAndroidComposeUiTest<ComponentActivity> {
         val cats = List(size = 12) { OwnSticker("s$it", aStickerImage("cat$it"), it.toLong()) }
         setPanel(height = 300.dp, recents = listOf(dog), library = StickerLibrary(favourites = emptyList(), stickers = cats))
         searchFor("cat")
@@ -130,7 +130,7 @@ class StickersTabViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a shortcut leads to its section among the found stickers`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `scrolls to a section in the search results when its shortcut is tapped`() = runAndroidComposeUiTest<ComponentActivity> {
         val cats = List(size = 12) { aStickerImage("cat$it") }
         setPanel(height = 300.dp, recents = cats, library = StickerLibrary(favourites = cats, stickers = emptyList()))
         searchFor("cat")

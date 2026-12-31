@@ -48,7 +48,6 @@ class FakeMessagesNavigator(
         onEditPollClickLambda(eventId)
     }
 
-    /** The language each preview opened in, which is that of the card for a receipt. */
     val previewServiceLocales = mutableListOf<ServiceLocale?>()
 
     override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?, serviceLocale: ServiceLocale?) {

@@ -22,29 +22,27 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 
 data class PaymentState(
-    /** The title of the card, shown until the offer has its own. Null when another card is being read. */
+    /** Title of the card until [offer] is loaded. Null after the user opens the card to pay first. */
     val title: String?,
     val step: PaymentStep,
-    /** Null until the texts arrive. Every step but [PaymentStep.Loading] and [PaymentStep.Unavailable] has them. */
+    /** Null until loaded. Required by every step except [PaymentStep.Loading] and [PaymentStep.Unavailable]. */
     val sheet: PaymentSheet?,
     val offer: PaymentOffer?,
-    /** When the offer was read. */
     val updatedTime: String,
-    /** What the service changed while the person was choosing. */
     val changeMessage: String?,
     val option: PaymentOption?,
     val amountText: String,
     val details: PaymentDetails?,
-    /** Null while it is requested, and gone as soon as it may no longer be used. */
+    /** Null while it is requested and after it expires. */
     val code: PaymentCode?,
     val copy: CodeCopy,
     val isCodeShown: Boolean,
-    /** Stays true after the code was hidden again. */
+    /** Stays true after the code is hidden again. */
     val wasCodeShown: Boolean,
     val amountNotice: AmountNotice?,
     val isCopyFirstShown: Boolean,
     val appFailure: PaymentAppFailure?,
-    /** Goes up with each tap on an app that a notice answers, as the notice may be out of view. */
+    /** Incremented each time a notice is shown, which scrolls it into view again. */
     val noticeCount: Int,
     val targetQuestion: PaymentTargetQuestion?,
     val lastAppId: String?,
@@ -61,34 +59,29 @@ data class PaymentState(
 
     val isAmountTooHigh: Boolean get() = typedMinor?.let { it > maxMinor } == true
 
-    /** The amount to request a code for, or null while there is none. */
     val minor: Long? get() = when (val amount = option?.amount) {
         is OptionAmount.Fixed -> amount.minor
         is OptionAmount.Chosen -> typedMinor?.takeIf { it in amount.min..amount.max }
         null -> null
     }
 
-    /** Whether something stays open after this payment. A typed amount tells before the service has answered how much. */
     val leavesBalance: Boolean get() = if (details == null) chosenAmount != null && minor != maxMinor else details.balance != null
 
-    /** After a failed copy the code can only be taken by hand, so it must have been on screen. */
+    /** After a failed copy, the code must have been shown for manual copying. */
     val hasCodeToPaste: Boolean get() = copy == CodeCopy.Copied || copy == CodeCopy.Failed && wasCodeShown
 
-    /** Whether the person took the code that is on screen now. */
     val canHavePaid: Boolean get() = when (step) {
         PaymentStep.Pay -> copy == CodeCopy.Copied || wasCodeShown
         PaymentStep.OtherDevice -> true
         else -> false
     }
 
-    /** The app the person chose where one name stands for two, or null. */
     fun chosenTarget(app: PaymentApp): PaymentTarget? {
         if (app.choice == null) return null
         return app.targets.find { it.id == chosenTargetIds[app.id] }
     }
 }
 
-/** Before anything is known but the title of the card. */
 internal fun initialPaymentState(title: String?, eventSink: (PaymentEvent) -> Unit) = PaymentState(
     title = title,
     step = PaymentStep.Loading,
@@ -117,21 +110,20 @@ enum class PaymentStep {
     Loading,
     Unavailable,
 
-    /** Nothing to pay now, because it is paid or being checked. */
+    /** The card is paid or under review. */
     Settled,
     Choose,
     Amount,
     Pay,
     OtherDevice,
 
-    /** Asks whether the person paid. Nothing here says that a payment arrived. */
+    /** Do not present the payment as confirmed, because the app cannot verify it. */
     Return,
     Expired,
 }
 
 enum class CodeCopy { NotCopied, Copied, Failed }
 
-/** Why the code pays another amount than the last one the person copied. */
 @Immutable
 sealed interface AmountNotice {
     data class Changed(val earlierMinor: Long) : AmountNotice
@@ -139,13 +131,13 @@ sealed interface AmountNotice {
     data object SelectedOther : AmountNotice
 }
 
-/** Kept in memory only, and its printed form hides it. */
+/** Do not save or log the code. */
 @JvmInline
 value class PaymentCode(val value: String) {
     override fun toString(): String = "PaymentCode(redacted)"
 }
 
-/** What a code pays. It stays on screen after the code itself is gone. */
+/** The details stay visible after the code expires. */
 @Immutable
 data class PaymentDetails(
     val minor: Long,
@@ -168,17 +160,14 @@ fun PaymentCodeAnswer.Issued.details() = PaymentDetails(
 @Immutable
 data class PaymentAppFailure(
     val text: String,
-    /** Whether none of its apps is on this phone. An installed one may also refuse to open. */
     val isMissing: Boolean,
-    /** What the store can show, or null. */
     val storeTarget: PaymentTarget?,
 )
 
-/** One name stands for two installed apps, and only the person knows which one they use. */
 @Immutable
 data class PaymentTargetQuestion(
     val app: PaymentApp,
     val targets: ImmutableList<PaymentTarget>,
-    /** The icons this phone shows for them, by the id of the target. */
+    /** Launcher icons by target id. */
     val icons: ImmutableMap<String, ImageBitmap> = persistentMapOf(),
 )

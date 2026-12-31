@@ -82,7 +82,7 @@ class EditDefaultNotificationSettingPresenter(
             when (event) {
                 is EditDefaultNotificationSettingStateEvent.SetNotificationMode -> {
                     localCoroutineScope.setDefaultNotificationMode(event.mode, changeNotificationSettingAction)
-                        // GUA FORK: also when leaving the screen cancels what is left to do, as the default can have changed by then.
+                        // GUA FORK: also runs after cancellation, because the default may already have changed.
                         .invokeOnCompletion { stickerPushRules.update() }
                 }
                 EditDefaultNotificationSettingStateEvent.ClearError -> changeNotificationSettingAction.value = AsyncAction.Uninitialized

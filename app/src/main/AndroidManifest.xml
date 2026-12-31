@@ -88,7 +88,8 @@
                 <data android:scheme="@string/login_redirect_scheme" />
             </intent-filter>
             <!--
-              GUA FORK: where the page that connects a service returns to. Only a verified address opens this app and no other.
+            GUA FORK: redirect URI for service connections.
+            It must be a verified App Link. Otherwise another app could register the URL and intercept the authorization code.
             -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

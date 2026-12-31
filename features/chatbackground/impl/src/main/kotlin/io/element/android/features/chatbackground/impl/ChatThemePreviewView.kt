@@ -67,7 +67,7 @@ internal fun ChatThemePreviewView(
             )
         },
     ) { padding ->
-        // The controls overlap the frame like the composer, so an artwork is cropped exactly as in the chat.
+        // The preview extends behind the controls to match the crop of the chat wallpaper, which extends behind the composer.
         val framePadding = PaddingValues(top = padding.calculateTopPadding())
         Box(
             modifier = Modifier
@@ -124,7 +124,6 @@ private fun PreviewControls(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Scrolls under the largest text on a small screen, so Set and Cancel keep their full size.
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -158,10 +157,6 @@ private fun PreviewControls(
 private val MIN_VISIBLE_FRAME = 160.dp
 private val MIN_SCROLLING_HEIGHT = 56.dp
 
-/**
- * For the weighted, scrolling part of the preview controls: it gives up height before the frame above the controls does,
- * so at least [MIN_VISIBLE_FRAME] of the frame stays in view, unless that would leave it less than [MIN_SCROLLING_HEIGHT].
- */
 internal fun Modifier.leavingFrameVisible(): Modifier = layout { measurable, constraints ->
     val maxHeight = if (constraints.hasBoundedHeight) {
         maxOf(constraints.maxHeight - MIN_VISIBLE_FRAME.roundToPx(), minOf(MIN_SCROLLING_HEIGHT.roundToPx(), constraints.maxHeight))
@@ -181,7 +176,6 @@ internal fun LightDarkPreviewToggle(
 ) {
     val note = stringResource(R.string.gua_chat_background_preview_appearance_note)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Screen readers read the note once, as the description of the buttons' group.
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()

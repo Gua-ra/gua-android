@@ -16,12 +16,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.jsoup.Jsoup
 
-/** An event that carries a card. The card alone is valid; [isConsistentWith] checks it against the rest of its message. */
+/** Call [isConsistentWith] before displaying [card], because decoding does not compare the card with the rest of the message. */
 internal class ServiceCardEvent private constructor(
     private val content: JsonObject,
     val card: ServiceCard,
 ) {
-    /** [body] and [buttons] are the ones of the displayed message. */
+    /** [body] and [buttons] are the values of the displayed message. */
     fun isConsistentWith(body: String, buttons: List<MessageAction>): Boolean {
         val amounts = listOfNotNull(card.content.value?.text) + card.content.rows.map { it.text }
         val shownBody = body.withNoBreakSpaces()
@@ -31,7 +31,6 @@ internal class ServiceCardEvent private constructor(
             links().all { card.service.owns(it) || USER_MENTION.matches(it) }
     }
 
-    /** Every link of the message, one at a time: the ones of its HTML and the addresses written out in either text. */
     private fun links(): Sequence<String> {
         val html = content.string("formatted_body")?.takeIf { content.string("format") == HTML_FORMAT }?.let { Jsoup.parseBodyFragment(it).body() }
         val hrefs = html?.select("[href]")?.asSequence()?.map { it.attr("href") }.orEmpty()
@@ -39,8 +38,8 @@ internal class ServiceCardEvent private constructor(
     }
 
     /**
-     * An address that follows another one without a space is part of the first one and is also returned by itself.
-     * All of them together can be far longer than [text].
+     * Returns a URL that follows another one without a space twice: as part of the first one and separately.
+     * Keep the result lazy, because its total length can far exceed the length of [text].
      */
     private fun writtenAddresses(text: String): Sequence<String> = sequence {
         var separator = text.indexOf(SCHEME_SEPARATOR)
@@ -70,7 +69,6 @@ internal class ServiceCardEvent private constructor(
         private fun displayedContent(eventJson: String): JsonObject? {
             val content = parseJsonObject(eventJson)?.get("content") as? JsonObject ?: return null
             val isReplacement = (content["m.relates_to"] as? JsonObject)?.string("rel_type") == "m.replace"
-            // An edit is displayed from m.new_content, so its card is read from there too.
             return if (isReplacement) content["m.new_content"] as? JsonObject else content
         }
 

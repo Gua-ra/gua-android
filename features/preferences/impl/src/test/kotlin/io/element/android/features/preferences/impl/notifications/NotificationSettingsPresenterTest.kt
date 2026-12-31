@@ -150,7 +150,7 @@ class NotificationSettingsPresenterTest {
     }
 
     @Test
-    fun `present - fixing mismatched settings updates the push rules for stickers`() = runTest {
+    fun `present - fixing mismatched settings updates the sticker push rules`() = runTest {
         val update = lambdaRecorder<Unit> {}
         val presenter = createNotificationSettingsPresenter(
             notificationSettingsService = FakeNotificationSettingsService(

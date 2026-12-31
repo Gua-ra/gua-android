@@ -9,7 +9,6 @@ package io.element.android.features.expressions.api.gif
 
 class GifsUnavailableException : Exception("This build has no GIF provider key")
 
-/** Results keep the provider's order. */
 interface GifProvider {
     val id: String
 

@@ -49,7 +49,6 @@ class ServiceCardSheetPresenterTest {
         paymentSheetResult = { ServiceAnswer.Success(aPaymentSheet()) },
     )
 
-    /** What each payment was given, in order. */
     private val navigators = mutableListOf<ServiceCardSheetNavigator>()
 
     @Test
@@ -160,7 +159,7 @@ class ServiceCardSheetPresenterTest {
                 awaitItem().eventSink(ServiceCardSheetEvent.Pay(target))
                 val shown = consumeItemsUntilPredicate { it.paymentStep() == PaymentStep.Choose }.last()
                 val navigator = navigators.last()
-                // Both before the content is drawn again.
+                // Both calls happen before the next recomposition.
                 shown.eventSink(ServiceCardSheetEvent.Pay(drawing))
                 navigator.answer()
                 val drawingShown = consumeItemsUntilPredicate { it.paymentStep() == PaymentStep.Choose }.last()

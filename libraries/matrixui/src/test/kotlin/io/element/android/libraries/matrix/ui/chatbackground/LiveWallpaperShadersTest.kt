@@ -40,7 +40,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `every live artwork's shader compiles once and takes every uniform`() = runTest {
+    fun `every live artwork's shader compiles once and accepts every uniform`() = runTest {
         ChatArtwork.entries.filter { it.isLive }.forEach { artwork ->
             val shader = LiveWallpaperShaders.get(context, artwork)
             assertWithMessage(artwork.id).that(shader).isNotNull()
@@ -58,7 +58,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
 
     @Test
     fun `shaders compile one at a time`() = runBlocking {
-        // Not found, so they never reach the shaders the session keeps.
+        // A missing shader file keeps these artworks out of the process-wide cache.
         val artworks = listOf(ChatArtwork.Azulejo, ChatArtwork.Paper)
         val compiling = AtomicInteger()
         val mostAtOnce = AtomicInteger()
@@ -84,7 +84,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     }
 
     @Test
-    fun `every live still has the frame the shader draws over`() {
+    fun `every live still has the dimensions used to compute the shader frame`() {
         ChatArtwork.entries.filter { it.isLive }.flatMap { listOf(it.lightFile, it.darkFile) }.forEach { file ->
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.assets.open("${ChatArtwork.ASSETS_FOLDER}/$file").use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -93,7 +93,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     }
 
     @Test
-    fun `the shader's frame covers the view and is cropped around the anchor like the still`() {
+    fun `the shader frame covers the view and is cropped around the anchor`() {
         assertFrame(liveWallpaperFrame(Size(1000f, 2796f), UnitPoint(0.5f, 0.5f)), Rect(-145f, 0f, 1145f, 2796f))
         assertFrame(liveWallpaperFrame(Size(1000f, 2796f), UnitPoint(1f, 0f)), Rect(-290f, 0f, 1000f, 2796f))
         assertFrame(liveWallpaperFrame(Size(645f, 1000f), UnitPoint(0.5f, 0.08f)), Rect(0f, -31.84f, 645f, 1366.16f))
@@ -101,7 +101,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     }
 
     @Test
-    fun `the shader's frame lands where the still's crop does`() {
+    fun `the shader frame matches the crop of the still`() {
         val view = IntSize(1080, 2050)
         ChatArtwork.entries.filter { it.isLive }.forEach { artwork ->
             val frame = liveWallpaperFrame(view.toSize(), artwork.anchor)
@@ -113,7 +113,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     }
 
     @Test
-    fun `with tilt parallax the shader's frame lands where the overscanned still's crop does`() {
+    fun `the shader frame matches the crop of the overscanned still with parallax`() {
         val view = IntSize(1080, 2050)
         val shift = wallpaperParallaxShift(view.width.toDouble(), view.height.toDouble()).roundToInt()
         val overscanned = IntSize(view.width + 2 * shift, view.height + 2 * shift)

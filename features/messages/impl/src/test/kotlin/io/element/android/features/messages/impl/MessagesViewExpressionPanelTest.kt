@@ -62,7 +62,7 @@ import org.robolectric.annotation.Config
 class MessagesViewExpressionPanelTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "h1024dp")
-    fun `an open expression panel gets its own height under the composer`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `renders the open expression panel at its requested height`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState))
 
         onNodeWithTag(PANEL_TAG).assertHeightIsEqualTo(PANEL_HEIGHT)
@@ -70,7 +70,7 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "h1024dp")
-    fun `a message with an action shows above the composer while the expression panel is open`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `shows an actionable snackbar above the composer while the expression panel is open`() = runAndroidComposeUiTest<ComponentActivity> {
         var actionCount = 0
         val message = SnackbarMessage(CommonStrings.common_error, actionResId = CommonStrings.action_retry, action = { actionCount++ })
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState, snackbarMessage = message))
@@ -86,40 +86,40 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "w411dp-h914dp")
-    fun `a message with an action shows over the expression panel once the expanded panel leaves the chat no height`() =
+    fun `shows an actionable snackbar over the expression panel when the panel leaves no height for the timeline`() =
         runAndroidComposeUiTest<ComponentActivity> {
             checkMessageOverPanel(panelHeight = 777.dp, keyboardHeight = 0.dp)
         }
 
     @Test
     @Config(qualifiers = "w411dp-h914dp")
-    fun `a message with an action shows above the keyboard while the expression panel is searched`() =
+    fun `shows an actionable snackbar above the keyboard during a search in the expression panel`() =
         runAndroidComposeUiTest<ComponentActivity> {
             checkMessageOverPanel(panelHeight = 548.dp, keyboardHeight = 300.dp)
         }
 
     @Test
     @Config(qualifiers = "w411dp-h914dp")
-    fun `the top bar and the composer stay in view while the expression panel is searched`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `keeps the top bar and composer visible during a search in the expression panel`() = runAndroidComposeUiTest<ComponentActivity> {
         checkSearchedPanel(panelHeight = 548.dp, keyboardHeight = 300.dp)
     }
 
     @Test
     @Config(qualifiers = "w411dp-h914dp")
-    fun `the top bar and the composer stay in view while the expanded expression panel is searched`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `keeps the top bar and composer visible during a search in the expanded expression panel`() = runAndroidComposeUiTest<ComponentActivity> {
         checkSearchedPanel(panelHeight = 777.dp, keyboardHeight = 300.dp)
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun `the top bar and the composer stay in view on a small screen while the expression panel is searched`() =
+    fun `keeps the top bar and composer visible on a small screen during a search in the expression panel`() =
         runAndroidComposeUiTest<ComponentActivity> {
             checkSearchedPanel(panelHeight = 384.dp, keyboardHeight = 260.dp)
         }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun `the search field stays in view on a small screen with a security notice above the composer`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `keeps the panel search field visible on a small screen with an identity change notice`() = runAndroidComposeUiTest<ComponentActivity> {
         val notice = anIdentityChangeState(roomMemberIdentityStateChanges = listOf(aRoomMemberIdentityStateChange()))
         setMessagesView(aMessagesState().copy(expressionPanelState = OpenPanelState, identityChangeState = notice), panelHeight = 384.dp)
         showSystemBarsAndKeyboard(260.dp)
@@ -131,7 +131,7 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
     }
 
     @Test
-    fun `a keyboard's sticker reaches the panel, which is switched on only after the chat opened`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `forwards keyboard stickers to the panel when the feature flag loads after the chat opens`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = mutableListOf<ExpressionPanelEvent>()
         val chat = aMessagesState(composerState = aMessageComposerState(textEditorState = aTextEditorStateMarkdown()))
         var state by mutableStateOf(chat.copy(expressionPanelState = ExpressionPanelState.Disabled))
@@ -151,7 +151,7 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
     }
 
     @Test
-    fun `the open panel closes when the keyboard opens for the message field, which kept its focus`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `closes the panel when the keyboard opens for the focused message field`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = setMessagesViewWithOpenPanel()
         focusMessageField()
         assertThat(events).isEmpty()
@@ -161,7 +161,7 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
     }
 
     @Test
-    fun `the open panel stays while its search has the keyboard, and closes when the message field takes it over`() =
+    fun `keeps the panel open during a search until the message field receives focus`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val events = setMessagesViewWithOpenPanel()
             showSystemBarsAndKeyboard(300.dp)
@@ -172,7 +172,7 @@ class MessagesViewExpressionPanelTest : RobolectricTest() {
         }
 
     @Test
-    fun `the open panel stays while a dialog in front of the chat has the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `keeps the panel open while a dialog above the chat uses the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
         var isWindowFocused by mutableStateOf(true)
         val events = setMessagesViewWithOpenPanel(isWindowFocused = { isWindowFocused })
         focusMessageField()
@@ -304,7 +304,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
         override val isWindowFocused get() = isWindowFocused()
     }
     setSafeContent {
-        // The rich text editor cannot run here.
+        // The rich text editor does not run under Robolectric.
         CompositionLocalProvider(LocalInspectionMode provides true, LocalWindowInfo provides windowInfo) {
             MessagesView(
                 state = state(),

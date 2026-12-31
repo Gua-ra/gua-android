@@ -27,15 +27,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Takes payment codes to the clipboard, and back out of it once they have expired. Whatever else is in the clipboard is left alone. */
+/** Do not remove clipboard content other than payment codes copied by this app. */
 interface PaymentCodeClipboard {
-    /** Returns whether the clipboard holds [code] now. [expiresAt] is in milliseconds since the epoch. */
+    /** [expiresAt] is in milliseconds since the epoch. */
     fun copy(code: String, expiresAt: Long): Boolean
 
-    /** Removes a code that this app copied. */
     fun clear()
 
-    /** Removes the expired code when the person comes back, or while the app is open. Runs until it is cancelled. */
+    /** Removes expired codes while the app is in the foreground. Runs until cancelled. */
     suspend fun followExpiry()
 }
 
@@ -57,7 +56,7 @@ class AndroidPaymentCodeClipboard(
         }
         return runCatchingExceptions {
             clipboardManager.setPrimaryClip(clip)
-            // A phone that forbids copying says nothing. Reading back what this app copied itself shows no notice either.
+            // Read the clip back, because a blocked copy does not throw. Android shows no clipboard notice for a clip copied by the same app.
             clipboardManager.primaryClip?.getItemAt(0)?.text?.toString() == code
         }.getOrDefault(false).also { copies.update { it + 1 } }
     }
@@ -82,7 +81,7 @@ class AndroidPaymentCodeClipboard(
         }
     }
 
-    /** The clipboard looks empty until a window of the app has the focus, which comes a moment after the return. */
+    /** Android returns an empty clipboard until the app has window focus, which can happen shortly after it enters the foreground. */
     private suspend fun awaitExpiryOfOwnCode(): Long? {
         repeat(READ_ATTEMPTS) {
             expiryOfOwnCode()?.let { return it }
@@ -91,13 +90,12 @@ class AndroidPaymentCodeClipboard(
         return null
     }
 
-    /** Null when the clipboard holds anything but a code from here. */
     private fun expiryOfOwnCode(): Long? = runCatchingExceptions {
         clipboardManager.primaryClipDescription?.extras?.takeIf { EXTRA_EXPIRES_AT in it.keySet() }?.getLong(EXTRA_EXPIRES_AT)
     }.getOrNull()
 
     private companion object {
-        // ClipDescription.EXTRA_IS_SENSITIVE, which only exists since Android 13 but may be set before it.
+        // ClipDescription.EXTRA_IS_SENSITIVE requires API 33. The extra can be set on earlier versions.
         const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
         const val EXTRA_EXPIRES_AT = "global.gua.payment_code_expires_at"
         const val READ_ATTEMPTS = 10

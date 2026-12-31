@@ -44,7 +44,7 @@ class IncomingBubbleStyleTest : RobolectricTest() {
     private val bubbleShape = RoundedCornerShape(topStart = 0.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 0.dp)
 
     @Test
-    fun `bubbles of any size share one small shadow picture`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `bubbles of different sizes share one shadow tile`() = runAndroidComposeUiTest<ComponentActivity> {
         val shadowContext = shadowContext()
         val pictureSizes = mutableSetOf<Size>()
         val shape = object : Shape {
@@ -60,7 +60,7 @@ class IncomingBubbleStyleTest : RobolectricTest() {
     }
 
     @Test
-    fun `the shared picture gives the same shadow as one drawn at the bubble's own size`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the stretched shadow tile matches a shadow rendered at the bubble size`() = runAndroidComposeUiTest<ComponentActivity> {
         val shadowContext = shadowContext()
         listOf(Size(300f, 200f), Size(300f, 60f), Size(50f, 40f)).forEach { bubbleSize ->
             val ownPicture = shadowContext.createDropShadowPainter(bubbleShape, IncomingBubbleShadow)

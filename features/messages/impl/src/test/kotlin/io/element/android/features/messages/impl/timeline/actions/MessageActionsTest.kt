@@ -160,7 +160,6 @@ class MessageActionsTest : RobolectricTest() {
     fun `a link followed by an empty container in the sent HTML is kept`() {
         listOf("<p></p>", "<div></div>", "<span></span>").forEach { suffix ->
             val html = A_HTML + suffix
-            // The displayed document ends with the link, as if the sanitiser had dropped what follows it.
             val document = htmlDocument(A_HTML)
             val result = MessageActions.extract(anHtmlBody(html), document, anEventJsonProvider(html = html))
             assertWithMessage(suffix).that(result.actions).containsExactly(AN_ACTION)
@@ -483,7 +482,6 @@ class MessageActionsTest : RobolectricTest() {
         assertThat(result.actions).isEmpty()
     }
 
-    // The displayed document is null when jsoup reads nothing of the HTML, as for a literal U+FFFF at its start.
     private fun extract(html: String, url: String = URL): List<MessageAction> =
         MessageActions.extract(anHtmlBody(html), anHtmlBody(html).toHtmlDocument(permalinkParser), anEventJsonProvider(html = html, url = url)).actions
 

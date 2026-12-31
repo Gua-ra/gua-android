@@ -35,9 +35,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import timber.log.Timber
 
-/** The ids and conditions are shared with Gua's iPhone app, so that both keep the same two rules. */
+/** The rule IDs and conditions must match those of the Gua iOS app, which writes the same rules. */
 private enum class StickerPushRule(val id: String, val isOneToOne: Boolean, val memberCounts: Set<String>) {
-    // Two ways to write the same condition.
+    // "2" and "==2" are equivalent.
     OneToOne(id = "global.gua.sticker_one_to_one", isOneToOne = true, memberCounts = setOf("2", "==2")),
     Group(id = "global.gua.sticker_group", isOneToOne = false, memberCounts = setOf(">2")),
 }
@@ -52,13 +52,13 @@ class DefaultStickerPushRules(
 ) : StickerPushRules {
     private val lock = Mutex()
 
-    /** Whether each rule notifies as this session last wrote it: the stored rules show that only after the next sync. */
+    /** Last values written in this session. The stored rules do not include them until the next sync. */
     private val written = mutableMapOf<StickerPushRule, Boolean>()
 
     override fun update() {
         sessionCoroutineScope.launch {
             if (!featureFlagService.isFeatureEnabled(FeatureFlags.StickersAndGifs)) return@launch
-            // Before the first sync of an account the SDK answers with the defaults of a new one.
+            // Until the first sync, the SDK returns the default push rules of a new account.
             roomListService.state.first { it == RoomListService.State.Running }
             lock.withLock {
                 StickerPushRule.entries.forEach { rule ->
@@ -70,7 +70,7 @@ class DefaultStickerPushRules(
     }
 
     private suspend fun updateRule(rule: StickerPushRule) {
-        // The defaults for encrypted and other chats can differ. Gua's iPhone app decides in the same way, or each app would undo the other's rule.
+        // One rule covers encrypted and unencrypted rooms, whose default modes can differ. Keep this logic identical to the Gua iOS app.
         val isNotifying = listOf(true, false).any { isEncrypted ->
             notificationSettingsService.getDefaultRoomNotificationMode(isEncrypted, rule.isOneToOne).getOrThrow() == RoomNotificationMode.ALL_MESSAGES
         }

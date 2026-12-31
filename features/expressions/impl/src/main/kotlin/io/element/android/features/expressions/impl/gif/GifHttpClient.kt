@@ -14,7 +14,7 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
-/** The only client that talks to the GIF provider: API calls, previews and downloads alike. */
+/** All requests to the GIF provider must use this client, which enforces the host allowlist and the proxy. */
 class GifHttpClient(factory: () -> OkHttpClient) {
     val okHttpClient: OkHttpClient by lazy(factory)
 
@@ -26,7 +26,6 @@ class GifHttpClient(factory: () -> OkHttpClient) {
             OkHttpClient.Builder()
                 .apply {
                     if (proxy is GifProxy.Tunnel) {
-                        // Unresolved, so the proxy resolves the provider's host names and the device only resolves the proxy.
                         proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(proxy.host, proxy.port)))
                     }
                 }

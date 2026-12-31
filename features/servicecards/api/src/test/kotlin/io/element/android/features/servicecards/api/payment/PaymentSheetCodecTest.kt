@@ -210,7 +210,7 @@ class PaymentSheetCodecTest {
 
     private fun decodeTarget(target: JsonObject): PaymentSheet? = decodeApp(app.with("targets", "[$target]"))
 
-    /** The start of a PNG, which is all that is checked here. */
+    /** The PNG signature and header, the only part that [PngLogo] validates. */
     private fun png(width: Int, height: Int, size: Int = 24): String {
         val header = ByteBuffer.allocate(maxOf(size, 24))
             .put(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))

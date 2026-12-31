@@ -6,7 +6,7 @@
   -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The payment apps are only known at run time, so no package can be named here. This makes the apps with a launcher icon visible. -->
+    <!-- Makes every app with a launcher icon visible, because the payment apps are only known at run time. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

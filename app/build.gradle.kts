@@ -108,8 +108,8 @@ android {
         }
     }
 
-    // GUA FORK: a service card is shown in the language of its approval, which need not be one of the phone's, so
-    // every shipped language has to be installed. Without this, Play installs only the phone's languages.
+    // GUA FORK: disable language splits. Play would install only the device languages, but a service card can be rendered in
+    // any supported language.
     bundle {
         language {
             enableSplit = false
@@ -262,7 +262,7 @@ android {
             buildConfigFieldStr("FLAVOR_DESCRIPTION", "FDroid")
         }
     }
-    // GUA FORK: only official builds stage licensed artwork here (tools/licensed-assets/stage.mjs); fdroid never reads it.
+    // GUA FORK: tools/licensed-assets/stage.mjs writes artwork here that must not ship in the fdroid flavor.
     sourceSets.getByName("gplay").assets.srcDir("licensed-assets")
 
     packaging {
@@ -364,7 +364,7 @@ dependencies {
     // location feature.
     "gplayImplementation"(libs.maplibre.compose.location.runtime.gms)
 
-    // ML Kit subject segmentation needs Google Play services, so the F-Droid build has no automatic sticker cut-out.
+    // ML Kit subject segmentation requires Google Play services.
     "gplayImplementation"(projects.features.expressions.mlkit)
 
     implementation(libs.appyx.core)
@@ -401,7 +401,6 @@ licensee {
     allowUrl("https://opensource.org/license/bsd-2-clause")
     allowUrl("https://opensource.org/licenses/MIT")
     allowUrl("https://developer.android.com/studio/terms.html")
-    // ML Kit's Google Play services artifacts, in the Google Play build only.
     allowUrl("https://developers.google.com/ml-kit/terms")
     allowUrl("https://www.zetetic.net/sqlcipher/license/")
     allowUrl("https://jsoup.org/license")

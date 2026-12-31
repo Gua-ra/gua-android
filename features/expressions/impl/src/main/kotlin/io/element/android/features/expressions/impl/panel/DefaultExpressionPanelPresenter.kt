@@ -147,7 +147,6 @@ class DefaultExpressionPanelPresenter(
             }
         }
 
-        // Every opening tries again until the packs were read once.
         LaunchedEffect(isOpen) {
             if (isOpen && !hasLoadedPacks) loadPacks()
         }
@@ -205,7 +204,7 @@ class DefaultExpressionPanelPresenter(
         fun showError(error: Throwable, @StringRes fallback: Int = CommonStrings.error_unknown, retry: (() -> Unit)? = null) {
             val message = error.expressionErrorMessage() ?: fallback
             snackbarDispatcher.post(
-                // The room is closed together with its screen, and a GIF cannot be sent again without it.
+                // Retrying requires the room, which is closed when the screen is dismissed.
                 if (retry != null && !isScreenGone()) {
                     SnackbarMessage(messageResId = message, duration = SnackbarDuration.Long, actionResId = CommonStrings.action_retry, action = retry)
                 } else {
@@ -214,7 +213,7 @@ class DefaultExpressionPanelPresenter(
             )
         }
 
-        /** A retry passes [firstReply], the reply of the first attempt: another one can be open by then. */
+        /** Pass the initial reply as [firstReply] when retrying, because the reply in the composer may have changed. */
         fun sendSticker(image: StickerImage, firstReply: StickerReply? = null) {
             if (image.url in sendingStickerUrls) return
             sendingStickerUrls = sendingStickerUrls + image.url
@@ -248,7 +247,6 @@ class DefaultExpressionPanelPresenter(
             }
         }
 
-        /** Null once the editor is closed. Whatever it started and still runs must then change nothing. */
         fun openEditor(id: Int): StickerEditorState? = (overlay as? ExpressionOverlay.Editor)?.takeIf { it.id == id }?.editor
 
         fun updateEditor(id: Int, update: (StickerEditorState) -> StickerEditorState) {
@@ -299,11 +297,10 @@ class DefaultExpressionPanelPresenter(
                     if (openEditor(id) == null) return@launch
                     val libraryError = stickerLibrarySetting.add(image).exceptionOrNull()
                     if (openEditor(id) == null) {
-                        // A write that has begun cannot be stopped, only undone.
+                        // The editor was closed during the save, which cannot be cancelled. Roll it back.
                         if (libraryError == null) stickerLibrarySetting.deleteByUrl(image.url)
                         return@launch
                     }
-                    // A sticker needs no place in My stickers to be sent.
                     if (libraryError != null && !(send && libraryError is StickerLimitReachedException)) throw libraryError
                     image to libraryError
                 }
@@ -314,21 +311,19 @@ class DefaultExpressionPanelPresenter(
                         libraryError?.let { showError(it) }
                     }
                     .onFailure { error ->
-                        // The upload fails with a message about sending, also when the sticker was only to be saved.
+                        // The message for StickerSendException refers to sending and does not apply when only saving.
                         val message = if (!send && error is StickerSendException) null else error.expressionErrorMessage()
                         val errorResId = message ?: CommonStrings.error_unknown
-                        // The editor covers the chat and its snackbar, but it goes away with the screen.
                         if (isScreenGone() && openEditor(id) != null) snackbarDispatcher.post(SnackbarMessage(errorResId))
                         updateEditor(id) { it.copy(isSaving = false, errorResId = errorResId) }
                     }
             }
         }
 
-        // Not tied to the screen: an edit can wait for a sync, and its result still matters after leaving the room.
+        // Use the session scope, because the edit may still be waiting for a sync after the user leaves the room.
         fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
             sessionCoroutineScope.launch {
                 edit().onFailure {
-                    // This sheet stays open after an edit and would cover the message.
                     if (overlay is ExpressionOverlay.TimelineSticker) overlay = null
                     showError(it)
                 }

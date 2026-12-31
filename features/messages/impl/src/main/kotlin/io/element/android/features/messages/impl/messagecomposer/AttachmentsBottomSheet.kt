@@ -81,7 +81,7 @@ internal fun AttachmentsBottomSheet(
             onDismissRequest = { isVisible = false },
             scrollable = false,
         ) {
-            // GUA FORK: a sheet does not inherit the language of the card a receipt is for.
+            // GUA FORK: bottom sheets use the app language unless the locale is provided again.
             ProvideServiceLocale(state.receipt?.serviceLocale) {
                 AttachmentSourcePickerMenu(
                     state = state,
@@ -112,7 +112,7 @@ private fun AttachmentSourcePickerMenu(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TakePhoto())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_camera_photo)) },
         )
-        // GUA FORK: a receipt is a photo or a file.
+        // GUA FORK: a payment receipt can only be a photo or a file.
         val isReceipt = state.receipt != null
         if (!isReceipt) {
             ListItem(

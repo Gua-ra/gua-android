@@ -19,10 +19,7 @@ import io.element.android.features.servicecards.api.payment.PaymentTarget
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 
-/**
- * The preview states with what the service sends in Portuguese, as a service approved in Portuguese does. Fails on a text it has no
- * Portuguese for, so that no English from the service can pass for the app's own.
- */
+/** Fails on a text without a translation, because an English service text would look like an untranslated app text. */
 internal fun PaymentState.inPortuguese(): PaymentState = copy(
     title = title?.let(::pt),
     sheet = sheet?.inPortuguese(),

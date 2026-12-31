@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlin.io.encoding.Base64
 
-/** One attempt to connect, kept in memory only. The verifier leaves the app once, in the exchange of the code. */
+/** PKCE parameters of one connection attempt. Keep them in memory only and send [verifier] only in the code exchange. */
 internal class ConnectAttempt(
     val sessionId: SessionId,
     val source: ServiceCardSource,
@@ -34,7 +34,7 @@ internal class ConnectAttempt(
 
     fun hasState(value: String): Boolean = MessageDigest.isEqual(state.toByteArray(), value.toByteArray())
 
-    /** Also true for a time before the start, as after the clock was set back. */
+    /** Also true when the clock was set back to a time before the start. */
     fun isExpired(now: Long): Boolean = now - startedAt !in 0..MAX_AGE_MILLIS
 
     private companion object {

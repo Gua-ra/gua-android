@@ -20,16 +20,16 @@ import org.junit.Test
 
 class ReceivedStickerImageTest {
     @Test
-    fun `a received sticker keeps its name, address and file details`() {
+    fun `maps the body, URL and image info of a received sticker`() {
         assertSaved(
             content = aReceivedStickerContent(),
             expected = """{"body":"Waving cat","info":{"h":120,"mimetype":"image/webp","size":900,"w":160},"url":"$A_STICKER_URL"}""",
         )
     }
 
-    // The same event and result as iOS's TimelineStickerSheetViewModelTests.
+    /** Must match TimelineStickerSheetViewModelTests on iOS. */
     @Test
-    fun `an animated sticker is saved as on iOS`() {
+    fun `maps an animated sticker to the same JSON as iOS`() {
         assertSaved(
             content = aReceivedStickerContent(
                 body = "Dance",
@@ -41,7 +41,7 @@ class ReceivedStickerImageTest {
     }
 
     @Test
-    fun `a GIF sent without the animated flag is saved without it`() {
+    fun `does not add is_animated to a GIF sticker received without it`() {
         val content = aReceivedStickerContent(info = aStickerInfo(mimetype = "image/gif"))
         assertThat(content.showsAsAnimated).isTrue()
         assertSaved(
@@ -51,7 +51,7 @@ class ReceivedStickerImageTest {
     }
 
     @Test
-    fun `details the sender left out are not made up`() {
+    fun `omits missing body and image info fields`() {
         assertSaved(
             content = aReceivedStickerContent(
                 body = " ",
@@ -62,7 +62,7 @@ class ReceivedStickerImageTest {
     }
 
     @Test
-    fun `a size of zero is left out and an unusual mimetype is kept`() {
+    fun `omits zero sizes and preserves uncommon MIME types`() {
         assertSaved(
             content = aReceivedStickerContent(info = aStickerInfo(width = 0, height = 0, mimetype = "video/lottie+json", size = 0)),
             expected = """{"body":"Waving cat","info":{"mimetype":"video/lottie+json"},"url":"$A_STICKER_URL"}""",
@@ -70,17 +70,17 @@ class ReceivedStickerImageTest {
     }
 
     @Test
-    fun `a fragment after the address is dropped`() {
+    fun `removes the fragment from the media URL`() {
         assertThat(aReceivedStickerContent(source = aPlainStickerSource("$A_STICKER_URL#auto")).toStickerImage()?.url).isEqualTo(A_STICKER_URL)
     }
 
     @Test
-    fun `an encrypted sticker cannot be saved`() {
+    fun `returns null for an encrypted sticker`() {
         assertThat(aReceivedStickerContent(source = anEncryptedStickerSource()).toStickerImage()).isNull()
     }
 
     @Test
-    fun `a sticker without an mxc address cannot be saved`() {
+    fun `returns null for a sticker without an mxc URL`() {
         assertThat(aReceivedStickerContent(source = aPlainStickerSource("https://example.org/cat.webp")).toStickerImage()).isNull()
         assertThat(aReceivedStickerContent(source = MediaSource("")).toStickerImage()).isNull()
     }

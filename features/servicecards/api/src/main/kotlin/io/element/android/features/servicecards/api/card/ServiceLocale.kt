@@ -9,7 +9,7 @@ package io.element.android.features.servicecards.api.card
 
 import java.util.Locale
 
-/** A language the app ships, in which the texts around a service's cards are shown whatever the app language. */
+/** A null service locale means the app language. */
 enum class ServiceLocale(val languageTag: String) {
     English("en"),
     BrazilianPortuguese("pt-BR"),
@@ -19,14 +19,13 @@ enum class ServiceLocale(val languageTag: String) {
     val locale: Locale get() = Locale.forLanguageTag(languageTag)
 
     companion object {
-        /** Null for a language the app does not ship, whose cards then follow the app language. */
         fun parse(tag: String): ServiceLocale? {
             val parts = tag.split('-', '_').map { it.lowercase(Locale.ROOT) }
             return when (parts.first()) {
                 "en" -> English
                 "es" -> Spanish
                 "fr" -> French
-                // The app ships Brazilian Portuguese only.
+                // Brazilian Portuguese is the only supported variant.
                 "pt" -> BrazilianPortuguese.takeIf { parts.getOrNull(1) == "br" }
                 else -> null
             }

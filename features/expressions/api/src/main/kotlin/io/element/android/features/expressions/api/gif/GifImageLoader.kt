@@ -9,7 +9,6 @@ package io.element.android.features.expressions.api.gif
 
 import coil3.ImageLoader
 
-/** Loads provider media through the same restricted client as the provider API. */
 interface GifImageLoader {
     val imageLoader: ImageLoader
 }

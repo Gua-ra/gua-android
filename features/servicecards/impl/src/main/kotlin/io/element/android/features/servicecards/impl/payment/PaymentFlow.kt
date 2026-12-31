@@ -38,7 +38,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-/** The steps of one opening of the payment sheet. Everything it holds is gone when the sheet closes, except the copied code. */
+/** After the sheet closes, the payment code must remain only in the clipboard. */
 internal class PaymentFlow(
     target: ServiceCardSheetTarget,
     private val navigator: ServiceCardSheetNavigator,
@@ -55,13 +55,12 @@ internal class PaymentFlow(
     private val source = target.source
     private val firstRef = target.ref
 
-    /** Changes when the person goes on to another card. */
     private var target = target
     private var request: Job? = null
     private var expiry: Job? = null
     private var codeExpiresAt: Long? = null
 
-    /** By the button, or possibly by hand. */
+    /** Also set when copying failed and the code was shown for manual copying. */
     private var lastCopy: CopiedAmount? = null
     private var copiedAt: Long? = null
     private var leftAt: Long? = null
@@ -75,7 +74,7 @@ internal class PaymentFlow(
         load()
     }
 
-    /** The copied code stays in the clipboard, because the person may be on the way to pay. */
+    /** Keeps the copied code in the clipboard, because the user may still paste it in a payment app. */
     fun stop() {
         dropCode()
         setOf(firstRef, target.ref).forEach(::refreshCard)
@@ -143,7 +142,7 @@ internal class PaymentFlow(
         }
     }
 
-    /** Null when there are no texts to go on with. */
+    /** Returns null after handling a failure. */
     private suspend fun readSheet(): PaymentSheet? {
         when (val answer = awaitAnswer { service.paymentSheet(source) }) {
             is ServiceAnswer.Success -> return answer.value
@@ -156,7 +155,7 @@ internal class PaymentFlow(
     private fun onNoAnswer(answer: ServiceAnswer<*>) {
         when (answer) {
             ServiceAnswer.NotConnected -> navigator.askToConnect(target, ConnectReason.Pay)
-            // The card already says that it is no longer there.
+            // The card in the timeline shows that it is not available.
             ServiceAnswer.NotAvailable -> navigator.close()
             is ServiceAnswer.Failed,
             is ServiceAnswer.Success -> state = state.copy(step = PaymentStep.Unavailable)
@@ -168,7 +167,7 @@ internal class PaymentFlow(
         if (state.minor == null) load() else requestCode()
     }
 
-    /** The service takes one payment request per card at a time, so the one before has to end first. */
+    /** The service contract allows one request per card at a time. */
     private fun startRequest(block: suspend () -> Unit) {
         val previous = request
         request = scope.launch {
@@ -177,7 +176,7 @@ internal class PaymentFlow(
         }
     }
 
-    /** A layer below may catch the cancellation and still answer a request that was given up. */
+    /** Throws when the request was cancelled, even if a lower layer caught the cancellation and returned a result. */
     private suspend fun <T> awaitAnswer(request: suspend () -> ServiceAnswer<T>): ServiceAnswer<T> {
         val answer = request()
         currentCoroutineContext().ensureActive()
@@ -272,7 +271,7 @@ internal class PaymentFlow(
         state = state.copy(step = PaymentStep.OtherDevice, isCodeShown = false, isCopyFirstShown = false, appFailure = null)
     }
 
-    /** The timer stands still while the phone sleeps, so a return or a tap may come before it. */
+    /** Checks the clock, because the expiry timer pauses while the device sleeps. */
     private fun expireIfOver() {
         if (codeExpiresAt?.let { it <= clock.epochMillis() } == true) expire()
     }
@@ -315,14 +314,13 @@ internal class PaymentFlow(
 
     private fun changeTarget(app: PaymentApp) {
         val installed = installedTargets(app)
-        // Without a second app to change to, the button does what the app's own does.
         if (installed.size < 2) return openApp(app)
         if (canOpenApps()) askForTarget(app, installed)
     }
 
     private fun canOpenApps(): Boolean {
         if (state.step != PaymentStep.Pay || state.code == null) return false
-        // The second half of a double tap on the copy button must not open an app.
+        // Prevents a double tap on the copy button from opening an app.
         if (copiedAt?.let { clock.epochMillis() - it in 0 until COPY_PAUSE_MILLIS } == true) return false
         if (state.copy == CodeCopy.Copied) return true
         state = state.copy(isCopyFirstShown = true, appFailure = null, noticeCount = state.noticeCount + 1)
@@ -352,7 +350,7 @@ internal class PaymentFlow(
             return
         }
         state = state.copy(step = PaymentStep.Return, lastAppId = app.id)
-        // The sheet may close before this is written.
+        // The scope of the sheet can be cancelled before the write completes.
         sessionCoroutineScope.launch { service.setPaymentAppOpened(source, app.id, chosenTargetId = state.chosenTargetIds[app.id]) }
     }
 
@@ -377,7 +375,7 @@ internal class PaymentFlow(
         }
     }
 
-    /** Outdated once the service has answered that the amounts changed. */
+    /** [isOutdated] means that the service has reported changed amounts since the copy. */
     private data class CopiedAmount(val minor: Long, val isOutdated: Boolean = false) {
         fun noticeFor(newMinor: Long): AmountNotice? = when {
             newMinor == minor -> null

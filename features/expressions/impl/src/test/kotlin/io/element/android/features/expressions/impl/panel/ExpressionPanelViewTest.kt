@@ -45,7 +45,7 @@ import org.robolectric.RuntimeEnvironment
 
 class ExpressionPanelViewTest : RobolectricTest() {
     @Test
-    fun `the keyboard of the emoji search does not close the panel`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `keeps the panel open when the keyboard opens for the emoji search`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = mutableListOf<ExpressionPanelEvent>()
         searchEmojis(heightAboveKeyboard = 400.dp, events)
 
@@ -55,7 +55,7 @@ class ExpressionPanelViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the tabs make room for the emoji search where the keyboard leaves too little, as in landscape`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `hides the tabs when the keyboard leaves insufficient height for the emoji search`() = runAndroidComposeUiTest<ComponentActivity> {
         searchEmojis(heightAboveKeyboard = 80.dp)
 
         onNode(hasSetTextAction()).assertIsFocused().assertHeightIsAtLeast(SEARCH_FIELD_HEIGHT)

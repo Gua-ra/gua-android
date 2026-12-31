@@ -19,15 +19,14 @@ import androidx.compose.ui.unit.em
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.theme.components.Text
 
-/** The small capitals above an amount. */
 @Composable
 fun ServiceAmountLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        // In the card's language, whose capitals can differ from the phone's, as the dotted I in Turkish.
+        // Uppercase letters depend on the language, such as the dotted I in Turkish.
         text = text.toUpperCase(LocalServiceLocale.current?.let { Locale(it.languageTag) } ?: Locale.current),
         style = ElementTheme.typography.fontBodySmMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.05.em),
         color = ServiceCardColors.secondaryText,
-        // Capitals could be spelled out letter by letter.
+        // Screen readers can spell uppercase text letter by letter.
         modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
     )
 }

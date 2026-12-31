@@ -7,7 +7,7 @@
 
 package io.element.android.features.servicecards.api.payment
 
-/** The texts every service supplies, by the key it uses. [placeholder] is replaced before the text is shown. */
+/** [key] is the JSON field name of a required text. */
 enum class PaymentSheetText(val key: String, val placeholder: String? = null) {
     Title("title"),
     Choose("choose"),

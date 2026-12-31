@@ -13,7 +13,7 @@ import org.junit.Test
 
 class PanelHeightsTest {
     @Test
-    fun `the panel opens at 60 percent of the screen, or at the keyboard height when that is taller`() {
+    fun `opens at the greater of 60 percent of the screen height and the keyboard height`() {
         val heights = PanelHeights.of(keyboardHeight = 300.dp, screenHeight = 800.dp)
         assertThat(heights.opening.value).isWithin(0.01f).of(480f)
         assertThat(heights.expanded.value).isWithin(0.01f).of(680f)
@@ -21,7 +21,7 @@ class PanelHeightsTest {
     }
 
     @Test
-    fun `a drag settles at the opening or expanded height, and below the opening height it closes`() {
+    fun `settles at the nearest height after a drag and closes below the opening height`() {
         val heights = PanelHeights(opening = 480.dp, expanded = 680.dp)
 
         assertThat(heights.settle(479.dp)).isNull()

@@ -66,7 +66,7 @@ fun ProgressDialog(
             Timber.v("OnDispose progressDialog")
         }
     }
-    // GUA FORK: resolved before the dialog's window, which takes the app language instead of the one the screen provides.
+    // GUA FORK: resolve the string outside the Dialog, because its window does not inherit the locale provided by the screen.
     val cancelText = stringResource(id = CommonStrings.action_cancel)
     Dialog(
         onDismissRequest = onDismissRequest,

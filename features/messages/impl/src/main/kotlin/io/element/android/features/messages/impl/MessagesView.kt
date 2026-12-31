@@ -262,8 +262,8 @@ fun MessagesView(
         } else {
             localView.hideKeyboard()
             expressionCoroutineScope.launch {
-                // Opened over a keyboard still sliding away, the panel would squeeze out the top bar and the chat until it is gone.
-                // A keyboard that turns back means the user went back to typing; one that never moves (a toolbar strip) times out.
+                // Open the panel only after the keyboard is hidden. Showing both would leave no height for the timeline.
+                // If the keyboard inset grows again, the user has resumed typing and the panel stays closed.
                 var lowest = Int.MAX_VALUE
                 var isKeyboardReturning = false
                 withTimeoutOrNull(KEYBOARD_HIDE_TIMEOUT) {
@@ -295,7 +295,7 @@ fun MessagesView(
         val eventId = event.eventId
         if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
 
-        // With TalkBack on, the row takes the click and not the Show button that covers a hidden sticker.
+        // With TalkBack, the row receives the click intended for the Show button of a hidden sticker.
         if (event.content is TimelineItemStickerContent && state.timelineProtectionState.hideMediaContent(eventId, event.isMine)) {
             state.timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(eventId))
             return
@@ -385,7 +385,6 @@ fun MessagesView(
     val chatArea = rememberLiveWallpaperVisibleArea()
     val isChatHidden by rememberIsLowerThan(chatArea, height = 4.dp)
     val isChatTooLowForSnackbar by rememberIsLowerThan(chatArea, height = SNACKBAR_MIN_CHAT_HEIGHT)
-    // GUA FORK: an expanded or searching panel leaves the chat no height, and the snackbar at its bottom would not show.
     val showsSnackbarOverPanel = expressionPanelState.isOpen && isChatTooLowForSnackbar
     MessageMenuHost(
         controller = messageMenuController,
@@ -408,7 +407,7 @@ fun MessagesView(
         },
     ) {
         if (isShowingChatBackground) {
-            // Outside the keyboard padding, so opening the keyboard neither resizes nor moves the background.
+            // Must be outside imePadding(): the keyboard must not resize the wallpaper.
             ChatBackgroundCanvas(
                 transition = chatBackgroundTransition,
                 modifier = Modifier
@@ -577,7 +576,6 @@ fun MessagesView(
                 )
             },
             sheetDragHandle = @Composable { toggleAction ->
-                // GUA FORK: the open expression panel takes the room an expanded formatting composer would.
                 if (state.composerState.showTextFormatting && !expressionPanelState.isOpen) {
                     val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
                     val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
@@ -621,7 +619,6 @@ fun MessagesView(
             } else {
                 0.dp
             },
-            // The composer has no background of its own and would show the chat background through it.
             backgroundColor = if (isShowingChatBackground) ElementTheme.colors.bgCanvasDefault else Color.Transparent,
         )
         if (showsSnackbarOverPanel) {
@@ -884,11 +881,10 @@ private fun MessagesViewContent(
     }
 }
 
-/** The panel's own search fields and dialogs use the keyboard too, so the panel closes only when the keyboard is open for the message field. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CloseExpressionPanelWhenTyping(expressionPanelState: ExpressionPanelState, textEditorState: TextEditorState) {
-    // The message field keeps its focus when the panel opens and while a dialog is in front, so the focus alone does not mean typing.
+    // The message field retains focus behind the panel and dialogs. Focus alone does not indicate typing.
     val isTyping = WindowInsets.isImeVisible && textEditorState.hasFocus() && LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(isTyping) {
         if (isTyping && expressionPanelState.isOpen) expressionPanelState.eventSink(ExpressionPanelEvent.Close)
@@ -941,8 +937,7 @@ private fun MessagesViewComposerBottomSheetContents(
                     MessageComposerView(
                         state = state.composerState,
                         voiceMessageState = state.voiceMessageComposerState,
-                        // GUA FORK: the composer fills any height the sheet gives it, which would leave the open panel below it none.
-                        // A long draft scrolls inside the cap instead.
+                        // GUA FORK: limit the composer height. The composer otherwise fills the available height and leaves none for the panel.
                         modifier = if (expressionPanelState.isOpen) {
                             Modifier.fillMaxWidth().heightIn(max = maxComposerHeightWithPanel).height(IntrinsicSize.Min)
                         } else {
@@ -1143,8 +1138,7 @@ private fun rememberIsLowerThan(area: LiveWallpaperVisibleArea, height: Dp): Sta
     }
 }
 
-// A one line snackbar with its padding.
 private val SNACKBAR_MIN_CHAT_HEIGHT = 72.dp
 
-// Long enough for the keyboard's hide animation, short enough that a keyboard which never leaves cannot block the panel.
+/** Exceeds the duration of the IME hide animation. The timeout is needed because an IME reduced to its toolbar keeps a nonzero inset. */
 private val KEYBOARD_HIDE_TIMEOUT = 1000.milliseconds

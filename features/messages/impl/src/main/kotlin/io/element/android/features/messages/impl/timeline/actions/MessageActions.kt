@@ -32,10 +32,7 @@ data class MessageAction(
     val url: String,
 )
 
-/**
- * The kept actions of a message.
- * [sourceDocument] is a copy of the document from before its fallback link was hidden, or null when nothing was hidden.
- */
+/** [sourceDocument] is the document before the fallback link was removed, or null when no link was removed. */
 data class ExtractedMessageActions(
     val actions: ImmutableList<MessageAction> = persistentListOf(),
     val sourceDocument: Document? = null,
@@ -56,7 +53,6 @@ object MessageActions {
     private val ALLOWED_CONTROLS = setOf('\t'.code, '\n'.code, '\u000C'.code, '\r'.code)
     private val MESSAGE_TYPES = setOf("m.text", "m.notice")
 
-    // The names of the "<name>" and "</name>" forms; br has forms of its own and no end tag.
     private val ELEMENT_NAMES = setOf(
         "a",
         "b",
@@ -90,12 +86,9 @@ object MessageActions {
     private val NAMED_REFERENCES = listOf("&amp;", "&lt;", "&gt;", "&quot;", "&apos;", "&nbsp;")
     private val SURROGATES = Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code
 
-    /**
-     * [document] is the displayed document of [formatted], null when the sanitisers left nothing of it.
-     * Also hides the fallback link in [document], so nothing that is displayed may be derived from [document] before this runs.
-     */
+    /** Removes the fallback link from [document]. Call this before deriving displayed text from [document]. */
     fun extract(formatted: FormattedBody?, document: Document?, latestJsonProvider: LatestJsonProvider?): ExtractedMessageActions {
-        // Rule 1 and the links are judged on formatted_body as sent, which only the event JSON is sure to hold unchanged.
+        // The checks need formatted_body as sent, which only the event JSON guarantees.
         if (formatted?.format != MessageFormat.HTML || latestJsonProvider == null) return ExtractedMessageActions()
         val parsed = fromEventJson(latestJsonProvider())
         val sourceDocument = parsed.fallback?.let { fallback -> document?.let { hideFallbackLink(it, fallback) } }
@@ -109,7 +102,6 @@ object MessageActions {
     }
 
     private fun fromContent(content: JsonObject): ParsedActions {
-        // An edit is displayed from m.new_content, so its actions are read from there too.
         val displayed = (if (content.isReplacement()) content["m.new_content"] else content) as? JsonObject
         val formattedBody = displayed
             ?.takeIf { it.string("msgtype") in MESSAGE_TYPES && it.string("format") == HTML_FORMAT }
@@ -117,10 +109,9 @@ object MessageActions {
             ?.takeIf(::isStrictForm)
         val candidates = (displayed?.get(CONTENT_KEY) as? JsonArray).orEmpty().take(MAX_ACTIONS).mapNotNull { it.toAction() }
         if (formattedBody == null || candidates.isEmpty()) return ParsedActions()
-        // The links and the fallback are judged on the HTML as sent, before the sanitisers drop or unwrap any tag.
-        // jsoup does not preprocess its input, so line breaks are normalised here as the WHATWG input stream does.
+        // jsoup does not normalise line breaks as the WHATWG input stream does.
         val sentHtml = formattedBody.replace("\r\n", "\n").replace('\r', '\n')
-        // Rule 1 admits only markup that every HTML parser, jsoup included, builds into the tree its tags describe.
+        // The strict form produces the same tree in every HTML parser.
         val sentBody = Jsoup.parseBodyFragment(sentHtml).body()
         val hrefs = sentBody.select("a[href]").mapTo(HashSet()) { it.attr("href") }
         val actions = candidates.filter { it.url in hrefs }.distinctBy { it.url }.toImmutableList()
@@ -131,25 +122,22 @@ object MessageActions {
         )
     }
 
-    /** Returns a copy of [document] from before the link to [fallback] was hidden, or null when the document does not end with that link. */
     private fun hideFallbackLink(document: Document, fallback: MessageAction): Document? {
         val body = document.body()
-        // The sanitisers may have reshaped the sent HTML, so only a link to the same href at the end of the displayed document is hidden.
-        // Its text was checked on the sent HTML; the displayed text can differ, as a mention gains an @.
+        // The label was checked on the sent HTML. The displayed text can differ: a mention gets an @.
         val link = body.trailingLink()?.takeIf { it.attr("href") == fallback.url } ?: return null
         val sourceDocument = document.clone()
         link.removeFromEndOf(body)
         return sourceDocument
     }
 
-    // Rule 1: one pass over the raw string with the stack of open element names, in code points for the length.
+    /** Rule 1 of the message actions specification. The length limit counts code points. */
     private fun isStrictForm(html: String): Boolean {
         if (html.codePointCount(0, html.length) > MAX_FORMATTED_BODY_LENGTH || html.codePoints().anyMatch { it.isRejectedScalar() }) return false
         val open = ArrayList<String>()
         var startTags = 0
         var index = 0
         while (index < html.length) {
-            // Directly inside a ul or ol only li elements and HTML spaces written as is may appear, as some renderers drop anything else.
             val inList = open.lastOrNull() in LIST_PARENTS
             index = when {
                 html[index] == '&' -> if (inList) -1 else html.referenceEnd(index)
@@ -162,13 +150,11 @@ object MessageActions {
         return open.isEmpty()
     }
 
-    // jsoup reads a literal U+FFFF as the end of its input, so noncharacters are rejected along with the controls.
+    /** jsoup treats a literal U+FFFF as the end of its input. */
     private fun Int.isRejectedScalar(): Boolean = Character.isISOControl(this) && this !in ALLOWED_CONTROLS || isNoncharacter()
 
-    // U+FDD0 to U+FDEF and the last two code points of every plane.
     private fun Int.isNoncharacter(): Boolean = this in 0xFDD0..0xFDEF || this % 0x10000 >= 0xFFFE
 
-    // Returns the index after the reference at [start], or -1 when it is not one that rule 1 allows.
     private fun String.referenceEnd(start: Int): Int {
         NAMED_REFERENCES.firstOrNull { startsWith(it, start) }?.let { return start + it.length }
         if (!startsWith("&#", start)) return -1
@@ -183,10 +169,9 @@ object MessageActions {
         return if (isAllowed) end + 1 else -1
     }
 
-    // digitToIntOrNull alone also takes non-ASCII digits, such as the fullwidth ones.
+    /** digitToIntOrNull also accepts non-ASCII digits. */
     private fun Char.isAsciiDigit(radix: Int): Boolean = this < '\u0080' && digitToIntOrNull(radix) != null
 
-    // Returns the index after the start tag at [start], or -1 when rule 1 does not allow it there.
     private fun String.startTagEnd(start: Int, open: MutableList<String>, inList: Boolean): Int {
         var end = nameEnd(start + 1)
         val name = substring(start + 1, end)
@@ -199,20 +184,18 @@ object MessageActions {
         return end + 1
     }
 
-    // br is never open, so "</br>" fails here like any end tag that does not close the innermost open element.
     private fun String.endTagEnd(start: Int, open: MutableList<String>): Int {
         val end = nameEnd(start + 2)
         return if (getOrNull(end) == '>' && open.removeLastOrNull() == substring(start + 2, end)) end + 1 else -1
     }
 
-    // Names are compared as written, so an upper-case letter ends one and the tag then fails.
+    /** Rule 1 allows only lower-case names. */
     private fun String.nameEnd(start: Int): Int {
         var end = start
         while (end < length && (this[end] in 'a'..'z' || this[end] in '0'..'9')) end++
         return end
     }
 
-    // Returns the index after the quoted value of the only attribute allowed, or -1 when it is not written as rule 1 requires.
     private fun String.hrefEnd(start: Int): Int {
         var end = start
         while (end < length && this[end] in HTML_SPACE) end++
@@ -230,7 +213,6 @@ object MessageActions {
         return if (end < length) end + 1 else -1
     }
 
-    // The other nesting rules of rule 1 for a start tag of [name], with this list as the stack of open element names.
     private fun List<String>.mayOpen(name: String): Boolean = when {
         size >= MAX_OPEN_ELEMENTS -> false
         count { it == name } >= MAX_OPEN_WITH_SAME_NAME -> false
@@ -254,7 +236,7 @@ object MessageActions {
 
     private fun Element.isLinkTo(action: MessageAction): Boolean = attr("href") == action.url && textContent().trimWhiteSpace() == action.label
 
-    // As WHATWG textContent, where <br> adds nothing; jsoup's wholeText() reads it as a line feed.
+    /** WHATWG textContent ignores <br>. wholeText() of jsoup returns a line feed for it. */
     private fun Element.textContent(): String = buildString { forEachNode { node -> if (node is TextNode) append(node.wholeText) } }
 
     private fun JsonObject.isReplacement(): Boolean = (this["m.relates_to"] as? JsonObject)?.string("rel_type") == "m.replace"
@@ -263,7 +245,6 @@ object MessageActions {
 
     private data class ParsedActions(
         val actions: ImmutableList<MessageAction> = persistentListOf(),
-        // The kept action whose link the sent HTML ends with.
         val fallback: MessageAction? = null,
     )
 }
@@ -275,7 +256,6 @@ val TimelineItemEventContent.messageActions: ImmutableList<MessageAction>
         else -> persistentListOf()
     }
 
-/** The formatted body with a hidden fallback link still in it, for uses that are not display, such as text selection. */
 val TimelineItemTextBasedContent.formattedBodyWithFallback: CharSequence
     get() = when (this) {
         is TimelineItemTextContent -> sourceFormattedBody
@@ -283,7 +263,6 @@ val TimelineItemTextBasedContent.formattedBodyWithFallback: CharSequence
         else -> null
     } ?: formattedBody
 
-/** The plain text with a hidden fallback link still in it, for read-only previews such as the action sheet header. */
 val TimelineItemTextBasedContent.plainTextWithFallback: String
     get() = when (this) {
         is TimelineItemTextContent -> sourcePlainText
@@ -291,6 +270,5 @@ val TimelineItemTextBasedContent.plainTextWithFallback: String
         else -> null
     } ?: plainText
 
-/** False when only the buttons are displayed: the body was only the fallback link, or the sanitisers left nothing of it. */
 val TimelineItemTextBasedContent.displaysBody: Boolean
     get() = messageActions.isEmpty() || htmlDocument != null && !plainText.isWhiteSpaceOnly()

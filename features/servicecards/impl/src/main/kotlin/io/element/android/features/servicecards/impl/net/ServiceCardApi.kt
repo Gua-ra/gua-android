@@ -14,11 +14,11 @@ import io.element.android.features.servicecards.api.payment.PaymentOffer
 import io.element.android.features.servicecards.api.payment.PaymentSheet
 import kotlin.time.Duration
 
-/** The calls a service answers. Nothing about them is logged: no token, code, body, amount or ref. */
+/** Do not log tokens, codes, bodies, amounts or refs. */
 interface ServiceCardApi {
     suspend fun connect(service: ServiceOrigin, code: String, verifier: String): ApiResult<IssuedToken>
 
-    /** Asks the service to end a connection. There is one attempt and no result: the app has already forgotten the token. */
+    /** Errors are ignored and the request is not retried. */
     suspend fun disconnect(service: ServiceOrigin, token: String)
 
     suspend fun card(service: ServiceOrigin, token: String, ref: String): ApiResult<CardAnswer>
@@ -27,7 +27,7 @@ interface ServiceCardApi {
 
     suspend fun paymentCode(service: ServiceOrigin, token: String, ref: String, optionId: String, minor: Long): ApiResult<PaymentCodeAnswer>
 
-    /** An answer that breaks a rule counts as not found, since asking again would bring the same one. */
+    /** Returns [ApiResult.NotFound] for an invalid response, because a retry would return the same sheet. */
     suspend fun paymentSheet(service: ServiceOrigin, token: String): ApiResult<PaymentSheet>
 }
 
@@ -38,7 +38,7 @@ sealed interface ApiResult<out T> {
 
     data object NotFound : ApiResult<Nothing>
 
-    /** No answer, a refusal, or an answer that broke a rule. [retryAfter] is only set for 429. */
+    /** [retryAfter] is only set for HTTP status 429. */
     data class Failed(val retryAfter: Duration? = null) : ApiResult<Nothing>
 }
 
@@ -46,7 +46,7 @@ data class IssuedToken(val token: String, val expiresIn: Duration) {
     override fun toString(): String = "IssuedToken(redacted)"
 }
 
-/** [json] is the answer as received, which is what gets saved: it is checked again each time it is read back. */
+/** [json] is the unmodified response body. It is saved and validated again on each read. */
 data class CardAnswer(val json: String, val card: LiveCard) {
     override fun toString(): String = "CardAnswer(redacted)"
 }

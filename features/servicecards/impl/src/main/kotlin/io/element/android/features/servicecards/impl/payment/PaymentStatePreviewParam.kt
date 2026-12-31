@@ -39,7 +39,6 @@ private const val EVERYTHING = 435_000L
 internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState> {
     override val values: Sequence<PaymentState>
         get() = sequenceOf(
-            // Choose
             aPaymentState(step = PaymentStep.Choose),
             aPaymentState(
                 step = PaymentStep.Choose,
@@ -56,11 +55,9 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
                 offer = aPaymentOffer(notice = PaymentNotice(CardIcon.Info, "Your tickets are held until tomorrow.")),
                 changeMessage = "The amounts changed while you were choosing. Look at them again.",
             ),
-            // Another amount
             aPaymentState(step = PaymentStep.Amount, option = AN_OPTION_TO_TYPE),
             aPaymentState(step = PaymentStep.Amount, option = AN_OPTION_TO_TYPE, amountText = "1.000,00"),
             aPaymentState(step = PaymentStep.Amount, option = AN_OPTION_TO_TYPE, amountText = "4.000,00"),
-            // Pay
             aPaymentState(step = PaymentStep.Pay, option = aChildTicket()),
             aPaymentStateToPay(),
             aPaymentStateToPay().copy(copy = CodeCopy.Copied),
@@ -71,13 +68,10 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
             aPaymentStateToPay().copy(copy = CodeCopy.Failed, isCodeShown = true, wasCodeShown = true),
             aPaymentStateToPay().withAppFailure(isMissing = false),
             aPaymentStateToPay().withAppFailure(isMissing = true),
-            // Another device
             aPaymentStateToPay().copy(step = PaymentStep.OtherDevice),
-            // Return
             aPaymentStateToPay().copy(step = PaymentStep.Return),
             aPaymentStateToPay(note = "This receipt will be checked by hand.").copy(step = PaymentStep.Return),
             aPaymentStateToPay().copy(step = PaymentStep.Expired, code = null),
-            // Nothing to choose
             aPaymentState(step = PaymentStep.Loading),
             aPaymentState(step = PaymentStep.Loading, sheet = null, offer = null),
             aPaymentState(step = PaymentStep.Unavailable),
@@ -94,7 +88,6 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
                     detail = "One booking is being checked, so the places may change.",
                 ),
             ),
-            // Less than what is open
             aSmallerPaymentState(details = null),
             aSmallerPaymentState(),
             aSmallerPaymentState().copy(step = PaymentStep.OtherDevice),
@@ -148,7 +141,7 @@ internal fun aPaymentStateToPay(note: String? = null, eventSink: (PaymentEvent) 
     )
 }
 
-/** Pays 500,00 of the 1.590,00 that are open. The code is requested as long as [details] are null. */
+/** Null [details] represent a code that is still being requested. */
 internal fun aSmallerPaymentState(
     details: PaymentDetails? = anIssuedCode(minor = 50_000, balance = PaymentBalance(open = AN_AMOUNT, after = 109_000)).details(),
 ) = aPaymentState(

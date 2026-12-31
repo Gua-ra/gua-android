@@ -166,7 +166,7 @@ class ServiceCardCodecTest {
             24 to { text: String -> card.with("rows", """[{"label": "Adults", "text": $text}]""") },
             120 to { text: String -> card.with("rows", """[{"label": "Adults", "text": "1", "detail": $text}]""") },
         ).forEachIndexed { index, (limit, change) ->
-            // One character that takes two UTF-16 units.
+            // One code point, two UTF-16 code units.
             val longest = "\uD83D\uDE00".repeat(limit)
             assertWithMessage("field $index").that(ServiceCardCodec.decodeCard(change("\"$longest\""))).isNotNull()
             assertWithMessage("field $index").that(ServiceCardCodec.decodeCard(change("\"${longest}a\""))).isNull()
@@ -210,7 +210,7 @@ class ServiceCardCodecTest {
         val row = """{"label": "Adults", "text": "1"}"""
         assertThat(ServiceCardCodec.decodeCard(card.with("rows", List(6) { row }.toString()))?.content?.rows).hasSize(6)
         assertThat(ServiceCardCodec.decodeCard(card.with("rows", List(7) { row }.toString()))).isNull()
-        // Fields the app ignores count too, in bytes.
+        // The limit is in bytes and includes unknown fields.
         val rest = card.with("extra", "\"\"").toString().toByteArray().size
         assertThat(ServiceCardCodec.decodeCard(card.with("extra", "\"${"a".repeat(8192 - rest)}\""))).isNotNull()
         assertThat(ServiceCardCodec.decodeCard(card.with("extra", "\"${"a".repeat(8193 - rest)}\""))).isNull()

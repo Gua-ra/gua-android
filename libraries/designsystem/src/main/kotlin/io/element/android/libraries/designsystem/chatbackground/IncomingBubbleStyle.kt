@@ -32,7 +32,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
 import kotlin.math.min
 
-/** The gray incoming bubble disappears into light wallpapers, so over one it is white and casts a shadow. */
+/** The gray incoming bubble has insufficient contrast on light wallpapers. */
 data class IncomingBubbleStyle(
     val color: Color,
     val hasShadow: Boolean,
@@ -45,11 +45,11 @@ val IncomingBubbleShadow = Shadow(
     alpha = 0.13f,
 )
 
-// Past this distance from a corner of up to 12 dp, the shadow of a straight edge no longer changes.
+/** Distance from the corner at which the shadow becomes uniform, for corner radii up to 12 dp. */
 private val SHADOW_CORNER_SIZE = 18.dp
 private val SHADOW_TILE_SIZE = 40.dp
 
-/** The reply quote's usual white would match a white incoming bubble. */
+/** The default white reply background would be invisible on a white incoming bubble. */
 val IncomingBubbleReplyColor: Color
     @Composable
     @ReadOnlyComposable
@@ -57,7 +57,7 @@ val IncomingBubbleReplyColor: Color
 
 val LocalIsInIncomingBubble = staticCompositionLocalOf { false }
 
-/** White surfaces inside a bubble, such as a play button, would vanish in a white incoming bubble. */
+/** White surfaces would be invisible on a white incoming bubble. */
 val bubbleSurfaceColor: Color
     @Composable
     @ReadOnlyComposable
@@ -73,19 +73,17 @@ fun incomingBubbleStyle(): IncomingBubbleStyle {
     )
 }
 
-/** For bubbles that draw nothing over their edges, such as the theme samples. */
 fun Modifier.bubbleBackground(color: Color, shape: Shape, hasShadow: Boolean = false): Modifier {
     return incomingBubbleShadow(shape, hasShadow).background(color, shape)
 }
 
-/** Apply before the surface's clip, which would cut off the shadow. */
+/** Apply before clip(), which would cut off the shadow. */
 fun Modifier.incomingBubbleShadow(shape: Shape, hasShadow: Boolean): Modifier = if (hasShadow) {
     drawWithCache { onDrawBehind(incomingBubbleShadowDrawing(obtainShadowContext(), shape, avatarCutCenter = null, avatarCutRadius = 0f)) }
 } else {
     this
 }
 
-/** No shadow shows inside the avatar cut at [avatarCutCenter], which is null when the bubble has no cut. */
 fun incomingBubbleShadowDrawing(
     shadowContext: ShadowContext,
     shape: Shape,
@@ -103,7 +101,7 @@ fun incomingBubbleShadowDrawing(
     }
 }
 
-/** Compose makes and keeps one picture as large as the shape for each size, so a large bubble stretches the straight edges of a small one. */
+/** Stretches a small tile like a nine-patch, because Compose caches a full-size shadow bitmap for every shape size. */
 private fun DrawScope.drawStretchedShadow(painter: Painter) {
     val tileLength = SHADOW_TILE_SIZE.roundToPx().toFloat()
     val tileSize = Size(min(size.width, tileLength), min(size.height, tileLength))

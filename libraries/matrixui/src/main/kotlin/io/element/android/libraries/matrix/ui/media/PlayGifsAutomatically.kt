@@ -13,10 +13,6 @@ import androidx.compose.runtime.collectAsState
 import io.element.android.libraries.matrixmedia.api.LocalPlayGifsAutomatically
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * [LocalPlayGifsAutomatically] for the whole app, following [setting] so every reader updates as soon as it changes.
- * Without it the local keeps its default and the setting has no effect.
- */
 @Composable
 fun playGifsAutomaticallyFrom(setting: StateFlow<Boolean>): ProvidedValue<Boolean> =
     LocalPlayGifsAutomatically provides setting.collectAsState().value

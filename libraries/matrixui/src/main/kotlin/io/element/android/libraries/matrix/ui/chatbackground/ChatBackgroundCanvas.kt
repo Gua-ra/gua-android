@@ -71,7 +71,6 @@ internal const val MAX_DECODED_EDGE_PX = 2048
 private const val MAX_SOURCE_EDGE_PX = 4096
 private const val FILE_URL_PREFIX = "file://"
 
-/** Emits when a photo that failed to load may be tried again. */
 val LocalChatPhotoRetries = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 
 private enum class PhotoLoad {
@@ -79,10 +78,10 @@ private enum class PhotoLoad {
     Loaded,
     Failed,
 
-    /** Shows as [Failed] does, so the blurhash does not flash at every attempt. */
+    /** Rendered like [Failed], because showing the blurhash on every attempt would cause flicker. */
     Retrying,
 
-    /** The file arrived but is too large or not an image, so another download would end the same. */
+    /** The file exceeds the size limits or is not a supported image. Not retried. */
     Refused,
 }
 
@@ -100,11 +99,6 @@ fun rememberChatBackgroundTransition(background: ChatBackground): Transition<Cha
 val Transition<ChatBackground>.isShowingBackground: Boolean
     get() = currentState != ChatBackground.None || targetState != ChatBackground.None
 
-/**
- * A live artwork animates with [live] cues, or as one of a screen's [thumbnails].
- * Without either it shows its still.
- * With [loadsBothAppearances] the other still of a photo pair or a live artwork loads too, so a light and dark toggle shows it at once.
- */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun ChatBackgroundCanvas(
@@ -217,14 +211,14 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
         if (load != PhotoLoad.Failed && load != PhotoLoad.Refused) {
             val context = LocalContext.current
             val request = remember(photo.url, widthPx, heightPx) {
-                // Downloaded to a file, not into memory, so Coil decodes it downsampled; the declared size is not trusted.
+                // The declared size is untrusted. Fetching a file lets Coil downsample while decoding, without loading the original into memory.
                 val kind = MediaRequestData.Kind.File(
                     fileName = "chat-background",
                     mimeType = photo.mimetype,
                     maxBytes = ChatBackground.Photo.MAX_SIZE,
                     maxPixelEdge = MAX_SOURCE_EDGE_PX,
                 )
-                // The personal default's photo can be a file kept on this device.
+                // The personal default theme can reference a local file.
                 val data = if (photo.url.startsWith(FILE_URL_PREFIX)) {
                     File(photo.url.removePrefix(FILE_URL_PREFIX))
                 } else {
@@ -233,7 +227,7 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                 ImageRequest.Builder(context)
                     .data(data)
                     .size(widthPx, heightPx)
-                    // Another member's photo must decode as a still raster, never as SVG or an endless animation.
+                    // Decode untrusted images as static bitmaps only, without support for SVG or animation.
                     .decoderFactory(BitmapFactoryDecoder.Factory())
                     .build()
             }
@@ -244,7 +238,7 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                 contentScale = ContentScale.Crop,
                 alignment = chatBackgroundPhotoAlignment(photo.alignX, photo.alignY),
                 onSuccess = { load = PhotoLoad.Loaded },
-                // Thrown for a file over the limits or one that does not decode, never for a failed download.
+                // Size limit violations and decoding errors throw IllegalStateException. Failed downloads do not.
                 onError = { load = if (it.result.throwable is IllegalStateException) PhotoLoad.Refused else PhotoLoad.Failed },
             )
         }
@@ -254,12 +248,11 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
     }
 }
 
-/** With [ContentScale.Crop], a photo overflowing by `o` on an axis is offset by `-o × align / 1000` as on iOS, never mirrored for right-to-left. */
+/** A photo that overflows the view by `o` is offset by `-o × align / 1000`, as on iOS. Not mirrored in right-to-left layouts. */
 fun chatBackgroundPhotoAlignment(alignX: Int, alignY: Int) = chatBackgroundAlignment(
     UnitPoint(alignX.toFloat() / ChatBackground.Photo.MAX_ALIGN, alignY.toFloat() / ChatBackground.Photo.MAX_ALIGN)
 )
 
-/** With [ContentScale.Crop], the image's [anchor] lands on the same point of the frame, so it stays on screen. */
 fun chatBackgroundAlignment(anchor: UnitPoint) = BiasAbsoluteAlignment(
     horizontalBias = anchor.x * 2 - 1,
     verticalBias = anchor.y * 2 - 1,

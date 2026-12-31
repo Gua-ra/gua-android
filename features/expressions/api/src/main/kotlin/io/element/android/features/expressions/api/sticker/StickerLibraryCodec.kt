@@ -18,10 +18,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Reads and edits `global.gua.stickers`. Edits work on the stored JSON, so keys this version
- * does not know survive every rewrite.
- */
+/** Codec for the `global.gua.stickers` account data. Updates must preserve unknown keys. */
 object StickerLibraryCodec {
     const val EVENT_TYPE = "global.gua.stickers"
     const val MAX_STICKERS = 120
@@ -35,7 +32,7 @@ object StickerLibraryCodec {
         stickers = content.validImages().sortedWith(newestFirst),
     )
 
-    /** Returns [content] itself when it already holds a sticker with the same file. */
+    /** Returns [content] itself if the sticker already exists. Callers compare by identity to skip the update. */
     fun add(content: JsonObject, image: StickerImage, now: Long): JsonObject {
         val stickers = content.validImages()
         if (stickers.any { it.image.url == image.url }) return content
@@ -46,7 +43,6 @@ object StickerLibraryCodec {
         return content.with("images", images.with(shortcode, stored)).withVersion()
     }
 
-    /** Puts [image] first in the favourites, keeping only its body, info and url. */
     fun favourite(content: JsonObject, image: StickerImage, limit: Int = MAX_FAVOURITES): JsonObject {
         val others = content.array("favourites").orEmpty().filterNot { it.hasUrl(image.url) }
         val favourites = listOf(image.toJson()) + others
@@ -58,7 +54,6 @@ object StickerLibraryCodec {
         return content.with("favourites", JsonArray(favourites.filterNot { it.hasUrl(url) })).withVersion()
     }
 
-    /** Deletes a sticker from My stickers and from the favourites. */
     fun delete(content: JsonObject, shortcode: String): JsonObject {
         val images = content.obj("images") ?: return content.withVersion()
         val url = (images[shortcode] as? JsonObject)?.string("url")

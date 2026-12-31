@@ -14,7 +14,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
-/** The label at the start and the value at the end of one line, or the value below when both do not fit. */
 @Composable
 fun LabelValueRow(
     label: @Composable () -> Unit,

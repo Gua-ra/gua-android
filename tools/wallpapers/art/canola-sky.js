@@ -7,8 +7,8 @@ Please see LICENSE files in the repository root for full details. */
   const { rng, n1, f1, n2, f2, hx, mix, css, vlin, lin, glow, eglow, fillAll, mk, sstep, lerp, clamp } = window.NAT;
   const TAU = Math.PI * 2;
 
-  // Horizon as a fraction of the height. The ground is a height field seen from one eye height above it,
-  // with a focal length of one frame width, so X / Z is a screen offset in widths.
+  // Horizon as a fraction of the frame height. Ground coordinates and elevations are in eye heights, and the focal length is
+  // one frame width.
   const HZ = 0.432;
 
   const LIGHT = {
@@ -28,10 +28,7 @@ Please see LICENSE files in the repository root for full details. */
     tree: ['#211B30', '#2B2238', '#453044'], trunk: '#211B30', edge: '#E08E66', pole: '#2C2238', wire: '#3A2B42', gap: '#28261F', petal: ['#635537', '#48402A'],
   };
 
-  // ---------------------------------------------------------------- ground
-
   const bump = (x, c, s) => { const t = (x - c) / s; return Math.exp(-t * t); };
-  // Ground height in eye heights: a near swell that is fuller on the right, a swale behind it, then the long far slope.
   function height(X, Z) {
     const a = X / (Z + 0.6);
     return 0.42 * bump(Z, 4.7 + 1.5 * a, 1.7) * sstep(-0.95, 0.45, a)
@@ -40,7 +37,6 @@ Please see LICENSE files in the repository root for full details. */
       + (-0.02 + 0.42 * sstep(-0.55, 0.5, a)) * sstep(11, 25, Z)
       - 0.05 * Z * sstep(24, 33, Z);
   }
-  // Where the tractor drove: sideways offset of the seeding lines, which sweep toward the elevator.
   const bend = (Z) => 0.24 - 0.3 * bump(Z, 0.2, 1.35) - 0.03 * Z - 0.0034 * Z * Z + 0.14 * Math.sin(Z * 0.42 - 0.4) * sstep(1, 6, Z);
 
   function groundLayer(w, h, P, d) {
@@ -59,7 +55,7 @@ Please see LICENSE files in the repository root for full details. */
           const y0 = Math.max(0, y), foot = Z / w;
           const hxn = (height(X + 0.05, Z) - H) / 0.05, hzn = (height(X, Z + 0.05) - H) / 0.05;
           const t = Math.log(Z), slope = (Math.max(0.004, (1 - H) / Z + hzn + s * hxn) * w) / Z;
-          // half a pixel row at most, or tracks crossing a slope that faces us break into dots
+          // Limit each step to half a pixel row. Larger steps break the tracks into dots on slopes that face the viewer.
           dZ = Math.min(dZ, 0.5 / slope);
           col[0] = K.near[0]; col[1] = K.near[1]; col[2] = K.near[2];
           to(K.mid, sstep(-0.1, 1.7, t));
@@ -71,7 +67,6 @@ Please see LICENSE files in the repository root for full details. */
           const wob = 0.5 * f2(X * 0.35, Z * 0.35, 77, 2);
           const m = cloudShadow(X, Z, wob);
           to(K.shade, m * (d ? 0.3 : 0.55));
-          // the far slope darkens into the hollow, so the near rise stands clear of it
           to(K.shade, P.foot * sstep(7, 8.5, Z) * sstep(12.5, 8.5, Z) * sstep(-0.42, -0.2, s));
           const q = X - bend(Z), k = Math.round(q / 2.7), off = Math.abs(Math.abs(q - k * 2.7) - 0.072);
           const fz = Math.abs(s - (bend(Z + 0.05) - bend(Z)) / 0.05) / slope;
@@ -99,7 +94,7 @@ Please see LICENSE files in the repository root for full details. */
     g.putImageData(id, 0, 0);
     return { c, top };
   }
-  // Shadows of the clouds overhead: [X, Z, half width, half depth, strength] in ground units.
+  // [X, Z, half width, half depth, strength] in ground units.
   const SHADOWS = [[-3.6, 17.5, 7, 2.6, 1], [5.5, 11.5, 4.2, 1.7, 0.8], [-1.6, 6.4, 2.6, 0.9, 0.75], [1.7, 3.1, 1.9, 0.5, 0.55], [-0.6, 1.62, 1, 0.22, 0.4]];
   function cloudShadow(X, Z, wob) {
     let m = 0;
@@ -110,8 +105,8 @@ Please see LICENSE files in the repository root for full details. */
     return m;
   }
 
-  // Strips on the far slope that are later to bloom: [left, right, Z, rise to the right, thickness in Z, strength].
-  // The edge toward us is the clear one, the upper side fades into the crop.
+  // [left, right, Z, change in Z from left to right, thickness in Z, strength]. left and right are offsets from the frame
+  // centre in frame widths.
   const LATE = [[-0.62, -0.13, 10.5, 1.5, 1.15, 1], [0.17, 0.66, 13.1, -1.4, 1.3, 0.9], [-0.06, 0.2, 14.6, 1, 0.8, 0.6]];
   function lateBands(s, Z) {
     let m = 0;
@@ -125,11 +120,7 @@ Please see LICENSE files in the repository root for full details. */
     return m;
   }
 
-  // ---------------------------------------------------------------- clouds
-
-  // One cumulus: puffs grown on the lobes, then smaller puffs on those, splatted into a depth buffer and lit.
-  // lobes: [centre, half width, height], in units of the cloud's half width, from the flat base up.
-  // Small clouds far off pass a form instead of lobes, because lobes always end in a flat-based hump.
+  // lobes: [centre, half width, height] in units of the cloud's half width, with heights measured from the base.
   function cumulus(ctx, w, cx, base, W, lobes, seed, P, haze, belly, form) {
     const R = W / 2, F = form || { rough: 0.012, edge: 1, low: 0.16, warp: 0.045 }, hiUp = form ? form.top : Math.max(...lobes.map((l) => l[2])) + 0.25;
     const cols = Math.max(24, Math.min(Math.round(W * 1.3), Math.round(w * 0.95 * (W / (0.7 * w)) + 40)));
@@ -154,7 +145,6 @@ Please see LICENSE files in the repository root for full details. */
       }
     }
     if (form) form.grow(add, r);
-    // thin shelves at both ends, so the base tapers off instead of stopping
     const ends = form ? [] : [Math.min(...lobes.map((l) => l[0] - l[1])), Math.max(...lobes.map((l) => l[0] + l[1]))];
     ends.forEach((e, i) => { const dir = i ? 1 : -1; let x = e - dir * 0.12, q = 0.13 + 0.05 * r(); for (let k = 0; k < 4; k++) { add(x, -q * 0.35, q, 0.12, k < 2 ? 1 : 0); x += dir * q * (0.6 + 0.25 * r()); q *= 0.68; } });
     for (let x = ends[0] + 0.05; x < ends[1]; x += 0.13) add(x, -0.06 - 0.05 * r(), 0.13 + 0.05 * r(), 0.05, 0);
@@ -181,7 +171,6 @@ Please see LICENSE files in the repository root for full details. */
       }
     }
     if (F.torn) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) al[j * cols + i] *= sstep(-0.22, 0.26, f2((x0 + i * sx) * 2.3, (y0 + j * sy) * 6.5, seed + 30, 3));
-    // coverage-weighted box blur, so the sky never bleeds into the light on the cloud
     const pass = (src, q, n, m, sn, sm) => {
       const o = new Float32Array(N), A = new Float64Array(n + 1), B = new Float64Array(n + 1);
       for (let j = 0; j < m; j++) {
@@ -218,7 +207,7 @@ Please see LICENSE files in the repository root for full details. */
     ctx.restore();
   }
 
-  // grow(add, r) places puffs by hand: add(x, y, radius, depth, generations), y negative upward.
+  // add(x, y, radius, depth, recursion levels). Negative y points up.
   const BANK = { top: 0.34, low: 0.2, rough: 0.06, edge: 1.5, warp: 0.06, grow(add, r) {
     for (let x = -1.08; x < 1.2;) {
       const q = 0.035 + 0.075 * Math.exp(-(((x + 0.62) / 0.24) ** 2)) + 0.05 * Math.exp(-(((x + 0.12) / 0.16) ** 2)) + 0.062 * Math.exp(-(((x - 0.36) / 0.2) ** 2));
@@ -239,7 +228,6 @@ Please see LICENSE files in the repository root for full details. */
   } };
 
   function clouds(ctx, w, h, P) {
-    // [x, base, width, belly, haze, seed, lobes or form]; width shrinks with the height of the base above the horizon
     const list = [
       [0.085, 0.4105, 0.15, 0.4, 0.5, 1004, SCRAP],
       [0.735, 0.4085, 0.3, 0.01, 0.46, 1035, BANK],
@@ -251,9 +239,7 @@ Please see LICENSE files in the repository root for full details. */
     for (const [x, b, wd, belly, haze, seed, shape] of list) { const form = Array.isArray(shape) ? null : shape; cumulus(ctx, w, x * w, b * h, wd * w, form ? [] : shape, seed, P, haze, belly, form); }
   }
 
-  // ---------------------------------------------------------------- trees, elevator, poles
-
-  // A tree is a set of leaf masses [x, y, radius] in tree heights, up from the foot; the habits differ per kind.
+  // Returns leaf clusters as [x, y, radius] in tree heights, with y measured upwards from the foot of the tree.
   function masses(kind, r) {
     const out = [], lean = (r() - 0.5) * 0.12;
     if (kind === 'poplar') {
@@ -311,8 +297,7 @@ Please see LICENSE files in the repository root for full details. */
     ctx.restore();
   }
 
-  // Prisms seen level with the ground, turned by a yaw so the left wall and left roof slopes show behind the gables.
-  // Profile points are metres across and up, extruded along depth; m is pixels per metre.
+  // Profiles are in metres, with X across and Y up, and are extruded along Z. m is the scale in pixels per metre.
   function elevator(ctx, x, yb, m, P, d) {
     const yaw = 0.52, cy = Math.cos(yaw), sy = Math.sin(yaw);
     const pt = (X, Y, Z) => [x + (X * cy - Z * sy) * m, yb - Y * m];
@@ -352,7 +337,6 @@ Please see LICENSE files in the repository root for full details. */
 
     block(-9.6, 4, 8.8, 12, 1.5, 14);
     block(0, 5.5, 14.4, 20, 0, 11.5);
-    // the head house rides the ridge, flush with the gable, so one wall runs from the ground to its peak
     block(0, 2.25, 24, 26.3, 0, 10, 17.9);
     const join = [pt(-2.1, 18.4, 0), pt(2.1, 18.4, 0), pt(2.1, 17.2, 0), pt(-2.1, 17.2, 0)];
     poly(join, wall(P.wood));
@@ -366,7 +350,6 @@ Please see LICENSE files in the repository root for full details. */
     sidePane(-13.6, 4.4, 5); sidePane(-13.6, 4.4, 9.5);
   }
 
-  // A pole line on the road behind the field, running to a vanishing point on the horizon.
   function poles(ctx, w, h, P, d) {
     const hy = HZ * h, vx = 0.455 * w, r = rng(64), inv = [1.72], at = (t) => vx + 0.46 * w * t, tip = (t) => hy - 0.05 * h * t;
     for (let D = 1; D < 4.3; D += 0.46) inv.push(1 / D);
@@ -391,7 +374,6 @@ Please see LICENSE files in the repository root for full details. */
     }
   }
 
-  // Low bushes and tree clumps drawn as one uneven silhouette; far enough away that only the outline shows.
   function belt(ctx, x0, x1, yAt, H, seed, w) {
     const r = rng(seed);
     let x = x0, e = 0.55 + 0.3 * r();
@@ -419,10 +401,6 @@ Please see LICENSE files in the repository root for full details. */
     land(C, vlin(ctx, hy + 0.011 * h, hy + 0.024 * h, [[0, P.mid2], [0.5, mix(P.mid2, P.midTree, 0.16)], [1, mix(P.mid2, P.midTree, 0.3)]]));
   }
 
-  // ---------------------------------------------------------------- blossom
-
-  // Flower heads of the nearest rows: loose masses of petals with green showing between, growing and firming up
-  // toward the bottom edge and gone before the middle of the field.
   function blossom(ctx, w, h, P, d) {
     const r = rng(2024), Y0 = 0.8;
     for (let y = Y0; y < 1.03;) {
@@ -436,7 +414,6 @@ Please see LICENSE files in the repository root for full details. */
         ctx.beginPath(); ctx.ellipse(x - e * 0.25, yy + e * 0.75, e * 1.15, e * 0.6, 0, 0, TAU); ctx.fill();
         ctx.fillStyle = css(mix(P.petal[0], P.petal[1], tone), a * (d ? 0.34 : 0.62));
         ctx.beginPath();
-        // the last rows are close enough for the four petals to show
         const near = sstep(0.9, 1.0, y) > r();
         for (let j = 0; near && j < 5; j++) {
           const th = r() * TAU, q = e * 1.05 * Math.sqrt(r()), px = x + Math.cos(th) * q, py = yy + Math.sin(th) * q * 0.72, f = e * (0.3 + 0.14 * r()), ti = r() * TAU;
@@ -452,8 +429,6 @@ Please see LICENSE files in the repository root for full details. */
       y += (s * 0.62) / h;
     }
   }
-
-  // ---------------------------------------------------------------- scene
 
   function firstStars(ctx, w, h) {
     const r = rng(77);

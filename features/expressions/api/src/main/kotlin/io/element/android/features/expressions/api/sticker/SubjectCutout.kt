@@ -10,6 +10,5 @@ package io.element.android.features.expressions.api.sticker
 import android.graphics.Bitmap
 
 fun interface SubjectCutout {
-    /** The subjects of [image] on a transparent background, or null when none could be cut out. */
     suspend fun cutOut(image: Bitmap): Bitmap?
 }

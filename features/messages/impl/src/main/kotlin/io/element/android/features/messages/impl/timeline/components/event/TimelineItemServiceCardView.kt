@@ -39,7 +39,7 @@ import io.element.android.libraries.designsystem.theme.components.OutlinedButton
 import io.element.android.wysiwyg.link.Link
 import kotlinx.collections.immutable.ImmutableList
 
-/** One child for the bubble's column, which would otherwise compose the card twice to give its children one width. */
+/** Emits a single child because EqualWidthColumn composes its content twice when the children differ in width. */
 @Composable
 fun TimelineItemServiceCardView(
     state: ServiceCardViewState,
@@ -51,7 +51,6 @@ fun TimelineItemServiceCardView(
     modifier: Modifier = Modifier,
     hideActionsFromAccessibility: Boolean = false,
 ) {
-    // Null on a screen that has no sheet: the pay button then opens its page.
     val sheetSink = LocalServiceCardSheetSink.current
     val target = sheetTarget(state, message, actions)
     ProvideServiceLocale(message.locale) {
@@ -80,7 +79,7 @@ fun TimelineItemServiceCardView(
     }
 }
 
-/** [onPayClick] is null when the pay button opens its page. */
+/** The pay button opens its URL when [onPayClick] is null. */
 @Composable
 private fun ServiceCardButtons(
     state: ServiceCardViewState,
@@ -91,7 +90,8 @@ private fun ServiceCardButtons(
 ) {
     val shownActions = actions.filter { state.payAction != CardPayAction.None || it.url != state.card.payUrl }
     if (shownActions.isEmpty()) return
-    // The spacing keeps the touch targets apart, where the room each button takes for its own would disappear with large text.
+    // The minimum touch size adds no margin to a button taller than 48 dp, as with large text.
+    // Fixed spacing separates the touch targets at every text size.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Column(modifier = modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shownActions.forEach { action ->
@@ -169,5 +169,5 @@ private fun CardPayAction.sheetEvent(target: ServiceCardSheetTarget): ServiceCar
 
 private val MAX_WIDTH = 400.dp
 
-/** A label has at most 40 characters, which take this many lines at the largest text size. */
+/** Fits the longest label, 40 characters, at the largest text size. */
 private const val MAX_BUTTON_LINES = 4

@@ -8,16 +8,8 @@
 package io.element.android.features.securebackup.api
 
 /**
- * GUA FORK: remembers that an identity reset was started for this account and has not landed on
- * the server.
- *
- * An approved reset deletes the key backup, disables secret storage and mints a new local identity
- * before uploading it. If the upload never lands, that identity exists only on this device. The
- * setup banner's ordinary repair path would then export it into fresh key storage and report
- * success for an identity the server has never accepted. While this is set, that path must refuse
- * and ask for the reset to be finished instead.
- *
- * Persisted per account, so it survives the app being killed while the reset runs.
+ * GUA FORK: tracks an identity reset that the homeserver has not accepted yet. Must survive process death.
+ * While a reset is pending, the local identity must not be exported to key storage.
  */
 interface IdentityResetPendingStore {
     fun isPending(): Boolean

@@ -78,23 +78,22 @@ internal fun BodyText(text: String, modifier: Modifier = Modifier, textAlign: Te
     )
 }
 
-/** How much, and to whom. What is not known yet leaves a gap, so that nothing moves when it arrives. */
+/** Reserves the space while [details] are null to avoid a layout shift. */
 @Composable
 internal fun PaymentAmountBox(
     sheet: PaymentSheet,
     label: PaymentSheetText,
     details: PaymentDetails?,
     modifier: Modifier = Modifier,
-    /** Whether to say what is open before and after this payment. Once the person may have paid, neither is certain. */
+    /** Omit the balance once the user may have paid, because it is then uncertain. */
     hasBalance: Boolean = false,
-    /** The largest balance this payment can show. Both rows keep its width before and after the code arrives. */
     widestBalance: Long = 0,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .serviceCardBox()
-            // Nothing in it is known yet, and the button below says that the code is on its way.
+            // The disabled copy button announces the loading state to screen readers.
             .then(if (details == null) Modifier.clearAndSetSemantics { } else Modifier)
             .padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 12.dp),
     ) {
@@ -125,7 +124,6 @@ internal fun PaymentAmountBox(
     }
 }
 
-/** A screen reader says the label and its value as one. */
 @Composable
 private fun BoxRow(label: String, value: @Composable () -> Unit) {
     LabelValueRow(
@@ -142,10 +140,7 @@ private fun BoxRow(label: String, value: @Composable () -> Unit) {
     )
 }
 
-/**
- * The value takes the width of [widest] with or without its amount, so the row breaks the same way when the amount arrives,
- * whatever the text size and the width of the screen.
- */
+/** Reserves the width of [widest] to avoid a layout shift when the amount arrives. */
 @Composable
 internal fun BalanceRow(sheet: PaymentSheet, label: PaymentSheetText, minor: Long?, widest: Long) {
     BoxRow(sheet.texts[label]) {
@@ -176,7 +171,7 @@ internal fun TextPlaceholder(width: Dp, height: Dp, modifier: Modifier = Modifie
     )
 }
 
-/** Takes the place of [text] without showing it. With nonlinear font scaling, a line is taller than its line height converted alone. */
+/** Reserves the space with real text, because a height converted from the line height is too small with nonlinear font scaling. */
 @Composable
 private fun InvisibleText(text: String, style: TextStyle) {
     Text(text = text, style = style, color = Color.Transparent, modifier = Modifier.clearAndSetSemantics { })
@@ -194,7 +189,6 @@ private fun AmountPlaceholder() {
 private fun Payee(details: PaymentDetails?) {
     Column(horizontalAlignment = Alignment.End) {
         if (details == null) {
-            // The two lines of the name and the bank.
             Box(contentAlignment = Alignment.CenterEnd) {
                 InvisibleText(text = " ", style = ElementTheme.typography.fontBodyMdMedium)
                 TextPlaceholder(width = 120.dp, height = 15.dp, color = ServiceCardColors.divider)
@@ -286,7 +280,6 @@ internal fun PaymentRowButton(
     }
 }
 
-/** An action below or inside something else. A quiet one is there for the few who need it. */
 @Composable
 internal fun PaymentLink(
     text: String,
@@ -322,7 +315,6 @@ internal fun PaymentLink(
     }
 }
 
-/** Shows the code on request, for a copy by hand. A [isSection] stands below a line and takes the whole width. */
 @Composable
 internal fun PaymentCodeByHand(state: PaymentState, sheet: PaymentSheet, modifier: Modifier = Modifier, isSection: Boolean = false) {
     val code = state.code ?: return
@@ -372,7 +364,7 @@ private fun CodeSectionTitle(text: String, icon: ImageVector, onClick: () -> Uni
     }
 }
 
-/** On the sheet the outline needs more contrast than in the bubble of a message. */
+/** Buttons on the sheet need an outline with more contrast than buttons in a message bubble. */
 @Composable
 internal fun Modifier.outlineOnSheet(): Modifier = border(1.dp, ServiceCardColors.trackBorder, CircleShape)
 
@@ -402,7 +394,6 @@ internal fun SendReceiptButton(
     }
 }
 
-/** What to know first stands out; the rest of a notice explains it. */
 @Composable
 internal fun rememberWithBoldStart(text: String, locale: Locale): AnnotatedString = remember(text, locale) {
     val firstSentence = BreakIterator.getSentenceInstance(locale).apply { setText(text) }.following(0)
@@ -412,11 +403,10 @@ internal fun rememberWithBoldStart(text: String, locale: Locale): AnnotatedStrin
     }
 }
 
-/** An amount that changed is what to look at. */
 internal fun String.withBoldAmounts(): AnnotatedString = buildAnnotatedString {
     append(this@withBoldAmounts)
     for (amount in AMOUNT.findAll(this@withBoldAmounts)) addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), amount.range.first, amount.range.last + 1)
 }
 
-/** A number with its currency sign, held together by no-break spaces, and without the punctuation after it. */
+/** Amount with its currency symbol before or after it, optionally separated by a no-break space. Excludes trailing punctuation. */
 private val AMOUNT = Regex("""[^\s\u00A0\d\p{P}]*\p{Sc}\u00A0?\d[\d.,]*(?<=\d)|\d[\d.,]*\u00A0?\p{Sc}""")

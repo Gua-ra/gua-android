@@ -52,7 +52,7 @@ app is ever distributed to the beta group.
 | `GUA_RELEASE_KEYSTORE_PASSWORD`, `GUA_RELEASE_KEY_ALIAS`, `GUA_RELEASE_KEY_PASSWORD` | its passwords and alias |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account that uploads bundles; app permissions "Release to testing tracks" and "Release to production" on `global.gua` and `global.gua.dev`. The Firebase step uses the same key, so the account also needs the role `roles/firebaseappdistro.admin` on the Firebase project |
 | `GUA_DEV_LOCAL_PROPERTIES` | the `gua.*` dev-host lines of `local.properties`, baked into the QA app |
-| `SERVICE_CARD_APPROVALS`, `SERVICE_CARD_APPROVALS_DEV` | the approved list of service cards of the production and the QA app: comma-separated lower-case SHA-256 of sender, service and room (or `*`), joined by line feeds. An entry may end in `:en`, `:pt-BR`, `:es` or `:fr`, the language of the texts, dates and amounts around its cards, which otherwise follow the app language. Without it the app shows no service cards. A local build reads the environment variable `SERVICE_CARD_APPROVALS` or the Gradle property `gua.serviceCardApprovals` |
+| `SERVICE_CARD_APPROVALS`, `SERVICE_CARD_APPROVALS_DEV` | service card allowlist of the production and the QA app, in the format described below. An empty value disables service cards |
 
 and these repository variables:
 
@@ -62,6 +62,19 @@ and these repository variables:
 | `FIREBASE_ANDROID_APP_ID` | the Firebase app id of `global.gua`: `1:511804071315:android:7a87ae8499f379204e1c66` (`BuildTimeConfig.GOOGLE_APP_ID_RELEASE`) |
 | `FIREBASE_BETA_GROUP` | App Distribution group alias of the beta testers; default `android-beta` |
 | `PLAY_SIGNING_CERT_SHA256` | SHA-256 of the Play **app signing** certificate (Play Console > Test and release > Setup > App signing), the same fingerprint as in `https://gua.global/.well-known/assetlinks.json`: `05:DF:39:93:8C:C7:E2:AC:A6:C3:A5:F3:3A:DD:F4:D2:91:CF:F4:BA:F9:A3:91:06:FD:09:00:B1:D0:9C:77:92` |
+
+The service card allowlist contains comma-separated entries without whitespace. Each entry is the
+lowercase hexadecimal SHA-256 hash of the sender's user ID, the service origin and the room ID,
+joined by single line feeds with no trailing line feed. Use `*` in place of the room ID to approve
+the sender and service in every room.
+
+An optional `:en`, `:pt-BR`, `:es` or `:fr` suffix sets the locale of the localized strings, dates
+and amounts in the card and its sheets. Without a suffix, they use the app language. The locale of a
+room-specific entry takes precedence over that of a `*` entry. The workflow fails if an entry is
+malformed.
+
+Local builds read the allowlist from the `SERVICE_CARD_APPROVALS` environment variable or the
+`gua.serviceCardApprovals` Gradle property.
 
 ## 2. Build a signed release bundle locally
 

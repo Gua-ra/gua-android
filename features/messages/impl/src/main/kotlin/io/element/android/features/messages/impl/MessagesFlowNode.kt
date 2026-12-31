@@ -187,7 +187,6 @@ class MessagesFlowNode(
             val timelineMode: Timeline.Mode,
             val attachments: ImmutableList<Attachment>,
             val inReplyToEventId: EventId?,
-            // GUA FORK: the language of the card a receipt is for.
             val serviceLocale: ServiceLocale?,
         ) : NavTarget
 

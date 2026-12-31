@@ -28,17 +28,17 @@ import kotlin.math.max
 data class ImageFacts(
     val width: Int,
     val height: Int,
-    /** False for an animated PNG, which Android only shows as a still picture. */
+    /** False for an animated PNG, which Android renders as a still image. */
     val isAnimated: Boolean,
     val hasTransparency: Boolean,
-    /** A location or a comment, which must not leave with the file. */
+    /** Whether the EXIF data contains a location, comment or description. Do not send such a file unmodified. */
     val hasPrivateMetadata: Boolean = false,
 )
 
 interface ImageFiles {
     fun mimeType(uri: Uri): String?
 
-    /** Copies the content now: a keyboard's uri may stop being readable once the callback returns. */
+    /** Must be called within the receive callback. Access to a keyboard [uri] may be revoked afterwards. */
     fun copy(uri: Uri): File?
 
     fun isGif(file: File): Boolean
@@ -86,7 +86,7 @@ class AndroidImageFiles(
         BitmapFactory.decodeFile(file.path, bounds)
         var sampleSize = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxSide) sampleSize *= 2
-        // BitmapFactory leaves out the rotation and mirroring that a picture carries in its metadata.
+        // BitmapFactory ignores the EXIF orientation.
         BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })?.rotateToExifMetadataOrientation(orientation(file))
     }
 
@@ -149,7 +149,6 @@ internal object ImageHeaders {
 
     fun isGif(header: ByteArray): Boolean = String(header, Charsets.US_ASCII).let { it.startsWith("GIF87a") || it.startsWith("GIF89a") }
 
-    /** Extended WebP files announce animation in the VP8X chunk's flags. */
     fun isAnimatedWebp(header: ByteArray): Boolean {
         if (header.size <= VP8X_FLAGS_OFFSET) return false
         val isWebp = header.ascii(0, 4) == "RIFF" && header.ascii(8, 12) == "WEBP" && header.ascii(12, 16) == "VP8X"

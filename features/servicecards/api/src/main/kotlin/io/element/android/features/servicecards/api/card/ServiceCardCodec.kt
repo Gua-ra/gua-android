@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Duration.Companion.seconds
 
-/** Reads cards. One field that breaks a rule refuses the whole card. */
+/** One invalid field rejects the whole card. */
 object ServiceCardCodec {
     const val CONTENT_KEY = "global.gua.card"
 
@@ -30,7 +30,7 @@ object ServiceCardCodec {
     private const val MAX_ROWS = 6
     private const val MAX_REFRESH_SECONDS = 86_400L
 
-    /** Reads the card of an event. What depends on the rest of the message is for the caller to check. */
+    /** The caller must check the card against the rest of the message. */
     fun decodeCard(card: JsonElement?): ServiceCard? {
         if (card !is JsonObject || card.isNestedDeeperThan(MAX_LEVELS) || card.toString().toByteArray().size > MAX_BYTES) return null
         return card.readStrictly {
@@ -50,7 +50,6 @@ object ServiceCardCodec {
         }
     }
 
-    /** Reads the service's answer for a card. */
     fun decodeLiveCard(answer: JsonObject): LiveCard? = answer.readStrictly {
         whole("v", VERSION..VERSION)
         LiveCard(

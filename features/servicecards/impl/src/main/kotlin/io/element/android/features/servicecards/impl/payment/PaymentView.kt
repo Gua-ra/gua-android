@@ -50,7 +50,7 @@ import io.element.android.libraries.designsystem.preview.NIGHT_MODE_NAME
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
 
-/** The content of the payment sheet. The drag handle and the system's back gesture close it. */
+/** The system back gesture closes the sheet instead of returning to the previous step. */
 @Composable
 fun PaymentView(
     state: PaymentState,
@@ -59,7 +59,7 @@ fun PaymentView(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         PaymentTitle(state)
-        // Every step starts at its top.
+        // Resets the scroll position when the step changes.
         key(state.step) {
             val scrollState = rememberScrollState()
             var amountEnd by remember { mutableIntStateOf(Int.MAX_VALUE) }
@@ -99,7 +99,7 @@ private fun PaymentTitle(state: PaymentState) {
         PaymentStep.Settled -> null
     } ?: state.cardTitle.orEmpty()
     Row(
-        // The arrow, and not the space around it, lines up with the texts below.
+        // Aligns the icon of the back button, without its touch area, with the texts below.
         modifier = Modifier
             .padding(start = if (state.canGoBack) 4.dp else 16.dp, end = 16.dp, bottom = 2.dp)
             .heightIn(min = 48.dp),
@@ -117,7 +117,7 @@ private fun PaymentTitle(state: PaymentState) {
     }
 }
 
-/** What the title is about. It scrolls with the step, which needs the room at a large text size. */
+/** Scrolls with the step to save space at large font scales. */
 @Composable
 private fun PaymentReference(state: PaymentState) {
     val reference = when (state.step) {
@@ -134,7 +134,6 @@ private fun PaymentReference(state: PaymentState) {
     val isAmountNext = state.step in listOf(PaymentStep.Pay, PaymentStep.OtherDevice, PaymentStep.Return, PaymentStep.Expired)
     Text(
         text = reference,
-        // What the amount below is for.
         style = (if (isAmountNext) ElementTheme.typography.fontBodyMdMedium else ElementTheme.typography.fontBodyMdRegular)
             .copy(lineBreak = LineBreak.Heading),
         color = ServiceCardColors.secondaryText,
@@ -144,17 +143,16 @@ private fun PaymentReference(state: PaymentState) {
 
 private val PaymentState.cardTitle: String? get() = offer?.title ?: title
 
-/** Keeps what is paid, and to whom, beside the buttons of a long step. */
 @Composable
 private fun PinnedAmount(state: PaymentState) {
     val sheet = state.sheet ?: return
     val details = state.details ?: return
-    // Unlike a plain background, a surface takes the tint that the sheet has in the dark theme.
+    // Surface applies the tonal elevation of the sheet in the dark theme. A background modifier does not.
     Surface(
         color = ElementTheme.colors.bgCanvasDefault,
         modifier = Modifier
             .fillMaxWidth()
-            // The box above the steps already says it.
+            // Screen readers get this content from the amount box.
             .clearAndSetSemantics { },
     ) {
         Column {

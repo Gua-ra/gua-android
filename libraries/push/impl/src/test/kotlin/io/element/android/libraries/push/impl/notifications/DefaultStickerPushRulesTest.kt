@@ -44,7 +44,7 @@ class DefaultStickerPushRulesTest {
     private val groupSilent = Written("global.gua.sticker_group", "m.sticker", isOneToOne = false, isNotifying = false)
 
     @Test
-    fun `an account without the rules gets both, each as its default asks`() = runTest {
+    fun `missing rules are created according to the default notification modes`() = runTest {
         listOf(null, "{}", rules()).forEach { rules ->
             storedRules = rules
             written.clear()
@@ -57,7 +57,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `rules that are as they should be are not written again`() = runTest {
+    fun `rules that are already correct are not updated`() = runTest {
         listOf("2", "==2").forEach { two ->
             storedRules = rules(
                 rule("global.gua.sticker_one_to_one", memberCount = two, actions = NOTIFY_WITH_SOUND),
@@ -72,7 +72,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `only the rule that differs is written`() = runTest {
+    fun `only the rule that differs is updated`() = runTest {
         storedRules = rules(
             rule("global.gua.sticker_one_to_one", memberCount = "2", actions = NOTIFY_WITH_SOUND),
             rule("global.gua.sticker_group", memberCount = ">2", actions = NOTIFY_WITH_SOUND),
@@ -85,7 +85,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `a default that is changed back before the first change is synced is written again`() = runTest {
+    fun `a rule is updated again when its default is reverted before the first update is synced`() = runTest {
         storedRules = rules(
             rule("global.gua.sticker_one_to_one", memberCount = "2", actions = NOTIFY_WITH_SOUND),
             rule("global.gua.sticker_group", memberCount = ">2", actions = "[]"),
@@ -102,7 +102,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `a rule notifies when encrypted chats, other chats or both notify about all messages`() = runTest {
+    fun `a rule notifies when encrypted or unencrypted rooms notify for all messages by default`() = runTest {
         val all = RoomNotificationMode.ALL_MESSAGES
         val mentions = RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY
         listOf(
@@ -124,7 +124,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `nothing is written while stickers are off`() = runTest {
+    fun `rules are not updated when stickers are disabled`() = runTest {
         createStickerPushRules(isStickersEnabled = false).update()
         runCurrent()
 
@@ -132,7 +132,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `nothing is written before the account has synced`() = runTest {
+    fun `rules are not updated before the first sync`() = runTest {
         val roomListService = FakeRoomListService()
         createStickerPushRules(roomListService = roomListService).update()
         runCurrent()
@@ -144,7 +144,7 @@ class DefaultStickerPushRulesTest {
     }
 
     @Test
-    fun `a rule that cannot be written is left until the next update`() = runTest {
+    fun `a failed update is retried on the next call`() = runTest {
         writeResult = Result.failure(AN_EXCEPTION)
         val stickerPushRules = createStickerPushRules()
         stickerPushRules.update()

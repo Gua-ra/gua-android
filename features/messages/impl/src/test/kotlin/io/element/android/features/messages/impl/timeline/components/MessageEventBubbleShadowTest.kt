@@ -17,7 +17,7 @@ class MessageEventBubbleShadowTest {
     private val overLightWallpaper = IncomingBubbleStyle(color = Color.White, hasShadow = true)
 
     @Test
-    fun `an incoming bubble over a light wallpaper casts the shadow`() {
+    fun `an incoming bubble over a light wallpaper casts a shadow`() {
         assertThat(aBubbleState(isMine = false).castsIncomingShadow(overLightWallpaper)).isTrue()
     }
 

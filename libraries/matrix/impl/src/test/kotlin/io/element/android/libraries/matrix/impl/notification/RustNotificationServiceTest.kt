@@ -87,7 +87,7 @@ class RustNotificationServiceTest {
     }
 
     @Test
-    fun `a state event of a type the SDK does not know is filtered out, but a message it cannot read still fails`() = runTest {
+    fun `an unsupported state event is filtered out while an unsupported message returns the error`() = runTest {
         val error = IllegalStateException("Unsupported event")
         val unreadableEvent = object : FakeFfiTimelineEvent() {
             override fun content(): TimelineEventContent = throw error

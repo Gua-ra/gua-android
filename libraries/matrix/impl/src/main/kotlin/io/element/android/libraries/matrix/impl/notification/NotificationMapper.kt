@@ -58,7 +58,7 @@ class NotificationMapper(
                     isNoisy = item.isNoisy.orFalse(),
                     timestamp = timestamp,
                     content = notificationContentMapper.map(item.event).getOrElse { error ->
-                        // GUA FORK: the SDK cannot read a state event of a type it does not know, such as a chat theme, and it is never a message.
+                        // GUA FORK: the SDK cannot map state events of unknown types. Filter them out instead of reporting an error.
                         throw if (isStateEvent(item.rawEvent)) NotificationResolverException.EventFilteredOut else error
                     },
                     hasMention = item.hasMention.orFalse(),

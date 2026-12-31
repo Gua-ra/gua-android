@@ -566,7 +566,6 @@ class RootFlowNode(
     }
 
     suspend fun handleIntent(intent: Intent) {
-        // GUA FORK: the return from a service's page is not a link to anything in the app.
         if (serviceConnector.handleReturn(intent)) return
         val resolvedIntent = intentResolver.resolve(intent) ?: return
         when (resolvedIntent) {

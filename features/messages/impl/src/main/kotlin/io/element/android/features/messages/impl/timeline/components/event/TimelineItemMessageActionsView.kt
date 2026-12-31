@@ -35,7 +35,7 @@ fun TimelineItemMessageActionsView(
     modifier: Modifier = Modifier,
 ) {
     val icon = IconSource.Vector(CompoundIcons.PopOut())
-    // Intrinsic width keeps a short message's bubble narrow; the bubble then stretches the buttons to its own width.
+    // IntrinsicSize.Max prevents the full-width buttons from widening the bubble of a short message.
     Column(modifier = modifier.width(IntrinsicSize.Max).longClickOverButtons(onLongClick)) {
         actions.forEachIndexed { index, action ->
             val onClick = { onLinkClick(Link(url = action.url, text = action.label)) }

@@ -475,7 +475,7 @@ private fun VideoQualitySelectorDialog(
             }
         }
     }
-    // GUA FORK: resolved before the dialog's window, which takes the app language instead of the one the screen provides.
+    // GUA FORK: resolve these strings outside the dialog, because dialog windows use the app language.
     val presetTexts = videoSizeEstimations.associate { it.preset to (it.preset.title() to it.preset.subtitle()) }
     ListDialog(
         title = stringResource(CommonStrings.dialog_video_quality_selector_title),

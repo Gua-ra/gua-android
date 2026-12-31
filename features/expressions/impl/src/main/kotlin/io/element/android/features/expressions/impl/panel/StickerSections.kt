@@ -38,7 +38,6 @@ data class StickerSection(
 )
 
 internal object StickerSections {
-    /** Without a search Recent always shows, for its Create sticker tile. Everything else shows only with stickers in it. */
     fun build(
         recents: List<StickerImage>,
         library: StickerLibrary,

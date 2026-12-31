@@ -13,7 +13,7 @@ import org.junit.Test
 
 class StickerTabRowsTest {
     @Test
-    fun `the tabs stay only while a header and most of a sticker fit below them`() {
+    fun `shows the tabs only when a section header and most of a sticker fit below them`() {
         assertThat(StickerTabRows.hasRoomForTabs(193.dp)).isTrue()
         assertThat(StickerTabRows.hasRoomForTabs(192.dp)).isFalse()
     }

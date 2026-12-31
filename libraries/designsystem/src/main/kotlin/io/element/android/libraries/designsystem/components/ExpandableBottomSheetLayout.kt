@@ -76,7 +76,7 @@ fun ExpandableBottomSheetLayout(
     modifier: Modifier = Modifier,
     sheetShape: Shape = RectangleShape,
     backgroundColor: Color = Color.Transparent,
-    // GUA FORK: the height the sheet leaves to the content. Applied while measuring, as maxBottomSheetContentHeight lags behind a moving keyboard.
+    // GUA FORK: enforced during measurement, because maxBottomSheetContentHeight lags behind the keyboard animation.
     minContentHeight: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {

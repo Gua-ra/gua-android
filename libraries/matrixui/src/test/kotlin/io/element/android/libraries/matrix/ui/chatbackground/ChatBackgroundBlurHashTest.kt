@@ -30,11 +30,11 @@ import org.junit.Test
 
 class ChatBackgroundBlurHashTest : RobolectricTest() {
     @Test
-    fun `the blurhash of a photo with an extreme shape stays within the frame`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the blurhash of a photo with an extreme aspect ratio keeps the frame size`() = runAndroidComposeUiTest<ComponentActivity> {
         val photo = aChatBackgroundPhoto()
         val shapes = listOf(1 to 8192, 8192 to 1)
         setContent {
-            // A preview decodes the blurhash at once.
+            // Inspection mode decodes the blurhash synchronously.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 Column {
                     shapes.forEach { (width, height) ->
@@ -56,7 +56,7 @@ class ChatBackgroundBlurHashTest : RobolectricTest() {
     }
 
     @Test
-    fun `the blurhash is stretched to the photo's shape and covers the frame`() {
+    fun `the blurhash is scaled to the photo's aspect ratio and covers the frame`() {
         val blurhash = Size(10f, 10f)
         val frame = Size(100f, 200f)
         assertThat(blurhash * PhotoShapeCrop(width = 400, height = 100).computeScaleFactor(blurhash, frame)).isEqualTo(Size(800f, 200f))

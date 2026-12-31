@@ -13,26 +13,23 @@ import org.jsoup.nodes.TextNode
 
 private val CONTAINER_TAGS = setOf("p", "div", "span")
 
-/** The element this one ends with, looking inside plain containers and past line breaks and White_Space text. */
 internal fun Element.trailingElement(): Element? {
     var last = lastContent()
     while (last != null && last.normalName() in CONTAINER_TAGS) last = last.lastContent()
     return last
 }
 
-/** Removes this element from the end of [body] with the line breaks and spaces around it. */
 internal fun Element.removeFromEndOf(body: Element) {
     var node: Node? = this
     while (node != null) {
         val parent = node.parent()
         node.removeIgnorableSiblings()
         node.remove()
-        // A container left with only line breaks and spaces would still take a line, so it goes too.
+        // Remove containers left with only whitespace and line breaks. They would render as empty lines.
         node = parent?.takeIf { it != body && it.childNodes().all { child -> child.isIgnorable() } }
     }
 }
 
-// The last child other than line breaks and White_Space text, when that child is an element.
 private fun Element.lastContent(): Element? = childNodes().lastOrNull { !it.isIgnorable() } as? Element
 
 private fun Node.removeIgnorableSiblings() {

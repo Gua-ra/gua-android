@@ -12,13 +12,12 @@ sealed interface GifProxy {
 
     data class Tunnel(val host: String, val port: Int) : GifProxy
 
-    /** A proxy that is configured but unreadable blocks GIFs rather than letting requests go direct. */
+    /** Malformed proxy setting. Requests must fail closed: a direct connection would bypass the configured proxy. */
     data object Invalid : GifProxy
 
     companion object {
         const val DEFAULT_PORT = 443
 
-        // Groups: a bracketed IPv6 address, else a host name or IPv4 address, then an optional port.
         private val hostAndPort = Regex("""^(?:\[([0-9A-Fa-f:.]+)]|([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?))(?::([0-9]{1,5}))?$""")
 
         fun parse(value: String): GifProxy {

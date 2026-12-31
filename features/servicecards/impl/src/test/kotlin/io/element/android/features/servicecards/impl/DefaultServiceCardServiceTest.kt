@@ -252,7 +252,7 @@ class DefaultServiceCardServiceTest {
         assertThat(show(createService()).last()).isEqualTo(LiveCardState.NotConnected)
 
         assertThat(store.current(A_SESSION_ID)).isEmpty()
-        // The service has already ended it.
+        // No disconnect request is needed after a 401.
         assertThat(api.disconnected).isEmpty()
     }
 
@@ -273,7 +273,6 @@ class DefaultServiceCardServiceTest {
         }
     }
 
-    /** A sheet in another language is never refused: the card's approval decides how its amounts and times read. */
     @Test
     fun `the payment sheet is written in the language of the card's approval`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection())
@@ -315,7 +314,6 @@ class DefaultServiceCardServiceTest {
         assertThat(states.last()).isEqualTo(connected("New"))
     }
 
-    /** The date comes from this phone's clock, which can be wrong; only the service ends a connection. */
     @Test
     fun `a connection past its date on this phone is still used`() = runTest {
         store.save(A_SESSION_ID, aStoredConnection(expiresAt = 1_000_000))
@@ -601,7 +599,7 @@ class DefaultServiceCardServiceTest {
         }
         assertThat(createService().paymentCode(source, A_CARD_REF, "adults", 84_000)).isEqualTo(ServiceAnswer.Success(aCode()))
         assertThat(asked).containsExactly("adults" to 84_000L)
-        // A code is never saved.
+        // Payment codes must not be saved.
         assertThat(store.current(A_SESSION_ID)).containsExactly(aStoredConnection())
     }
 
@@ -623,7 +621,6 @@ class DefaultServiceCardServiceTest {
         assertThat(paymentCodeClipboard.isFollowingExpiry).isTrue()
     }
 
-    /** Collects the states of a card for as long as it is on screen, which is until the test ends or its job is cancelled. */
     private fun TestScope.show(
         service: DefaultServiceCardService,
         jobs: MutableList<Job> = mutableListOf(),
@@ -668,5 +665,5 @@ class DefaultServiceCardServiceTest {
     )
 }
 
-/** The service's time in [aCardJson]. */
+/** The `as_of` value of [aCardJson]. */
 private const val ANSWERED_AT = 1_000L

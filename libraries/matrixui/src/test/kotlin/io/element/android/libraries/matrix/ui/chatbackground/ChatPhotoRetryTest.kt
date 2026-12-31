@@ -39,7 +39,7 @@ class ChatPhotoRetryTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo that failed to download is tried again once per signal, until its file is refused`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a failed photo download is retried once per signal until the file is rejected`() = runAndroidComposeUiTest<ComponentActivity> {
         val errors = listOf(IOException("offline"), IOException("offline"), IllegalStateException("too large"))
         SingletonImageLoader.setUnsafe(
             ImageLoader.Builder(activity!!)

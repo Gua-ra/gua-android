@@ -162,7 +162,7 @@ class EditDefaultNotificationSettingsPresenterTest {
     }
 
     @Test
-    fun `present - changing the default updates the push rules for stickers`() = runTest {
+    fun `present - changing the default notification mode updates the sticker push rules`() = runTest {
         val notificationSettingsService = FakeNotificationSettingsService(
             getRoomsWithUserDefinedRulesResult = { Result.success(emptyList()) },
         )

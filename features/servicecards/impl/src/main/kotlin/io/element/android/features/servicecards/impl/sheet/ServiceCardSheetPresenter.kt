@@ -75,14 +75,17 @@ class ServiceCardSheetPresenter(
             private set
         var action by mutableStateOf<SheetAction?>(null)
 
-        /** Going on from the question ends its sign in. Android drawing the screen again, with the browser in front, does not. */
+        /**
+         * Leaving the connect question cancels its sign-in. Do not reset the connector on dispose, because Android can recreate the
+         * screen while the browser is open.
+         */
         fun show(next: SheetRequest?) {
             if (request is SheetRequest.ConnectQuestion) connector.reset()
             request = next
         }
     }
 
-    /** For what [request] shows, and only while it does: an answer may arrive just after the person closed the sheet or went on. */
+    /** Ignores calls after [request] is no longer shown, because a response can arrive after the user closed or changed the sheet. */
     private class Navigator(private val sheet: Sheet, private val request: SheetRequest) : ServiceCardSheetNavigator {
         override fun askToConnect(target: ServiceCardSheetTarget, reason: ConnectReason) = ifShown {
             sheet.show(SheetRequest.ConnectQuestion(target, reason))

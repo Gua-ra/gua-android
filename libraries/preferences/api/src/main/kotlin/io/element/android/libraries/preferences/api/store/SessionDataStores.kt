@@ -13,14 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import java.io.File
 
 /**
- * The preferences kept in files of a session's directory.
- *
- * A second store on a file fails every read and write while the first one is active. A class of the session graph must not create its own:
- * a recreated activity gets a new graph, while the client and its coroutine scope stay.
+ * DataStore allows only one active instance per file, and accessing a second instance fails.
+ * The stores must outlive the session graph, which is recreated with the activity.
  */
 interface SessionDataStores {
-    /**
-     * Returns the one store of [file], which stops working when [sessionCoroutineScope] ends. A later scope gets a new store on the same file.
-     */
     fun get(file: File, sessionCoroutineScope: CoroutineScope): DataStore<Preferences>
 }

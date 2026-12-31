@@ -13,20 +13,19 @@ import io.element.android.features.servicecards.api.card.ServiceCardSource
 import io.element.android.libraries.matrix.api.core.SessionId
 import kotlinx.coroutines.flow.StateFlow
 
-/** Connects an account to a service through the service's own page in the browser. One attempt at a time, for the whole app. */
+/** The app supports one connection attempt at a time. */
 interface ServiceConnector {
     val state: StateFlow<ServiceConnectState>
 
     /**
-     * Starts an attempt, replacing any other one, and returns the page to open in a Custom Tab that keeps the browser's sign-in.
-     * Returns null when this phone would not bring the return address back to this app: nothing must be opened then.
+     * Starts an attempt, replacing any pending one, and returns the URL to open in a Custom Tab that shares the browser session.
+     * Returns null when [source] is not approved or when the return address does not open this app. Do not open a page in that case.
      */
     fun start(sessionId: SessionId, source: ServiceCardSource): String?
 
-    /** Returns true when [intent] opens the return address, which then belongs to nobody else, whatever it holds. */
+    /** Returns true when [intent] opens the return address, even with invalid parameters. Do not process it further in that case. */
     fun handleReturn(intent: Intent): Boolean
 
-    /** Forgets the attempt, or its result once it was shown. */
     fun reset()
 }
 
@@ -34,7 +33,7 @@ interface ServiceConnector {
 sealed interface ServiceConnectState {
     data object Idle : ServiceConnectState
 
-    /** The page is open in the browser. */
+    /** The page of the service is open in the browser. */
     data class Waiting(val source: ServiceCardSource) : ServiceConnectState
 
     data class Connecting(val source: ServiceCardSource) : ServiceConnectState
@@ -45,11 +44,7 @@ sealed interface ServiceConnectState {
 }
 
 enum class ServiceConnectFailure {
-    /** The person refused on the service's page. */
     Declined,
-
-    /** The person came back after the attempt had ended. */
     Expired,
-
     Unavailable,
 }

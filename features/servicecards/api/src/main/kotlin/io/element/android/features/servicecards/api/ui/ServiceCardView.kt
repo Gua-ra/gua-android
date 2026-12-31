@@ -71,19 +71,15 @@ import io.element.android.libraries.designsystem.theme.messageFromOtherBackgroun
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
-/**
- * The values a service attached to its message, or the current ones once this account is connected to it.
- * [onSeeCurrentValuesClick] is null where the question that leads to them cannot be asked.
- */
+/** [onSeeCurrentValuesClick] is null on screens without a connect sheet. */
 @Composable
 fun ServiceCardView(
     state: ServiceCardViewState,
     onSeeCurrentValuesClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** True while the message around the card is a selection toggle. */
+    /** True while the message is a selection toggle. */
     hideActionFromAccessibility: Boolean = false,
 ) {
-    // A card that stands for a quote follows the message's own text, so it needs no heading outside its box.
     val isInsideMessage = state.card.replaces == CardReplaces.Quote
     val refreshAction = refreshAction(state, onSeeCurrentValuesClick)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -95,7 +91,7 @@ fun ServiceCardView(
                 .clip(RoundedCornerShape(10.dp))
                 .semantics { isTraversalGroup = true },
         ) {
-            // The refresh row brings its own divider and room.
+            // The refresh button includes a divider and padding.
             Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = if (refreshAction == null) 8.dp else 3.dp)) {
                 if (isInsideMessage) InnerCardHeader(state, Modifier.padding(bottom = 5.dp))
                 if (state.freshness is CardFreshness.NotAvailable) {
@@ -137,7 +133,7 @@ private fun CardHeader(state: ServiceCardViewState, modifier: Modifier = Modifie
             color = ElementTheme.colors.textPrimary,
             modifier = Modifier.padding(top = 1.dp),
         )
-        // The caption, such as a start date, no longer applies to a card that is gone.
+        // The caption, such as a start date, does not apply to a card that is no longer available.
         state.content.caption?.takeIf { state.freshness !is CardFreshness.NotAvailable }?.let { caption ->
             Text(
                 text = caption,
@@ -192,14 +188,14 @@ private fun CurrentContent(state: ServiceCardViewState) {
     CardRows(rows = content.rows, isDimmed = false)
 }
 
-/** What the message said about its status is no longer known to be true, so only its values stay. */
+/** Omits the status, the progress and the note of the message, which can be outdated. */
 @Composable
 private fun ColumnScope.NotAvailableContent(state: ServiceCardViewState, freshness: CardFreshness) {
     val content = state.content
     StatusHeading(CardStatus(tone = CardTone.Neutral, text = stringResource(R.string.gua_service_card_unavailable), icon = CardIcon.Info))
     AgeLine(freshness)
     val valueRow = content.value?.let { value ->
-        // The rows below say what each amount is for, and beside the amount there is no room to say it twice.
+        // The text after the dot repeats the labels of the rows below.
         CardRow(label = value.label.substringBefore('·').trimEnd(), text = value.amount(), detail = value.detail, tone = CardTone.Neutral, isSeparated = false)
     }
     CardRows(rows = (listOfNotNull(valueRow) + content.rows).toImmutableList(), isDimmed = true)
@@ -222,7 +218,6 @@ private fun ValueSummary(value: CardValue) {
 
 private fun CardValue.amount(): String = listOfNotNull(prefix, text).joinToString("\u00A0")
 
-/** Stands in the place of the amount when there is none. */
 @Composable
 private fun StatusHeading(status: CardStatus) {
     Row(
@@ -267,7 +262,7 @@ private fun StatusLine(status: CardStatus?, progressText: String?, isAboveRows: 
         },
         stackedValueAtStart = true,
         modifier = Modifier
-            // The divider of the rows brings its own room.
+            // The divider above the rows includes top padding.
             .padding(top = 5.dp, bottom = if (isAboveRows) 0.dp else 2.dp)
             .semantics(mergeDescendants = true) { traversalIndex = ReadingOrder.STATUS },
     )
@@ -298,7 +293,7 @@ private fun ProgressBar(percent: Int, isDescribed: Boolean) {
             .clip(CircleShape)
             .background(ServiceCardColors.track)
             .border(1.dp, ServiceCardColors.trackBorder, CircleShape)
-            // The text beside the status already says it.
+            // The progress text next to the status describes the same value.
             .then(if (isDescribed) Modifier.clearAndSetSemantics { } else Modifier.progressSemantics(fraction)),
     ) {
         Box(
@@ -397,7 +392,7 @@ private fun CardRowView(row: CardRow, isDimmed: Boolean) {
     }
 }
 
-/** No-break spaces hold the parts of a detail together. A part wider than the card would break inside a word, so its words are let go. */
+/** Keeps only the no-break spaces of amounts when a group of joined words is wider than the card, to prevent a line break inside a word. */
 @Composable
 private fun RowDetail(detail: String) {
     val style = ElementTheme.typography.fontBodyMdRegular
@@ -463,7 +458,6 @@ private fun RefreshButton(action: RefreshAction, modifier: Modifier = Modifier) 
     }
 }
 
-/** Large text stands closer together than the type scale sets it. */
 @Composable
 private fun headingStyle(): TextStyle = ElementTheme.typography.fontHeadingMdBold.copy(letterSpacing = (-0.01).em)
 
@@ -483,7 +477,7 @@ private fun CardTone.backgroundColor(): Color = when (this) {
     CardTone.Positive -> ServiceCardColors.positiveBackground
 }
 
-/** A screen reader hears the status before the amount, although it stands below it. */
+/** The order for screen readers. The status comes before the amount, although it is displayed below it. */
 private object ReadingOrder {
     const val TITLE = 0f
     const val STATUS = 1f

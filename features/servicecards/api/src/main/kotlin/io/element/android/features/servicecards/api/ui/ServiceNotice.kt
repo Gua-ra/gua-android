@@ -27,7 +27,6 @@ import io.element.android.features.servicecards.api.card.CardIcon
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 
-/** A coloured box for something to know or to do first. A [link] continues the text, and an [action] takes the whole width. */
 @Composable
 fun ServiceNotice(
     text: AnnotatedString,

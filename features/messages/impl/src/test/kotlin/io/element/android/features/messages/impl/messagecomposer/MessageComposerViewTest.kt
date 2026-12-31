@@ -40,7 +40,7 @@ class MessageComposerViewTest : RobolectricTest() {
     private var voiceMessageState by mutableStateOf<VoiceMessageState>(VoiceMessageState.Idle)
 
     @Test
-    fun `inserted content goes to the callback that came after the text field`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `passes inserted content to a callback set after the text field is created`() = runAndroidComposeUiTest<ComponentActivity> {
         setComposer()
         onReceiveContent = { received += it }
         waitForIdle()
@@ -52,7 +52,7 @@ class MessageComposerViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `inserted content goes to the latest callback`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `passes inserted content to the latest callback`() = runAndroidComposeUiTest<ComponentActivity> {
         onReceiveContent = { error("This callback was replaced") }
         setComposer()
         onReceiveContent = { received += it }
@@ -64,7 +64,7 @@ class MessageComposerViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `inserted content is sent as a file once the callback is gone`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `emits SendUri for inserted content after the callback is removed`() = runAndroidComposeUiTest<ComponentActivity> {
         onReceiveContent = { error("This callback was removed") }
         setComposer()
         onReceiveContent = null
@@ -76,7 +76,7 @@ class MessageComposerViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `inserted content goes to the callback after a voice message was deleted`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `passes inserted content to the callback after a voice message is deleted`() = runAndroidComposeUiTest<ComponentActivity> {
         setComposer()
         onReceiveContent = { received += it }
         waitForIdle()

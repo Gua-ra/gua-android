@@ -42,7 +42,6 @@ import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.random.Random
 
-/** The signature and the IHDR chunk, which other chunks follow. */
 private const val PNG_HEADER_SIZE = 33
 
 @RunWith(RobolectricTestRunner::class)
@@ -53,7 +52,7 @@ class KeyboardStickersTest {
     private val uri = Uri.parse("content://keyboard/1")
 
     @Test
-    fun `content that is neither a sticker nor a GIF is left alone without being copied`() = runTest {
+    fun `does not copy content that is neither a sticker nor a GIF`() = runTest {
         var copies = 0
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(copyResult = {
@@ -67,7 +66,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `the mime type is looked up when the keyboard does not give one`() = runTest {
+    fun `resolves the MIME type from the URI when the keyboard does not provide one`() = runTest {
         val file = temporaryFolder.newFile()
         val stickers = createKeyboardStickers(imageFiles = FakeImageFiles(mimeTypeResult = { "image/gif" }, copyResult = { file }))
 
@@ -75,7 +74,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `an animated keyboard sticker is sent as it is`() = runTest {
+    fun `sends an animated keyboard sticker without re-encoding`() = runTest {
         val file = temporaryFolder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val uploads = mutableListOf<StickerFile>()
         val sends = mutableListOf<StickerRelation>()
@@ -109,21 +108,20 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `no keyboard picture becomes a sticker in an encrypted chat, or in one that may be encrypted`() = runTest {
+    fun `does not create stickers in rooms that are encrypted or have an unknown encryption state`() = runTest {
         val file = temporaryFolder.newFile()
         listOf(true, null).forEach { isEncrypted ->
             val stickers = createKeyboardStickers(isEncrypted = isEncrypted, imageFiles = FakeImageFiles(copyResult = { file }))
 
             assertThat(stickers.take(KeyboardContent(uri, "image/png", isFromInputMethod = true))).isNull()
             assertThat(stickers.take(KeyboardContent(uri, "image/webp.wasticker", isFromInputMethod = false))).isNull()
-            // Sent as media of the chat, which is encrypted there.
             assertThat(stickers.take(KeyboardContent(uri, "image/gif", isFromInputMethod = true))?.route).isEqualTo(KeyboardRoute.Gif)
         }
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    fun `a keyboard sticker leaves without the location stored in it`() = runTest {
+    fun `removes the EXIF location from a still keyboard sticker`() = runTest {
         val picture = temporaryFolder.newFile().apply { writeBytes(transparentPng()) }
         ExifInterface(picture).apply {
             setLatLong(-23.5, -46.5)
@@ -136,7 +134,7 @@ class KeyboardStickersTest {
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    fun `a still keyboard sticker leaves without the text stored beside its picture`() = runTest {
+    fun `removes PNG text metadata from a still keyboard sticker`() = runTest {
         val sticker = uploadedSticker(transparentPng(text = "Author\u0000drawn by Ana"))
 
         assertThat(sticker.bytes.toString(Charsets.ISO_8859_1)).doesNotContain("drawn by Ana")
@@ -147,7 +145,7 @@ class KeyboardStickersTest {
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    fun `a still keyboard sticker is turned the way its metadata says`() = runTest {
+    fun `applies the EXIF orientation to a still keyboard sticker`() = runTest {
         val picture = temporaryFolder.newFile().apply { writeBytes(transparentPng()) }
         ExifInterface(picture).apply {
             setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
@@ -161,7 +159,7 @@ class KeyboardStickersTest {
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    fun `a large keyboard sticker that is hard to compress is made smaller until its file is small enough`() = runTest {
+    fun `downscales a still keyboard sticker until it meets the file size limit`() = runTest {
         val random = Random(1)
         val noise = Bitmap.createBitmap(IntArray(900 * 900) { random.nextInt() }, 900, 900, Bitmap.Config.ARGB_8888)
 
@@ -172,7 +170,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `an animated sticker with a location stored in it goes back to the old path`() = runTest {
+    fun `returns NotOurs for an animated sticker with private metadata`() = runTest {
         val file = temporaryFolder.newFile()
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
@@ -187,7 +185,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `an opaque keyboard photo goes back to the old path`() = runTest {
+    fun `returns NotOurs for an opaque keyboard image and deletes the copy`() = runTest {
         val file = temporaryFolder.newFile()
         val stickers = createKeyboardStickers(
             imageFiles = FakeImageFiles(
@@ -203,7 +201,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a keyboard GIF is sent as a GIF with the reply`() = runTest {
+    fun `sends a keyboard GIF as a reply when a reply is active`() = runTest {
         val file = temporaryFolder.newFile()
         val sends = mutableListOf<EventId?>()
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
@@ -223,7 +221,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a photo that is only called a GIF goes the old way, a real GIF does not`() = runTest {
+    fun `accepts a GIF only when the file has a GIF signature`() = runTest {
         val photo = Uri.parse("content://files/photo")
         val gif = Uri.parse("content://files/gif")
         val context = InstrumentationRegistry.getInstrumentation().context
@@ -240,7 +238,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a reply started while a keyboard sticker is prepared is neither used nor ended by it`() = runTest {
+    fun `sends a sticker as a reply to the original event when the reply target changes during preparation`() = runTest {
         val file = temporaryFolder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val image = StickerImage(url = "mxc://gua.global/new", body = "Sticker", info = null)
         val sends = mutableListOf<StickerRelation>()
@@ -269,7 +267,7 @@ class KeyboardStickersTest {
     }
 
     @Test
-    fun `a reply started while a keyboard GIF is sent is not ended by it`() = runTest {
+    fun `passes the original reply target to onSent when the target changes while a GIF is sent`() = runTest {
         val file = temporaryFolder.newFile()
         val composer = RecordingComposer(inReplyToEventId = AN_EVENT_ID)
         val stickers = createKeyboardStickers(

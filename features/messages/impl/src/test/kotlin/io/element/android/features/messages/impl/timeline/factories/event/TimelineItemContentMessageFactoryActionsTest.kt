@@ -51,7 +51,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     private val action = MessageAction(label = AN_ACTION_LABEL, url = AN_ACTION_URL)
 
     @Test
-    fun `a trailing link repeated by an action is hidden from the display only`() = runTest {
+    fun `removes a trailing link duplicated by an action from the displayed text but keeps it in the source body`() = runTest {
         val result = create(
             type = TextMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, A_HTML_WITH_TRAILING_LINK)),
             latestJsonProvider = anEventJsonProvider(),
@@ -65,7 +65,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a notice hides the trailing link repeated by an action`() = runTest {
+    fun `removes a trailing link duplicated by an action from the displayed text of a notice`() = runTest {
         val result = create(
             type = NoticeMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, A_HTML_WITH_TRAILING_LINK)),
             latestJsonProvider = anEventJsonProvider(msgType = "m.notice"),
@@ -76,7 +76,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a body that is only the fallback link has no text left to display`() = runTest {
+    fun `does not display a body that contains only the fallback link`() = runTest {
         val html = "<a href=\"$AN_ACTION_URL\">$AN_ACTION_LABEL</a>"
         val result = create(
             type = TextMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, html)),
@@ -89,7 +89,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `read-only previews keep the hidden fallback link`() = runTest {
+    fun `message summaries include the hidden fallback link`() = runTest {
         val formatter = DefaultMessageSummaryFormatter(RuntimeEnvironment.getApplication())
         val linkOnlyHtml = "<a href=\"$AN_ACTION_URL\">$AN_ACTION_LABEL</a>"
         val linkOnly = create(
@@ -107,8 +107,8 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `rule 1 judges the HTML as sent rather than the displayed one`() = runTest {
-        // Only the HTML as sent has the reply fallback, which rule 1 rejects.
+    fun `validates the original formatted_body instead of the sanitised HTML`() = runTest {
+        // The original formatted_body contains a reply fallback, which disables the actions.
         val sentHtml = "<mx-reply><blockquote>In reply to</blockquote></mx-reply>$A_HTML_WITH_TRAILING_LINK"
         val result = create(
             type = TextMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, A_HTML_WITH_TRAILING_LINK)),
@@ -120,7 +120,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a body the sanitisers left empty shows the actions alone`() = runTest {
+    fun `shows only the actions when sanitisation leaves an empty body`() = runTest {
         listOf("", "<span></span>").forEach { sanitisedHtml ->
             val result = create(
                 type = TextMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, sanitisedHtml)),
@@ -145,7 +145,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `an action whose url is not a link of the message is dropped and the message is unchanged`() = runTest {
+    fun `ignores an action whose URL is not linked in the message`() = runTest {
         val result = create(
             type = TextMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, A_HTML_WITH_TRAILING_LINK)),
             latestJsonProvider = anEventJsonProvider(url = "https://craft.example.org/other"),
@@ -156,7 +156,7 @@ class TimelineItemContentMessageFactoryActionsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a link in the middle of the message keeps showing next to its action`() = runTest {
+    fun `keeps a link in the middle of the message when an action duplicates it`() = runTest {
         val html = "Open <a href=\"$AN_ACTION_URL\">$AN_ACTION_LABEL</a> today."
         val result = create(
             type = TextMessageType(body = A_BODY, formatted = FormattedBody(MessageFormat.HTML, html)),

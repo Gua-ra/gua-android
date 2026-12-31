@@ -72,7 +72,7 @@ class SignedOutAccountsCleanerTest {
 
     private fun TestScope.startCleaner() {
         val cleaner = SignedOutAccountsCleaner(sessionStore = sessions, store = store, api = api, appCoroutineScope = backgroundScope)
-        // Once for each activity that is created.
+        // The startup hook runs for every created activity.
         repeat(2) { cleaner.start() }
         runCurrent()
     }
