@@ -28,7 +28,7 @@ class DefaultChatBackgroundPhotoProcessorTest : RobolectricTest() {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun `a large photo is turned upright, capped at 2048 px and loses all its metadata`() = runTest {
+    fun `applies the EXIF orientation, scales a large photo to 2048 px and strips its metadata`() = runTest {
         val source = writeJpeg(width = 4000, height = 3000) { file ->
             ExifInterface(file).apply {
                 setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
@@ -56,7 +56,7 @@ class DefaultChatBackgroundPhotoProcessorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a small photo is not upscaled and transparency becomes black`() = runTest {
+    fun `does not upscale a small photo and flattens transparency to black`() = runTest {
         val bitmap = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.TRANSPARENT) }
         val source = File(context.cacheDir, "transparent.png").apply { outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
@@ -70,7 +70,7 @@ class DefaultChatBackgroundPhotoProcessorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo still over 1_5 MB is encoded again at 1600 px`() = runTest {
+    fun `re-encodes at 1600 px when the first result exceeds 1500 kB`() = runTest {
         val source = writeJpeg(width = 2400, height = 2400, noise = true)
 
         val upload = createProcessor().process(Uri.fromFile(source)).getOrThrow()
@@ -79,7 +79,7 @@ class DefaultChatBackgroundPhotoProcessorTest : RobolectricTest() {
     }
 
     @Test
-    fun `a file that is not an image fails`() = runTest {
+    fun `fails for a file that is not an image`() = runTest {
         val source = File(context.cacheDir, "not-an-image.jpg").apply { writeText("hello") }
 
         assertThat(createProcessor().process(Uri.fromFile(source)).isFailure).isTrue()

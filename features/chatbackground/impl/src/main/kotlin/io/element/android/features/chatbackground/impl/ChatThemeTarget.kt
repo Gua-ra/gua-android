@@ -82,7 +82,6 @@ class PersonalDefaultChatThemeTarget(
     @Composable
     override fun present(): ChatThemeTargetState {
         val current by chatThemeSetting.theme.collectAsState()
-        // The user's own photo always shows.
         return ChatThemeTargetState(current = current, defaultTheme = current, hasPermission = true, isPhotoHidden = false)
     }
 

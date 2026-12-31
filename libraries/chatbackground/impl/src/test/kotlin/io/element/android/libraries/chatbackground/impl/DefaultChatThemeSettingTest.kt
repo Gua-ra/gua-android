@@ -32,7 +32,7 @@ class DefaultChatThemeSettingTest {
     private val dawnBlueContent = """{"bubble":"blue","kind":"preset","preset":"dawn","v":1}"""
 
     @Test
-    fun `the cached default shows before the store is read`() = runTest {
+    fun `shows the cached default when the store cannot be read`() = runTest {
         val setting = createSetting(cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent), readResult = { Result.failure(Exception("store")) })
 
         assertThat(setting.theme.value).isEqualTo(ChatTheme.STOCK)
@@ -43,7 +43,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `the stored default replaces the cached one at session start and is cached`() = runTest {
+    fun `applies and caches the stored default on preload`() = runTest {
         val cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent)
         val setting = createSetting(cache = cache, stored = { dawnBlueContent })
 
@@ -55,7 +55,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `an empty store keeps the cached default until a sync confirms there is none`() = runTest {
+    fun `keeps the cached default until a sync confirms that no default is stored`() = runTest {
         val roomListService = FakeRoomListService()
         val setting = createSetting(cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent), roomListService = roomListService)
 
@@ -69,7 +69,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a default changed on another device is read after a sync`() = runTest {
+    fun `applies a default changed on another device after a sync`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -85,7 +85,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `the room list running again reads the store`() = runTest {
+    fun `reads the store when the room list starts running`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = null
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -100,7 +100,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `sync updates are read at most once every five seconds, and the last one is not lost`() = runTest {
+    fun `throttles reads after sync updates to one every five seconds without dropping the last update`() = runTest {
         val roomListService = FakeRoomListService()
         var reads = 0
         var stored: String? = null
@@ -135,7 +135,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `setting a default shows it at once, then stores and caches it`() = runTest {
+    fun `applies a new default immediately, then stores and caches it`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(cache = cache, writes = writes)
@@ -153,7 +153,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `clearing the default writes an empty theme`() = runTest {
+    fun `removing the default writes an empty object`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { oceanTealContent }, writes = writes)
         setting.preload()
@@ -166,7 +166,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a stale read does not undo a write until its echo arrives`() = runTest {
+    fun `ignores stale reads until the write is echoed`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -199,7 +199,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a restarted room list accepts a value other than the unechoed write`() = runTest {
+    fun `accepts the stored value after a room list restart, even if the write was not echoed`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -219,7 +219,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a failed write puts the stored default back`() = runTest {
+    fun `a failed write restores the stored default`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val setting = createSetting(cache = cache, stored = { oceanTealContent }, writeResult = { Result.failure(Exception("offline")) })
         setting.preload()
@@ -233,7 +233,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a failed write does not undo a newer request`() = runTest {
+    fun `a failed write does not revert a newer request`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(
             writes = writes,

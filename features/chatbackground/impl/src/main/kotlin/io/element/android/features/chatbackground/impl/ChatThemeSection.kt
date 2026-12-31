@@ -13,7 +13,7 @@ import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
 import io.element.android.libraries.chatbackground.api.ChatTheme
 
-/** iOS shows the same sections and tiles, in the same order. */
+/** Sections, tiles and their order must match iOS. */
 enum class ChatThemeSection(@StringRes val titleRes: Int, val themes: List<ChatTheme>) {
     Featured(
         titleRes = R.string.gua_chat_theme_section_featured,

@@ -80,7 +80,7 @@ class TimelineItemEventFactory(
         if (config.isDirectOneToOneRoom && currentTimelineItem.event.content.isSuppressedInDirectOneToOneRoom()) {
             return null
         }
-        // GUA FORK: the SDK filter keeps custom state for the chat background notice, so other custom state is dropped here.
+        // GUA FORK: the SDK filter admits all custom state events to support the chat background notice. Drop the other types here.
         if ((currentTimelineItem.event.content as? StateContent)?.content is OtherState.Custom) {
             return null
         }
@@ -321,7 +321,6 @@ class TimelineItemEventFactory(
  * Mirrors the `isDM` guards in Element X iOS `RoomTimelineItemFactory`.
  */
 private fun EventContent.isSuppressedInDirectOneToOneRoom(): Boolean = when (this) {
-    // The chat background is chat content people see, not room plumbing.
     is StateContent -> content !is OtherState.ChatBackground
     is RoomMembershipContent,
     is ProfileChangeContent -> true

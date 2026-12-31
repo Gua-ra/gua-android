@@ -9,13 +9,12 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/** A null [bubble] is the stock outgoing bubble. */
+/** A null [bubble] selects the standard outgoing bubble. */
 data class ChatTheme(
     val background: ChatBackground = ChatBackground.None,
     val bubble: ChatBubbleColor? = null,
 ) {
     companion object {
-        /** The same as no theme at all. */
         val STOCK = ChatTheme()
     }
 }

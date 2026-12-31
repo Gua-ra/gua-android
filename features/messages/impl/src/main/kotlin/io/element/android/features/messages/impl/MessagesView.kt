@@ -321,7 +321,7 @@ fun MessagesView(
         },
     ) {
         if (isShowingChatBackground) {
-            // Outside the keyboard padding, so opening the keyboard neither resizes nor moves the background.
+            // Must be outside imePadding(): the keyboard must not resize the wallpaper.
             ChatBackgroundCanvas(
                 transition = chatBackgroundTransition,
                 modifier = Modifier
@@ -514,7 +514,6 @@ fun MessagesView(
                 RectangleShape
             },
             maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
-            // The composer has no background of its own and would show the chat background through it.
             backgroundColor = if (isShowingChatBackground) ElementTheme.colors.bgCanvasDefault else Color.Transparent,
         )
     }
