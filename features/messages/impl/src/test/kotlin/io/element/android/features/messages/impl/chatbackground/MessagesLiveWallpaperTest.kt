@@ -43,18 +43,18 @@ class MessagesLiveWallpaperTest {
     private val event = aTimelineItemEvent()
 
     @Test
-    fun `the wallpaper gets the timeline's count of the user's sends`() {
+    fun `passes ownNewEventCount to the wallpaper`() {
         val state = aMessagesState(timelineState = aTimelineState(ownNewEventCount = 3))
         assertThat(state.liveWallpaperCues()).isEqualTo(LiveWallpaperCues(isCovered = false, sendCount = 3))
     }
 
     @Test
-    fun `nothing over the timeline leaves it uncovered`() {
+    fun `the timeline is uncovered by default`() {
         assertThat(aMessagesState().isTimelineCovered()).isFalse()
     }
 
     @Test
-    fun `a chat squeezed to nothing covers the wallpaper`() {
+    fun `the wallpaper is covered when the chat is hidden`() {
         assertThat(aMessagesState().liveWallpaperCues(isChatHidden = true)).isEqualTo(LiveWallpaperCues(isCovered = true, sendCount = 0))
     }
 
@@ -73,7 +73,7 @@ class MessagesLiveWallpaperTest {
     }
 
     @Test
-    fun `every bottom sheet over the timeline covers it`() {
+    fun `bottom sheets cover the timeline`() {
         listOf(
             aMessagesState(actionListState = anActionListState(target = ActionListState.Target.Loading(event))),
             aMessagesState(customReactionState = aCustomReactionState(target = CustomReactionState.Target.Loading(event))),
@@ -95,7 +95,7 @@ class MessagesLiveWallpaperTest {
     }
 
     @Test
-    fun `every dialog the state opens over the timeline covers it`() {
+    fun `dialogs exposed by the state cover the timeline`() {
         listOf(
             aMessagesState(redactEventAction = MessagesState.ConfirmingRedaction(EventId("\$event"))),
             aMessagesState(showReinvitePrompt = true),
@@ -117,7 +117,7 @@ class MessagesLiveWallpaperTest {
     }
 
     @Test
-    fun `a removal that is not waiting for confirmation, or a link that needs none, leaves the timeline uncovered`() {
+    fun `a redaction in progress or a resolved link click does not cover the timeline`() {
         assertThat(aMessagesState(redactEventAction = AsyncAction.Loading).isTimelineCovered()).isFalse()
         assertThat(aMessagesState(linkState = aLinkState(linkClick = AsyncAction.Success(aLink))).isTimelineCovered()).isFalse()
     }

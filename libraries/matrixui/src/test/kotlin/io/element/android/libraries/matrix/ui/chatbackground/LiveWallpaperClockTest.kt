@@ -30,7 +30,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `the send pulse follows the Lab envelope`() {
+    fun `the send pulse follows the reference envelope`() {
         assertThat(sendPulse(0.0)).isEqualTo(0.0)
         assertThat(sendPulse(0.125)).isWithin(1e-9).of(0.5)
         assertThat(sendPulse(0.25)).isWithin(1e-9).of(1.0)
@@ -39,14 +39,14 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `the send pulse is 0 before a send and from 4,2 seconds after it`() {
+    fun `the send pulse is zero before a send and more than 4200 ms after it`() {
         assertThat(sendPulse(-0.1)).isEqualTo(0.0)
         assertThat(sendPulse(4.2001)).isEqualTo(0.0)
         assertThat(sendPulse(60.0)).isEqualTo(0.0)
     }
 
     @Test
-    fun `the rising edge reaches each pulse value at the time a send starts a pulse from it`() {
+    fun `sendPulseRiseSeconds is the inverse of the rising edge of sendPulse`() {
         assertThat(sendPulseRiseSeconds(0.0)).isWithin(1e-9).of(0.0)
         assertThat(sendPulseRiseSeconds(0.5)).isWithin(1e-9).of(0.125)
         assertThat(sendPulseRiseSeconds(1.0)).isWithin(1e-9).of(0.25)
@@ -56,7 +56,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `the first frame is the still`() {
+    fun `the first frame renders at the still's time`() {
         val clock = LiveWallpaperClock(stillTime = 14f)
         assertThat(clock.time).isEqualTo(14f)
         assertThat(clock.onFrame(5_000_000_000L, noSends)).isTrue()
@@ -65,7 +65,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `frames hold 30 fps on a 60 Hz display`() {
+    fun `frames are limited to 30 fps on a 60 Hz display`() {
         val clock = LiveWallpaperClock(stillTime = 0f)
         val drawn = (0..12).map { vsync -> clock.onFrame(vsync * VSYNC_60_HZ, noSends) }
         assertThat(drawn).isEqualTo(List(13) { vsync -> vsync % 2 == 0 })
@@ -73,7 +73,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `frames hold 30 fps on 90 and 120 Hz displays`() {
+    fun `frames are limited to 30 fps on 90 and 120 Hz displays`() {
         listOf(11_111_111L to 3, 8_333_333L to 4).forEach { (vsync, vsyncsPerFrame) ->
             val clock = LiveWallpaperClock(stillTime = 0f)
             val drawn = (0..24).map { index -> clock.onFrame(index * vsync, noSends) }
@@ -82,7 +82,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `a pause stops the time and resuming continues from where it paused`() {
+    fun `the clock resumes from the time at which it was paused`() {
         val clock = LiveWallpaperClock(stillTime = 24f)
         clock.onFrame(0, noSends)
         clock.onFrame(FRAME, noSends)
@@ -97,7 +97,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `each drawn frame takes the device's tilt at its vsync, and a pause keeps it`() {
+    fun `the tilt is updated only on rendered frames and is retained during a pause`() {
         val clock = LiveWallpaperClock(stillTime = 0f)
         clock.onFrame(0, noSends, tilt = Offset(0.2f, -0.1f))
         assertThat(clock.tilt).isEqualTo(Offset(0.2f, -0.1f))
@@ -110,7 +110,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `a new send count plays the pulse from when it is seen`() {
+    fun `a new send count starts the pulse at the time it is received`() {
         val sends = LiveWallpaperSendPulse(seenCount = 3)
         val clock = LiveWallpaperClock(stillTime = 0f)
         clock.onFrame(0, sends)
@@ -127,7 +127,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `a send while the pulse decays rises again from where it is, and one while it rises changes nothing`() {
+    fun `a send restarts a decaying pulse from its current value and does not affect a rising one`() {
         val sends = LiveWallpaperSendPulse(seenCount = 0)
         sends.onSendCount(1, nowNanos = 0)
         sends.onSendCount(2, nowNanos = 100 * MS)
@@ -139,14 +139,14 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `the count the wallpaper starts with plays nothing`() {
+    fun `the initial send count does not trigger a pulse`() {
         val sends = LiveWallpaperSendPulse(seenCount = 7)
         sends.onSendCount(7, nowNanos = 0)
         assertThat(sends.at(125 * MS)).isEqualTo(0f)
     }
 
     @Test
-    fun `a lower count, from a timeline that started again, becomes the new baseline`() {
+    fun `a lower send count becomes the new baseline`() {
         val sends = LiveWallpaperSendPulse(seenCount = 5)
         sends.onSendCount(0, nowNanos = 0)
         assertThat(sends.at(125 * MS)).isEqualTo(0f)
@@ -155,7 +155,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `a paused frame shows no pulse`() {
+    fun `pausing the clock clears the pulse`() {
         val sends = LiveWallpaperSendPulse(seenCount = 0)
         val clock = LiveWallpaperClock(stillTime = 0f)
         clock.onFrame(0, sends)
@@ -167,7 +167,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `resuming after a pause plays only what is left of the pulse`() {
+    fun `resuming after a pause plays the remainder of the pulse`() {
         val sends = LiveWallpaperSendPulse(seenCount = 0)
         val clock = LiveWallpaperClock(stillTime = 0f)
         clock.onFrame(0, sends)
@@ -180,7 +180,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `resuming long after a send plays no pulse`() {
+    fun `resuming after the pulse has ended shows no pulse`() {
         val sends = LiveWallpaperSendPulse(seenCount = 0)
         val clock = LiveWallpaperClock(stillTime = 0f)
         clock.onFrame(0, sends)
@@ -193,7 +193,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `a send seen while the wallpaper shows its still plays the rest of the pulse once it animates`() {
+    fun `a send received before the first frame plays the remainder of its pulse`() {
         val sends = LiveWallpaperSendPulse(seenCount = 0)
         sends.onSendCount(1, nowNanos = 1_000 * MS)
         val clock = LiveWallpaperClock(stillTime = 0f)
@@ -202,7 +202,7 @@ class LiveWallpaperClockTest {
     }
 
     @Test
-    fun `a send keeps its pulse while the screen leaves the composition`() {
+    fun `a pulse continues after its saved state is restored`() {
         val sends = LiveWallpaperSendPulse(seenCount = 2)
         sends.onSendCount(3, nowNanos = 0)
         val saved = with(LiveWallpaperSendPulse.Saver) { SaverScope { true }.save(sends) }

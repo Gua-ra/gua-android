@@ -31,10 +31,9 @@ import androidx.lifecycle.compose.currentStateAsState
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.designsystem.utils.LocalUiTestMode
 
-/** Whether [artwork] animates here once nothing covers or pauses it. */
 @Composable
 fun rememberLiveWallpaperCanAnimate(artwork: ChatArtwork): Boolean {
-    // The preview and screenshot hosts cannot register the platform listeners below.
+    // Preview and screenshot hosts do not support the platform listeners below.
     if (LocalInspectionMode.current || LocalUiTestMode.current) return false
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         artwork.isLive &&

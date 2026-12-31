@@ -6,7 +6,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Bakes the chat wallpaper stills, the grain tile and manifest.json from the Lab modules in lab/. Usage: README.md.
+// Usage: see README.md.
 
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const GENERATOR_VERSION = 1;
 export const WIDTH = 1290;
 export const HEIGHT = 2796;
-// The Lab designs every wallpaper for a phone 390 points wide.
+// Phone width in points that the Lab artworks are designed for.
 const DESIGN_WIDTH = 390;
 const NOISE_SIZE = 128;
 const BUDGET_TARGET = 4_000_000;
@@ -32,15 +32,14 @@ const WEBP_ARGS = ['-q', '80', '-m', '6'];
 const LAB_FILES = ['lab/1-live.js', 'lab/2-nature.js', 'lab/3-minimal-patterns.js'];
 const IOS_DIR = 'ElementX/Resources/Wallpapers';
 const ANDROID_DIR = 'libraries/matrixui/src/main/assets/wallpapers';
-// The Lab page's full-screen triangle, since its page script is not in lab/.
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
-// The Lab's full-size preview canvas: a phone 860 points tall at 2x.
+// Lab preview canvas in pixels: an 860-point-tall phone at 2x.
 export const LAB_PREVIEW = [794, 1720];
 
-// Each patch acts only while the bake sets its flag, so with every flag off the page draws exactly what the Lab draws.
+// With all GUA_BAKE flags off, the patched sources must render the same pixels as the original Lab sources.
 const LAB_PATCHES = [
-  // The apps draw noise.webp at runtime because lossy WebP smears baked grain.
-  // A flat mid-grey keeps the slight lift Nature's grain gives dark scenes.
+  // Lossy WebP smears the grain, and the apps overlay it from noise.webp instead. A mid-grey fill preserves the grain layer's
+  // effect on brightness.
   {
     file: 'lab/2-nature.js',
     find: "ctx.fillStyle = ctx.createPattern(GRAIN, 'repeat');",
@@ -51,15 +50,15 @@ const LAB_PATCHES = [
     find: 'if (grain) n += grain(x, y);',
     replace: 'if (grain && !window.GUA_BAKE_NO_GRAIN) n += grain(x, y);',
   },
-  // Nature's star counts grow with the canvas's pixel area, so the bake counts them as the Lab's preview does.
+  // Star counts scale with the canvas area. The bake uses the area of the Lab preview to preserve its star count.
   {
     file: 'lab/2-nature.js',
     find: '(w * h) / (390 * 844)',
     replace: '(window.GUA_BAKE_STAR_AREA || w * h) / (390 * 844)',
     count: 11,
   },
-  // The Lab cuts a crescent's shadow out of the whole canvas, leaving a hole; the bake paints the sky
-  // from before the moon through the shadow instead.
+  // destination-out makes the shadowed part of the moon transparent. The bake fills it with a snapshot of the sky because the
+  // output must be opaque.
   {
     file: 'lab/2-nature.js',
     find: 'glow(ctx, x, y, r * 2.6, glowCol || col, (glowA == null ? 0.16 : glowA) * 1.3);',
@@ -77,8 +76,8 @@ const LAB_PATCHES = [
   },
 ];
 
-// Light fills of the original ten presets, as in ChatBackgroundPreset on both platforms.
-// Only these may be a fallback, because every build with chat backgrounds knows them.
+// Must match the light fills of the first ten ChatBackgroundPreset entries on both platforms. Do not add later presets,
+// because older app versions that support chat backgrounds cannot show them as a fallback.
 export const FALLBACK_PRESETS = {
   aurora: { glows: { base: 0xb2d8c2, glows: [[0x8fcdab, 0.30, 0.25, 0.75], [0x93cbcf, 0.75, 0.80, 0.65]] } },
   mint: { solid: 0xadd7bf },
@@ -92,7 +91,8 @@ export const FALLBACK_PRESETS = {
   night: { linear: [0.5, 0, 0.5, 1], stops: [[0xc1c6ec, 0], [0xd4c0e6, 1]] },
 };
 
-// sRGB 8-bit to OKLab, with Björn Ottosson's matrices. Injected into the page as source, so it must stay self-contained.
+// Converts 8-bit sRGB to OKLab with Björn Ottosson's matrices. Must be self-contained because it is also serialized with
+// toString() and evaluated in the page.
 export function oklab(r, g, b) {
   const lin = (c) => {
     c /= 255;
@@ -117,7 +117,7 @@ function mixRgb(a, b, t) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
-// Must match how the apps draw a preset's light fill on a WIDTH x HEIGHT frame.
+// Must match how the apps render a preset's light fill on a WIDTH x HEIGHT frame.
 function presetColour(fill, x, y) {
   if (fill.solid !== undefined) return rgb(fill.solid);
   if (fill.linear) {
@@ -152,8 +152,8 @@ export function presetMeanOklab(fill) {
   return acc.map((v) => v / (nx * ny));
 }
 
-// Matched by hue: the presets share one lightness while most artworks are far paler, so a full OKLab
-// distance would pick the palest preset.
+// Presets are matched by hue. Most artworks are paler than the presets, and a full OKLab distance would favour the palest
+// preset.
 const NEUTRAL_CHROMA = 0.005;
 const PRESET_MEANS = new Map();
 
@@ -179,7 +179,7 @@ function describeNearest(n) {
   return `${n.id}, ${n.hueDelta === null ? 'grey' : `hue ${n.hueDelta.toFixed(1)} deg away`}, chroma ${n.chroma.toFixed(3)}`;
 }
 
-// Runs inside the page after the Lab modules have registered window.GUA_WALLPAPERS.
+// Serialized with toString() and evaluated in the page after the Lab modules.
 function installPageHelpers(vert, designWidth) {
   const byId = new Map(window.GUA_WALLPAPERS.map((w) => [w.id, w]));
   const glCanvas = document.createElement('canvas');
@@ -221,7 +221,7 @@ function installPageHelpers(vert, designWidth) {
     return acc.map((v) => v / n);
   }
 
-  // A copy of a canvas as a pattern that lines up with its device pixels under any transform.
+  // The inverse transform aligns the pattern with the device pixels of the canvas.
   window.GUA_BAKE_SNAPSHOT = function (ctx) {
     const copy = document.createElement('canvas');
     copy.width = ctx.canvas.width;
@@ -254,7 +254,7 @@ function installPageHelpers(vert, designWidth) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    // CPU-backed like the Lab's, since every per-pixel renderer reads it back.
+    // CPU-backed because the per-pixel renderers read the canvas back.
     const ctx = c.getContext('2d', { willReadFrequently: true });
     window.GUA_BAKE_NO_GRAIN = !!opts.noGrain;
     window.GUA_BAKE_STAR_AREA = opts.starArea || 0;
@@ -269,7 +269,6 @@ function installPageHelpers(vert, designWidth) {
     return c;
   }
 
-  // opts as from bakeOptions(); renderSize draws at that size first and scales up to w x h.
   window.GUA_BAKE = function (labId, w, h, opts) {
     const wp = byId.get(labId);
     if (!wp) throw new Error(`No Lab wallpaper ${labId}`);
@@ -352,8 +351,7 @@ function hash01(x, y, seed) {
   return (h >>> 0) / 4294967296;
 }
 
-// Fine triangular noise around mid-grey with a little clumping at 4 px. Every term is periodic in
-// NOISE_SIZE, so the tile repeats without seams.
+// Every term must be periodic in NOISE_SIZE for a seamless tile.
 export function noiseTileRgb() {
   const N = NOISE_SIZE, CELL = 4, L = N / CELL;
   const out = new Uint8Array(N * N * 3);
@@ -448,7 +446,6 @@ async function main() {
   const lab = await openLab({ playwrightCore: args.playwrightCore });
   if (lab.chromiumVersion !== PINNED.chromium) console.warn(`warning: Chromium ${lab.chromiumVersion}, pinned is ${PINNED.chromium}; outputs may differ`);
 
-  // File name to bytes. Shader ports go only to their own platform.
   const shared = new Map(), ios = new Map(), android = new Map();
   const entries = [];
   try {

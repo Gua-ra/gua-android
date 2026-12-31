@@ -22,18 +22,18 @@ import java.io.File
 import java.security.MessageDigest
 
 class ChatArtworkManifestTest {
-    // Unit tests run from the module's folder.
+    // Relative to the module directory, which is the working directory of Gradle unit tests.
     private val assets = File("src/main/assets/${ChatArtwork.ASSETS_FOLDER}")
     private val manifest = Json.parseToJsonElement(File(assets, "manifest.json").readText()).jsonObject
     private val artworks = manifest.getValue("artworks").jsonArray.map { it.jsonObject }
 
     @Test
-    fun `the catalog lists the manifest's artworks in its order`() {
+    fun `the catalog lists the same artworks as the manifest in the same order`() {
         assertThat(ChatArtwork.entries.map { it.id }).isEqualTo(artworks.map { it.string("id") })
     }
 
     @Test
-    fun `every artwork agrees with the manifest`() {
+    fun `every artwork's metadata matches the manifest`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
             message.that(artwork.section.id).isEqualTo(entry.string("section"))
@@ -55,7 +55,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every artwork's images and Android shader are in the assets with the manifest's checksums`() {
+    fun `the images and Android shaders in the assets match the manifest checksums`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val checksums = entry.obj("sha256")
             listOfNotNull(artwork.lightFile, artwork.darkFile, artwork.shaderFile).forEach { file ->
@@ -66,7 +66,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the assets hold no iOS shaders`() {
+    fun `the assets contain no iOS shaders`() {
         assertThat(assets.list().orEmpty().filter { it.endsWith(".msl") }).isEmpty()
     }
 
@@ -82,7 +82,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the grain tile is in the assets with the manifest's checksum`() {
+    fun `the grain tile in the assets matches the manifest checksum`() {
         val noise = manifest.obj("noise")
         assertThat(noise.string("file")).isEqualTo(ChatArtwork.NOISE_FILE)
         assertThat(sha256(File(assets, ChatArtwork.NOISE_FILE))).isEqualTo(noise.string("sha256"))

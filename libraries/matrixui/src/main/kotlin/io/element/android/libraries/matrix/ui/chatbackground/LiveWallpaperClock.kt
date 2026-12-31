@@ -24,13 +24,10 @@ import kotlin.math.sin
 internal const val LIVE_WALLPAPER_FPS = 30
 internal const val LIVE_WALLPAPER_FRAME_NANOS = 1_000_000_000L / LIVE_WALLPAPER_FPS
 
-/**
- * Slack for a vsync that lands just short of a frame boundary, so 60, 90 and 120 Hz displays all draw every 33 ms, and a frame one 60 Hz
- * vsync late (50 ms, 1.5 times the budget) is not a slow frame.
- */
+/** Vsync jitter tolerance. Keeps 60, 90 and 120 Hz displays at 33 ms per frame, and one missed 60 Hz vsync below the slow-frame limit. */
 internal const val FRAME_TOLERANCE_NANOS = 4_000_000L
 
-// The frame loop wakes this long before the next frame is due, so it skips the vsyncs in between but not the one it draws on.
+// Wakes the frame loop before the next frame is due, in time to receive its vsync callback.
 private const val FRAME_WAKE_MARGIN_NANOS = 10_000_000L
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val NANOS_PER_SECOND = 1_000_000_000.0
@@ -41,12 +38,11 @@ private const val PULSE_RISE_SECONDS = 0.25
 private const val PULSE_DECAY_SECONDS = 0.9
 private const val PULSE_END_SECONDS = 4.2
 
-/** The shader's `u_time`. It starts at the still's time, so the first frame is the still, and wraps every 30 minutes to keep precision. */
+/** The shader's `u_time`, which wraps every 30 minutes to preserve float precision. */
 internal fun liveWallpaperTime(stillTime: Float, elapsedSeconds: Double): Float {
     return ((stillTime + elapsedSeconds) % TIME_PERIOD_SECONDS).toFloat()
 }
 
-/** The shader's `u_pulse`, [secondsSinceStart] after a pulse started: the Lab's send envelope. */
 internal fun sendPulse(secondsSinceStart: Double): Double {
     if (secondsSinceStart < 0 || secondsSinceStart > PULSE_END_SECONDS) return 0.0
     val rise = min(1.0, secondsSinceStart / PULSE_RISE_SECONDS)
@@ -54,7 +50,7 @@ internal fun sendPulse(secondsSinceStart: Double): Double {
     return rise * rise * (3 - 2 * rise) * decay
 }
 
-/** The inverse of the rising edge: how long after its start the pulse reaches [value]. */
+/** Returns the time at which the rising edge of [sendPulse] reaches [value]. */
 internal fun sendPulseRiseSeconds(value: Double): Double {
     return PULSE_RISE_SECONDS * (0.5 - sin(asin(1 - 2 * value) / 3))
 }
@@ -63,11 +59,7 @@ internal fun liveWallpaperWakeDelayMillis(frameTimeNanos: Long, nowNanos: Long):
     return max(0L, frameTimeNanos + LIVE_WALLPAPER_FRAME_NANOS - FRAME_WAKE_MARGIN_NANOS - nowNanos) / NANOS_PER_MILLI
 }
 
-/**
- * Plays the send pulse on each increase of the send count; the first count is only the baseline. Times are in the frame clock's
- * System.nanoTime base. A send during a pulse restarts it where the rising edge has the current value, so the shaders' rings never snap
- * back. The envelope runs in real time, so a frame drawn after a pause shows only what is left of it.
- */
+/** Timestamps are from System.nanoTime. A send during a pulse continues from the current pulse value. */
 internal class LiveWallpaperSendPulse(private var seenCount: Int, private var startNanos: Long = NO_TIME) {
     fun onSendCount(count: Int, nowNanos: Long) {
         if (count > seenCount) {
@@ -83,7 +75,6 @@ internal class LiveWallpaperSendPulse(private var seenCount: Int, private var st
     }
 
     companion object {
-        /** Keeps the pulse while a pushed screen takes the chat out of the composition, so a chat shown again soon plays the rest of it. */
         val Saver = Saver<LiveWallpaperSendPulse, LongArray>(
             save = { longArrayOf(it.seenCount.toLong(), it.startNanos) },
             restore = { LiveWallpaperSendPulse(seenCount = it[0].toInt(), startNanos = it[1]) },
@@ -91,10 +82,7 @@ internal class LiveWallpaperSendPulse(private var seenCount: Int, private var st
     }
 }
 
-/**
- * Advances only through [onFrame], at most 30 times a second, so a pause freezes the frame. Read [time], [pulse] and [tilt] only while
- * drawing, so a new frame redraws without recomposing.
- */
+/** Do not read [time], [pulse] or [tilt] in composition. They change on every frame. */
 @Stable
 internal class LiveWallpaperClock(private val stillTime: Float) {
     var time by mutableFloatStateOf(liveWallpaperTime(stillTime, 0.0))
@@ -107,17 +95,14 @@ internal class LiveWallpaperClock(private val stillTime: Float) {
     private var elapsedNanos = 0L
     private var lastFrameNanos = NO_TIME
 
-    /** Keeps the frame and the tilt but drops the pulse, as a paused wallpaper shows none. */
     fun hold() {
         pulse = 0f
     }
 
-    /** The time spent paused does not count. */
     fun resume() {
         lastFrameNanos = NO_TIME
     }
 
-    /** Moves to [frameTimeNanos] if a 30 fps frame has passed since the last one drawn; returns whether it did. */
     fun onFrame(frameTimeNanos: Long, sends: LiveWallpaperSendPulse, tilt: Offset = Offset.Zero): Boolean {
         if (lastFrameNanos != NO_TIME) {
             val delta = frameTimeNanos - lastFrameNanos

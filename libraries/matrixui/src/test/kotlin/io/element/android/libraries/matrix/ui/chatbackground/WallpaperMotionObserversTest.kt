@@ -40,14 +40,14 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a resumed screen with nothing over it animates`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper animates on a resumed screen that is not covered`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         setContent { motion = rememberWallpaperMotion(isCovered = false) }
         runOnIdle { assertThat(motion).isEqualTo(WallpaperMotion.Animating) }
     }
 
     @Test
-    fun `an overlay that hides the screen pauses its wallpaper, and hiding the overlay resumes it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper is paused while an overlay hides the screen`() = runAndroidComposeUiTest<ComponentActivity> {
         var isHidden by mutableStateOf(false)
         var motion: WallpaperMotion? = null
         setContent {
@@ -63,7 +63,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a thermal status of moderate shows the still from the next change`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a change to moderate thermal status shows the still`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         var canAnimate: Boolean? = null
         setContent {
@@ -79,7 +79,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `previews and UI tests never offer a live wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `live wallpapers are disabled in previews and UI tests`() = runAndroidComposeUiTest<ComponentActivity> {
         var inPreview: Boolean? = null
         var inUiTest: Boolean? = null
         setContent {
@@ -97,7 +97,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `battery saver shows the still`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a live wallpaper cannot animate in battery saver mode`() = runAndroidComposeUiTest<ComponentActivity> {
         shadowOf(powerManager).setIsPowerSaveMode(true)
         var canAnimate: Boolean? = null
         setContent { canAnimate = rememberLiveWallpaperCanAnimate(ChatArtwork.GlassDrops) }
@@ -105,7 +105,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `remove animations shows the still`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a live wallpaper cannot animate when system animations are disabled`() = runAndroidComposeUiTest<ComponentActivity> {
         setAnimatorDurationScale(0f)
         var canAnimate: Boolean? = null
         setContent { canAnimate = rememberLiveWallpaperCanAnimate(ChatArtwork.GlassDrops) }
@@ -113,7 +113,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `a covered screen pauses but can still animate`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `covering the screen pauses the wallpaper without disabling it`() = runAndroidComposeUiTest<ComponentActivity> {
         var motion: WallpaperMotion? = null
         var canAnimate: Boolean? = null
         setContent {
@@ -127,7 +127,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
     }
 
     @Test
-    fun `an artwork whose shader failed cannot animate, from the moment it fails`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `an artwork cannot animate after its shader fails`() = runAndroidComposeUiTest<ComponentActivity> {
         var glassDrops: Boolean? = null
         var silk: Boolean? = null
         var stillArtwork: Boolean? = null
@@ -149,7 +149,7 @@ class WallpaperMotionObserversTest : RobolectricTest() {
         }
     }
 
-    // setDurationScale is a hidden API that Robolectric implements.
+    // Hidden API, implemented by Robolectric.
     private fun setAnimatorDurationScale(scale: Float) {
         ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, scale)
     }

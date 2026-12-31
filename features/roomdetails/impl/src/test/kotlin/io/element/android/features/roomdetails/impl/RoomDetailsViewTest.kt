@@ -332,7 +332,7 @@ class RoomDetailsViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1500dp")
     @Test
-    fun `the chat theme row names a chat without a theme of its own Default`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the chat theme row displays Default when the room has no theme`() = runAndroidComposeUiTest<ComponentActivity> {
         setRoomDetailView(
             state = aRoomDetailsState(
                 eventSink = EventsRecorder(expectEvents = false),

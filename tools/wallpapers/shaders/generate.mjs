@@ -5,9 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Ports the Lab's live GLSL shaders to MSL (iOS, compiled at runtime) and AGSL (Android 13+).
+// Ports the live GLSL shaders to MSL (iOS) and AGSL (Android 13+). README.md documents the contract.
 // Usage: node tools/wallpapers/shaders/generate.mjs --ios <gua-ios checkout> --android <gua-android checkout> [--lab <Lab .html or folder of module .js files>]
-// The contract both apps rely on (entry points, uniforms, buffer layout) is in README.md next to this file.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-// The live rows of the shared catalog, in catalog order: { id (wire id), lab (Lab id) }.
+// id is the wire ID and lab the ID in the Lab.
 export const LIVE_ARTWORKS = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'artworks.json'), 'utf8'))
   .artworks.filter((a) => a.live).map((a) => ({ id: a.id, lab: a.lab }));
 
@@ -65,9 +64,7 @@ function labScripts(labPath) {
     .map((m, i) => ({ name: `script ${i + 1}`, code: m[1] }));
 }
 
-// Runs the wallpaper modules the way the Lab page does, so each shader is exactly the string the
-// Lab hands to WebGL (shared HEAD prelude prepended, hex() colours expanded). Modules that need the
-// page (the UI script) fail here and are skipped; a missing shader is reported below.
+/** Runs the Lab modules without a DOM. Script errors are ignored, because UI scripts require a DOM. A missing shader throws. */
 export function loadLabShaders(labPath) {
   const window = {};
   const context = vm.createContext({ window, console: { log() {}, warn() {}, error() {} } });
@@ -96,7 +93,7 @@ export function defaultLabPath() {
   return fs.existsSync(dir) ? dir : null;
 }
 
-// Top level of a Lab shader: a precision statement, the uniform block, then functions.
+/** Supports only a precision statement, uniforms and functions at the top level. */
 export function parseGlsl(src) {
   if (/^\s*#/m.test(src)) throw new Error('preprocessor directives are not supported');
   const uniforms = [];
@@ -126,7 +123,6 @@ export function parseGlsl(src) {
     let depth = 0;
     let k = j;
     for (; k < n; k++) {
-      // Braces inside comments must not count.
       if (src.startsWith('//', k)) { k = src.indexOf('\n', k); if (k < 0) k = n; continue; }
       if (src[k] === '{') depth++;
       if (src[k] === '}' && --depth === 0) break;
@@ -141,7 +137,7 @@ export function parseGlsl(src) {
   if (got !== want) throw new Error(`uniforms differ from the contract: ${got}`);
   const main = functions.find((f) => f.name === 'main');
   if (!main || main.ret !== 'void' || main.params !== '') throw new Error('missing void main()');
-  // Comments are prose and may use these words ("while it turns").
+  // Exclude comments, which can contain these keywords.
   const code = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, '');
   for (const t of ['mat3', 'mat4', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'sampler2D', 'texture2D', 'while', 'discard', 'dFdx', 'dFdy', 'fwidth']) {
     if (new RegExp(`\\b${t}\\b`).test(code)) throw new Error(`${t} is not handled by the port`);
@@ -169,7 +165,6 @@ function fileHeader(prefix, art) {
   ].join('\n');
 }
 
-// Body text of a function without surrounding blank lines and common indentation.
 function bodyText(body) {
   const lines = body.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
   const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
@@ -280,7 +275,7 @@ export function toAgsl(art, glsl) {
   const main = fns.find((f) => f.name === 'main');
   if (/\breturn\b/.test(main.body)) throw new Error(`${art.lab}: main() returns early; the AGSL wrapper inlines it`);
 
-  // AGSL has no gl_FragCoord: every helper that reads it, directly or through another helper, takes it first.
+  // AGSL has no gl_FragCoord. Pass it to every helper that uses it directly or through another helper.
   const needs = new Set();
   for (let changed = true; changed;) {
     changed = false;
