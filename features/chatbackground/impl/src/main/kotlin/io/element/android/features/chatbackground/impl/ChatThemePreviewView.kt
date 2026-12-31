@@ -69,7 +69,7 @@ internal fun ChatThemePreviewView(
             )
         },
     ) { padding ->
-        // The controls overlap the frame like the composer, so an artwork is cropped exactly as in the chat.
+        // The preview extends behind the controls to match the crop of the chat wallpaper, which extends behind the composer.
         val framePadding = PaddingValues(top = padding.calculateTopPadding())
         Box(
             modifier = Modifier

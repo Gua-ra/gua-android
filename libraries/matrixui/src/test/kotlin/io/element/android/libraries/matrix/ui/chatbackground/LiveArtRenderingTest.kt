@@ -59,8 +59,8 @@ import kotlin.math.abs
 private const val FRAME_MILLIS = 16L
 
 /**
- * Compose's test rule stops infinite animations, so these tests run a live wallpaper in a composition of their own, frame by frame. The test
- * shader moves its plate left by one frame width a second, so the colour near the left edge tells the time.
+ * The Compose test rule cancels infinite animations. These tests drive their own composition frame by frame.
+ * The test shader moves its plate to the left by one frame width per second.
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LiveArtRenderingTest : RobolectricTest() {
@@ -72,7 +72,6 @@ class LiveArtRenderingTest : RobolectricTest() {
     private var now = 0L
     private var sensorTimeNanos = 0L
 
-    /** One permit for each plate that may load. */
     private val lightPlates = Semaphore(0)
     private val darkPlates = Semaphore(0)
     private val lightLoads = AtomicInteger()
@@ -92,7 +91,7 @@ class LiveArtRenderingTest : RobolectricTest() {
             darkPlates.acquire()
             DARK_PLATE
         }
-        // Tiles pause without the window's focus, which setup() alone does not give.
+        // Tiles pause without window focus.
         activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().windowFocusChanged(true).get()
         val context = handler.asCoroutineDispatcher() + display
         recomposer = Recomposer(context)
@@ -109,7 +108,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `the still shows until the plate has loaded, then the plate moves from the still's time`() {
+    fun `the live view replaces the still after the plate has loaded and starts at the still's time`() {
         setWallpaper()
         pass(seconds = 1f)
         assertThat(showsPlate()).isFalse()
@@ -120,13 +119,13 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `the wallpaper fades through its still where its time wraps`() = assertFadesThroughStill { Wallpaper(width = 100.dp) }
+    fun `the wallpaper crossfades through its still at the time wrap`() = assertFadesThroughStill { Wallpaper(width = 100.dp) }
 
     @Test
-    fun `a tile fades through its still where its time wraps`() = assertFadesThroughStill { Tile() }
+    fun `a tile crossfades through its still at the time wrap`() = assertFadesThroughStill { Tile() }
 
     @Test
-    fun `a new appearance shows its still until its own plate has loaded, then starts again from the still's time`() {
+    fun `an appearance change shows the new still until its plate has loaded and restarts the animation`() {
         lightPlates.release()
         setWallpaper()
         awaitColour(LIGHT_TOP_LEFT)
@@ -143,7 +142,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `a new size keeps the old plate until its own has loaded`() {
+    fun `resizing keeps the current plate until the new one has loaded`() {
         var width by mutableStateOf(100.dp)
         lightPlates.release()
         setWallpaper { width }
@@ -159,7 +158,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `the still follows the tilt only while it shows`() {
+    fun `the still follows the tilt only while it is visible`() {
         val sensorManager = activity.getSystemService(SensorManager::class.java)
         shadowOf(sensorManager).addSensor(SensorBuilder.newBuilder().setType(Sensor.TYPE_GYROSCOPE).build())
         setWallpaper()
@@ -176,7 +175,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `a plate that fails leaves the still in the chat, also the next time the chat opens`() {
+    fun `the still remains after a plate fails to load, and reopening the chat does not retry`() {
         lightFile = "missing.webp"
         lightPlates.release()
         var isOpen by mutableStateOf(true)
@@ -193,7 +192,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `once the chat or the gallery closes, the compiled shader no longer holds the plate`() {
+    fun `closing the chat or the gallery releases the plate from the cached shader`() {
         val shader = { runBlocking { LiveWallpaperShaders.get(activity, artwork)!! } }
         listOf<@Composable () -> Unit>({ Wallpaper(width = 100.dp) }, { Tile() }).forEach { screen ->
             var isOpen by mutableStateOf(true)
@@ -208,7 +207,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `a tile animates from its still once its plate has loaded, holds under a dialog and below half visible, and stops out of view`() {
+    fun `a tile starts from its still, pauses while covered or less than half visible, and resets when out of view`() {
         var isCovered by mutableStateOf(false)
         var top by mutableStateOf(0.dp)
         setContent { Tile(isCovered = isCovered, top = top) }
@@ -241,7 +240,7 @@ class LiveArtRenderingTest : RobolectricTest() {
     }
 
     @Test
-    fun `a tile in a new appearance shows its still until its own plate has loaded`() {
+    fun `an appearance change shows a tile's new still until its plate has loaded`() {
         setContent { Tile() }
         lightPlates.release()
         awaitColour(LIGHT_TOP_LEFT)
@@ -252,13 +251,12 @@ class LiveArtRenderingTest : RobolectricTest() {
         awaitColour(DARK)
     }
 
-    /** Starts 2 s before the wrap. At the wrap only the still shows, not the window under it. */
+    /** Starts 2 s before the time wraps at 1800 s. */
     private fun assertFadesThroughStill(content: @Composable () -> Unit) {
         every { artwork.stillTime } returns 1_798f
         val empty = colour()
         val fallback = (artwork.fallbackPreset.fill(isLight = true) as ChatBackgroundFill.Solid).color.toInt()
         setContent(content)
-        // The still decodes in real time, which one test frame does not wait for.
         awaitUntil { !isClose(colour(), fallback) }
         val still = colour()
         assertThat(isClose(still, empty)).isFalse()
@@ -300,7 +298,7 @@ class LiveArtRenderingTest : RobolectricTest() {
 
     private fun pass(seconds: Float) = repeat((seconds * 1_000 / FRAME_MILLIS).toInt()) { nextFrame() }
 
-    /** Loading runs on other threads in real time, which the display's clock does not count. */
+    /** Sleeps briefly, because assets load on other threads in real time. */
     private fun nextFrame() {
         Thread.sleep(1)
         Snapshot.sendApplyNotifications()
@@ -311,7 +309,6 @@ class LiveArtRenderingTest : RobolectricTest() {
         draw()
     }
 
-    /** The display sends no frame meanwhile, so nothing else redraws the window. */
     private fun SensorManager.redrawsOnTilt(): Boolean {
         var redraws = false
         val listener = ViewTreeObserver.OnPreDrawListener {
@@ -359,6 +356,6 @@ class LiveArtRenderingTest : RobolectricTest() {
         assertWithMessage("%s is not %s", Integer.toHexString(actual), Integer.toHexString(expected)).that(isClose(actual, expected)).isTrue()
     }
 
-    /** The grain shifts every colour a little. */
+    /** The tolerance accounts for the grain. */
     private fun isClose(a: Int, b: Int) = listOf(Color::red, Color::green, Color::blue).all { abs(it(a) - it(b)) < 30 }
 }

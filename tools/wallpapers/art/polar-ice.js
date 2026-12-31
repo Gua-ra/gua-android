@@ -11,7 +11,6 @@
   const DAY = {
     sky: [[0, '#A1B8E3'], [0.3, '#B6C4E8'], [0.55, '#CDCEEB'], [0.75, '#E3D5E8'], [0.9, '#F1DCE2'], [1, '#F7E5DE']],
     water: [[0, '#E8D7E3'], [0.06, '#D0CDE5'], [0.2, '#B0BCDF'], [0.55, '#A5B5DB'], [1, '#9EAFD8']],
-    // shade to light; every iceberg tone is picked along this ramp
     ramp: [[0, '#7C98C8'], [0.22, '#9AB0D9'], [0.42, '#BCC8E6'], [0.62, '#DCDEF0'], [0.82, '#F3EEF3'], [1, '#FCF8F2']],
     ice: '#89C8D3', deep: '#599CBB', haze: '#EDDCE4',
     snow: '#D9DFF3', snowHi: '#F6F0F6', snowLo: '#B1BDE0', wall: '#A0C0DC', wallHi: '#C8D5EB', wallLo: '#7CB1CC', shelf: '#89C3D5', dark: '#7C94C8',
@@ -24,9 +23,8 @@
     snow: '#4B5189', snowHi: '#8F8CC8', snowLo: '#343A74', wall: '#3A558C', wallHi: '#484F8C', wallLo: '#2A5480', shelf: '#2F6C90', dark: '#161C44', lit: '#BDB3E0',
   };
 
-  // ------------------------------------------------------------------ icebergs
-  // A berg is a union of convex blocks given by their corners, x to the right, y up, z to the viewer, in units of the berg's
-  // width. The front of a convex block is the lowest of its face planes, so depth, light and shadow need no ray marching.
+  // Returns the convex hull of the corner points [x, y, z] as planes [nx, ny, nz, d]. Coordinates are in berg widths, with x
+  // to the right, y up and z towards the viewer.
   function hull(pts) {
     const out = [], n = pts.length;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
@@ -46,7 +44,7 @@
     return out;
   }
   const chaikin = (o) => o.flatMap((a, i) => { const b = o[(i + 1) % o.length]; return [[0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]]; });
-  // distance to the loop o, positive inside
+  // Signed distance to the loop o, positive inside.
   function edge(o, x, y) {
     let best = 9;
     for (let i = 0; i < o.length; i++) {
@@ -73,7 +71,7 @@
     const X0 = -0.04, X1 = 1.04, top = spec.top, low = spec.low || 0, W = cols, H = Math.round(cols * (top + low) / (X1 - X0)), s = spec.seed, px = (X1 - X0) / W;
     const Z = new Float32Array(W * H), B = new Float32Array(W * H).fill(-1), M = new Float32Array(W * H);
     const at = (i, j, k) => { const q = clamp(j, 0, H - 1) * W + clamp(i, 0, W - 1); return B[q] > 0 ? Z[q] : Z[k]; };
-    // every foot reaches below the waterline, so the roughened outline never lifts off the sea
+    // Extend the base of each block below the waterline. Otherwise the warp would lift the outline off the water.
     const blocks = spec.blocks.map((b) => { const q = hull(b.p.map(([x, y, z]) => [x, y === 0 ? -0.05 : y, z])); return { ...b, f: q.filter((v) => v[2] > 0), r: q.filter((v) => v[2] < 0) }; });
     const tilt = Math.tan(spec.tilt || 0);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -93,7 +91,6 @@
       if (best > -9) { Z[k] = best; B[k] = thick; }
     }
     const on = B.map((v) => (v < 0 ? 0 : 1));
-    // blur that ignores the sky around the berg
     const soften = (v, sg) => { const q = guaraBlur(v.map((e, k) => e * on[k]), W, H, sg / px), n = guaraBlur(on, W, H, sg / px); return q.map((e, k) => (on[k] ? e / n[k] : v[k])); };
     Z.set(soften(Z, 0.0032));
     const e0 = Math.max(1, Math.round(0.01 / px));
@@ -102,22 +99,19 @@
       if (!on[k]) continue;
       M[k] = clamp(-gy / l * 0.85 + gx / l * 0.45, -1, 1);
     }
-    // snow lies on the slopes that face the wind; the steep broken side stays bare
     const snow = soften(soften(M, 0.006).map((v, k) => sstep(0.36, 0.48, v + 0.07 * f2((k % W) * px * 14, Math.floor(k / W) * px * 20, s + 8, 2))), 0.0024);
-    // the parts that stand nearer to the eye meet the sea lower in the picture
+    // Waterline offset of each column in berg widths. Columns closer to the viewer reach lower.
     const base = new Float32Array(W);
     if (low) {
       const j = Math.round((top - 0.01) / px), sm = Math.round(0.011 / px);
       for (let i = 0; i < W; i++) { let a = 0; for (let e = -sm; e <= sm; e++) { const k = j * W + clamp(i + e, 0, W - 1); a += (on[k] ? clamp(Z[k], 0, 1) : 0) * (1 - Math.abs(e) / (sm + 1)); } base[i] = -0.92 * low * sstep(0.09, 0.36, a / (sm + 1)); }
     }
     const seaAt = (x) => base[clamp(Math.round((x - X0) / px - 0.5), 0, W - 1)];
-    // height of the notch the sea has melted into the foot
     const foot = (x) => seaAt(x) + (low ? 0.0145 * clamp(0.25 + 1.9 * f1(x * 9, s + 74, 3), -0.35, 1) : 0.011 * clamp(0.45 + 1.1 * f1(x * 8, s + 71, 3), 0, 1.3));
     const crack = new Float32Array(W * H), band = new Float32Array(W * H);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const k = j * W + i, x = X0 + (i + 0.5) * px, y = top - (j + 0.5) * px, c = 1 - snow[k];
       if (B[k] < -0.1) continue;
-      // melting leaves shallow dimples with sharp crests; calving leaves upright cracks
       const q = worley(x * 17 + 0.7 * n2(x * 12, y * 10, s + 11), y * 10 + 0.6 * n2(x * 12 + 5, y * 10, s + 12), s + 13);
       const xc = (x + 0.006 * n2(x * 9, y * 9, s + 21) + 0.0022 * n2(x * 60, y * 60, s + 23)) * 34, ci = Math.floor(xc), cf = xc - ci;
       const col = (lerp(h1(ci, s + 22), h1(ci + 1, s + 22), sstep(0.8, 1, cf)) - 0.5) * (0.6 + 0.8 * n2(x * 5, y * 7, s + 25));
@@ -162,7 +156,6 @@
       let v = 0.56 * Math.max(0, nl) * (1 - 0.85 * occ) + 0.19 + 0.14 * ny + 0.14 * open + 0.025 * sn;
       v = clamp(lerp(v + 0.035 * band[k] - 0.05 * crack[k], inner, hole * wall), 0, 1);
       const ti = Math.round(v * 256) * 3;
-      // light leaks blue-green through bare ice, most of it in shade and close to the sea
       let gr = (1 - sn) * (0.12 + 0.6 * Math.pow(clamp(1 - y / 0.2, 0, 1), 1.6)) * sstep(0.85, 0.35, v);
       let cr = 0.55 * crack[k] + (1 - sn) * sstep(0.35, 0.05, open) * 0.5 + (spec.dry ? 0 : 0.7) * sstep(0.004, -0.003, y - foot(x));
       let al = a;
@@ -183,7 +176,6 @@
   const MAIN = {
     seed: 11, top: 0.56, low: 0.02, tilt: 0.17, lines: [0.15, 0.19, 0.3],
     cracks: [[[0.584, 0.432], [0.5775, 0.398], [0.5765, 0.366], [0.566, 0.326], [0.5645, 0.296], [0.555, 0.25]], [[0.866, 0.232], [0.874, 0.196], [0.87, 0.172], [0.884, 0.128]]],
-    // the opening, and its far end as seen through the tunnel: lower and further left, so the inner wall thins out down to the sea
     arch: [
       [[0.726, -0.03], [0.734, 0.016], [0.744, 0.043], [0.768, 0.06], [0.795, 0.063], [0.818, 0.052], [0.83, 0.03], [0.84, 0.01], [0.842, -0.03]],
       [[0.726, -0.03], [0.734, 0.014], [0.745, 0.033], [0.764, 0.043], [0.788, 0.044], [0.806, 0.034], [0.82, 0.018], [0.833, 0.004], [0.838, -0.03]],
@@ -197,7 +189,8 @@
       { k: 0.03, p: [[0.86, 0, 0.1], [0.9, 0.034, 0.02], [0.96, 0.022, 0], [1.02, 0, 0], [0.95, 0, 0.12], [0.88, 0, -0.1]] },
     ],
   };
-  // distant bergs: [x of the left end, width in w, waterline below the horizon in h, haze, shape]
+  // [left edge, width, waterline offset below the horizon, haze, shape]. Edge and width are in units of w, the offset is in
+  // units of h.
   const FAR = [
     [0.885, 0.27, 0.0075, 0.45, { seed: 47, top: 0.34, tilt: -0.1, lines: [0.06], blocks: [
       { k: 0.02, p: [[0, 0, 0], [0.04, 0.13, 0], [0.1, 0.2, -0.05], [0.45, 0.27, -0.1], [0.72, 0.21, -0.1], [0.8, 0, 0], [0.12, 0, 0.2], [0.14, 0.17, 0.12], [0.5, 0, 0.26], [0.5, 0.2, 0.15]] },
@@ -208,11 +201,9 @@
     [0.295, 0.075, 0.003, 0.72, { seed: 59, top: 0.4, tilt: 0.1, blocks: [
       { k: 0.03, p: [[0, 0, 0], [0.1, 0.2, 0], [0.3, 0.3, 0], [0.62, 0.22, 0], [1, 0, 0], [0.4, 0, 0.2], [0.45, 0.18, 0.12]] }] }],
   ];
-  // A pressure ridge: slabs of broken ice thrown up along a line and half buried in drifted snow.
   function rubble(seed, count, top, from, to, bank) {
     const r = rng(seed), blocks = [{ k: 0.03, p: [[0, 0, 0], [0.2, 0.2 * top, 0], [0.55, 0.34 * top, 0], [0.85, 0.16 * top, 0], [1, 0, 0], [0.3, 0, 0.16], [0.75, 0, 0.15], [0.5, 0, -0.1]] }];
     for (let i = 0; i < count; i++) {
-      // heaped towards two places, with strays between them
       const t = clamp((i % 3 ? 0.36 : 0.72) + (r() + r() + r() - 1.5) * 0.36, 0.02, 0.98), e = top * (0.4 + 0.6 * Math.sin(Math.PI * t)) * (0.3 + 0.7 * Math.pow(r(), 1.3)), a = r() * 3.1, b = (r() - 0.5) * 1.5, c = 0.2 + r() * 0.5;
       const d = [e * (0.5 + 0.35 * r()), e * (0.14 + 0.12 * r()), e * (0.4 + 0.4 * r())], at = [0.04 + 0.92 * t, e * 0.45, 0.06 + 0.07 * r()], p = [];
       for (let q = 0; q < 8; q++) {
@@ -226,7 +217,8 @@
     }
     return { seed, top: top * 1.25, dry: true, bank, blocks };
   }
-  // pieces standing on or between the floes: [x, width in w, foot below the horizon in h, fall from left to right in h, shape]
+  // [left edge, width, base offset below the horizon, drop from left to right, shape]. Edge and width are in units of w,
+  // offset and drop in units of h.
   const NEARBY = [
     [0.05, 0.1, 0.038, 0, { seed: 67, top: 0.5, tilt: -0.2, lines: [0.12], blocks: [
       { k: 0.03, p: [[0, 0, 0], [0.08, 0.1, 0], [0.2, 0.3, -0.02], [0.3, 0.36, 0], [0.42, 0.24, 0], [0.5, 0, 0], [0.12, 0, 0.16], [0.4, 0, 0.2], [0.3, 0.16, 0.14]] },
@@ -236,7 +228,7 @@
     [0.14, 0.15, 0.1035, 0.008, rubble(999, 10, 0.14, 0, 1, 0.016)],
     [0.55, 0.33, 0.1665, -0.0045, rubble(893, 19, 0.095, 0.2, 0.9, 0.03)],
   ];
-  // pieces fallen off the main iceberg, resting against its foot: [left end in its widths, width in w, seed]
+  // [left edge in widths of the main iceberg, width in units of w, seed]
   const BITS = [[0.05, 0.026, 3], [0.315, 0.034, 5], [0.372, 0.014, 8], [0.655, 0.016, 12], [0.69, 0.04, 14], [0.905, 0.024, 23]];
   function growler(seed) {
     const r = rng(800 + seed), a = 0.15 + 0.5 * r(), hgt = 0.14 + 0.16 * r(), q = () => hgt * (0.45 + 0.5 * r());
@@ -253,7 +245,6 @@
     ctx.restore();
   }
 
-  // The shadow a piece lays on the snow: its outline tipped over away from the sun, blurred.
   function drawShade(ctx, b, wd, bank, color, alpha) {
     const W = b.c.width, H = b.c.height, src = b.c.getContext('2d').getImageData(0, 0, W, H).data, px = b.w / W, up = Math.round(0.02 / px), tall = up * 3, A = new Float32Array(W * tall);
     for (let j = 0; j < H; j++) {
@@ -267,13 +258,11 @@
     ctx.drawImage(c, b.x0 * wd, -(up * px + bank * 0.8) * wd, b.w * wd, tall * px * wd);
   }
 
-  // ------------------------------------------------------------------ sea ice
-  // Floes are outlines on the ground plane. The eye is one unit above the water, so a point (X, Z) at height Y lands on
+  // Floes are outlines on the ground plane, seen from 1 unit above the water. (X, Z) at height Y projects to
   // x = 0.5 w + F h X / Z, y = (HZ + F (1 - Y) / Z) h.
   const HZ = 0.4, F = 0.785;
   const ground = (xn, yn, asp) => { const Z = F / (yn - HZ); return [(xn - 0.5) * Z / (F * asp), Z]; };
 
-  // Ice breaks along straight runs that jog aside: halve every side a few times, moving the middle off the line.
   function fracture(p, seed, levels) {
     let o = p;
     for (let l = 0; l < levels; l++) {
@@ -286,11 +275,11 @@
     }
     return o;
   }
-  // A crack: straight runs that jog aside. Cut every run of an open line in a place or two and slide the parts sideways.
-  // A jog that runs along the drift (dx, dz) of the far side would pinch the crack shut, so it is left out.
+  // (dx, dz) is the drift of the far side of the crack. Jogs nearly parallel to the drift are skipped because they would
+  // close the crack.
   function broken(p, seed, asp, dx, dz) {
     const r = rng(seed), out = [], seen = ([X, Z], x, z) => [x - X * z / Z, z / Z];
-    // sine of the angle between a run and the drift, as seen on screen
+    // Sine of the angle between the segment and the drift in screen space.
     const gap = (at, x, z) => { const [a, b] = seen(at, x, z), [c, d] = seen(at, dx, dz); return Math.abs(a * d - b * c) / (Math.hypot(a, b) * Math.hypot(c, d)); };
     for (let i = 0; i + 1 < p.length; i++) {
       const a = p[i], b = p[i + 1], ex = b[0] - a[0], ez = b[1] - a[1], n = Math.min(2, Math.round(Math.hypot(ex, ez / a[1]) / a[1] * F * asp / 0.075));
@@ -311,7 +300,6 @@
     for (let e = -win; e <= win; e++) { const q = o[(i + e + o.length) % o.length]; x += q[0]; z += q[1]; }
     return [x / (2 * win + 1), z / (2 * win + 1)];
   });
-  // Move every point of a counterclockwise or clockwise loop outward by fn(point, its outward direction).
   function offset(o, fn, win) {
     const n = o.length;
     let area = 0;
@@ -322,7 +310,7 @@
       return [p[0] + nx * e, p[1] + nz * e];
     });
   }
-  // Even spacing on screen, so a long straight side gets as many corners as a short one.
+  // step is the spacing after projection, in frame widths.
   function resample(o, asp, step) {
     const out = [];
     for (let i = 0; i < o.length; i++) {
@@ -331,7 +319,6 @@
     }
     return out;
   }
-  // Chips broken out of an edge: short straight bites of unequal length.
   const chips = (p, s) => {
     let d = 0;
     for (const k of [0.055 * p[1], 0.021 * p[1]]) {
@@ -344,7 +331,6 @@
     return offset(o, (p) => chips(p, s + 9) * clamp(size / (0.12 * p[1]), 0, 1) + size * (0.1 * f2(p[0] / size * 2.2, p[1] / size * 2.2, s, 2) + (0.012 + 0.045 * sstep(0, 0.5, n2(p[0] / size * 3, p[1] / size * 3, s + 7))) * f2(p[0] / size * 8, p[1] / size * 8, s + 3, 2)), win);
   }
 
-  // The outline o at height Y, as a ring when there is an inner outline.
   function fillFloe(g, V, o, Y, style, inner) {
     g.beginPath();
     for (const l of inner ? [o, inner] : [o]) {
@@ -356,7 +342,6 @@
   }
 
   const tinter = (P, zc) => { const far = sstep(5, 45, zc); return (c, k) => mix(c, P.haze, far * (k == null ? 0.7 : k)); };
-  // What a floe does to the water: its foot shows through, and its edge is mirrored.
   function drawFoot(g, V, fl, P) {
     const { o, t, size, z: zc } = fl, wallPx = F * V.h * t / zc, tint = tinter(P, zc), shelf = tint(P.shelf), glass = tint(mix(P.wall, P.dark, 0.45));
     const sn = clamp(Math.round(wallPx / 2.5), 2, 14), rn = clamp(Math.ceil(wallPx / 3), 1, 8);
@@ -365,13 +350,11 @@
   }
   function drawFloe(g, V, fl, P, snow) {
     const { o, t, size, z: zc } = fl, wallPx = F * V.h * t / zc, n = clamp(Math.ceil(wallPx / 1.5), 1, 30), tint = tinter(P, zc);
-    // the edge is a stack of slices: blue ice, undercut at the waterline, under a layer of snow
     const cut = n > 3 ? offset(o, () => -Math.min(0.012, size * 0.03), 5) : o;
     for (let k = 0; k < n; k++) {
       const q = k / n;
       fillFloe(g, V, q < 0.3 ? cut : o, q * t, [tint(q > 0.62 ? mix(P.wall, P.wallHi, sstep(0.62, 0.8, q)) : mix(P.wallLo, P.wall, sstep(0, 0.6, q)))]);
     }
-    // at night the far pans take the same light as the iceberg beside them
     const top = P.lit && vlin(g, 0.545 * V.h, 0.58 * V.h, [[0, tint(mix(P.snow, P.lit, fl.near ? 0.36 : 0.48), 0.85)], [0.5, tint(mix(P.snow, P.lit, 0.2), 0.85)], [1, tint(P.snow, 0.85)]]);
     fillFloe(g, V, o, t, top ? { paint: top } : [tint(P.snow, 0.85)]);
     if (zc > 40) return;
@@ -381,7 +364,6 @@
       g.drawImage(snow, (fl.shift - 0.4) * V.w, HZ * V.h, 1.8 * V.w, V.h - HZ * V.h);
       g.restore();
     }
-    // raised pale rim
     const rim = fl.near ? 0.02 : Math.min(0.05, size * 0.09), rn = clamp(Math.round(F * V.h * rim / zc / 2), 2, 14), pale = tint(P.snowHi);
     for (let k = 1; k <= rn; k++) {
       const inner = offset(o, (p, nx, nz) => -rim * 1.45 * Math.pow(k / rn, 1.7) * (fl.near ? clamp(nz * 0.94 - nx * 0.34, 0, 1) : 1) * (0.75 + 0.95 * n2(p[0] / rim * 0.16, p[1] / rim * 0.16, 77)), 6);
@@ -390,8 +372,7 @@
   }
 
   const PAN = [[0.055, 0.508], [0.1, 0.499], [0.21, 0.494], [0.33, 0.496], [0.42, 0.502], [0.445, 0.507], [0.37, 0.514], [0.25, 0.519], [0.13, 0.5175]];
-  // The near ice is one sheet that cracked and drifted apart, so both sides of a crack are the same line. In fractions of the
-  // frame: the edge against the open water, the long crack from its mouth down, and a branch from the crack's corner FORK.
+  // Fractions of the frame. BRANCH must start at CRACK[FORK].
   const SHORE = [[[-0.4, 0.562], [0.03, 0.552], [0.2, 0.566]], [[0.345, 0.571], [0.38, 0.556], [0.55, 0.545], [0.8, 0.55], [1.1, 0.546], [1.4, 0.6]]];
   const CRACK = [[0.292, 0.583], [0.25, 0.622], [0.272, 0.637], [0.205, 0.69], [0.246, 0.722], [0.238, 0.742], [0.318, 0.815], [0.306, 0.838], [0.372, 0.915], [0.362, 0.945], [0.41, 1.02], [0.43, 1.3]], FORK = 8;
   const BRANCH = [[0.372, 0.915], [0.47, 0.905], [0.5, 0.917], [0.64, 0.897], [0.665, 0.905], [0.8, 0.88], [0.83, 0.886], [1, 0.862], [1.35, 0.82]];
@@ -423,7 +404,6 @@
     return r;
   }
 
-  // Floes grow from random seeds until they meet a neighbour, so they fit together like broken ice and no two match.
   function pack(asp) {
     const pan = PAN.map(([x, y]) => ground(x, y, asp));
     const big = [{ o: worn(rough(worn(resample(fracture(pan, 330, 4), asp, 0.004), 2), 0.55, 294, 6), 2), z: Math.min(...pan.map((q) => q[1])), t: 0.03, size: 0.9, shift: 0.2 }, ...sheet(asp)];
@@ -431,7 +411,6 @@
     for (let i = 0; i < 2600; i++) {
       const dep = 0.0065 * Math.pow(0.2 / 0.0065, r()), x = -0.12 + 1.24 * r(), rs = 0.01 + 0.2 * Math.pow(r(), 3) * (i < 300 ? 1 : 0.35);
       if (seeds.length > 230) continue;
-      // open water in front of the main iceberg, where it is mirrored
       const pool = sstep(0.37, 0.22, Math.abs(x - 0.52 + 0.1 * n1(dep * 130, 908))) * sstep(0.026, 0.034, dep) * sstep(0.1, 0.07, dep);
       if (r() < pool * 0.93 || (dep > 0.016 && dep < 0.036 && Math.abs(x - 0.52) < 0.37 + 0.12 * r())) continue;
       const c = ground(x, HZ + dep, asp), R = rs * c[1] / (F * asp);
@@ -444,7 +423,6 @@
       for (let k = 0; k < n; k++) {
         const th = k / n * Math.PI * 2, dx = Math.cos(th), dz = Math.sin(th);
         let m = 9e9;
-        // broken along a few straight fractures
         for (const [fa, fd] of sides) { const co = Math.cos(th - fa); if (co > 0.05) m = Math.min(m, q.R * fd / co); }
         for (const p of seeds) {
           if (p === q) continue;
@@ -456,10 +434,8 @@
         for (const b of big) m = Math.min(m, rayHit(q.c, dx, dz, b.o) - gap - 0.012 * q.c[1]);
         rr[k] = Math.max(m, q.R * 0.08);
       }
-      // a piece squeezed into a sliver looks like a scrap of paper, so let it go
       const lo = Math.min(...rr);
       if (lo < 0.3 * rr.reduce((a, v) => a + v, 0) / n) return null;
-      // worn corners
       const win = Math.round(n * 0.03), sm = Array.from(rr, (_, k) => { let a = 0; for (let e = -win; e <= win; e++) a += rr[(k + e + n) % n]; return a / (2 * win + 1); });
       const o = sm.map((m, k) => { const th = k / n * Math.PI * 2; return [q.c[0] + m * Math.cos(th), Math.max(0.9, q.c[1] + m * Math.sin(th))]; });
       return { o: rough(o, q.R, 400 + i * 5, 2), z: q.c[1], t: Math.min(0.03, 0.005 + q.R * 0.13) * (0.7 + 0.6 * r()), size: q.R, shift: 0.7 * r() - 0.35 };
@@ -467,8 +443,8 @@
     return { small, big };
   }
 
-  // Wind ridges: centre in fractions of the frame, half length and depth on the ground, strength, bend.
-  // Two loose groups and one ridge apart, with open snow between.
+  // [centre x, centre y, half length, half depth, strength, bend]. The centre is in fractions of the frame, length and depth
+  // are in ground units.
   const RIDGES = [
     [0.66, 0.622, 0.52, 0.13, 0.5, 0.06], [0.86, 0.645, 0.2, 0.08, 0.42, -0.05], [0.48, 0.664, 0.17, 0.07, 0.38, 0.05],
     [0.07, 0.752, 0.24, 0.1, 0.46, -0.07],
@@ -485,9 +461,7 @@
         for (let c = 0; c < cols; c++) {
           const X = ((c + 0.5) / cols - 0.5) * 1.8 * Z / (F * asp), s = ((X - cx) * ca + (Z - cz) * sa) / L;
           if (s <= -1 || s >= 1) continue;
-          // blunt towards the wind, drawn out to a tail behind
           const body = sstep(-1, -0.3, s) * sstep(1, -0.3, s), d = L * bend * s * s + 0.16 * D * n1(s * 2.3, 630 + i) - (Z - cz) * ca + (X - cx) * sa, e = D * (0.25 + 0.75 * body);
-          // the sun stands behind the ridge: a crisp crest, with shade that fades towards the eye
           if (Math.abs(d) < 5 * e) S[j * cols + c] += amp * (P === NIGHT ? 0.85 : 1) * body * lerp(0.5 * Math.exp(Math.min(d, 0) / (1.4 * e)), -Math.exp(-Math.max(d, 0) / e), sstep(-soft, soft, d));
         }
       }
@@ -517,7 +491,7 @@
       ctx.beginPath();
       ctx.rect(0, 0, w, h);
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
-      // no star shows through the moon's night side
+      // moonFace is translucent on the night side; clip the stars out of the disc.
       ctx.clip('evenodd');
       stars(ctx, w, h, S, 501, 190, 0, 0.29, '#EEF0FF', 0.75);
       ctx.restore();
@@ -539,7 +513,6 @@
     ctx.fillRect(0, hz * h, w, h - hz * h);
     eglow(ctx, sx, (hz + 0.002) * h, 0.5 * w, 0.05 * h, dark ? '#E8A6BC' : '#FCF3EB', dark ? 0.35 : 0.6);
 
-    // less contrast under the messages, where the only water is in the cracks
     const calm = { ...P }, lift = dark ? 0.45 : 0.3;
     for (const q of ['wall', 'wallHi', 'wallLo', 'dark']) calm[q] = mix(P[q], P.snow, 0.3);
     ctx.fillStyle = vlin(ctx, 0.57 * h, h, [[0, P.snow, 0], [0.1, P.snow, lift], [0.8, P.snow, lift], [1, P.snow, 0.5 * lift]]);
@@ -564,9 +537,7 @@
     ctx.fillRect(0, (hz - 0.035) * h, w, 0.065 * h);
 
     const m = sculpt(MAIN, 1000, P), bx = 0.17 * w, by = 0.43 * h, bw = 0.7 * w;
-    // mirror image, broken into drifting rows
     const rh = 0.17 * h, rc = mk(w, rh), rg = rc.getContext('2d'), rows = 150, mtop = m.top + 2 * m.low, mh = mtop * bw, mc = mk(m.w * bw, mh), mg = mc.getContext('2d');
-    // every column is mirrored at its own waterline
     const ms = mk(m.c.width, Math.round(mtop / m.px)), mq = ms.getContext('2d');
     m.base.forEach((v, i) => mq.drawImage(m.c, i, 0, 1, m.c.height, i, 2 * (m.low + v) / m.px, 1, m.c.height));
     mg.imageSmoothingQuality = 'high';

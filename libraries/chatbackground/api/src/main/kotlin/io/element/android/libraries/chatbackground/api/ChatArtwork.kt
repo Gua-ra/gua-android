@@ -9,10 +9,7 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/**
- * In gallery order, as in manifest.json, with the same ids, bubbles, anchors and fallbacks as iOS.
- * Whether an artwork is live comes from here, never from the wire.
- */
+/** Order, IDs, bubbles, anchors and fallbacks must match manifest.json and iOS. */
 enum class ChatArtwork(
     val id: String,
     val section: ChatArtworkSection,
@@ -20,20 +17,18 @@ enum class ChatArtwork(
     @StringRes val nameRes: Int,
     val bubble: ChatBubbleColor,
     val bubbleDark: ChatBubbleColor,
-    /** The point of the image that stays on screen when it is cropped. */
+    /** Focal point for aspect-fill cropping, as fractions of the image from the top left. */
     val anchor: UnitPoint,
-    /** What builds without this artwork show instead. It never changes once shipped. */
+    /** Sent in the event for clients that do not support this artwork. Must not change after release. */
     val fallbackPreset: ChatBackgroundPreset,
-    /** The shader time the stills show, where a live artwork's animation starts. */
+    /** Shader time, in seconds, of the static images and of the first animated frame. */
     val stillTime: Float = 0f,
-    /** A live artwork whose shader samples a painted picture, with one for each appearance. */
+    /** The shader samples a background image (plate), with one file per appearance. */
     val hasPlate: Boolean = false,
-    /** Non-null exactly for photos. Without a [creditDark] it covers the dark file too. */
     private val credit: ChatPhotoCredit? = null,
-    /** A photo with a file for each appearance, as drawn artworks have. */
     val isPhotoPair: Boolean = false,
     private val creditDark: ChatPhotoCredit? = null,
-    /** Its file comes from the private licensed-asset store, so only official builds have it. */
+    /** The file comes from the private licensed-asset store and exists only in official builds. */
     val isRestricted: Boolean = false,
 ) {
     GlassDrops(
@@ -570,7 +565,6 @@ enum class ChatArtwork(
 
     fun file(isLight: Boolean): String = if (isLight) lightFile else darkFile
 
-    /** The credit of the [file] shown in the same appearance. */
     fun credit(isLight: Boolean): ChatPhotoCredit? = if (isLight) credit else creditDark ?: credit
 
     val shaderFile: String? get() = if (isLive) "$id.agsl" else null
@@ -584,7 +578,7 @@ enum class ChatArtwork(
         const val ASSETS_FOLDER = "wallpapers"
         const val NOISE_FILE = "noise.webp"
 
-        /** Retired ids that stored themes still hold, each with the artwork that replaced it. They must match the manifest's. */
+        /** Maps retired artwork IDs in stored themes to their replacements. Must match the aliases in manifest.json. */
         val aliases: Map<String, ChatArtwork> = mapOf(
             "photo-lencois-dunes" to PhotoLencoisLagoon,
             "photo-yukon-sun" to PhotoYukonTrail,
@@ -595,7 +589,6 @@ enum class ChatArtwork(
             "currents-live" to Currents,
         )
 
-        /** Also finds the artwork of a retired id. */
         fun fromId(id: String?): ChatArtwork? = entries.firstOrNull { it.id == id } ?: aliases[id]
 
         val photos: List<ChatArtwork> = entries.filter { it.isPhoto }

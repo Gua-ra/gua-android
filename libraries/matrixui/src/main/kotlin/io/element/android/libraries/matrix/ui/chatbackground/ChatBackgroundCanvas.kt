@@ -80,11 +80,6 @@ fun rememberChatBackgroundTransition(background: ChatBackground): Transition<Cha
 val Transition<ChatBackground>.isShowingBackground: Boolean
     get() = currentState != ChatBackground.None || targetState != ChatBackground.None
 
-/**
- * A live artwork animates with [live] cues, or as one of a screen's [thumbnails].
- * Without either it shows its still.
- * With [loadsBothAppearances] a photo pair's other file loads too, so a light and dark toggle shows it at once.
- */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun ChatBackgroundCanvas(
@@ -192,14 +187,14 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
         if (!hasFailed) {
             val context = LocalContext.current
             val request = remember(photo.url, widthPx, heightPx) {
-                // Downloaded to a file, not into memory, so Coil decodes it downsampled; the declared size is not trusted.
+                // The declared size is untrusted. Fetching a file lets Coil downsample while decoding, without loading the original into memory.
                 val kind = MediaRequestData.Kind.File(
                     fileName = "chat-background",
                     mimeType = photo.mimetype,
                     maxBytes = ChatBackground.Photo.MAX_SIZE,
                     maxPixelEdge = MAX_SOURCE_EDGE_PX,
                 )
-                // The personal default's photo can be a file kept on this device.
+                // The personal default theme can reference a local file.
                 val data = if (photo.url.startsWith(FILE_URL_PREFIX)) {
                     File(photo.url.removePrefix(FILE_URL_PREFIX))
                 } else {
@@ -208,7 +203,7 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                 ImageRequest.Builder(context)
                     .data(data)
                     .size(widthPx, heightPx)
-                    // Another member's photo must decode as a still raster, never as SVG or an endless animation.
+                    // Decode untrusted images as static bitmaps only, without support for SVG or animation.
                     .decoderFactory(BitmapFactoryDecoder.Factory())
                     .build()
             }
@@ -226,12 +221,11 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
     }
 }
 
-/** With [ContentScale.Crop], a photo overflowing by `o` on an axis is offset by `-o × align / 1000` as on iOS, never mirrored for right-to-left. */
+/** A photo that overflows the view by `o` is offset by `-o × align / 1000`, as on iOS. Not mirrored in right-to-left layouts. */
 fun chatBackgroundPhotoAlignment(alignX: Int, alignY: Int) = chatBackgroundAlignment(
     UnitPoint(alignX.toFloat() / ChatBackground.Photo.MAX_ALIGN, alignY.toFloat() / ChatBackground.Photo.MAX_ALIGN)
 )
 
-/** With [ContentScale.Crop], the image's [anchor] lands on the same point of the frame, so it stays on screen. */
 fun chatBackgroundAlignment(anchor: UnitPoint) = BiasAbsoluteAlignment(
     horizontalBias = anchor.x * 2 - 1,
     verticalBias = anchor.y * 2 - 1,

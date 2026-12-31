@@ -57,7 +57,7 @@ internal const val LIVE_STILL_HEIGHT = 2796f
 /** Declared only by the shaders of artworks with a plate. */
 private const val PLATE_UNIFORM = "u_plate"
 
-/** Every live shader's float uniforms, with their counts. */
+/** Component count of each float uniform. */
 internal val LIVE_WALLPAPER_UNIFORMS = mapOf(
     "u_res" to 2,
     "u_time" to 1,
@@ -67,10 +67,6 @@ internal val LIVE_WALLPAPER_UNIFORMS = mapOf(
     "u_origin" to 2,
 )
 
-/**
- * Shows [still] until the shader has drawn its first frame, which waits for the plate if the artwork has one, and whenever [motion] asks
- * for it. With a [parallax] the shader applies the tilt itself, so the live view never moves.
- */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 internal fun LiveArt(
@@ -82,12 +78,12 @@ internal fun LiveArt(
 ) {
     val context = LocalContext.current
     val shader by produceState<LiveWallpaperShader?>(initialValue = null, artwork) {
-        // Test harnesses that stop infinite animations never get the shader, so tests see the still.
+        // Test harnesses that disable infinite animations show only the still.
         if (coroutineContext[InfiniteAnimationPolicy] != null) return@produceState
         value = LiveWallpaperShaders.get(context, artwork)
     }
     val readyShader = shader
-    // A plate can still fail once the shader has compiled.
+    // Plate loading can fail after the shader has compiled, which marks the artwork unavailable.
     if (readyShader == null || !LiveWallpaperSession.isAvailable(artwork)) {
         still()
     } else {
@@ -124,13 +120,11 @@ private fun RunningLiveArt(
     }
     val showsShader = motion != WallpaperMotion.Still && (plate != null || !artwork.hasPlate)
     var hasDrawn by remember(showsShader) { mutableStateOf(false) }
-    // A new clock each time the shader replaces the still, so its first frame is the still again.
+    // Restarts at the still's time, because the first live frame must match the still.
     val clock = remember(showsShader) { LiveWallpaperClock(artwork.stillTime) }
     val showsStill = liveArtShowsStill(motion, hasDrawn, clock.isNearRestart)
     Box(modifier = Modifier.fillMaxSize()) {
-        // Kept under a plate, so a new appearance shows its still at once while its plate loads.
         if (artwork.hasPlate || showsStill) {
-            // A still that is not placed is not drawn and does not follow the tilt.
             Box(modifier = Modifier.placedIf(showsStill)) { still() }
         }
         if (showsShader) {
@@ -152,7 +146,6 @@ private fun Modifier.placedIf(isPlaced: Boolean): Modifier = layout { measurable
     layout(placeable.width, placeable.height) { if (isPlaced) placeable.place(0, 0) }
 }
 
-/** Null until the current appearance's plate has loaded. A new size keeps the old plate until its own has loaded. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun rememberLiveWallpaperPlate(shader: LiveWallpaperShader, artwork: ChatArtwork, frame: Size): LiveWallpaperPlate? {
@@ -166,7 +159,7 @@ private fun rememberLiveWallpaperPlate(shader: LiveWallpaperShader, artwork: Cha
     return plate
 }
 
-/** The compiled shader is kept for the session and holds on to the last plate it was given, so a plate's owner takes it back on leaving. */
+/** Releases the plate when the caller leaves the composition. The cached shader would otherwise retain its bitmap. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 internal fun ReleasePlateEffect(shader: LiveWallpaperShader) {
@@ -210,13 +203,12 @@ private fun LiveArtLayer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // An offscreen layer caches the frame, so the shader runs once per wallpaper frame, not on every redraw while the timeline scrolls.
+            // The offscreen layer caches the rendered frame, avoiding shader execution when the timeline scrolls.
             .graphicsLayer {
                 alpha = clock.opacity
                 clip = true
                 compositingStrategy = CompositingStrategy.Offscreen
             }
-            // The live view's own grain, which stays put; the still's grain moves with the still. Inside the layer, so it fades with the frame.
             .wallpaperGrain(rememberWallpaperGrain())
             .drawBehind {
                 val frame = liveWallpaperFrame(size, anchor, shift)
@@ -236,15 +228,15 @@ internal fun DrawScope.drawLiveWallpaper(
     isDark: Boolean,
 ) {
     with(shader.runtimeShader) {
-        // The brush covers the whole frame, and fragCoord is relative to its top left, so u_res is the frame's size.
+        // fragCoord is relative to the top left of the brush, which covers the whole frame.
         setFloatUniform("u_res", frame.width, frame.height)
-        // The shaders keep the send effect, which stays off: no pulse, and (0, 0) is each shader's default spot, as in the stills.
+        // u_origin (0, 0) selects the shader's default position; u_pulse 0 disables the send effect.
         setFloatUniform("u_origin", 0f, 0f)
         setFloatUniform("u_time", time)
         setFloatUniform("u_dark", if (isDark) 1f else 0f)
         setFloatUniform("u_pulse", 0f)
         setFloatUniform("u_tilt", tilt.x, tilt.y)
-        // A buffer keeps the picture's stored values, which the shaders work on.
+        // setInputBuffer bypasses colour management. The shaders expect the stored pixel values.
         if (plate != null) setInputBuffer(PLATE_UNIFORM, plate.shaderOver(frame.size))
     }
     translate(left = frame.left, top = frame.top) {
@@ -252,10 +244,7 @@ internal fun DrawScope.drawLiveWallpaper(
     }
 }
 
-/**
- * The still's full frame over [viewSize] grown by [shift] on every side, cropped around [anchor] as the still is. The shaders scale with
- * `u_res`, so drawing over this frame rather than the view keeps the first live frame identical to the still on any screen shape.
- */
+/** Returns the still's rectangle in view coordinates. The shaders scale with `u_res` and match the still only over the same rectangle. */
 internal fun liveWallpaperFrame(viewSize: Size, anchor: UnitPoint, shift: Float = 0f): Rect {
     val frame = wallpaperStillRect(
         viewWidth = viewSize.width.toDouble(),
@@ -267,7 +256,7 @@ internal fun liveWallpaperFrame(viewSize: Size, anchor: UnitPoint, shift: Float 
     return Rect(Offset(frame.left.toFloat(), frame.top.toFloat()), Size(frame.width.toFloat(), frame.height.toFloat()))
 }
 
-/** Each draw sets the uniforms and the plate just before drawing, so screens can share one shader. */
+/** Shared by all screens. Set the uniforms and the plate immediately before each draw. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal data class LiveWallpaperShader(val runtimeShader: RuntimeShader, val brush: ShaderBrush) {
     fun releasePlate() = runtimeShader.setInputBuffer(PLATE_UNIFORM, BitmapShader(createBitmap(1, 1), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
@@ -278,10 +267,6 @@ internal object LiveWallpaperShaders {
     private val shaders = ConcurrentHashMap<ChatArtwork, LiveWallpaperShader>()
     private val compiling = Mutex()
 
-    /**
-     * Compiled on first use, one at a time. Null if that fails; a failure is logged once and never retried.
-     * Thumbnails ask for one shader at a time, so the chat and the preview wait for at most the one being compiled.
-     */
     suspend fun get(context: Context, artwork: ChatArtwork): LiveWallpaperShader? = shaders[artwork] ?: compiling.withLock {
         shaders[artwork] ?: withContext(Dispatchers.Default) { compile(context, artwork) }
     }

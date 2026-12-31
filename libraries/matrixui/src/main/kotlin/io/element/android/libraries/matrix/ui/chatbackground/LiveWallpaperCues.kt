@@ -12,21 +12,15 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 
-/**
- * A chat background drawn without cues shows its still, as tiles and pickers do.
- *
- * @property isCovered a sheet, a dialog or the message menu covers the wallpaper, or the top bar and the composer leave the chat
- * no room, so it pauses.
- */
 @Immutable
 data class LiveWallpaperCues(
     val isCovered: Boolean = false,
 )
 
-/** True while an overlay such as the media viewer hides the screen but leaves it resumed, so live wallpapers under it pause. */
+/** True while an overlay hides a screen that remains resumed. */
 val LocalLiveWallpaperHidden = compositionLocalOf { false }
 
-/** Lets tests read the cues a chat background was drawn with; accessibility services ignore it. */
+/** For tests only; accessibility services ignore custom keys. */
 val LiveWallpaperCuesKey = SemanticsPropertyKey<LiveWallpaperCues>("LiveWallpaperCues")
 
 internal var SemanticsPropertyReceiver.liveWallpaperCues by LiveWallpaperCuesKey

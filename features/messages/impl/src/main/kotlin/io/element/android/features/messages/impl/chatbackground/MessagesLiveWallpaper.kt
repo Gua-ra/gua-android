@@ -40,7 +40,7 @@ internal fun MessagesState.isTimelineCovered(): Boolean {
         isDialogShown()
 }
 
-/** Misses the end-poll confirmation and the member moderation sheet, whose state is not in [MessagesState]. */
+/** Excludes the end-poll confirmation and the member moderation sheet. [MessagesState] does not expose their visibility. */
 private fun MessagesState.isDialogShown(): Boolean {
     return redactEventAction is MessagesState.ConfirmingRedaction ||
         showReinvitePrompt ||
@@ -51,12 +51,11 @@ private fun MessagesState.isDialogShown(): Boolean {
         voiceMessageComposerState.showSendFailureDialog
 }
 
-/** Pauses live wallpapers in [content] while [overlay] shows a screen, such as the media viewer, that leaves the chat under it resumed. */
+/** An [Overlay] does not pause the chat below it. Live wallpapers must be paused explicitly. */
 @Composable
 internal fun <T : Any> PauseLiveWallpapersUnder(overlay: Overlay<T>, content: @Composable () -> Unit) {
     val elements by overlay.elements.collectAsState()
     CompositionLocalProvider(LocalLiveWallpaperHidden provides elements.isOverlayShown(), content = content)
 }
 
-/** A screen on its way out of the overlay no longer hides the chat. */
 internal fun <T> NavElements<T, BackStack.State>.isOverlayShown(): Boolean = any { it.targetState == BackStack.State.ACTIVE }

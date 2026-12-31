@@ -246,7 +246,6 @@ private fun ChatThemeOptionsCard(state: ChatThemeState) {
         shape = RoundedCornerShape(12.dp),
     ) {
         Column {
-            // Under large text the second button wraps below the first.
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -302,7 +301,6 @@ internal fun ChatThemeNote(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The notes and captions of the chat theme screens, a step lighter than textSecondary in dark mode only. */
 @OptIn(CoreColorToken::class)
 internal val SemanticColors.guaThemeSecondaryText: Color
     get() = if (isLight) textSecondary else DarkColorTokens.colorGray1000

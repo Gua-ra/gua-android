@@ -16,19 +16,19 @@ private const val VSYNC_60_HZ = 16_666_667L
 
 class WallpaperFrameWatchdogTest {
     @Test
-    fun `frames on budget never trip it`() {
+    fun `frames within the budget do not trip the watchdog`() {
         assertThat(WallpaperFrameWatchdog().drawFrames(List(300) { 33 * MS })).isFalse()
     }
 
     @Test
-    fun `slow frames trip it as soon as the window holds 10 of them`() {
+    fun `slow frames trip the watchdog as soon as the window contains 10 frames`() {
         val watchdog = WallpaperFrameWatchdog()
         assertThat(watchdog.drawFrames(listOf(33 * MS) + List(WATCHDOG_MINIMUM_FRAMES - 1) { 60 * MS })).isFalse()
         assertThat(watchdog.onFrame(33 * MS + WATCHDOG_MINIMUM_FRAMES * 60 * MS)).isTrue()
     }
 
     @Test
-    fun `the first interval of a run is not in the window`() {
+    fun `the first interval of a run is not measured`() {
         val compile = 400 * MS
         val janky = listOf(60 * MS) + List(8) { 33 * MS }
         assertThat(WallpaperFrameWatchdog().drawFrames(listOf(compile) + janky + List(60) { 33 * MS })).isFalse()
@@ -43,7 +43,7 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `a single long stall does not trip it`() {
+    fun `a single long stall does not trip the watchdog`() {
         listOf(500 * MS, 1_500 * MS, 3_000 * MS).forEach { stall ->
             val frames = List(60) { 33 * MS } + stall + List(60) { 33 * MS }
             assertThat(WallpaperFrameWatchdog().drawFrames(frames)).isFalse()
@@ -51,7 +51,7 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `one long stall among good frames does not trip it with too few frames for the percentile`() {
+    fun `a single stall does not trip the watchdog when the window has too few frames for the percentile`() {
         listOf(1_500 * MS, 1_900 * MS).forEach { stall ->
             val watchdog = WallpaperFrameWatchdog(fps = 15)
             assertThat(watchdog.drawFrames(List(60) { 67 * MS } + stall + List(60) { 67 * MS })).isFalse()
@@ -59,10 +59,9 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `steady frames too slow to reach 10 in the window trip it once they fill 2 seconds`() {
+    fun `steady slow frames below the minimum count trip the watchdog when the window is full`() {
         listOf(250 * MS to 8, 500 * MS to 4, 666 * MS to 4).forEach { (duration, framesToFill) ->
             listOf(LIVE_WALLPAPER_FPS, LIVE_THUMBNAIL_FPS).forEach { fps ->
-                // The interval before the window does not count.
                 assertWithMessage("$duration").that(WallpaperFrameWatchdog(fps).drawFrames(List(framesToFill) { duration })).isFalse()
                 assertWithMessage("$duration").that(WallpaperFrameWatchdog(fps).drawFrames(List(framesToFill + 1) { duration })).isTrue()
             }
@@ -70,7 +69,7 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `two frames in 2 seconds are too few to judge`() {
+    fun `a window with two frames is not evaluated`() {
         assertThat(WallpaperFrameWatchdog().drawFrames(List(10) { 1_000 * MS })).isFalse()
     }
 
@@ -81,7 +80,7 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `it trips when more than a tenth of the frames in the window are slow`() {
+    fun `the watchdog trips when more than 10 percent of the frames in the window are slow`() {
         val rarelySlow = List(20) { index -> if (index == 0) VSYNC_60_HZ * 4 else VSYNC_60_HZ * 2 }
         assertThat(WallpaperFrameWatchdog().drawFrames(List(10) { rarelySlow }.flatten())).isFalse()
         val oftenSlow = List(4) { index -> if (index == 0) VSYNC_60_HZ * 4 else VSYNC_60_HZ * 2 }
@@ -89,7 +88,7 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `frames one 60 Hz vsync late do not trip it, whatever the panel's exact period`() {
+    fun `frames delayed by one vsync on a 60 Hz display do not trip the watchdog`() {
         listOf(VSYNC_60_HZ, 16_683_350L, 16_700_000L).forEach { vsync ->
             assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { vsync * 3 })).isFalse()
         }
@@ -97,12 +96,12 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `frames two 60 Hz vsyncs late trip it`() {
+    fun `frames delayed by two vsyncs on a 60 Hz display trip the watchdog`() {
         assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { VSYNC_60_HZ * 4 })).isTrue()
     }
 
     @Test
-    fun `frames of 54 ms do not trip it and frames over 54 ms do`() {
+    fun `only frames longer than 54 ms trip the watchdog at 30 fps`() {
         assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { 53_999_999L })).isFalse()
         assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { 54_000_000L })).isFalse()
         assertThat(WallpaperFrameWatchdog().drawFrames(List(150) { 54_000_001L })).isTrue()
@@ -110,21 +109,20 @@ class WallpaperFrameWatchdogTest {
     }
 
     @Test
-    fun `at 15 fps frames of 104 ms do not trip it and frames over 104 ms do`() {
+    fun `only frames longer than 104 ms trip the watchdog at 15 fps`() {
         assertThat(WallpaperFrameWatchdog(fps = 15).drawFrames(List(150) { VSYNC_60_HZ * 4 })).isFalse()
         assertThat(WallpaperFrameWatchdog(fps = 15).drawFrames(List(150) { 104_000_000L })).isFalse()
         assertThat(WallpaperFrameWatchdog(fps = 15).drawFrames(List(WATCHDOG_MINIMUM_FRAMES + 1) { 104_000_001L })).isTrue()
     }
 
     @Test
-    fun `once tripped it stays tripped`() {
+    fun `the watchdog stays tripped after the frame rate recovers`() {
         val watchdog = WallpaperFrameWatchdog()
         watchdog.drawFrames(List(60) { 100 * MS })
         assertThat(watchdog.hasTripped).isTrue()
         assertThat(watchdog.drawFrames(List(300) { 33 * MS }, startNanos = 6_000 * MS)).isTrue()
     }
 
-    /** Draws a first frame at [startNanos], then one frame after each duration; returns the last verdict. */
     private fun WallpaperFrameWatchdog.drawFrames(durations: List<Long>, startNanos: Long = 0): Boolean {
         var now = startNanos
         var tripped = onFrame(now)

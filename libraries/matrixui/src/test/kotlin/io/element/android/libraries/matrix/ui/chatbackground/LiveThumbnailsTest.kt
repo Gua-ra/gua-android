@@ -40,21 +40,19 @@ class LiveThumbnailsTest {
     fun tearDown() = LiveWallpaperSession.reset()
 
     @Test
-    fun `a tile counts as visible from half of its area inside the viewport`() {
-        // The viewport starts under a bar of 200 px, so a tile at 0 has half of its height behind it.
+    fun `a tile is visible when at least half of its area is inside the viewport`() {
         assertThat(isInView(IntOffset(0, 0))).isTrue()
         assertThat(isInView(IntOffset(0, -1))).isFalse()
         assertThat(isInView(IntOffset(0, 2000))).isTrue()
         assertThat(isInView(IntOffset(0, 2001))).isFalse()
         assertThat(isInView(IntOffset(-100, 1000))).isTrue()
         assertThat(isInView(IntOffset(-101, 1000))).isFalse()
-        // Over half of each side shows, but not half of the area.
         assertThat(isInView(IntOffset(-60, 1940))).isFalse()
         assertThat(isInView(IntOffset(0, 5000))).isFalse()
     }
 
     @Test
-    fun `the tiles nearest the centre of the viewport come first, and the gallery's order breaks a tie`() {
+    fun `tiles are ordered by distance from the viewport centre, with ties resolved in gallery order`() {
         val centre = IntOffset(400, 1000)
         val sides = listOf(IntOffset(200, 1000), IntOffset(600, 1000))
         val rows = listOf(IntOffset(400, 400), IntOffset(400, 1600))
@@ -65,7 +63,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `tiles start one at a time from the centre, each once the one before it has drawn`() = runThumbnailsTest {
+    fun `tiles start one at a time from the centre, each after the previous one has rendered`() = runThumbnailsTest {
         val far = addTile(ChatArtwork.Silk, IntOffset(0, 1000))
         val near = addTile(ChatArtwork.GlassDrops, IntOffset(400, 1000))
         val next = addTile(ChatArtwork.GlassDrops, IntOffset(600, 1000))
@@ -81,7 +79,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `nothing starts while the screen scrolls, and a running tile keeps going`() = runThumbnailsTest {
+    fun `no tile starts during a scroll while running tiles continue`() = runThumbnailsTest {
         val running = addTile(ChatArtwork.Silk, IntOffset(400, 1000))
         run()
         draw()
@@ -97,7 +95,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a scroll that begins while a tile loads keeps it from starting until the scroll ends`() = runThumbnailsTest {
+    fun `a tile still loading when a scroll begins starts after the scroll ends`() = runThumbnailsTest {
         val tile = addTile(ChatArtwork.Silk, IntOffset(400, 1000))
         val loading = CompletableDeferred<Unit>().also { loadGate = it }
         run()
@@ -110,7 +108,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a tile below half visible holds its frame, and goes on from it once half visible again, also during a scroll`() = runThumbnailsTest {
+    fun `a tile less than half visible holds its frame and resumes from it, including during a scroll`() = runThumbnailsTest {
         val tile = addTile(ChatArtwork.GlassDropsBlue, IntOffset(400, 1000))
         val other = addTile(ChatArtwork.Silk, IntOffset(600, 1000))
         run()
@@ -132,7 +130,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a tile lets go of its run once none of it shows, also during a scroll, and starts again from the still`() = runThumbnailsTest {
+    fun `a tile scrolled out of the viewport releases its run during the scroll and later restarts from the still`() = runThumbnailsTest {
         val tile = addTile(ChatArtwork.GlassDropsBlue, IntOffset(400, 1000))
         run()
         draw()
@@ -153,7 +151,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a tile that leaves the screen lets go of its run`() = runThumbnailsTest {
+    fun `removing a tile releases its run`() = runThumbnailsTest {
         val tile = addTile(ChatArtwork.Silk, IntOffset(400, 1000))
         run()
         draw()
@@ -164,7 +162,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a pause holds the frame and starts nothing, and the time paused does not count`() = runThumbnailsTest {
+    fun `a pause holds the frame, starts no tiles and is excluded from the elapsed time`() = runThumbnailsTest {
         val tile = addTile(ChatArtwork.Silk, IntOffset(400, 1000))
         run()
         draw()
@@ -185,7 +183,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a still condition shows every still, and the tiles start again after it`() = runThumbnailsTest {
+    fun `every tile falls back to its still in the Still state and restarts when animation resumes`() = runThumbnailsTest {
         val tiles = listOf(addTile(ChatArtwork.Silk, IntOffset(400, 1000)), addTile(ChatArtwork.GlassDrops, IntOffset(600, 1000)))
         run()
         repeat(2) { draw() }
@@ -199,14 +197,13 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `the tiles draw at 15 fps together on 60, 90 and 120 Hz displays`() {
+    fun `tiles render in sync at 15 fps on 60, 90 and 120 Hz displays`() {
         listOf(VSYNC_60_HZ to 4, 11_111_111L to 6, 8_333_333L to 8).forEach { (vsync, vsyncsPerFrame) ->
             runThumbnailsTest {
                 val first = addTile(ChatArtwork.Silk, IntOffset(400, 1000))
                 val second = addTile(ChatArtwork.GlassDropsBlue, IntOffset(600, 1000))
                 run()
                 frameNanos(0)
-                // The second one starts between two frames.
                 draw()
                 val drawn = (1..vsyncsPerFrame * 4).filter { index ->
                     val before = live().map { it.run!!.clock.time }
@@ -215,14 +212,14 @@ class LiveThumbnailsTest {
                 }
                 assertWithMessage("$vsync").that(drawn).isEqualTo((1..4).map { it * vsyncsPerFrame })
                 assertThat(first.run!!.clock.time - ChatArtwork.Silk.stillTime).isWithin(1e-3f).of(4 * vsyncsPerFrame * vsync / 1e9f)
-                // Its clock counts from its own first frame.
+                // The second clock starts one frame later.
                 assertThat(second.run!!.clock.time - ChatArtwork.GlassDropsBlue.stillTime).isWithin(1e-3f).of(3 * vsyncsPerFrame * vsync / 1e9f)
             }
         }
     }
 
     @Test
-    fun `at most 16 tiles run, the nearest ones, and a scroll past the limit stops none of those still in view`() = runThumbnailsTest {
+    fun `only the 16 nearest tiles run, and a scroll does not stop running tiles that remain visible`() = runThumbnailsTest {
         val tiles = (0 until 20).map { index -> addTile(ChatArtwork.Silk, IntOffset(400, 1000), size = IntSize(200, 400 + 2 * index)) }
         run()
         repeat(20) { draw() }
@@ -237,7 +234,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `a held tile leaves its place to the next one, and takes one again when it comes back during a scroll`() = runThumbnailsTest {
+    fun `a held tile yields its slot to the next one and regains a slot when visible again during a scroll`() = runThumbnailsTest {
         val tiles = (0 until 17).map { index -> addTile(ChatArtwork.Silk, IntOffset(400, 1000), size = IntSize(200, 400 + 2 * index)) }
         run()
         repeat(16) { draw() }
@@ -251,7 +248,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `slow frames stop the thumbnails for the session, not the chat's wallpaper`() = runThumbnailsTest {
+    fun `slow frames disable the thumbnails for the session without affecting the chat wallpaper`() = runThumbnailsTest {
         addTile(ChatArtwork.Silk, IntOffset(400, 1000))
         run()
         draw()
@@ -263,10 +260,10 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `frames that starting tiles hold up are not slow frames`() = runThumbnailsTest {
+    fun `frame delays caused by starting tiles are not measured as slow frames`() = runThumbnailsTest {
         val tiles = (0 until 8).map { addTile(ChatArtwork.Silk, IntOffset(400, 1000 + it)) }
         run()
-        // Each start holds up the next two frames, so without a new window they would all be slow.
+        // Each start delays the next two frames. Without restarting the measurement, every frame would be slow.
         repeat(16) { index ->
             if (index % 2 == 0) draw()
             frame(index * 150L)
@@ -277,7 +274,7 @@ class LiveThumbnailsTest {
     }
 
     @Test
-    fun `an artwork that fails keeps its still and does not hold up the others`() = runThumbnailsTest {
+    fun `an artwork that fails to load keeps its still and does not block other tiles`() = runThumbnailsTest {
         val broken = addTile(ChatArtwork.Silk, IntOffset(400, 1000))
         val sameArtwork = addTile(ChatArtwork.Silk, IntOffset(600, 1000))
         val other = addTile(ChatArtwork.GlassDrops, IntOffset(0, 1000))
@@ -295,7 +292,6 @@ class LiveThumbnailsTest {
     private fun runThumbnailsTest(block: suspend Harness.() -> Unit) = runTest { Harness(this).block() }
 }
 
-/** Stands in for the screen and the display: tiles draw and frames pass only when a test says so. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private class Harness(private val scope: TestScope) {
     var motion by mutableStateOf(WallpaperMotion.Animating)
@@ -341,7 +337,7 @@ private class Harness(private val scope: TestScope) {
 
     fun live() = bounds.keys.filter { it.run != null }
 
-    /** The tiles that two frames move. The first one is only where a held tile's clock starts again. */
+    /** The first frame resumes the clocks of held tiles without advancing their time. */
     fun moving(atMillis: Long): List<LiveThumbnailTile> {
         frame(atMillis)
         val before = live().associateWith { it.run!!.clock.time }
@@ -354,7 +350,6 @@ private class Harness(private val scope: TestScope) {
         settle()
     }
 
-    /** Every live tile draws. */
     fun draw() = set { live().forEach { it.run!!.hasDrawn = true } }
 
     fun frame(timeMillis: Long) = frameNanos(timeMillis * MS)
@@ -364,7 +359,7 @@ private class Harness(private val scope: TestScope) {
         settle()
     }
 
-    /** A coroutine's own writes notify the others only once they are applied. */
+    /** Snapshot writes reach snapshotFlow only after they are applied. */
     fun settle() = repeat(3) {
         Snapshot.sendApplyNotifications()
         scope.runCurrent()

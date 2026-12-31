@@ -5,9 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Ports the Lab's live GLSL shaders to MSL (iOS, compiled at runtime) and AGSL (Android 13+).
+// Ports the live GLSL shaders to MSL (iOS) and AGSL (Android 13+). README.md documents the contract.
 // Usage: node tools/wallpapers/shaders/generate.mjs --ios <gua-ios checkout> --android <gua-android checkout> [--lab <Lab .html or folder of module .js files>]
-// The contract both apps rely on (entry points, uniforms, buffer layout) is in README.md next to this file.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +16,7 @@ import { artShader, artSource, withLabExports } from '../art.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-// The live rows of the shared catalog, in catalog order: { id (wire id), lab (Lab id), or art (module in ../art/) }.
+/** id is the wire ID, lab the ID in the Lab and art the name of a module in ../art/. */
 export const LIVE_ARTWORKS = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'artworks.json'), 'utf8'))
   .artworks.filter((a) => a.live).map((a) => ({ id: a.id, lab: a.lab, art: a.art }));
 
@@ -55,7 +54,7 @@ const HOSKINS_MIT = [
 const HASH_FUNCTIONS = new Set(['hash12', 'hash22']);
 const HOSKINS_BLOCK = `/*\n${HOSKINS_MIT.map((l) => (l ? ` * ${l}` : ' *')).join('\n')}\n */`;
 
-// Metal leaves mix() undefined outside 0..1, so the ramp is written out.
+// dotScale() does not use mix(), because its ramp extends beyond 0..1, where mix() is undefined in Metal.
 const DOT_SIZE_GLSL = `// Sizes in device pixels are the Lab preview's, 1720 pixels tall. Frames 1200 pixels or taller draw them unchanged.
 // Shorter frames, such as gallery tiles, scale them down, reaching the still's scale at 600 pixels and below.
 float dotScale(){return min(1.0,max(u_res.y/1720.0,(u_res.y-600.0)/600.0*(1.0-600.0/1720.0)+600.0/1720.0));}
@@ -64,13 +63,11 @@ float dotScale(){return min(1.0,max(u_res.y/1720.0,(u_res.y-600.0)/600.0*(1.0-60
 vec2 dotSize(float r,float smin){float s=max(dotScale(),smin);float rs=r*s;float re=max(rs,1.2*clamp(2.0-2.0*s,0.0,1.0));return vec2(re,re>rs?rs*rs/(re*re):1.0);}
 `;
 
-// Changes to Lab shaders, by Lab id, applied to the shader the Lab builds. Each find must occur exactly once.
-// Boreal's snowflakes and stars and Sea Sparks' glints are sized in device pixels, so without these a gallery tile
-// drew them about ten times the size its still shows.
+// Dots sized in device pixels appear about ten times too large in a gallery tile. Scale them with the frame.
 const LAB_SHADER_PATCHES = {
   'live-boreal': [
     { find: 'float flakes(vec2 q,vec2 o,float t,float asp){', replace: `${DOT_SIZE_GLSL}float flakes(vec2 q,vec2 o,float t,float asp){` },
-    // Snowflakes shrink to half their size at most: at the still's scale a light tile's snow disappears and the tile looks still.
+    // Keep the scale at 0.5 or above. Smaller snowflakes are invisible in the light gallery tile.
     { find: 'float rpx=mix(3.4,1.4,fi*0.5)*(0.7+0.6*h);', replace: 'vec2 dsz=dotSize(mix(3.4,1.4,fi*0.5)*(0.7+0.6*h),0.5);\n    float rpx=dsz.x;' },
     { find: 'acc+=on*smoothstep(rpx,rpx*0.2,r)*(1.0-fi*0.22);', replace: 'acc+=on*smoothstep(rpx,rpx*0.2,r)*(1.0-fi*0.22)*dsz.y;' },
     {
@@ -109,9 +106,7 @@ function labScripts(labPath) {
     .map((m, i) => ({ name: `script ${i + 1}`, code: m[1] }));
 }
 
-// Runs the wallpaper modules the way the Lab page does, so each shader is exactly the string the
-// Lab hands to WebGL (shared HEAD prelude prepended, hex() colours expanded). Modules that need the
-// page (the UI script) fail here and are skipped; a missing shader is reported below.
+/** Runs the Lab modules without a DOM. Script errors are ignored, because UI scripts require a DOM. A missing shader throws. */
 export function loadLabShaders(labPath) {
   const window = {};
   const context = vm.createContext({ window, console: { log() {}, warn() {}, error() {} } });
@@ -146,7 +141,7 @@ export function defaultLabPath() {
   return fs.existsSync(dir) ? dir : null;
 }
 
-// Top level of a Lab shader: a precision statement, the uniform block, then functions.
+/** Supports only a precision statement, uniforms and functions at the top level. */
 export function parseGlsl(src) {
   if (/^\s*#/m.test(src)) throw new Error('preprocessor directives are not supported');
   const uniforms = [];
@@ -178,7 +173,6 @@ export function parseGlsl(src) {
     let depth = 0;
     let k = j;
     for (; k < n; k++) {
-      // Braces inside comments must not count.
       if (src.startsWith('//', k)) { k = src.indexOf('\n', k); if (k < 0) k = n; continue; }
       if (src[k] === '{') depth++;
       if (src[k] === '}' && --depth === 0) break;
@@ -195,7 +189,7 @@ export function parseGlsl(src) {
   if (!main || main.ret !== 'void' || main.params !== '') throw new Error('missing void main()');
   const plate = functions.find((f) => f.name === 'plate');
   if (samplesPlate !== Boolean(plate)) throw new Error('u_plate and plate() go together');
-  // Comments are prose and may use these words ("while it turns"). plate() is rewritten for each platform.
+  // Exclude comments, which can contain these keywords, and plate(), which toMsl() and toAgsl() replace.
   const code = functions.filter((f) => f !== plate).map((f) => `${f.ret} ${f.name}(${f.params}) {${f.body}}`).join('\n').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, '');
   for (const t of ['mat3', 'mat4', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'sampler2D', 'texture2D', 'while', 'discard', 'dFdx', 'dFdy', 'fwidth']) {
     if (new RegExp(`\\b${t}\\b`).test(code)) throw new Error(`${t} is not handled by the port`);
@@ -225,7 +219,6 @@ function fileHeader(prefix, art) {
 
 const sourceName = (art) => (art.art ? `tools/wallpapers/art/${art.art}.js` : `the Lab shader ${art.lab}`);
 
-// Body text of a function without surrounding blank lines and common indentation.
 function bodyText(body) {
   const lines = body.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
   const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
@@ -240,7 +233,7 @@ export function toMsl(art, glsl) {
   for (const f of fns) {
     const lines = [];
     if (f.name === 'plate') {
-      // The texture's first row is the picture's top.
+      // Row 0 of the texture is the top of the image.
       members.push(indent([
         'vec3 plate(vec2 p) {',
         '    constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear);',
@@ -347,7 +340,7 @@ export function toAgsl(art, glsl) {
   const main = fns.find((f) => f.name === 'main');
   if (/\breturn\b/.test(main.body)) throw new Error(`${art.id}: main() returns early; the AGSL wrapper inlines it`);
 
-  // AGSL has no gl_FragCoord: every helper that reads it, directly or through another helper, takes it first.
+  // AGSL has no gl_FragCoord. Pass it to every helper that uses it directly or through another helper.
   const needs = new Set();
   for (let changed = true; changed;) {
     changed = false;
@@ -371,7 +364,7 @@ export function toAgsl(art, glsl) {
   let noticeDone = false;
   for (const f of helpers) {
     if (f.name === 'plate') {
-      // The app scales the picture to u_res, with its top at y 0.
+      // The app scales the plate to u_res with the top at y = 0.
       out.push('float3 plate(float2 p) {\n    return u_plate.eval(float2(p.x, 1.0 - p.y) * u_res).rgb;\n}');
       continue;
     }

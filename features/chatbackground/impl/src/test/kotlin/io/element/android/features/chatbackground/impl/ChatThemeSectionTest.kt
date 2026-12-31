@@ -25,7 +25,7 @@ import org.junit.Test
 
 class ChatThemeSectionTest : RobolectricTest() {
     @Test
-    fun `the gallery sections are the shared ones, in order`() {
+    fun `the gallery sections follow the order shared by all platforms`() {
         assertThat(ChatThemeSection.entries.map { it.titleRes }).containsExactly(
             R.string.gua_chat_theme_section_featured,
             R.string.gua_chat_theme_section_live,
@@ -38,7 +38,7 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `Featured offers the picked artworks with their paired bubbles`() {
+    fun `Featured contains the curated artworks with their bubble colours`() {
         assertThat(ChatThemeSection.Featured.themes.map { it.artworkId() }).containsExactly(
             "glacier-lake",
             "highland-mist",
@@ -51,12 +51,12 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `Featured never offers a restricted artwork, which builds without the licensed store lack`() {
+    fun `Featured contains no restricted artwork`() {
         assertThat(ChatThemeSection.Featured.themes.map { (it.background as ChatBackground.Art).artwork }.filter { it.isRestricted }).isEmpty()
     }
 
     @Test
-    fun `Live, Nature, Photos and Patterns hold the manifest's artworks of their section in its order`() {
+    fun `Live, Nature, Photos and Patterns match the sections and order of the manifest`() {
         val manifest = ApplicationProvider.getApplicationContext<Context>().assets.open("${ChatArtwork.ASSETS_FOLDER}/manifest.json")
             .use { Json.parseToJsonElement(it.readBytes().decodeToString()).jsonObject }
         val idsBySection = manifest.getValue("artworks").jsonArray.map { it.jsonObject }
@@ -73,7 +73,7 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `Photos offers the photos with their paired bubbles`() {
+    fun `Photos contains every photo with its bubble colours`() {
         assertThat(ChatThemeSection.Photos.themes).isEqualTo(ChatArtwork.photos.map { it.theme })
         assertThat(ChatThemeSection.Photos.themes).contains(
             ChatTheme(ChatBackground.Art(ChatArtwork.PhotoLencoisLagoon), ChatBubbleColor.Teal, ChatBubbleColor.Purple)
@@ -82,7 +82,7 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `Minimal holds paper, paper-cut, then the six solid presets with their bubbles`() {
+    fun `Minimal contains the paper artworks followed by the solid presets`() {
         assertThat(ChatThemeSection.Minimal.themes).containsExactly(
             ChatArtwork.Paper.theme,
             ChatTheme(ChatBackground.Art(ChatArtwork.PaperCut), ChatBubbleColor.Teal, ChatBubbleColor.Orange),
@@ -96,7 +96,7 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `Gradients offers the eight gradient presets with their bubbles`() {
+    fun `Gradients contains the gradient presets with their bubble colours`() {
         assertThat(ChatThemeSection.Gradients.themes.map { (it.background as ChatBackground.Preset).preset to it.bubble }).containsExactly(
             ChatBackgroundPreset.Aurora to ChatBubbleColor.Teal,
             ChatBackgroundPreset.Sunset to ChatBubbleColor.Orange,
@@ -110,7 +110,7 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `the wallpaper picker offers every section but Featured`() {
+    fun `the wallpaper picker contains every section except Featured`() {
         assertThat(ChatThemeSection.wallpaperSections).containsExactly(
             ChatThemeSection.Live,
             ChatThemeSection.Nature,
@@ -122,7 +122,7 @@ class ChatThemeSectionTest : RobolectricTest() {
     }
 
     @Test
-    fun `no gallery theme holds a dark bubble equal to its bubble`() {
+    fun `gallery themes omit a dark bubble that equals the light bubble`() {
         ChatThemeSection.entries.flatMap { it.themes }.forEach { assertThat(it).isEqualTo(it.normalized()) }
     }
 }

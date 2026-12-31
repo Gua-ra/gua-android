@@ -9,7 +9,7 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/** In picker order. iOS ships the same IDs and colours. */
+/** In picker order. IDs and colours must match iOS. */
 enum class ChatBubbleColor(
     val id: String,
     @StringRes val nameRes: Int,

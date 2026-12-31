@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 
-/** Where a screen's chat shows over the live wallpaper, in root coordinates. */
+/** In root coordinates. */
 @Stable
 class LiveWallpaperVisibleArea {
     var top: Float? by mutableStateOf(null)

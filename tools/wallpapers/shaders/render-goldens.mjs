@@ -5,9 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Renders the Lab GLSL of every live artwork in headless Chromium WebGL at 180x390 and stores each case
-// 2x box-downsampled in goldens/.
-// Usage: node tools/wallpapers/shaders/render-goldens.mjs [--lab <Lab .html or module folder>] [--playwright <dir>] [--backend swiftshader|metal] [--out <dir>]
+// Usage: node tools/wallpapers/shaders/render-goldens.mjs [--lab <Lab .html or module folder>] [--playwright <dir>]
+//   [--backend swiftshader|metal] [--out <dir>]
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +31,6 @@ const r = await openRenderer({ playwright: args.playwright, backend: args.backen
 console.log(`WebGL renderer: ${r.renderer}`);
 let total = 0;
 
-// The shipped plates scaled to the goldens' render size.
 async function savePlates(id) {
   for (const dark of [false, true]) {
     const file = path.resolve(HERE, '..', '..', '..', ANDROID_DIR, `${id}-plate-${dark ? 'dark' : 'light'}.webp`);

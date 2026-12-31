@@ -24,17 +24,14 @@ private const val PARALLAX_SHIFT_SHARE = 0.015
 
 private val FULL_TILT = sin(TILT_MAX_ANGLE_DEGREES * PI / 180)
 
-/** A tilt, each component in -1..1: (1, 0) is the viewer to the right of the screen, (0, 1) the viewer above it. */
+/** Components range from -1 to 1. (1, 0) places the viewer to the right of the screen, and (0, 1) above it. */
 internal data class WallpaperTiltVector(val x: Double, val y: Double) {
     companion object {
         val Zero = WallpaperTiltVector(0.0, 0.0)
     }
 }
 
-/**
- * The gyroscope's tilt in the device's frame. The viewer's direction stays still in the world while the device turns, then drifts back
- * to the screen's normal, so the picture recentres on however the phone is held.
- */
+/** Tracks the tilt in device coordinates, relative to a reference direction that gradually returns to the screen normal. */
 internal class WallpaperTiltTracker {
     var tilt = WallpaperTiltVector.Zero
         private set
@@ -44,16 +41,13 @@ internal class WallpaperTiltTracker {
     private var viewerZ = 1.0
     private var lastSeconds: Double? = null
 
-    /**
-     * Rates are in rad/s around the device's x (right), y (top) and z (out of the screen) axes, right-hand rule. The first sample after a
-     * [stop] only sets the clock.
-     */
+    /** Rates in rad/s around the device's x (right), y (top) and z (out of the screen) axes, right-hand rule. */
     fun sample(timeSeconds: Double, rateX: Double, rateY: Double, rateZ: Double) {
         val last = lastSeconds
         lastSeconds = timeSeconds
         if (last == null) return
         val dt = min(max(timeSeconds - last, 0.0), TILT_MAX_STEP_SECONDS)
-        // v -= (rate × v) dt: in the device's frame the viewer turns against the device.
+        // v -= (rate × v) dt, in device coordinates.
         setViewer(
             x = viewerX - (rateY * viewerZ - rateZ * viewerY) * dt,
             y = viewerY - (rateZ * viewerX - rateX * viewerZ) * dt,
@@ -67,12 +61,10 @@ internal class WallpaperTiltTracker {
         tilt = WallpaperTiltVector(x = tilt.x + (targetX - tilt.x) * smoothing, y = tilt.y + (targetY - tilt.y) * smoothing)
     }
 
-    /** Keeps the tilt; the next sample only sets the clock. */
     fun stop() {
         lastSeconds = null
     }
 
-    /** Sets the smoothed tilt, in the device's frame, keeping the viewer and the clock. */
     fun continueFrom(tilt: WallpaperTiltVector) {
         this.tilt = tilt
     }
@@ -91,7 +83,7 @@ internal class WallpaperTiltTracker {
     }
 }
 
-/** Turns a device-frame [tilt] into the interface's frame; [surfaceRotation] is a `Surface.ROTATION_*` value. */
+/** Converts [tilt] from device to interface coordinates. [surfaceRotation] is a `Surface.ROTATION_*` value. */
 internal fun wallpaperTiltInInterface(surfaceRotation: Int, tilt: WallpaperTiltVector): WallpaperTiltVector = when (surfaceRotation) {
     Surface.ROTATION_90 -> WallpaperTiltVector(x = -tilt.y, y = tilt.x)
     Surface.ROTATION_180 -> WallpaperTiltVector(x = -tilt.x, y = -tilt.y)
@@ -99,15 +91,11 @@ internal fun wallpaperTiltInInterface(surfaceRotation: Int, tilt: WallpaperTiltV
     else -> tilt
 }
 
-/** How far a still moves at full tilt, and so how far it overscans the view on every side. */
 internal fun wallpaperParallaxShift(viewWidth: Double, viewHeight: Double): Double = PARALLAX_SHIFT_SHARE * max(viewWidth, viewHeight)
 
 internal data class WallpaperStillRect(val left: Double, val top: Double, val width: Double, val height: Double)
 
-/**
- * The still aspect-filled into the view grown by [shift] on every side and cropped around the anchor, then moved by
- * (-x × shift, y × shift) for [tilt], y down.
- */
+/** Returns the still's rectangle, aspect-filled over the view plus an overscan of [shift] on every side. Full tilt moves it by [shift]. */
 internal fun wallpaperStillRect(
     viewWidth: Double,
     viewHeight: Double,

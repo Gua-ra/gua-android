@@ -12,13 +12,12 @@ import com.bumble.appyx.core.node.Node
 import io.element.android.libraries.architecture.FeatureEntryPoint
 
 interface ChatBackgroundEntryPoint : FeatureEntryPoint {
-    /** Edits the chat's own theme; [parentNode] must belong to a room. */
+    /** Creates a room-scoped node. [parentNode] must provide the room's dependency graph. */
     fun createNode(
         parentNode: Node,
         buildContext: BuildContext,
     ): Node
 
-    /** Edits the personal default theme; [parentNode] only needs to belong to a session. */
     fun createDefaultNode(
         parentNode: Node,
         buildContext: BuildContext,

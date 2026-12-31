@@ -78,7 +78,6 @@ internal fun ChatPhotoShareDialog(
 private fun DialogText(@StringRes textRes: Int) {
     Text(
         text = stringResource(textRes),
-        // Lines up with the list item, which brings its own padding.
         modifier = Modifier.padding(horizontal = 16.dp),
         style = ElementTheme.typography.fontBodyMdRegular,
     )

@@ -119,7 +119,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the default's screen and preview are titled Chat themes, a chat's Chat theme`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the screen and preview titles are Chat theme in chat mode and Chat themes in default mode`() = runAndroidComposeUiTest<ComponentActivity> {
         var state by mutableStateOf(aChatThemeState())
         setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
         mapOf(ChatThemeMode.Chat to "Chat theme", ChatThemeMode.Default to "Chat themes").forEach { (mode, title) ->
@@ -131,7 +131,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `Choose a photo sits under the round buttons, with the notes between it and the gallery`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `Choose a photo appears below the option buttons and above the notes and the gallery`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, current = ChatTheme(aChatBackgroundPhoto()), eventSink = eventsRecorder))
         val tops = listOf(
@@ -147,7 +147,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `Choose a photo says who gets the photo, on the screen and in the wallpaper picker`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the Choose a photo caption describes who can see the photo`() = runAndroidComposeUiTest<ComponentActivity> {
         var state by mutableStateOf(aChatThemeState())
         setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
         val choosePhoto = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_choose_photo))
@@ -160,7 +160,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the round buttons open the bubble and wallpaper pickers`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the option buttons open the bubble and wallpaper pickers`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_theme_chat_bubble)
@@ -169,7 +169,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the round buttons tell the current bubble and wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the option buttons announce the current bubble and wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = oceanTeal))
         val context: Context = activity!!
         onNodeWithText(context.getString(R.string.gua_chat_theme_chat_bubble)).assert(hasStateDescription(context.getString(ChatBubbleColor.Teal.nameRes)))
@@ -177,7 +177,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without a theme the round buttons tell the standard bubble and no wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the option buttons announce the standard bubble and No wallpaper when there is no theme`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState())
         val context: Context = activity!!
         onNodeWithText(context.getString(R.string.gua_chat_theme_chat_bubble))
@@ -187,7 +187,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat photo hidden by the media setting is still named on the wallpaper button`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper button announces a photo that is hidden by the media preview setting`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Blue), isPhotoHidden = true))
         val context: Context = activity!!
         onNodeWithText(context.getString(R.string.gua_chat_theme_wallpaper))
@@ -205,7 +205,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a tile is selected only while the theme has its wallpaper and its bubble pair`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a tile is selected only if both its wallpaper and its bubble pair match the theme`() = runAndroidComposeUiTest<ComponentActivity> {
         var current by mutableStateOf(ChatArtwork.GlassDrops.theme)
         setContent { ChatThemeView(state = aChatThemeState(current = current), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
         val glassDrops = activity!!.getString(ChatArtwork.GlassDrops.nameRes)
@@ -216,7 +216,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `live tiles say they are live, the others do not`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `only live tiles are announced as live`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState())
         val context: Context = activity!!
         val live = context.getString(R.string.gua_chat_theme_live_badge)
@@ -225,23 +225,22 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the gallery animates its live tiles in view, a live default's included, and not the wallpaper button`() =
+    fun `the gallery animates only visible live tiles, including the Default tile, and not the wallpaper button`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setChatThemeView(aChatThemeState(current = ChatArtwork.Ipe.theme, defaultTheme = ChatArtwork.MoltenPearl.theme))
-            // The first four tiles of a row are in view; the first one of Featured is the default.
             val inView = listOf(ChatArtwork.MoltenPearl.theme) + ChatThemeSection.Featured.themes.take(3) + ChatThemeSection.Live.themes.take(4)
             assertThat(liveThumbnails().artworksToAnimate).containsExactlyElementsIn(inView.liveArtworks())
         }
 
     @Test
-    fun `the wallpaper picker animates its live tiles in view`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper picker animates only visible live tiles`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(page = ChatThemePage.WallpaperPicker))
         assertThat(liveThumbnails().artworksToAnimate).containsExactlyElementsIn(ChatThemeSection.Live.themes.take(4).liveArtworks())
     }
 
     @Config(qualifiers = "w411dp-h640dp")
     @Test
-    fun `on a short screen only the rows that show under the top bar count`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `live tiles outside the viewport do not animate on a short screen`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState())
         val titleBottom = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_screen_title)).fetchSemanticsNode().boundsInRoot.bottom
         assertThat(onNode(hasLiveThumbnails).fetchSemanticsNode().boundsInRoot.top).isAtLeast(titleBottom)
@@ -254,13 +253,12 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `no tile starts while the screen or one of its rows scrolls, or under a dialog`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `live tiles do not start animating during scrolling or behind a dialog`() = runAndroidComposeUiTest<ComponentActivity> {
         var state by mutableStateOf(aChatThemeState())
         setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
         listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach { page ->
             state = aChatThemeState(page = page)
             assertThat(liveThumbnails().canStart).isTrue()
-            // The last row has no live tile.
             assertStartsNothingWhileDragging(onAllNodes(hasScrollToIndexAction()).onLast().performScrollTo(), Offset(-1f, 0f))
             assertStartsNothingWhileDragging(onNode(hasLiveThumbnails), Offset(0f, 1f))
             state = aChatThemeState(page = page, action = AsyncAction.Loading)
@@ -271,10 +269,9 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w411dp-h900dp")
-    fun `the gallery draws its live tiles until a dialog, a lost window focus or a scroll past them stops it, and goes on after each`() =
+    fun `live tiles stop rendering behind a dialog, without window focus or when scrolled out of view, then resume`() =
         runAndroidComposeUiTest<ComponentActivity> {
             try {
-                // With a clock the test drives, the test harness runs the loop.
                 mainClock.autoAdvance = false
                 var state by mutableStateOf(aChatThemeState())
                 setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
@@ -282,17 +279,15 @@ class ChatThemeViewTest : RobolectricTest() {
                 assertThat(drawnFramesIn(millis = 1_000)).isAtLeast(14)
                 val gallery = onNode(hasLiveThumbnails)
                 val scrollRange = gallery.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-                // performScrollTo() waits for a scroll that a paused clock never ends.
+                // performScrollTo() does not return while the clock is paused.
                 val scrollBy = { delta: Float -> gallery.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) } }
                 listOf<Triple<String, () -> Unit, () -> Unit>>(
-                    Triple("a dialog", { state = aChatThemeState(action = AsyncAction.Loading) }, { state = aChatThemeState() }),
-                    Triple("a lost window focus", { setWindowFocused(false) }, { setWindowFocused(true) }),
-                    // The live rows are at the top.
-                    Triple("a scroll to the end", { scrollBy(scrollRange.maxValue()) }, { scrollBy(-scrollRange.value()) }),
+                    Triple("dialog", { state = aChatThemeState(action = AsyncAction.Loading) }, { state = aChatThemeState() }),
+                    Triple("window focus loss", { setWindowFocused(false) }, { setWindowFocused(true) }),
+                    Triple("scroll to the end", { scrollBy(scrollRange.maxValue()) }, { scrollBy(-scrollRange.value()) }),
                 ).forEach { (name, stop, goOn) ->
                     stop()
                     waitForIdle()
-                    // Lets a scroll finish and a frame on its way land.
                     mainClock.advanceTimeBy(1_000)
                     assertWithMessage(name).that(drawnFramesIn(millis = 2_000)).isEqualTo(0)
                     goOn()
@@ -305,7 +300,7 @@ class ChatThemeViewTest : RobolectricTest() {
         }
 
     @Test
-    fun `the bubble picker, the preview and the photo credits have no thumbnail that animates`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the bubble picker, the preview and the photo credits contain no live thumbnails`() = runAndroidComposeUiTest<ComponentActivity> {
         val glassDrops = ChatArtwork.GlassDrops.theme
         var state by mutableStateOf(aChatThemeState(current = glassDrops, page = ChatThemePage.BubblePicker(selection = null)))
         setContent { ChatThemeView(state = state, onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
@@ -317,13 +312,12 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a row shows the tiles on screen and scrolls to the others`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `scrolling a row reveals tiles that are not initially composed`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(eventSink = eventsRecorder))
         val context: Context = activity!!
         val citrus = hasContentDescription("${context.getString(ChatBackgroundPreset.Citrus.nameRes)},", substring = true)
         onNode(citrus).assertDoesNotExist()
-        // The gradients, the last row, end with Citrus.
         val gradients = onAllNodes(hasScrollToIndexAction()).onLast()
         gradients.performScrollTo()
         gradients.performScrollToNode(citrus)
@@ -331,7 +325,6 @@ class ChatThemeViewTest : RobolectricTest() {
         eventsRecorder.assertSingle(ChatThemeEvent.SelectTheme(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Citrus), ChatBubbleColor.Green)))
     }
 
-    // Featured is the only row that mixes a labelled tile with unlabelled ones; on a wider screen its four tiles keep the first one in view.
     @Config(qualifiers = "w300dp-h1500dp")
     @Test
     fun `a row keeps its height when its labelled tile scrolls out of view`() = runAndroidComposeUiTest<ComponentActivity> {
@@ -345,7 +338,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `in dark appearance the tiles and the bubble button tell the dark bubble of a pair`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the tiles and the bubble button announce the dark bubble colour in dark mode`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = ChatArtwork.GlassDrops.theme), isDark = true)
         val context: Context = activity!!
         onNodeWithText(context.getString(R.string.gua_chat_theme_chat_bubble)).assert(hasStateDescription(context.getString(ChatBubbleColor.Pink.nameRes)))
@@ -355,7 +348,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `in a chat the first tile is Default, selected while the chat has no theme`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the first tile in chat mode is Default and is selected when the room has no theme`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(eventSink = eventsRecorder))
         val defaultTile = onNodeWithContentDescription("${activity!!.getString(ChatBackgroundR.string.gua_chat_background_value_default)},", substring = true)
@@ -366,7 +359,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the Default tile names the photo of the default, if this build has it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the Default tile names the default photo only if it is available in this build`() = runAndroidComposeUiTest<ComponentActivity> {
         var defaultTheme by mutableStateOf(ChatArtwork.PalmCoast.theme)
         setContent {
             ChatThemeView(state = aChatThemeState(defaultTheme = defaultTheme), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam())
@@ -383,7 +376,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `for the default the first tile is Classic, and the note says where it applies`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `default mode shows the Classic tile and the default theme note`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, current = ChatArtwork.Silk.theme))
         onNodeWithContentDescription("${activity!!.getString(R.string.gua_chat_theme_classic)},", substring = true).assertIsNotSelected()
         onAllNodesWithContentDescription(activity!!.getString(ChatArtwork.Silk.nameRes), substring = true)[0].assertIsSelected()
@@ -391,7 +384,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without permission nothing can be chosen and the reason shows`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `all options are disabled with an explanation when the user lacks permission`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = oceanTeal, hasPermission = false, eventSink = EventsRecorder(expectEvents = false)))
         clickOn(R.string.gua_chat_theme_chat_bubble)
         clickOn(R.string.gua_chat_theme_wallpaper)
@@ -402,7 +395,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `while the permissions load nothing can be chosen and no reason shows`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `all options are disabled without an explanation while the permissions load`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = oceanTeal, hasPermission = null, eventSink = EventsRecorder(expectEvents = false)))
         clickOn(R.string.gua_chat_theme_chat_bubble)
         clickOn(R.string.gua_chat_theme_wallpaper)
@@ -411,7 +404,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview sets the theme, cancels, and back cancels too`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the action button saves the previewed theme, and cancel or back dismisses the preview`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(preview = ChatThemePreview(oceanTeal, oceanTeal), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_background_preview_dark)
@@ -424,7 +417,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview cannot set the theme the chat already has`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview cannot save the current room theme`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(
             aChatThemeState(current = oceanTeal, preview = ChatThemePreview(oceanTeal, oceanTeal), eventSink = EventsRecorder(expectEvents = false))
         )
@@ -432,7 +425,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview of the default says Set as default`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview in default mode uses the Set as default label`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(mode = ChatThemeMode.Default, preview = ChatThemePreview(oceanTeal, oceanTeal), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_theme_action_set_default)
@@ -440,7 +433,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a wallpaper chosen from the picker is previewed with Set`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of a wallpaper from the picker uses the Set label`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(
             aChatThemeState(page = ChatThemePage.WallpaperPicker, preview = ChatThemePreview(oceanTeal, oceanTeal), eventSink = eventsRecorder)
@@ -450,7 +443,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker selects a colour and sets it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the bubble picker selects and saves a colour`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(
             aChatThemeState(
@@ -476,7 +469,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker shows the pair's bubble per appearance and keeps the pair`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the bubble picker selects the colour for the current appearance and preserves the pair`() = runAndroidComposeUiTest<ComponentActivity> {
         var isDark by mutableStateOf(false)
         setContent {
             ElementTheme(theme = if (isDark) Theme.Dark else Theme.Light, applySystemBarsUpdate = false) {
@@ -502,7 +495,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker cannot set the bubble the theme already has`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the bubble picker cannot save the current bubble colour`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(
             aChatThemeState(
                 current = oceanTeal,
@@ -514,7 +507,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker cannot set what it started from in a chat that follows the default`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the bubble picker cannot save the inherited default bubble colour`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(
             aChatThemeState(
                 defaultTheme = oceanTeal,
@@ -526,7 +519,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker cannot remove a theme the chat does not have`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the bubble picker cannot save the standard bubble when the room has no theme`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(
             aChatThemeState(
                 defaultTheme = ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Blue),
@@ -538,7 +531,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the wallpaper picker offers a photo, no wallpaper and the wallpapers`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper picker offers a photo, No wallpaper and the built-in wallpapers`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(current = oceanTeal, page = ChatThemePage.WallpaperPicker, eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_theme_choose_photo)
@@ -558,7 +551,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the wallpaper picker offers the artworks by name and marks the current one`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the wallpaper picker labels artworks by name and marks the current one as selected`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(current = ChatArtwork.Azulejo.theme, page = ChatThemePage.WallpaperPicker, eventSink = eventsRecorder))
         onNodeWithContentDescription(activity!!.getString(ChatArtwork.Azulejo.nameRes)).assertIsSelected()
@@ -568,7 +561,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a live wallpaper in the picker is read by its name, then as live`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a live wallpaper in the picker is announced by its name followed by the live label`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = ChatArtwork.GlassDrops.theme, page = ChatThemePage.WallpaperPicker))
         val context: Context = activity!!
         val glassDrops = context.getString(ChatArtwork.GlassDrops.nameRes)
@@ -577,13 +570,13 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `no wallpaper reads as selected while the theme has no wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the No wallpaper option is selected when the theme has no wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState(current = ChatTheme(bubble = ChatBubbleColor.Blue), page = ChatThemePage.WallpaperPicker))
         onNodeWithText(activity!!.getString(R.string.gua_chat_theme_no_wallpaper)).assertIsSelected()
     }
 
     @Test
-    fun `the photo editor says the default's wallpaper is only visible on this device, and nothing for a chat`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the photo editor shows the device-only caption in default mode only`() = runAndroidComposeUiTest<ComponentActivity> {
         var mode by mutableStateOf(ChatThemeMode.Default)
         setContent {
             ChatThemeView(
@@ -600,7 +593,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a default photo on the server is pointed out in place of the caption, also missing from the picker, and one kept on this device is not`() =
+    fun `the note about an uploaded default photo replaces the device-only caption`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val uploaded = ChatTheme(aChatBackgroundPhoto())
             var state by mutableStateOf(aChatThemeState(mode = ChatThemeMode.Default, current = uploaded))
@@ -618,7 +611,7 @@ class ChatThemeViewTest : RobolectricTest() {
         }
 
     @Test
-    fun `the confirmation shares the photo, or cancels from its button and from back`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the confirmation shares the photo when confirmed and cancels on cancel or back`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), action = AsyncAction.ConfirmingNoParams, eventSink = eventsRecorder))
         onNodeWithText(activity!!.getString(R.string.gua_chat_theme_photo_share_title)).assertIsDisplayed()
@@ -630,7 +623,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `About photo privacy opens and closes, tells which, and is closed whenever the confirmation opens`() =
+    fun `About photo privacy announces its expanded state and starts collapsed in each confirmation`() =
         runAndroidComposeUiTest<ComponentActivity> {
             var action: AsyncAction<Unit> by mutableStateOf(AsyncAction.ConfirmingNoParams)
             setContent {
@@ -664,11 +657,11 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "fr-w360dp-h640dp", fontScale = 2f)
-    fun `with the largest text the confirmation scrolls to its last point between its title and its buttons`() =
+    fun `the confirmation keeps its title and buttons visible when scrolled to the end at the largest font scale`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), action = AsyncAction.ConfirmingNoParams))
             val context: Context = activity!!
-            // Scrolling to a node never ends in a list without height.
+            // performScrollToNode() does not return if the list has zero height.
             val list = onNode(hasScrollToIndexAction()).assertHeightIsAtLeast(100.dp)
             list.performScrollToNode(hasText(context.getString(R.string.gua_chat_theme_photo_share_about)))
             clickOn(R.string.gua_chat_theme_photo_share_about, inDialog = true)
@@ -683,7 +676,7 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "fr-w360dp-h1500dp", fontScale = 2f)
-    fun `with the largest text the round buttons wrap instead of squeezing each other`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the option buttons wrap at the largest font scale`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState())
         val bubbles = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_chat_bubble)).fetchSemanticsNode().boundsInRoot
         val wallpaper = onNodeWithText(activity!!.getString(R.string.gua_chat_theme_wallpaper)).fetchSemanticsNode().boundsInRoot
@@ -692,7 +685,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `at the default text size the Photography title and its button share a line`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the Photography title and its button share a line at the default font scale`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(aChatThemeState())
         val (title, button) = photographyHeader()
         assertThat(button.center.y).isIn(Range.closed(title.top, title.bottom))
@@ -701,7 +694,7 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "es-w360dp-h1500dp", fontScale = 2f)
-    fun `with the largest text the Photography title stays whole and its button wraps below it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the Photography title stays on one line and its button wraps at the largest font scale`() = runAndroidComposeUiTest<ComponentActivity> {
         var page: ChatThemePage by mutableStateOf(ChatThemePage.Gallery)
         setContent { ChatThemeView(state = aChatThemeState(page = page), onBackClick = EnsureNeverCalled(), onOpenUrl = EnsureNeverCalledWithParam()) }
         listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
@@ -715,7 +708,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo preview saves the photo, and back cancels it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the action button saves the photo and back dismisses the photo preview`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), eventSink = eventsRecorder))
         clickOn(R.string.gua_chat_background_preview_dark)
@@ -727,7 +720,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the four move actions move the photo the way they say, and the drag hint is read`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `accessibility actions move the photo in the labelled direction`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), eventSink = eventsRecorder))
         val context: Context = activity!!
@@ -754,7 +747,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `without permission the photo preview cannot save the photo`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the photo preview cannot save the photo without permission`() = runAndroidComposeUiTest<ComponentActivity> {
         setChatThemeView(
             aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), hasPermission = false, eventSink = EventsRecorder(expectEvents = false))
         )
@@ -762,7 +755,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo tile shows its name, which the other tiles only read, and no credit`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a photo tile shows its name but not its credit`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoLencoisLagoon.theme, eventSink = eventsRecorder))
         fun tileOf(artwork: ChatArtwork): SemanticsNodeInteraction {
@@ -778,7 +771,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo in the wallpaper picker is read by its name alone`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a photo in the wallpaper picker is announced by its name only`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoLencoisLagoon.theme, page = ChatThemePage.WallpaperPicker, eventSink = eventsRecorder))
         onNodeWithContentDescription(activity!!.getString(ChatArtwork.PhotoLencoisLagoon.nameRes)).assertIsSelected()
@@ -788,7 +781,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat that stores a retired photo shows the photo that replaced it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a retired photo resolves to its replacement in the gallery and the wallpaper picker`() = runAndroidComposeUiTest<ComponentActivity> {
         fun retired(bubble: String) = ChatBackgroundCodec.decode(
             """{"art":"photo-lencois-dunes","bubble":"$bubble","bubble_dark":"purple","fallback_preset":"graphite","kind":"art","v":1}"""
         )
@@ -826,7 +819,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the preview of a photo shows its credit and licence, which open the photo credits`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the credit line in the photo preview opens the photo credits`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         val peytoLake = ChatArtwork.PhotoPeytoLake.theme
         setChatThemeView(aChatThemeState(preview = ChatThemePreview(peytoLake, peytoLake), eventSink = eventsRecorder))
@@ -835,7 +828,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker shows the credit of a photo wallpaper, which opens the photo credits`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the credit line in the bubble picker opens the photo credits`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         val lagoon = ChatArtwork.PhotoLencoisLagoon
         setChatThemeView(
@@ -850,12 +843,11 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the credit follows the photo shown, by the toggle in the preview and by the app's appearance in the bubble picker`() =
+    fun `the credit line matches the displayed light or dark photo`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val lencois = ChatArtwork.PhotoLencoisLagoon
             mockkObject(lencois)
             try {
-                // The credits of its two files read the same, so the dark one stands in for another author's.
                 every { lencois.credit(isLight = false) } returns ChatPhotoCredit("Dark Author", ChatPhotoLicence.CcBy4, sourceUrl = null)
                 var isDark by mutableStateOf(false)
                 var state by mutableStateOf(aChatThemeState(preview = ChatThemePreview(lencois.theme, lencois.theme)))
@@ -883,7 +875,7 @@ class ChatThemeViewTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `the preview of a photo with two files loads both, so its toggle finds the other one in memory`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the preview of a light and dark photo pair preloads both files`() = runAndroidComposeUiTest<ComponentActivity> {
         val lencois = ChatArtwork.PhotoLencoisLagoon
         recordingLoadedFiles { loaded ->
             var preview by mutableStateOf(ChatThemePreview(lencois.theme, lencois.theme, isDarkPreview = false))
@@ -901,11 +893,11 @@ class ChatThemeViewTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `in light appearance the photo credits show both files of a photo with two`() = assertCreditsShowBothFiles(isDark = false)
+    fun `the photo credits show both files of a photo pair in light mode`() = assertCreditsShowBothFiles(isDark = false)
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `in dark appearance the photo credits show both files of a photo with two`() = assertCreditsShowBothFiles(isDark = true)
+    fun `the photo credits show both files of a photo pair in dark mode`() = assertCreditsShowBothFiles(isDark = true)
 
     private fun assertCreditsShowBothFiles(isDark: Boolean) = runAndroidComposeUiTest<ComponentActivity> {
         val lencois = ChatArtwork.PhotoLencoisLagoon
@@ -916,7 +908,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a member who cannot change a photo theme still reaches the photo credits`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the photo credits can be opened without permission to change the theme`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(current = ChatArtwork.PhotoYukonTrail.theme, hasPermission = false, eventSink = eventsRecorder))
         onNode(hasText(activity!!.getString(R.string.gua_chat_theme_photo_credits)) and hasClickAction()).assertIsEnabled().performScrollTo().performClick()
@@ -924,7 +916,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `no credit shows on the screen of a photo theme, nor in the preview of another wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `no credit is shown in the gallery or in the preview of a wallpaper that is not a photo`() = runAndroidComposeUiTest<ComponentActivity> {
         var preview: ChatThemePreview? by mutableStateOf(null)
         setContent {
             ChatThemeView(
@@ -940,7 +932,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo credits say once that the photos were changed, then list each photo with its author, licence and source`() =
+    fun `the photo credits show a single change notice and the author, licence and source of each photo`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setChatThemeView(aChatThemeState(showsPhotoCredits = true))
             val context: Context = activity!!
@@ -964,7 +956,7 @@ class ChatThemeViewTest : RobolectricTest() {
         }
 
     @Test
-    fun `a restricted photo this build lacks has no tile, no picker entry and no credit`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a restricted photo missing from the build is omitted from the gallery, the picker and the credits`() = runAndroidComposeUiTest<ComponentActivity> {
         val wolf = ChatArtwork.PhotoManedWolfSmiling
         var page: ChatThemePage by mutableStateOf(ChatThemePage.Gallery)
         var showsPhotoCredits by mutableStateOf(false)
@@ -979,7 +971,6 @@ class ChatThemeViewTest : RobolectricTest() {
         val wolfName = context.getString(wolf.nameRes)
         val offered = ChatArtwork.photos.count { !it.isRestricted }
         val offersUnrestricted = SemanticsMatcher("$offered tiles") { it.config[SemanticsProperties.CollectionInfo].columnCount == offered }
-        // The tile after the wolf's place, so the wolf would be composed beside it if it were offered.
         val nextPhoto = hasContentDescription(context.getString(ChatArtwork.PhotoYukonTrail.nameRes), substring = true)
         listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach {
             page = it
@@ -994,7 +985,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat themed with a restricted photo this build lacks shows no credit for it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `no credit is shown for a theme whose restricted photo is missing from the build`() = runAndroidComposeUiTest<ComponentActivity> {
         val wolf = ChatArtwork.PhotoManedWolfSmiling.theme
         var state by mutableStateOf(aChatThemeState(current = wolf))
         setContent {
@@ -1011,7 +1002,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat themed with a restricted photo this build lacks is named after its fallback`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a restricted photo missing from the build is labelled with the name of its fallback`() = runAndroidComposeUiTest<ComponentActivity> {
         val wolf = ChatArtwork.PhotoManedWolfSmiling
         var state by mutableStateOf(aChatThemeState(current = wolf.theme))
         setContent {
@@ -1029,7 +1020,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `an official build offers the restricted photo with its exact credit wherever a credit shows`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a build with the licensed artwork shows the restricted photo with its prescribed credit`() = runAndroidComposeUiTest<ComponentActivity> {
         val wolf = ChatArtwork.PhotoManedWolfSmiling
         var state by mutableStateOf(aChatThemeState(current = wolf.theme))
         setContent {
@@ -1059,7 +1050,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo credits open the licence and the source of each file, and back cancels`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the photo credits open the licence and source URLs of each file`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         val openedUrls = mutableListOf<String>()
         setChatThemeView(aChatThemeState(showsPhotoCredits = true, eventSink = eventsRecorder), onOpenUrl = { openedUrls += it })
@@ -1076,7 +1067,7 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed save shows the existing error and dismissing it clears it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `dismissing the error of a failed save clears it`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(action = AsyncAction.Failure(IllegalStateException("403")), eventSink = eventsRecorder))
         onNodeWithText(activity!!.getString(R.string.gua_chat_background_error_generic)).assertExists()
@@ -1087,7 +1078,7 @@ class ChatThemeViewTest : RobolectricTest() {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "fr-w320dp-h1500dp")
-    fun `on a narrow screen the light and dark toggle of a live artwork's preview takes the full width`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the light and dark toggle spans the full width in a live preview on a narrow screen`() = runAndroidComposeUiTest<ComponentActivity> {
         val toggle = setLiveArtworkPreviewToggle()
         runOnIdle {
             assertThat(toggle.width).isWithin(1f).of(with(density) { (320 - 2 * 16).dp.toPx() })
@@ -1095,7 +1086,6 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 }
 
-/** Hands [block] every wallpaper file as Coil loads it, with where it came from. */
 @OptIn(DelicateCoilApi::class)
 private fun AndroidComposeUiTest<ComponentActivity>.recordingLoadedFiles(block: (MutableList<Pair<String, DataSource>>) -> Unit) {
     val loaded = CopyOnWriteArrayList<Pair<String, DataSource>>()
@@ -1122,7 +1112,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.liveThumbnails(): LiveThumbn
 
 private fun List<ChatTheme>.liveArtworks() = map { (it.background as ChatBackground.Art).artwork }.filter { it.isLive }
 
-/** Shaders compile on another thread, in real time. */
 private fun AndroidComposeUiTest<ComponentActivity>.awaitDrawnFrame() {
     val before = liveThumbnails().drawnFrames
     waitUntil(timeoutMillis = 10_000) {
@@ -1137,7 +1126,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.drawnFramesIn(millis: Long):
     return liveThumbnails().drawnFrames - before
 }
 
-/** As the system does when the notification shade or another window takes the focus. */
 private fun AndroidComposeUiTest<ComponentActivity>.setWindowFocused(isFocused: Boolean) {
     Shadow.extract<ShadowViewRootImpl>(activity!!.window.decorView.parent).callWindowFocusChanged(isFocused)
 }
@@ -1153,13 +1141,11 @@ private fun AndroidComposeUiTest<ComponentActivity>.assertStartsNothingWhileDrag
     assertThat(liveThumbnails().canStart).isTrue()
 }
 
-/** The row of the photos, whichever of them it shows. */
 private fun AndroidComposeUiTest<ComponentActivity>.photosRow(): SemanticsNodeInteraction {
     val names = ChatArtwork.photos.map { hasContentDescription(activity!!.getString(it.nameRes), substring = true) }
     return onNode(hasScrollToIndexAction() and hasAnyDescendant(names.reduce { any, name -> any or name }))
 }
 
-/** The bounds of the title and of its button. */
 private fun AndroidComposeUiTest<ComponentActivity>.photographyHeader(): Pair<Rect, Rect> {
     fun bounds(@StringRes res: Int) = onNodeWithText(activity!!.getString(res)).fetchSemanticsNode().boundsInRoot
     return bounds(R.string.gua_chat_theme_section_photos) to bounds(R.string.gua_chat_theme_photo_credits)
@@ -1169,7 +1155,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.scrollToAndClickTile(@String
     onNode(hasContentDescription(activity!!.getString(res)) and hasClickAction()).performScrollTo().performClick()
 }
 
-/** Shows a live artwork's dark preview, whose selected label is the longer one; returns the toggle's bounds. */
 private fun AndroidComposeUiTest<ComponentActivity>.setLiveArtworkPreviewToggle(): Rect {
     val glassDrops = ChatArtwork.GlassDrops.theme
     val preview = ChatThemePreview(glassDrops, glassDrops, isDarkPreview = true)
