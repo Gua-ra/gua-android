@@ -78,7 +78,7 @@ internal fun ChatThemeTileRow(
     content: LazyListScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    // A lazy row is only as tall as its visible tiles, so it keeps its tallest height and never moves the rows below while scrolling.
+    // LazyRow measures only the visible tiles. Without a minimum its height would change while scrolling.
     var minHeight by remember { mutableStateOf(0.dp) }
     LazyRow(
         modifier = modifier
@@ -137,7 +137,6 @@ internal fun ChatThemeTile(
                 .clearAndSetSemantics { contentDescription = description },
         ) {
             ChatBackgroundCanvas(background = theme.background, modifier = Modifier.fillMaxSize())
-            // The badge stays off the top edge, where a long translation would run into the selection check.
             if (showsBubbles) {
                 TileBubbles(theme = theme, isLive = isLive)
             } else if (isLive) {
@@ -150,7 +149,6 @@ internal fun ChatThemeTile(
         if (showsLabel) {
             Text(
                 text = label,
-                // The tile's description already reads the label.
                 modifier = Modifier.clearAndSetSemantics {},
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = if (enabled) ElementTheme.colors.textPrimary else ElementTheme.colors.textDisabled,
@@ -194,7 +192,6 @@ private fun LiveBadge(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.gua_chat_theme_live_badge),
         modifier = modifier
-            // At a large font scale a translation can be wider than the tile; it stays whole and centred.
             .wrapContentWidth(unbounded = true)
             .background(ElementTheme.colors.bgCanvasDefault, CircleShape)
             .padding(horizontal = 6.dp, vertical = 1.dp),

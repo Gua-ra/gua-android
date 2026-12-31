@@ -17,7 +17,7 @@ import org.junit.Test
 
 class ChatThemeSectionTest {
     @Test
-    fun `the gallery sections are the shared ones, in order`() {
+    fun `the gallery sections follow the order shared by all platforms`() {
         assertThat(ChatThemeSection.entries.map { it.titleRes }).containsExactly(
             R.string.gua_chat_theme_section_featured,
             R.string.gua_chat_theme_section_live,
@@ -29,7 +29,7 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `Featured offers the picked artworks with their paired bubbles`() {
+    fun `Featured contains the curated artworks with their bubble colours`() {
         assertThat(ChatThemeSection.Featured.themes.map { it.artworkId() }).containsExactly(
             "silk",
             "glacier-lake",
@@ -47,7 +47,7 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `Live, Nature and Patterns hold their artworks in catalog order`() {
+    fun `Live, Nature and Patterns contain their artworks in catalog order`() {
         assertThat(ChatThemeSection.Live.themes.map { it.artworkId() }).containsExactly(
             "glass-drops",
             "glass-drops-blue",
@@ -82,7 +82,7 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `Minimal holds paper, paper-cut, then the six solid presets with their bubbles`() {
+    fun `Minimal contains the paper artworks followed by the solid presets`() {
         assertThat(ChatThemeSection.Minimal.themes).containsExactly(
             ChatArtwork.Paper.theme,
             ChatTheme(ChatBackground.Art(ChatArtwork.PaperCut), ChatBubbleColor.Teal, ChatBubbleColor.Orange),
@@ -96,7 +96,7 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `Gradients offers the eight gradient presets with their bubbles`() {
+    fun `Gradients contains the gradient presets with their bubble colours`() {
         assertThat(ChatThemeSection.Gradients.themes.map { (it.background as ChatBackground.Preset).preset to it.bubble }).containsExactly(
             ChatBackgroundPreset.Aurora to ChatBubbleColor.Teal,
             ChatBackgroundPreset.Sunset to ChatBubbleColor.Orange,
@@ -110,7 +110,7 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `the wallpaper picker offers every section but Featured`() {
+    fun `the wallpaper picker contains every section except Featured`() {
         assertThat(ChatThemeSection.wallpaperSections).containsExactly(
             ChatThemeSection.Live,
             ChatThemeSection.Nature,
@@ -121,7 +121,7 @@ class ChatThemeSectionTest {
     }
 
     @Test
-    fun `no gallery theme holds a dark bubble equal to its bubble`() {
+    fun `gallery themes omit a dark bubble that equals the light bubble`() {
         ChatThemeSection.entries.flatMap { it.themes }.forEach { assertThat(it).isEqualTo(it.normalized()) }
     }
 }

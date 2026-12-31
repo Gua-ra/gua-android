@@ -26,7 +26,6 @@ import java.io.File
 interface ChatBackgroundCache {
     suspend fun load(): Map<RoomId, StoredChatBackground>
 
-    /** Stores [stored] as the most recently used entry. */
     suspend fun save(roomId: RoomId, stored: StoredChatBackground)
 
     suspend fun loadDefaultTheme(): String?
@@ -34,7 +33,6 @@ interface ChatBackgroundCache {
     suspend fun saveDefaultTheme(contentJson: String)
 }
 
-// Lives in the session directory, so signing out deletes it.
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DataStoreChatBackgroundCache(

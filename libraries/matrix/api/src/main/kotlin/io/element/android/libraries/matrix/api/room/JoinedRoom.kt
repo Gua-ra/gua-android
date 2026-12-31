@@ -326,6 +326,6 @@ interface JoinedRoom : BaseRoom {
 
     suspend fun sendStateEventRaw(eventType: String, stateKey: String, content: String): Result<EventId>
 
-    /** Only what the SDK stores locally: an empty list does not mean the state was removed, since custom types are often not synced. */
+    /** Emits events from the local store only. An empty list can mean that the sync response omitted the event type. */
     fun stateEventsFlow(type: StateEventType): Flow<List<RoomStateEvent>>
 }

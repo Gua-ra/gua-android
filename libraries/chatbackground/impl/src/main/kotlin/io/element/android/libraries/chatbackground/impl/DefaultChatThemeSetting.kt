@@ -74,7 +74,7 @@ class DefaultChatThemeSetting(
             refresh(isAfterSync = false)
         }
         val roomListService = matrixClient.roomListService
-        // The SDK cannot observe a custom account data type, so the local store is read again after syncs.
+        // The SDK cannot observe custom account data types. Read the local store again after each sync.
         val refreshRequests = Channel<Unit>(Channel.CONFLATED)
         merge(
             roomListService.syncUpdates,
@@ -106,7 +106,7 @@ class DefaultChatThemeSetting(
 
     private suspend fun write(theme: ChatTheme, request: Long): Result<Unit> = writeMutex.withLock {
         val content = ChatBackgroundCodec.encode(theme)
-        // Clearing writes {}: MSC3391 deletion is off on Gua's servers.
+        // Write `{}` instead of deleting the account data, because MSC3391 is disabled on Gua homeservers.
         val result = matrixClient.setAccountData(CHAT_THEME_ACCOUNT_DATA_TYPE, content)
         synchronized(lock) {
             writesInFlight--
@@ -127,13 +127,13 @@ class DefaultChatThemeSetting(
 
     private suspend fun refresh(isAfterSync: Boolean) {
         val content = matrixClient.getAccountData(CHAT_THEME_ACCOUNT_DATA_TYPE).getOrElse { return }
-        // Before a sync the store may have been cleared, so only a stored value replaces the cached one.
+        // Before a sync, the SDK store may be empty because its cache was cleared. Keep the cached theme in that case.
         if (content == null && !isAfterSync) return
         val stored = ChatBackgroundCodec.decode(content)
         if (applyStored(stored)) cache.saveDefaultTheme(ChatBackgroundCodec.encode(stored))
     }
 
-    /** Reads can be stale until this device's write is echoed back or the room list restarts. */
+    /** Ignores stale reads until the store returns the last write or the room list restarts. */
     private fun applyStored(value: ChatTheme): Boolean = synchronized(lock) {
         if (writesInFlight > 0) return false
         val expected = unechoedWrite

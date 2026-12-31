@@ -4,31 +4,21 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Please see LICENSE files in the repository root for full details.
  *
- * Copied verbatim from the Gua Wallpaper Lab page, script 3 of 4 (the Minimal and Patterns sections).
- * Do not edit here: change the Lab, then copy the whole script again.
+ * The Minimal and Patterns sections of the Gua Wallpaper Lab page, with later changes.
  */
 
 /*
- * Gua chat wallpapers: Minimal and Patterns sections.
- * Copyright Gua. Original work for Gua, apart from two adapted pieces: the "Hash without Sine"
- * function in the Currents Live shader (David Hoskins, MIT licence) and mulberry32 (Tommy Ettinger, CC0).
+ * Original work for Gua, except "Hash without Sine" (David Hoskins, MIT licence) and mulberry32
+ * (Tommy Ettinger, CC0).
  *
  * kind 'canvas': render(ctx, w, h, { dark, t, pulse, scale, option }) draws the whole wallpaper.
- *   Output is deterministic: noise comes from integer hashes of pixel coordinates and seeded PRNGs.
- *   opts.scale is device pixels per design point; when absent it is w / 390.
- * kind 'webgl': frag is a GLSL ES 1.00 shader using the shared uniform contract.
- *
- * Optional colour options: a wallpaper may carry options: [{ id, name, swatch: { light, dark },
- * bubble: { light, dark } }]. render() reads opts.option (an option id) and falls back to the first
- * option, so a host that ignores options gets the default look. The top-level bubble always equals
- * the first option's bubble.
- *
- * Per-pixel wallpapers are evaluated in linear light, then a triangular dither removes 8-bit banding.
+ *   The output must be deterministic. scale is in device pixels per design point, w / 390 by default.
+ * kind 'webgl': frag is a GLSL ES 1.00 shader. ../shaders/README.md documents its uniforms.
+ * options: [{ id, name, swatch: { light, dark }, bubble: { light, dark } }]. The first one is the default
+ *   and must match the top-level bubble.
  */
 (function () {
   'use strict';
-
-  // ---------- shared helpers ----------
 
   function hash2(x, y, seed) {
     var h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2246822519);
@@ -67,12 +57,12 @@
   function scaleInto(o, f) { o[0] *= f; o[1] *= f; o[2] *= f; }
   function lerp3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 
-  // Linear [0,1] -> sRGB 8-bit, via a LUT big enough that the dither is not quantised away.
+  // Linear 0..1 to 8-bit sRGB. A smaller table would quantise the dither away.
   var LUT_N = 8192;
   var LUT = new Float32Array(LUT_N + 1);
   for (var li = 0; li <= LUT_N; li++) LUT[li] = linToSrgb(li / LUT_N) * 255;
 
-  // Value noise on an integer lattice, smoothstep-interpolated. Range 0..1.
+  /** Value noise in 0..1. */
   function vnoise(x, y, seed) {
     var xi = Math.floor(x), yi = Math.floor(y);
     var xf = x - xi, yf = y - yi;
@@ -85,11 +75,9 @@
     return vnoise(x, y, seed) * 0.57 + vnoise(x * 2.03, y * 2.03, seed + 1) * 0.29 + vnoise(x * 4.1, y * 4.1, seed + 2) * 0.14;
   }
 
-  /*
-   * Runs fn(px, py, out) for every pixel. px, py are in "width units": px in 0..1 across, py in
-   * 0..h/w down, so circles stay round on any aspect ratio. fn writes linear RGB into out.
-   * grain(x, y) optionally returns a luminance offset in 8-bit steps; it is called right after fn
-   * for the same pixel, so fn may leave per-pixel state for it in a closure.
+  /**
+   * Calls fn(x, y, out) per pixel; x and y are in units of the width, out is linear RGB.
+   * grain(px, py) runs directly after fn for the same pixel and returns an offset in 8-bit levels.
    */
   function shade(ctx, w, h, fn, grain) {
     var img = ctx.createImageData(w, h);
@@ -101,7 +89,7 @@
       var py = (y + 0.5) * inv;
       for (var x = 0; x < w; x++) {
         fn((x + 0.5) * inv, py, out);
-        // Triangular dither, +-1 LSB, shared by the three channels so it reads as grain, not colour noise.
+        // Triangular dither of +-1 LSB, equal in all channels to avoid colour noise.
         var n = hash2(x, y, 7) + hash2(x, y, 11) - 1;
         if (grain) n += grain(x, y);
         for (var k = 0; k < 3; k++) {
@@ -117,27 +105,24 @@
     ctx.putImageData(img, 0, 0);
   }
 
-  // Film grain: clumps of about 1.1 pt plus a little per-pixel sparkle. Roughly -1..1.
+  /** Film grain in about -1..1. px and py are device pixels, k is pixels per point. */
   function filmGrain(px, py, k, seed) {
     return (vnoise(px / (1.1 * k), py / (1.1 * k), seed) - 0.5) * 1.7 + (hash2(px, py, seed + 9) - 0.5) * 0.7;
   }
 
   function unitScale(w, opts) { return (opts && opts.scale) || w / 390; }
 
-  // Picks the colour option named by opts.option, else the first.
   function pick(options, o) {
     var id = o && o.option;
     for (var i = 0; i < options.length; i++) if (options[i].id === id) return options[i];
     return options[0];
   }
-  // Public option descriptors (no palette internals), with the bubble pairing of each.
   function describe(options) {
     return options.map(function (op) {
       return { id: op.id, name: op.name, swatch: op.swatch, bubble: op.bubble };
     });
   }
 
-  // Paper fibres: short curved strands, half a shade lighter and half darker than the sheet.
   function fibres(ctx, w, h, k, seed, density, light, dark) {
     var rnd = mulberry32(seed);
     var n = Math.round((w / k) * (h / k) * density);
@@ -159,9 +144,6 @@
 
   var REG = (window.GUA_WALLPAPERS = window.GUA_WALLPAPERS || []);
 
-  // ================================================================ MINIMAL
-
-  // 1. Ember: one warm glow pooled in the bottom-right corner, like the last light on a wall.
   (function () {
     var OPTS = [
       { id: 'copper', name: 'Copper', swatch: { light: '#F0A77A', dark: '#A9441E' }, bubble: { light: 'orange', dark: 'orange' },
@@ -189,14 +171,12 @@
           mixInto(c, p.core, p.b * b);
           g = a;
         }, function (px, py) {
-          // Grain lives in the light, about 2.5 % of full scale at the brightest point.
           return filmGrain(px, py, k, 41) * (dark ? 1.2 + 5.5 * g : 1.0 + 4.0 * g);
         });
       }
     });
   })();
 
-  // 2. Horizon: a hairline of light high on the screen, a pale sky above and still water below.
   (function () {
     var P = {
       light: { sky0: hex('#F3F6F9'), sky1: hex('#F9EFE6'), glow: hex('#FBE3CC'), line: hex('#FFFFFF'), sea0: hex('#E6ECF1'), sea1: hex('#EDF1F4'),
@@ -210,15 +190,14 @@
       bubble: { light: 'orange', dark: 'teal' },
       render: function (ctx, w, h, o) {
         var p = o && o.dark ? P.dark : P.light, H = h / w, hy = H * 0.32, k = unitScale(w, o), SUN_X = 0.64, SUN_R = 0.075;
-        var lw = 0.5 * k / w; // the line is 1 pt thick
-        var gw = 30 * k / w; // glow reach
+        var lw = 0.5 * k / w;
+        var gw = 30 * k / w;
         shade(ctx, w, h, function (x, y, c) {
           var cx = x - 0.5, fall = 0.55 + 0.45 * Math.exp(-cx * cx / 0.18);
           if (y < hy) {
             setTo(c, p.sky0); mixInto(c, p.sky1, Math.pow(smooth(0, hy, y), 1.6) * p.sky1At + smooth(hy * 0.7, hy, y) * (1 - p.sky1At));
             mixInto(c, p.glow, p.ga * Math.exp(-(hy - y) / gw) * fall);
             if (p.sunA > 0) {
-              // A low sun, half set, sitting on the line.
               var sx = x - SUN_X, sy = y - hy, sd = Math.sqrt(sx * sx + sy * sy) - SUN_R;
               mixInto(c, p.glow, 0.5 * p.sunA * Math.exp(-Math.max(0, sd) / 0.07));
               mixInto(c, p.sun, p.sunA * clamp01(0.5 - sd * w / (1.2 * k)));
@@ -227,14 +206,11 @@
             var dw = y - hy;
             setTo(c, p.sea0); mixInto(c, p.sea1, smooth(hy, H, y));
             mixInto(c, p.glow, p.ga * 0.7 * Math.exp(-dw / (gw * 0.6)) * fall);
-            // Long, flat ripples that thin out with distance from the horizon.
             var r = vnoise(x * 2.2, dw * 70 / (1 + dw * 6), 5) * 0.65 + vnoise(x * 6.0, dw * 160 / (1 + dw * 6), 6) * 0.35;
             mixInto(c, p.ripple, smooth(0.55, 0.85, r) * 0.55 * Math.exp(-dw / 0.35));
-            // Faint column of reflected light under the centre of the line.
             var col = Math.exp(-cx * cx / 0.004) * Math.exp(-dw / 0.28) * (0.6 + 0.4 * vnoise(x * 30, dw * 90, 8));
             mixInto(c, p.refl, 0.5 * col);
             if (p.sunA > 0) {
-              // The sun's road on the water, broken into flat ripples.
               var rx = (x - SUN_X) / (SUN_R * (1 + dw * 0.6));
               var road = Math.exp(-rx * rx * 1.6) * Math.exp(-dw / 0.32);
               var br = vnoise(x * 14, dw * 260 / (1 + dw * 5), 9);
@@ -248,7 +224,6 @@
     });
   })();
 
-  // 3. Paper: cotton paper with visible fibres and tooth, lit by window light from the left.
   (function () {
     var OPTS = [
       { id: 'cream', name: 'Cream', swatch: { light: '#F4EFE6', dark: '#1C1A17' }, bubble: { light: 'green', dark: 'green' },
@@ -269,14 +244,11 @@
         var dark = !!(o && o.dark), p = pick(OPTS, o)[dark ? 'dark' : 'light'], H = h / w, k = unitScale(w, o);
         shade(ctx, w, h, function (x, y, c) {
           setTo(c, p.base);
-          // Window light falling in from the left, with a soft deckled edge where it ends.
           var edge = 0.55 + 0.05 * (vnoise(y * 9, 0.5, 3) - 0.5) + y * 0.12;
           var light = 1 - smooth(edge - 0.32, edge + 0.08, x);
           mixInto(c, p.lit, light * 0.85);
-          // Soft vignette.
           var vx = (x - 0.5) * 1.6, vy = (y / H - 0.5) * 1.3, v = vx * vx + vy * vy;
           mixInto(c, p.shade, smooth(0.25, 1.2, v) * 0.75);
-          // Cloudy mottling, the way cotton fibre settles unevenly.
           var m = fbm3(x * 4, y * 4, 21);
           mixInto(c, m > 0.5 ? p.lit : p.shade, Math.min(1, Math.abs(m - 0.5) * 0.55));
         }, function (px, py) {
@@ -289,7 +261,6 @@
     });
   })();
 
-  // 4. Grid: a dot grid, crisp above the chat and thinning out behind it. Square or isometric.
   (function () {
     var OPTS = [
       { id: 'square', name: 'Square', swatch: { light: '#C3C9D2', dark: '#2E3440' }, bubble: { light: 'blue', dark: 'blue' }, iso: false },
@@ -306,7 +277,7 @@
       render: function (ctx, w, h, o) {
         var op = pick(OPTS, o), p = o && o.dark ? P.dark : P.light, H = h / w, k = unitScale(w, o);
         var pitch = 18 * k, rowH = op.iso ? pitch * Math.sqrt(3) / 2 : pitch;
-        var rad = 0.9 * k; // dot radius, device pixels
+        var rad = 0.9 * k; // device pixels
         var ox = (w * 0.5) % pitch;
         shade(ctx, w, h, function (x, y, c) {
           setTo(c, p.top); mixInto(c, p.bot, y / H);
@@ -327,7 +298,6 @@
     });
   })();
 
-  // 5. Eclipse: the lit rim of a dark disc rising over the top of the screen.
   (function () {
     var P = {
       dark: { base: hex('#08080B'), disc: hex('#040406'), warm: hex('#E2A57E'), cool: hex('#7E8FD0'), halo: 0.32, rim: 0.55 },
@@ -342,10 +312,9 @@
         var cx = 0.62, cy = -0.62, R = 0.98, rimW = 0.9 * k / w;
         shade(ctx, w, h, function (x, y, c) {
           var dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy), e = d - R;
-          var ang = Math.atan2(dy, dx); // 0 = right, pi/2 = straight down
+          var ang = Math.atan2(dy, dx);
           var warmth = clamp01(0.5 + Math.cos(ang - 1.25) * 1.4);
           var col = lerp3(p.cool, p.warm, warmth);
-          // Strongest under the disc, fading round both sides of the arc.
           var bright = 0.25 + 0.75 * Math.pow(clamp01(Math.sin(ang)), 3);
           if (e < 0) {
             setTo(c, p.disc);
@@ -362,10 +331,8 @@
     });
   })();
 
-  // 6. Paper Cut: stacked arcs of cut card fanning from the top-right corner, each casting a soft
-  //    shadow on the sheet behind it.
   (function () {
-    // Layers front to back: centre (x, y) and radius in width units. Front layers are smaller.
+    // Front to back: [x, y, radius] in width units.
     var L = [[0.80, -0.30, 0.50], [0.76, -0.33, 0.73], [0.82, -0.36, 0.95], [0.74, -0.40, 1.15], [0.79, -0.42, 1.33]];
     var OPTS = [
       { id: 'apricot', name: 'Apricot', swatch: { light: '#E9A27C', dark: '#6A3322' }, bubble: { light: 'teal', dark: 'orange' },
@@ -386,8 +353,6 @@
         var dark = !!(o && o.dark), p = pick(OPTS, o)[dark ? 'dark' : 'light'], k = unitScale(w, o);
         var px1 = k / w, sig = 7 * px1, sigWide = 26 * px1, off = 2.5 * px1;
         shade(ctx, w, h, function (x, y, c) {
-          // Signed distance outside each disc (positive outside). The pixel belongs to the first
-          // layer that contains it; the layer in front of that one casts the shadow.
           var j = L.length, dPrev = 0;
           for (var i = 0; i < L.length; i++) {
             var dx = x - L[i][0], dy = y - L[i][1];
@@ -400,7 +365,6 @@
             var s = dPrev - off;
             var sh = s < 0 ? 1 : 0.65 * Math.exp(-s / sig) + 0.35 * Math.exp(-s / sigWide);
             mixInto(c, p.sh, (dark ? 0.55 : 0.22) * sh);
-            // The cut edge of the front card catches the light for about a point.
             var ed = dPrev / (0.9 * px1);
             mixInto(c, p.edge, (dark ? 0.35 : 0.6) * Math.exp(-ed * ed));
           }
@@ -411,10 +375,9 @@
     });
   })();
 
-  // 7. Frost: coloured forms behind a pane of frosted glass. The nearer a form is to the glass, the
-  //    sharper its edge; the frost scatters every edge into a fine sparkle.
   (function () {
-    // Forms: type, geometry (width units), blur, colour index. 'c' circle(x, y, r); 'p' capsule(x0, y0, x1, y1, r).
+    // Circle: 'c', x, y, r, blur, colour index. Capsule: 'p', x0, y0, x1, y1, r, blur, colour index.
+    // Lengths are in width units.
     var F = [
       ['p', -0.10, 0.74, 0.30, 0.36, 0.12, 0.09, 1],
       ['c', 0.86, 0.17, 0.34, 0.006, 0],
@@ -440,12 +403,10 @@
         var dark = !!(o && o.dark), p = pick(OPTS, o)[dark ? 'dark' : 'light'], H = h / w, k = unitScale(w, o);
         var jit = 1.6 * k / w, ix = 0, iy = 0;
         var cols = p.cols.map(function (cc) { return lerp3(cc, p.base, p.mix); });
-        // Darker and lighter versions give each form a gentle roundness.
         var shadeCols = cols.map(function (cc) { return [cc[0] * (dark ? 0.55 : 0.78), cc[1] * (dark ? 0.55 : 0.78), cc[2] * (dark ? 0.55 : 0.78)]; });
         var hiCols = cols.map(function (cc) { return lerp3(cc, [1, 1, 1], dark ? 0.12 : 0.3); });
         shade(ctx, w, h, function (x, y, c) {
           setTo(c, p.base); mixInto(c, p.base2, y / H);
-          // Frost: each pixel sees the scene from a slightly scattered point.
           var sx = x + (hash2(ix, iy, 3) - 0.5) * jit;
           var sy = y + (hash2(ix, iy, 5) - 0.5) * jit;
           for (var i = 0; i < F.length; i++) {
@@ -461,7 +422,6 @@
             }
             var cov = smooth(b, -b, d);
             if (cov <= 0) continue;
-            // Light from the top left: lighter on that side, deeper on the far side.
             var nl = clamp01(0.5 - (ux * 0.6 + uy * 0.8) / (R + b) * 0.5);
             var col = lerp3(shadeCols[ci], cols[ci], smooth(0.0, 0.6, nl));
             col = lerp3(col, hiCols[ci], smooth(0.6, 1.0, nl));
@@ -469,14 +429,12 @@
           }
           ix++; if (ix >= w) { ix = 0; iy++; }
         }, function (px, py) {
-          // The frosted surface itself: a fine, even tooth over everything.
           return ((hash2(px, py, 12) - 0.5) * 1.2 + vnoise(px / (0.8 * k), py / (0.8 * k), 13) - 0.5) * (dark ? 2.2 : 3.2);
         });
       }
     });
   })();
 
-  // 8. Riso: a two-colour print. Ink sky with a paper sun, the edges dissolving into grain.
   (function () {
     var OPTS = [
       { id: 'terracotta', name: 'Terracotta', swatch: { light: '#D06A4C', dark: '#7A3524' }, bubble: { light: 'orange', dark: 'orange' },
@@ -495,20 +453,16 @@
         var ix = 0, iy = 0, gs = 1 / (1.0 * k);
         var inkSoft = lerp3(p.ink, p.paper, 0.18);
         shade(ctx, w, h, function (x, y, c) {
-          // Ink coverage: solid at the top, a wavy lower edge, a round sun knocked out of it.
           var yb = 0.52 + 0.07 * Math.sin(x * 3.3 + 0.4) + 0.03 * Math.sin(x * 8.1 + 2.2) + 0.05 * (fbm3(x * 2.5, y * 2.5, 9) - 0.5);
           var g = (yb - y) / 0.26 + 0.5;
           var sx = x - 0.68, sy = y - 0.27, sd = Math.sqrt(sx * sx + sy * sy) - 0.15;
           var sunG = 0.5 - sd / 0.035;
           if (!p.sun) g = Math.min(g, 1 - sunG);
-          // Stochastic screen: clumped noise threshold, the look of a stencil print.
           var n = vnoise(ix * gs, iy * gs, 51) * 0.7 + hash2(ix, iy, 52) * 0.3;
           var cov = smooth(n - 0.12, n + 0.12, g);
-          // Ink is laid unevenly: slightly lighter where the drum ran thin.
           var even = vnoise(x * 5, y * 5, 53) * 0.7 + vnoise(x * 11, y * 11, 54) * 0.3;
           setTo(c, p.paper);
           mixInto(c, lerp3(p.ink, inkSoft, smooth(0.4, 0.85, even) * 0.25), cov);
-          // On dark paper the sun is printed in a second, lighter ink.
           if (p.sun) mixInto(c, p.sun, smooth(n - 0.12, n + 0.12, sunG));
           ix++; if (ix >= w) { ix = 0; iy++; }
         }, function (px, py) {
@@ -518,9 +472,8 @@
     });
   })();
 
-  // 9. One Line: a single unbroken pen line drawing hills, a peak and the sun.
   (function () {
-    // Catmull-Rom control points in design points on a 390-wide screen.
+    // Catmull-Rom control points in design points, for a 390-point-wide screen.
     var PTS = [
       [-30, 340], [22, 322], [58, 298], [86, 304], [106, 262], [132, 214], [158, 258], [176, 282],
       [204, 288], [232, 266], [240, 238], [226, 212], [202, 204], [176, 218], [166, 246], [180, 274],
@@ -533,7 +486,6 @@
         light: { paper: hex('#F5F4F0'), paper2: hex('#EFEEE9'), ink: '#2F3A4A' }, dark: { paper: hex('#0E1013'), paper2: hex('#0B0C0F'), ink: '#AEBBCC' } }
     ];
     function samplePath(sx, sy) {
-      // Catmull-Rom (centripetal enough for this smooth set) sampled densely.
       var out = [];
       for (var i = 0; i < PTS.length - 1; i++) {
         var p0 = PTS[Math.max(0, i - 1)], p1 = PTS[i], p2 = PTS[i + 1], p3 = PTS[Math.min(PTS.length - 1, i + 2)];
@@ -560,8 +512,8 @@
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.strokeStyle = p.ink; ctx.globalAlpha = dark ? 0.85 : 0.9;
-        // Pressure: the pen swells on long strokes and thins on turns and at both ends.
-        // Opaque short segments with round caps, composited as one layer so overlaps do not darken.
+        // Stroke opaque segments on a separate canvas. Under globalAlpha, the overlapping round caps would be more opaque than
+        // the rest of the line.
         var off = document.createElement('canvas'); off.width = w; off.height = h;
         var oc = off.getContext('2d');
         oc.lineCap = 'round'; oc.lineJoin = 'round'; oc.strokeStyle = p.ink;
@@ -579,12 +531,11 @@
     });
   })();
 
-  // 10. Bauhaus: flat colour blocks on a four-column grid, kept to the top third.
   (function () {
-    // Shapes in width units on a 0.25 grid. Colour keys: o ochre, r rust, s slate, g sage, b blush, k ink, p paper.
+    // Lengths are in width units. Single letters are colour keys of P.
     var SH = [
       ['rect', 0, 0, 0.5, 0.25, 'o'],
-      ['quarter', 0, 0.25, 0.25, 'r', 3],      // centre, radius, colour, quadrant (0 = down-right ... 3 = up-right)
+      ['quarter', 0, 0.25, 0.25, 'r', 3],      // x, y, radius, colour, quadrant; only quadrant 3, up-right, is implemented
       ['rect', 0.5, 0, 0.25, 0.25, 's'],
       ['circle', 0.625, 0.125, 0.075, 'p'],
       ['rect', 0.75, 0, 0.25, 0.5, 'g'],
@@ -628,7 +579,7 @@
       bubble: { light: 'blue', dark: 'blue' },
       render: function (ctx, w, h, o) {
         var dark = !!(o && o.dark), p = dark ? P.dark : P.light, k = unitScale(w, o);
-        var ss = 3, inv = 1 / (w * ss); // 3 x 3 supersampling keeps the arcs clean
+        var ss = 3, inv = 1 / (w * ss); // samples per axis
         var acc = [0, 0, 0];
         shade(ctx, w, h, function (x, y, c) {
           if (y > 0.62) { setTo(c, p.paper); return; }
@@ -643,7 +594,6 @@
             }
           }
           c[0] = acc[0] / (ss * ss); c[1] = acc[1] / (ss * ss); c[2] = acc[2] / (ss * ss);
-          // Ink is never perfectly flat on uncoated paper.
           var m = vnoise(x * 18, y * 18, 71);
           scaleInto(c, 0.985 + 0.03 * m);
         }, function (px, py) {
@@ -653,7 +603,6 @@
     });
   })();
 
-  // 11. Tints: one quiet colour per bubble colour, deeper than the bubble so it stands out, with grain.
   (function () {
     var T = [
       ['green', 'Green', '#C9E3CE', '#0B1A12'], ['teal', 'Teal', '#C3E1DB', '#081A19'], ['blue', 'Blue', '#CBD9EF', '#0B1626'],
@@ -672,7 +621,6 @@
         var hi = dark ? [base[0] * 1.7, base[1] * 1.7, base[2] * 1.7] : lerp3(base, [1, 1, 1], 0.25), lo = [base[0] * 0.88, base[1] * 0.88, base[2] * 0.88];
         shade(ctx, w, h, function (x, y, c) {
           setTo(c, base);
-          // Daylight from the top: a touch lighter there, a touch deeper at the bottom corners.
           mixInto(c, hi, (1 - smooth(0, H * 0.6, y + x * 0.2)) * 0.6);
           mixInto(c, lo, smooth(H * 0.55, H * 1.1, y + Math.abs(x - 0.5) * 0.5) * 0.7);
         }, function (px, py) {
@@ -682,8 +630,7 @@
     });
   })();
 
-  // ================================================================ PATTERNS
-  // Doodle icons live in a 32 x 32 box centred on the origin and are stroked with round caps and joins.
+  // Icon coordinates span a 32 x 32 box centred on the origin.
 
   function circle(c, x, y, r) { c.moveTo(x + r, y); c.arc(x, y, r, 0, Math.PI * 2); }
   function poly(c, pts, close) {
@@ -714,7 +661,6 @@
     for (var i = 1; i <= steps; i++) c.lineTo(x0 + i * dx, y - Math.sin(i / steps * n * Math.PI * 2) * amp);
   }
 
-  // --- Brazil ---
   function frond(c, x0, y0, cx, cy, x1, y1, n, len) {
     c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1);
     for (var i = 1; i <= n; i++) {
@@ -730,7 +676,6 @@
       }
     }
   }
-  // One ipê trumpet: a flared, frilled bell opening away from the twig at angle a.
   function trumpet(c, x, y, a, s) {
     var ca = Math.cos(a), sa = Math.sin(a);
     function P(u, v) { return [x + (u * ca - v * sa) * s, y + (u * sa + v * ca) * s]; }
@@ -745,7 +690,6 @@
   var BRAZIL = [
     function palm(c) { frond(c, -12, 13, -6, -6, 13, -11, 7, 8.5); },
     function toucan(c) {
-      // Perched, facing right, with the big banana beak.
       c.moveTo(1.5, -8); c.bezierCurveTo(-3.5, -12, -9, -9, -8.5, -3); c.bezierCurveTo(-8, 3, -6.5, 7, -8.5, 13.5);
       c.moveTo(-8.5, 13.5); c.lineTo(-4.5, 10); c.bezierCurveTo(-1, 8, 2, 4, 2, -1);
       c.moveTo(1.5, -8); c.bezierCurveTo(7, -10.5, 12, -8, 14, -3); c.bezierCurveTo(10, -4.5, 6, -4.2, 2, -2.5);
@@ -755,7 +699,6 @@
       c.moveTo(-5.5, -1); c.bezierCurveTo(-5.5, 3, -4, 6, -2, 7.5);
     },
     function caju(c) {
-      // Cashew apple (bell) with the kidney-shaped nut hanging below it.
       c.moveTo(-4, -10.5); c.bezierCurveTo(-6.5, -6.5, -9.5, -2.5, -8.5, 1.5); c.quadraticCurveTo(-8, 3.5, -5.5, 3.5); c.lineTo(5.5, 3.5);
       c.quadraticCurveTo(8, 3.5, 8.5, 1.5); c.bezierCurveTo(9.5, -2.5, 6.5, -6.5, 4, -10.5); c.quadraticCurveTo(0, -12.5, -4, -10.5); c.closePath();
       c.moveTo(-2.5, 3.8); c.bezierCurveTo(-7.5, 5.5, -7.5, 13.5, -1.5, 13.5); c.bezierCurveTo(4, 13.5, 8, 10, 6.5, 6.5);
@@ -764,14 +707,12 @@
       c.moveTo(-4.5, -5); c.quadraticCurveTo(-5.4, -2, -4.6, 0.5);
     },
     function ipe(c) {
-      // A twig with a cluster of three trumpet flowers, the way ipê blooms before its leaves.
       c.moveTo(-13, 13); c.quadraticCurveTo(-6, 6, -3, 1);
       c.moveTo(-6.5, 6.5); c.quadraticCurveTo(-10, 3, -11, -1);
       trumpet(c, -3, 1, -1.15, 1.05); trumpet(c, -3, 1, -0.2, 1.0); trumpet(c, -3, 1, 0.75, 0.9);
       dot(c, -11.5, -2.5);
     },
     function jangada(c) {
-      // Jangada raft: low deck, tall mast and the big triangular sail curving in the wind.
       c.moveTo(-12, 8); c.lineTo(12, 8); c.lineTo(9.5, 11); c.lineTo(-10, 11); c.closePath();
       c.moveTo(-3, 8); c.lineTo(-3, -14);
       c.moveTo(-3, -13); c.quadraticCurveTo(9, -4, 10, 6); c.lineTo(-2, 6);
@@ -779,7 +720,6 @@
       c.moveTo(-14, 14); c.quadraticCurveTo(-10.5, 12.5, -7, 14); c.moveTo(4, 14); c.quadraticCurveTo(7.5, 12.5, 11, 14);
     },
     function calcadao(c) {
-      // A square of Copacabana pavement: two bold wave bands.
       c.moveTo(-12, -12); c.lineTo(12, -12); c.lineTo(12, 12); c.lineTo(-12, 12); c.closePath();
       for (var b = 0; b < 2; b++) {
         var y0 = -5 + b * 10;
@@ -789,7 +729,6 @@
       }
     },
     function sugarloaf(c) {
-      // Pão de Açúcar and its neighbour, with the cable car line between them.
       c.moveTo(-14, 11); c.bezierCurveTo(-12, 0, -9, -4, -6, -4); c.bezierCurveTo(-3, -4, -2, 2, 0, 11);
       c.moveTo(-1, 11); c.bezierCurveTo(1, -6, 4, -12, 7.5, -12); c.bezierCurveTo(11, -12, 12.5, -4, 14, 11);
       c.moveTo(-14, 11); c.lineTo(14, 11);
@@ -797,7 +736,6 @@
       c.moveTo(1.2, -8.2); c.lineTo(1.2, -6.4); c.moveTo(-0.2, -6.4); c.lineTo(2.6, -6.4); c.lineTo(2.6, -4.4); c.lineTo(-0.2, -4.4); c.closePath();
     },
     function hammock(c) {
-      // Striped rede hanging from fans of cords gathered at two hooks.
       c.moveTo(-9, -4); c.quadraticCurveTo(0, 3, 9, -4);
       c.moveTo(-8.5, -2.5); c.quadraticCurveTo(0, 7.5, 8.5, -2.5);
       c.moveTo(-8, -1); c.quadraticCurveTo(0, 12, 8, -1);
@@ -829,7 +767,6 @@
     function (c) { dot(c, -2.5, 0); dot(c, 2.5, 0); }
   ];
 
-  // --- Canada ---
   var MAPLE_R = [0, -14, 2.4, -9.6, 5, -11, 4.4, -4.6, 9, -8.4, 9.8, -5.6, 13.4, -6.4, 11.8, -2.2, 13.4, -1, 7.2, 4.4, 8.2, 6.8, 1, 5.6, 1, 13];
   var CANADA = [
     function maple(c) {
@@ -884,7 +821,6 @@
       sparkle(c, 9, -4, 2.4);
     },
     function inukshuk(c) {
-      // Stacked-stone figure: legs, a long lintel for arms, a body block and a head stone.
       poly(c, [-7, 13, -7, 5, -3, 5, -3, 13], true); poly(c, [3, 13, 3, 5, 7, 5, 7, 13], true);
       poly(c, [-8, 5, 8, 5, 8, 1, -8, 1], true);
       poly(c, [-14, 1, 14, 1, 13, -3, -13, -3], true);
@@ -899,7 +835,7 @@
     function (c) { sparkle(c, 0, 0, 4.2); }
   ];
 
-  // Irregular but even scatter: dart throwing with toroidal distance, so the tile repeats seamlessly.
+  /** Dart throwing with toroidal distance, which makes the T x T tile seamless. */
   function scatter(seed, T, nBig, dBig, dSmall, nIcons, nFill) {
     var rnd = mulberry32(seed), pts = [];
     function far(x, y, minBig, minSmall) {
@@ -982,7 +918,6 @@
     dark: { top: hex('#10141F'), bot: hex('#0E121C'), ink: '#2A3346' }
   });
 
-  // Currents: quarter-arc truchet tiles that join into calm, endless curves.
   (function () {
     var P = {
       light: { top: hex('#F2EFF5'), bot: hex('#ECE8F1'), ink: 'rgba(95, 75, 140, 0.12)' },
@@ -995,8 +930,6 @@
       render: function (ctx, w, h, o) {
         var p = o && o.dark ? P.dark : P.light, H = h / w, k = unitScale(w, o);
         shade(ctx, w, h, function (x, y, c) { setTo(c, p.top); mixInto(c, p.bot, y / H); });
-        // Each cell holds two quarter-arc ribbons (three parallel strands) in one of two orientations.
-        // Orientation repeats every N cells, so the pattern tiles.
         var cell = 44 * k, N = 16;
         var cols = Math.ceil(w / cell) + 1, rows = Math.ceil(h / cell) + 1;
         var half = cell / 2, radii = [half - 0.2 * cell, half, half + 0.2 * cell];
@@ -1025,37 +958,30 @@
     });
   })();
 
-  // Azulejo: an original blue-and-white tile with eightfold symmetry, glazed by hand, at whisper contrast.
   (function () {
     var P = {
       light: { base: hex('#F3F5F9'), glazeHi: hex('#F9FAFC'), glazeLo: hex('#EDF0F5'), grout: '#E4E9F0', ink: '#D2DCEC', wash: '#E6EBF3' },
       dark: { base: hex('#0D1322'), glazeHi: hex('#101829'), glazeLo: hex('#0B101D'), grout: '#080C16', ink: '#21304D', wash: '#141E33' }
     };
     var TILE = 100; // points
-    // Motif in one octant of a tile centred on the origin, drawn under the 8 symmetries of the square.
     function octant(c, ink, wash) {
       c.fillStyle = ink; c.strokeStyle = ink; c.lineCap = 'round';
-      // Centre: a small boss and eight petals, long on the axes and short on the diagonals.
       c.beginPath(); c.arc(0, 0, 2.6, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.moveTo(5, 0); c.bezierCurveTo(9, -4.6, 15, -4.2, 19.5, 0); c.closePath(); c.fill();
       c.save(); c.rotate(Math.PI / 4);
       c.beginPath(); c.moveTo(5.5, 0); c.bezierCurveTo(8, -2.8, 11.5, -2.6, 14, 0); c.closePath(); c.fill();
-      // Diagonal leaf reaching for the corner, with a curled tendril beside it.
       c.beginPath(); c.moveTo(27, 0); c.bezierCurveTo(30, -5.2, 35.5, -4.6, 39.5, 0); c.closePath(); c.fill();
       c.lineWidth = 1.1;
       c.beginPath(); c.moveTo(28, -3.2); c.bezierCurveTo(26.5, -9, 31, -12.5, 34.5, -10); c.stroke();
       c.beginPath(); c.arc(34.6, -8.8, 1.2, 0, Math.PI * 2); c.fill();
       c.restore();
-      // Medallion ring.
       c.lineWidth = 1.2;
       c.beginPath(); c.arc(0, 0, 23, -0.01, Math.PI / 4 + 0.01); c.stroke();
-      // Between ring and edge on the axis: a washed lens with a small leaf, meeting a bead on the tile edge.
       c.fillStyle = wash;
       c.beginPath(); c.moveTo(27, 0); c.bezierCurveTo(32, -8, 41, -8, 46, -6); c.lineTo(46, 0); c.closePath(); c.fill();
       c.fillStyle = ink;
       c.beginPath(); c.moveTo(29, 0); c.bezierCurveTo(32, -3, 36.5, -3, 40, 0); c.closePath(); c.fill();
       c.beginPath(); c.arc(46, 0, 3.4, Math.PI / 2, Math.PI * 1.5); c.fill();
-      // Corner: a quarter of a ringed rosette; four tiles complete it.
       c.fillStyle = wash;
       c.beginPath(); c.moveTo(46, -46); c.arc(46, -46, 15, Math.PI / 2, Math.PI); c.closePath(); c.fill();
       c.fillStyle = ink;
@@ -1081,7 +1007,6 @@
           c.restore();
         }
       }
-      // Inner frame line and the grout.
       c.setTransform(s / TILE, 0, 0, s / TILE, 0, 0);
       c.strokeStyle = p.grout; c.lineWidth = 1.2;
       c.strokeRect(0.6, 0.6, TILE - 1.2, TILE - 1.2);
@@ -1095,7 +1020,6 @@
         var dark = !!(o && o.dark), p = dark ? P.dark : P.light, k = unitScale(w, o);
         var tp = TILE * k, ox = ((w - tp * Math.floor(w / tp)) / 2) % tp - tp;
         var nx = Math.ceil(w / tp) + 2, ny = Math.ceil(h / tp) + 1;
-        // Glaze: every tile catches the light a little differently.
         shade(ctx, w, h, function (x, y, c) {
           var X = x * w - ox, Y = y * w;
           var ti = Math.floor(X / tp), tj = Math.floor(Y / tp);
@@ -1103,7 +1027,6 @@
           var tone = hash2(ti, tj, 91);
           setTo(c, p.base);
           mixInto(c, tone > 0.5 ? p.glazeHi : p.glazeLo, Math.abs(tone - 0.5) * 0.9);
-          // A soft sheen across each tile, as glaze pools thicker on one side.
           var sheen = (1 - u) * (1 - v) * 0.5 + vnoise(u * 3 + ti * 7, v * 3 + tj * 5, 92) * 0.5;
           mixInto(c, p.glazeHi, smooth(0.45, 0.9, sheen) * 0.6);
         }, function (px, py) { return (hash2(px, py, 93) - 0.5) * (dark ? 1.2 : 2.0); });
@@ -1116,7 +1039,6 @@
     });
   })();
 
-  // Calçadão: wave bands laid in small stones, the way Rio paves its beachfront, as a quiet repeat.
   (function () {
     var P = {
       light: { a: hex('#EFECE6'), b: hex('#E2DED6'), grout: hex('#E5E1DA'), j: 0.03 },
@@ -1128,11 +1050,10 @@
       bubble: { light: 'teal', dark: 'teal' },
       render: function (ctx, w, h, o) {
         var dark = !!(o && o.dark), p = dark ? P.dark : P.light, k = unitScale(w, o);
-        var cs = 5.2 * k / w; // stone size in width units
+        var cs = 5.2 * k / w; // width units
         var lambda = 0.5, period = 0.105, amp = 0.045;
         function band(x, y) {
           var th = x / lambda * Math.PI * 2;
-          // Rounded crests, narrow troughs: the classic wave silhouette.
           var s = y + amp * (Math.sin(th) + 0.3 * Math.sin(2 * th - 1.2));
           return ((Math.floor(s / period) % 2) + 2) % 2;
         }
@@ -1147,7 +1068,6 @@
               if (d < d1) { d2 = d1; d1 = d; fx = px; fy = py; fi = cx; fj = cy; } else if (d < d2) d2 = d;
             }
           }
-          // Each stone takes the colour of the band its centre falls in, so edges are stepped like real mosaic.
           setTo(c, band(fx * cs, fy * cs) ? p.b : p.a);
           var jit = (hash2(fi, fj, 3) - 0.5) * 2 * p.j;
           scaleInto(c, 1 + jit);
@@ -1158,14 +1078,12 @@
     });
   })();
 
-  // Terrazzo: chips of marble and glass set in pale cement, polished flat.
   (function () {
     var P = {
       light: { base: hex('#EFEBE5'), base2: hex('#ECE7E0'), chips: ['#E8CFC3', '#D5DDD0', '#D2D8E1', '#ECDFC2', '#DDD8D1', '#F7F5F1'], fleck: '#D9D3CB' },
       dark: { base: hex('#16171A'), base2: hex('#141518'), chips: ['#2A221F', '#1F2622', '#20252D', '#29251C', '#1D1E21', '#25262A'], fleck: '#1E1F23' }
     };
     function chip(c, rnd, x, y, r) {
-      // An irregular, slightly concave-free shard: 5 to 8 vertices around an ellipse.
       var n = 5 + ((rnd() * 4) | 0), a0 = rnd() * 6.283, ex = 0.7 + rnd() * 0.6;
       for (var i = 0; i < n; i++) {
         var a = a0 + i / n * 6.283 + (rnd() - 0.5) * 0.6, rr = r * (0.7 + rnd() * 0.45);
@@ -1202,9 +1120,8 @@
     });
   })();
 
-  // Knit: a cabin sweater. Plain stockinette, with a band of maple leaves and peerie diamonds up top.
   (function () {
-    // Chart rows, top to bottom. '.' base, 'a' main contrast, 'b' second contrast. Repeats across.
+    // Rows from top to bottom. '.' is the base colour, 'a' and 'b' are the contrast colours.
     var BAND = [
       { rep: 6, rows: ['bbbbbb'] },
       { rep: 6, rows: ['......'] },
@@ -1230,7 +1147,7 @@
     ];
     var CHART = [];
     BAND.forEach(function (b) { b.rows.forEach(function (r) { CHART.push(r); }); });
-    var START_ROW = 8; // rows of plain knit above the band
+    var START_ROW = 8;
     var P = {
       light: { base: hex('#EFE7DA'), a: hex('#D2A296'), b: hex('#A9B8A6'), dk: 0.8, hi: 1.05 },
       dark: { base: hex('#171A21'), a: hex('#4A2328'), b: hex('#22352F'), dk: 0.55, hi: 1.25 }
@@ -1242,19 +1159,17 @@
       render: function (ctx, w, h, o) {
         var dark = !!(o && o.dark), p = dark ? P.dark : P.light, k = unitScale(w, o);
         var cols = Math.max(20, Math.round(w / (10 * k)));
-        var cw = 1 / cols, ch = cw * 0.86; // stitch cell in width units
-        var colOff = Math.floor((cols - 13) / 2) % 13; // centre one maple leaf
+        var cw = 1 / cols, ch = cw * 0.86; // width units
+        var colOff = Math.floor((cols - 13) / 2) % 13; // 13 is the width of the maple leaf chart
         var cA = [0, 0, 0];
         shade(ctx, w, h, function (x, y, c) {
           var row = Math.floor(y / ch), col = Math.floor(x / cw);
-          var u = x / cw - col - 0.5, v = y / ch - row; // u -0.5..0.5, v 0..1
-          // Each stitch is a V of two legs. Pick the nearer leg.
+          var u = x / cw - col - 0.5, v = y / ch - row;
           var side = u < 0 ? -1 : 1;
           var lx = u - side * 0.24, ly = v - 0.5;
           var ang = side * 0.55, ca = Math.cos(ang), sa = Math.sin(ang);
           var ax = lx * ca - ly * sa, ay = lx * sa + ly * ca;
           var e = Math.sqrt((ax / 0.27) * (ax / 0.27) + (ay / 0.62) * (ay / 0.62));
-          // Colour from the chart.
           var key = '.';
           var cr = row - START_ROW;
           if (cr >= 0 && cr < CHART.length) {
@@ -1263,10 +1178,8 @@
           }
           var base = key === 'a' ? p.a : key === 'b' ? p.b : p.base;
           setTo(c, base);
-          // Yarn roundness: bright along the leg's spine, shadowed in the gaps between legs.
           var round = clamp01(1 - e);
           var f = p.dk + (p.hi - p.dk) * Math.sqrt(round);
-          // Twist of the plies along the leg.
           f *= 1 + 0.05 * Math.sin(ay * 40 + ax * 12) * round;
           scaleInto(c, f);
           if (e > 1) mixInto(c, [base[0] * p.dk * 0.85, base[1] * p.dk * 0.85, base[2] * p.dk * 0.85], smooth(1, 1.3, e));
@@ -1276,11 +1189,7 @@
   })();
 
 
-  // Currents Live: the Currents arcs as a slow living surface. Light glints travel along the strands;
-  // a send sets off a ripple that runs through the arcs from the sent bubble and lifts the light there.
-  // Works in top-left coordinates like the canvas version. Send origin: the optional u_origin
-  // extension shared with the Live section (GL pixels, (0,0) when the host does not set it); the
-  // fallback is where the newest outgoing bubble sits, 83 % across and 11 % up from the bottom.
+  // u_origin is the centre of the sent bubble in pixels from the bottom left. (0, 0) selects the default position.
   REG.push({
     id: 'pattern-currents-live', name: 'Currents Live', section: 'patterns', kind: 'webgl',
     blurb: 'The Currents arcs, alive: glints drift along the strands and your message sends a ripple through them.',
@@ -1306,7 +1215,6 @@
       '  float dist=length(dv);',
       '  float R=0.45*u_res.x;',
       '  float near=exp(-(dist*dist)/(R*R));',
-      // Ripple: rings running outward while the pulse is up, bending the strands radially.
       '  float ring=sin(dist/(11.0*k)-u_time*7.0);',
       '  float env=u_pulse*exp(-dist/R);',
       '  vec2 p=frag+(dv/max(dist,1.0))*ring*env*6.0*k+u_tilt*6.0*k+vec2(u_time*0.8*k,u_time*0.35*k);',
@@ -1322,7 +1230,6 @@
       '  float e2=strands(length(f-c2),hc,s);',
       '  float e=min(e1,e2);',
       '  float cov=clamp(0.55*k+0.5-e,0.0,1.0);',
-      // Glints: a slow travelling highlight on each arc, phase-shifted per cell so nothing marches in step.
       '  vec2 v=mix(f-c2,f-c1,step(e1,e2));',
       '  float ang=atan(v.y,v.x);',
       '  float g=0.5+0.5*sin(ang*4.0+h*40.0+u_time*0.32+(id.x+id.y)*1.7);',
@@ -1338,7 +1245,6 @@
       '  vec3 base=mix(top,bot,frag.y/u_res.y);',
       '  vec3 lc=mix(line,hi,clamp(glint*0.6+env*1.2,0.0,1.0));',
       '  vec3 col=mix(base,lc,clamp(cov*(1.0+env*1.5),0.0,1.0));',
-      // The send lifts the light around the bubble by about 12 %, fading with the pulse.
       '  col=mix(col,glow,mix(0.28,0.16,u_dark)*u_pulse*near);',
       '  float n=hash12(gl_FragCoord.xy)+hash12(gl_FragCoord.yx+17.17)-1.0;',
       '  gl_FragColor=vec4(col+n*(1.5/255.0),1.0);',
@@ -1346,7 +1252,7 @@
     ].join('\n')
   });
 
-  // Exposed for the icon review page only; the app never reads it.
+  // Read by the icon review page.
   window.GUA_PATTERN_ICONS = { brasil: BRAZIL, canada: CANADA, fillBrasil: FILL_BRAZIL, fillCanada: FILL_CANADA };
 })();
 

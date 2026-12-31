@@ -14,7 +14,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 internal interface RoomStateApi {
-    // The trailing slash is the empty state key.
+    /** The trailing slash is the empty state key. */
     @GET("_matrix/client/v3/rooms/{roomId}/state/{eventType}/")
     suspend fun stateEvent(
         @Header("Authorization") authorization: String,

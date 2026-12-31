@@ -47,7 +47,7 @@ class RustTimelineEventFilterFactory : TimelineEventFilterFactory {
             emptyList()
         }
 
-        // GUA FORK: an exclude filter cannot spare the chat background notice, so custom state passes and TimelineItemEventFactory drops the rest.
+        // GUA FORK: an exclude filter cannot exempt a single custom type. TimelineItemEventFactory drops the other custom state events.
         return TimelineEventFilter.Exclude(excludedEventTypes + excludedMembershipChanges)
     }
 }

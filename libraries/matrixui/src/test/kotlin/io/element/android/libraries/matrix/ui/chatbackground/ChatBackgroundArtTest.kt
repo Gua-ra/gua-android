@@ -25,7 +25,7 @@ class ChatBackgroundArtTest : RobolectricTest() {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `a still is halved only while it still covers the frame`() {
+    fun `the sample size is the largest power of two at which the image covers the frame`() {
         assertThat(wallpaperSampleSize(1290, 2796, 231, 410)).isEqualTo(4)
         assertThat(wallpaperSampleSize(1290, 2796, 645, 1398)).isEqualTo(2)
         assertThat(wallpaperSampleSize(1290, 2796, 646, 1398)).isEqualTo(1)
@@ -35,7 +35,7 @@ class ChatBackgroundArtTest : RobolectricTest() {
     }
 
     @Test
-    fun `in a preview every artwork's still decodes in place in both appearances, covering the frame`() {
+    fun `every still is downsampled to a size that covers the frame`() {
         ChatArtwork.entries.flatMap { listOf(it.lightFile, it.darkFile) }.forEach { file ->
             val still = decodeWallpaperStill(context, file, widthPx = 231, heightPx = 410)
             assertWithMessage(file).that(still).isNotNull()
@@ -45,18 +45,18 @@ class ChatBackgroundArtTest : RobolectricTest() {
     }
 
     @Test
-    fun `a still that cannot be read decodes to nothing, so the fallback shows`() {
+    fun `decoding a missing still returns null`() {
         assertThat(decodeWallpaperStill(context, "missing-light.webp", widthPx = 231, heightPx = 410)).isNull()
     }
 
     @OptIn(ExperimentalCoilApi::class)
     @Test
-    fun `a new size or appearance keeps the previous still on screen while its own loads`() {
+    fun `a still request uses the existing image as its placeholder`() {
         assertThat(wallpaperStillRequest(context, ChatArtwork.Silk.darkFile, widthPx = 231, heightPx = 410).useExistingImageAsPlaceholder).isTrue()
     }
 
     @Test
-    fun `the grain uses soft light from API 29, and overlay below where soft light would draw as a plain veil`() {
+    fun `the grain uses soft light from API 29 and overlay on older versions`() {
         assertThat(wallpaperGrainStyle(Build.VERSION_CODES.Q)).isEqualTo(WallpaperGrainStyle(BlendMode.Softlight, alpha = 0.08f))
         assertThat(wallpaperGrainStyle(Build.VERSION_CODES.P)).isEqualTo(WallpaperGrainStyle(BlendMode.Overlay, alpha = 0.04f))
     }

@@ -109,7 +109,7 @@ internal fun ChatBubblePickerView(
                         bubble = bubble,
                         isSelected = isSelected,
                         enabled = state.canChange,
-                        // Choosing the checked swatch again would drop the pair's other, unseen half.
+                        // SelectBubble replaces a light and dark pair with a single colour. Ignoring taps on the selected swatch preserves the pair.
                         onClick = { if (!isSelected) state.eventSink(ChatThemeEvent.SelectBubble(bubble)) },
                     )
                 }
