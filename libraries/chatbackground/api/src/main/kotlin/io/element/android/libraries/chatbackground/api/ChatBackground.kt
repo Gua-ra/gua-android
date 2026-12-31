@@ -16,7 +16,7 @@ sealed interface ChatBackground {
 
     data class Art(val artwork: ChatArtwork) : ChatBackground
 
-    // Integers only: room versions 6 and later reject events that contain floats.
+    /** Integers only: room versions 6 and later reject events that contain floats. */
     data class Photo(
         val url: String,
         val mimetype: String,
@@ -24,11 +24,11 @@ sealed interface ChatBackground {
         val height: Int,
         val size: Long,
         val blurhash: String?,
-        /** Opacity in percent of the black layer over the photo in dark mode. */
+        /** Opacity, in percent, of the black overlay applied in dark mode. */
         val dim: Int = DEFAULT_DIM,
-        /** Horizontal position of an overflowing photo, in thousandths: 0 pins its left edge, [MAX_ALIGN] its right edge. */
+        /** Horizontal crop position in thousandths: 0 is the left edge, [MAX_ALIGN] the right edge. */
         val alignX: Int = DEFAULT_ALIGN,
-        /** The same vertically: 0 pins its top edge, [MAX_ALIGN] its bottom edge. */
+        /** Vertical crop position in thousandths: 0 is the top edge, [MAX_ALIGN] the bottom edge. */
         val alignY: Int = DEFAULT_ALIGN,
     ) : ChatBackground {
         companion object {
@@ -37,7 +37,7 @@ sealed interface ChatBackground {
             const val DEFAULT_ALIGN = 500
             const val MAX_ALIGN = 1000
 
-            /** The largest file a photo background may declare, and the largest downloaded file that is decoded. */
+            /** Limit in bytes for the declared size and for decoding a downloaded file. */
             const val MAX_SIZE = 20_000_000L
         }
     }

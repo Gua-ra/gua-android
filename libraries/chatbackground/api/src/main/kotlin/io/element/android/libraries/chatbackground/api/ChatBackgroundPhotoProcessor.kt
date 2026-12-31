@@ -11,11 +11,10 @@ import android.net.Uri
 import io.element.android.libraries.core.mimetype.MimeTypes
 
 interface ChatBackgroundPhotoProcessor {
-    /** The photo upright, in sRGB, at most 2048 px on its longest side, with no metadata from the original file. */
+    /** Returns an upright sRGB JPEG of at most 2048 px on the longest side, without the original metadata. */
     suspend fun process(uri: Uri): Result<ChatBackgroundPhotoUpload>
 }
 
-// Compared by identity: equality over the encoded bytes is never needed.
 @Suppress("UseDataClass")
 class ChatBackgroundPhotoUpload(
     val data: ByteArray,

@@ -43,7 +43,7 @@ data class TimelineState(
     val selectionState: SelectionState,
     // When true, formatted message bodies are rendered with the native Compose renderer.
     val useNewTimelineEventRenderer: Boolean,
-    // GUA FORK: events sent from this device since the timeline opened; drives the live wallpaper's send pulse.
+    // GUA FORK: triggers the send effect of the live wallpaper.
     val ownNewEventCount: Int,
     val eventSink: (TimelineEvent) -> Unit,
 ) {

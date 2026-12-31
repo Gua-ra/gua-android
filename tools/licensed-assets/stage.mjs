@@ -6,14 +6,12 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Copies the files of the artworks manifest.json marks "restricted" from the private licensed-asset
-// store into app/licensed-assets, which only the gplay flavour packages. Each file must match the
-// manifest's sha256. Without a store it stages nothing, so the app builds without that artwork.
+// Copies the files that manifest.json marks "restricted" from the private store into app/licensed-assets,
+// which only the gplay flavour packages.
 //
-//   node tools/licensed-assets/stage.mjs [--require] [--dir <store>]
-//
-// --dir overrides GUA_LICENSED_ASSETS_DIR. --require fails when there is no store, as official
-// builds must. Exit codes: 0 staged or skipped, 1 store missing or wrong, 2 bad arguments.
+// Usage: node tools/licensed-assets/stage.mjs [--require] [--dir <store>]
+// --dir overrides GUA_LICENSED_ASSETS_DIR. --require fails without a store; official builds must pass it.
+// Exit codes: 0 staged, or skipped without a store; 1 invalid store, or no store with --require; 2 invalid arguments.
 
 import crypto from "node:crypto";
 import fs from "node:fs";

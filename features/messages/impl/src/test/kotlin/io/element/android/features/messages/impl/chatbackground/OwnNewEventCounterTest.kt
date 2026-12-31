@@ -34,14 +34,14 @@ class OwnNewEventCounterTest {
     )
 
     @Test
-    fun `history counts nothing`() {
+    fun `ignores events in the timeline history`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         counter.onTimelineItems(history)
         assertThat(counter.count).isEqualTo(0)
     }
 
     @Test
-    fun `each send from this device counts once`() {
+    fun `counts each message sent from this device once`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         counter.onTimelineItems(history)
         val first = aLocalEcho("first", sentAt = OPENED_AT + 1)
@@ -53,14 +53,14 @@ class OwnNewEventCounterTest {
     }
 
     @Test
-    fun `several sends at once count each`() {
+    fun `counts all messages added in one timeline update`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         counter.onTimelineItems(listOf(aLocalEcho("a", OPENED_AT + 1), aLocalEcho("b", OPENED_AT + 1), aLocalEcho("c", OPENED_AT + 1)))
         assertThat(counter.count).isEqualTo(3)
     }
 
     @Test
-    fun `every kind of message sent from this device counts`() {
+    fun `counts all message types sent from this device`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         val sends = listOf(
             aLocalEcho("text", OPENED_AT + 1),
@@ -78,7 +78,7 @@ class OwnNewEventCounterTest {
     }
 
     @Test
-    fun `an edit, a reaction, a retry or the remote echo of a send counts nothing more`() {
+    fun `does not count a message again after an edit, reaction, retry or remote echo`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         val echo = aLocalEcho("txn", sentAt = OPENED_AT + 1)
         counter.onTimelineItems(listOf(echo))
@@ -91,21 +91,21 @@ class OwnNewEventCounterTest {
     }
 
     @Test
-    fun `own events from another device count nothing`() {
+    fun `ignores own events sent from another device`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         counter.onTimelineItems(listOf(aTimelineItemEvent(isMine = true).copy(sentTimeMillis = OPENED_AT + 5)))
         assertThat(counter.count).isEqualTo(0)
     }
 
     @Test
-    fun `an unsent echo from before the timeline opened counts nothing`() {
+    fun `ignores a restored local echo created before the timeline was opened`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         counter.onTimelineItems(listOf(aLocalEcho("restored", sentAt = OPENED_AT - 1)))
         assertThat(counter.count).isEqualTo(0)
     }
 
     @Test
-    fun `items that are not events count nothing`() {
+    fun `ignores grouped events`() {
         val counter = OwnNewEventCounter(openedAtMillis = OPENED_AT)
         val grouped = TimelineItem.GroupedEvents(
             id = aLocalEcho("grouped", OPENED_AT + 1).id,

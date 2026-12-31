@@ -30,7 +30,7 @@ class ChatBackgroundTimelineItemsFactoryTest {
     private val topicChange = StateContent("", OtherState.RoomTopic("Topic"))
 
     @Test
-    fun `the background notice shows in 1-1 chats, other state there does not`() = runTest {
+    fun `shows the chat background notice but hides other state events in one-to-one rooms`() = runTest {
         val contents = render(isDirectOneToOneRoom = true, background, topicChange)
 
         assertThat(contents).hasSize(1)
@@ -38,14 +38,14 @@ class ChatBackgroundTimelineItemsFactoryTest {
     }
 
     @Test
-    fun `other custom state is never shown`() = runTest {
+    fun `hides other custom state events`() = runTest {
         val contents = render(isDirectOneToOneRoom = false, otherCustomState, background, topicChange)
 
         assertThat(contents.map { it::class }).containsExactly(TimelineItemChatBackgroundContent::class, TimelineItemStateEventContent::class)
     }
 
     @Test
-    fun `the background notice is never collapsed with other changes`() = runTest {
+    fun `does not group the chat background notice with other state events`() = runTest {
         val factory = aTimelineItemsFactory(TimelineItemsFactoryConfig(computeReadReceipts = false, computeReactions = false, isDirectOneToOneRoom = false))
         factory.timelineItems.test {
             factory.replaceWith(timelineItems = items(topicChange, topicChange, background, background), roomMembers = emptyList(), renderReadReceipts = false)

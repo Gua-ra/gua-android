@@ -67,7 +67,7 @@ class TimelinePresenterOwnNewEventCountTest {
     )
 
     @Test
-    fun `present - the timeline opens with no sends counted`() = runTest {
+    fun `present - ownNewEventCount is initially 0`() = runTest {
         val timelineItems = MutableStateFlow(listOf<MatrixTimelineItem>(historyFromThisDevice))
         val presenter = createTimelinePresenter(FakeTimeline(timelineItems = timelineItems))
         presenter.test {
@@ -78,7 +78,7 @@ class TimelinePresenterOwnNewEventCountTest {
     }
 
     @Test
-    fun `present - each message the user sends from this device counts once`() = runTest {
+    fun `present - counts each message sent from this device once`() = runTest {
         val timelineItems = MutableStateFlow(listOf<MatrixTimelineItem>(historyFromThisDevice))
         val presenter = createTimelinePresenter(FakeTimeline(timelineItems = timelineItems))
         val sentAt = System.currentTimeMillis()
@@ -97,7 +97,7 @@ class TimelinePresenterOwnNewEventCountTest {
     }
 
     @Test
-    fun `present - own events from another device and other people's messages count nothing`() = runTest {
+    fun `present - does not count events sent from another device or by other users`() = runTest {
         val timelineItems = MutableStateFlow(listOf<MatrixTimelineItem>(historyFromThisDevice))
         val presenter = createTimelinePresenter(FakeTimeline(timelineItems = timelineItems))
         val now = System.currentTimeMillis()

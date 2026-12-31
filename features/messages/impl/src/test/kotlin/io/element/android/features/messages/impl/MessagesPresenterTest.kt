@@ -1573,7 +1573,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - the chat shows the theme its chat theme presenter gives`() = runTest {
+    fun `present - exposes the theme from the chat background presenter`() = runTest {
         val theme = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora), ChatBubbleColor.Green)
         createMessagesPresenter(chatTheme = theme).testWithLifecycleOwner {
             assertThat(consumeItemsUntilTimeout().last().chatTheme).isEqualTo(theme)

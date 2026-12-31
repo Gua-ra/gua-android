@@ -55,7 +55,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     private val hologramContent = """{"kind":"hologram","v":1}"""
 
     @Test
-    fun `chat mode starts on the chat's own theme and knows the default`() = runTest {
+    fun `chat mode exposes the room theme and the personal default`() = runTest {
         val presenter = createChatPresenter(service = FakeChatBackgroundService(auroraGreen), setting = FakeChatThemeSetting(sunsetPink))
 
         presenter.test {
@@ -70,7 +70,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `default mode edits the personal default and its first tile is the stock look`() = runTest {
+    fun `default mode exposes the personal default and uses the standard theme for the default tile`() = runTest {
         val presenter = createDefaultPresenter(setting = FakeChatThemeSetting(sunsetPink))
 
         presenter.test {
@@ -83,7 +83,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `choosing a tile previews it first, and saving it sets the chat theme and goes back to the gallery`() = runTest {
+    fun `saving a previewed tile sets the room theme and returns to the gallery`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service)
 
@@ -103,7 +103,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `cancelling the preview saves nothing`() = runTest {
+    fun `cancelling the preview does not change the theme`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service)
 
@@ -116,7 +116,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the Default tile of a chat previews the personal default and removes the chat's theme`() = runTest {
+    fun `the Default tile previews the personal default and removes the room theme`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(sunsetPink))
 
@@ -131,7 +131,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `previewing the theme the chat already has saves nothing`() = runTest {
+    fun `saving the current room theme sends no event`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val presenter = createChatPresenter(service = service)
 
@@ -144,7 +144,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the Default tile of a chat without a theme saves nothing`() = runTest {
+    fun `saving the Default tile sends no event when the room has no theme`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(sunsetPink))
 
@@ -157,7 +157,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `no wallpaper for a chat without a wallpaper saves nothing`() = runTest {
+    fun `saving No wallpaper sends no event when the room theme has no wallpaper`() = runTest {
         val service = FakeChatBackgroundService(ChatTheme(bubble = ChatBubbleColor.Green))
         val presenter = createChatPresenter(service = service)
 
@@ -171,7 +171,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the Classic tile of the default previews the stock look and clears the default`() = runTest {
+    fun `the Classic tile previews the standard theme and clears the personal default`() = runTest {
         val setting = FakeChatThemeSetting(sunsetPink)
         val presenter = createDefaultPresenter(setting = setting)
 
@@ -186,7 +186,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a tile saved in default mode sets the personal default`() = runTest {
+    fun `saving a tile in default mode sets the personal default`() = runTest {
         val setting = FakeChatThemeSetting()
         val presenter = createDefaultPresenter(setting = setting)
 
@@ -199,7 +199,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker starts on the current bubble and saves the chosen one with the wallpaper unchanged`() = runTest {
+    fun `the bubble picker starts with the current colour and preserves the wallpaper when saving`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val presenter = createChatPresenter(service = service)
 
@@ -218,7 +218,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `an artwork tile saves its bubble pair`() = runTest {
+    fun `saving an artwork tile stores its light and dark bubble colours`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service)
         val glassDrops = ChatArtwork.GlassDrops.theme
@@ -233,7 +233,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the bubble picker starts on the bubble pair, and a chosen bubble clears the dark one`() = runTest {
+    fun `selecting a colour in the bubble picker replaces the light and dark pair`() = runTest {
         val service = FakeChatBackgroundService(ChatArtwork.GlassDrops.theme)
         val presenter = createChatPresenter(service = service)
 
@@ -251,7 +251,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `keeping the bubble pair in the bubble picker sends nothing`() = runTest {
+    fun `saving an unchanged bubble pair sends no event`() = runTest {
         val service = FakeChatBackgroundService(ChatArtwork.GlassDrops.theme)
         val presenter = createChatPresenter(service = service)
 
@@ -266,7 +266,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a wallpaper chosen in the picker keeps the bubble pair`() = runTest {
+    fun `selecting a wallpaper preserves the light and dark bubble pair`() = runTest {
         val service = FakeChatBackgroundService(ChatArtwork.PalmCoast.theme)
         val presenter = createChatPresenter(service = service)
         val azulejo = ChatBackground.Art(ChatArtwork.Azulejo)
@@ -284,7 +284,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a wallpaper is previewed with the current bubble and saved with the bubble unchanged`() = runTest {
+    fun `a wallpaper is previewed and saved with the current bubble colour`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val presenter = createChatPresenter(service = service)
         val dawn = ChatBackground.Preset(ChatBackgroundPreset.Dawn)
@@ -303,7 +303,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `no wallpaper keeps a coloured bubble, and without one it removes the theme`() = runTest {
+    fun `selecting No wallpaper preserves the bubble colour`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val presenter = createChatPresenter(service = service)
 
@@ -317,7 +317,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat following the default starts the pickers from it`() = runTest {
+    fun `the pickers start from the personal default when the room has no theme`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(sunsetPink))
         val dawn = ChatBackground.Preset(ChatBackgroundPreset.Dawn)
@@ -341,7 +341,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `keeping what a picker starts from sends nothing, while a tile can still pin the default`() = runTest {
+    fun `the inherited default can be set explicitly from a tile but not from the pickers`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(sunsetPink))
 
@@ -369,7 +369,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `Standard on a chat without a theme of its own sends nothing`() = runTest {
+    fun `saving the standard bubble sends no event when the room has no theme`() = runTest {
         val service = FakeChatBackgroundService()
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Blue)))
 
@@ -386,7 +386,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the default photo never goes into a chat`() = runTest {
+    fun `changing the bubble does not copy an uploaded default photo to the room`() = runTest {
         val service = FakeChatBackgroundService()
         val defaultPhoto = ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Green)
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(defaultPhoto))
@@ -403,7 +403,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a wallpaper choice that removes the chat theme previews the default`() = runTest {
+    fun `selecting No wallpaper previews the personal default when it removes the room theme`() = runTest {
         val service = FakeChatBackgroundService(ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora)))
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(sunsetPink))
 
@@ -417,7 +417,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `cancel closes the preview, then the picker`() = runTest {
+    fun `cancel closes the preview before the picker`() = runTest {
         val presenter = createChatPresenter()
 
         presenter.test {
@@ -433,7 +433,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo credits open without permission, and cancel closes them first`() = runTest {
+    fun `the photo credits can be opened and closed without permission`() = runTest {
         createChatPresenter(service = FakeChatBackgroundService(ChatArtwork.PhotoIpe.theme), canChange = false).test {
             val state = consumeItemsUntilPredicate { it.hasPermission == false }.last()
             assertThat(state.showsPhotoCredits).isFalse()
@@ -446,7 +446,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `the photo credits open over the preview of a photo, which stays open behind them`() = runTest {
+    fun `closing the photo credits returns to the photo preview`() = runTest {
         val ipe = ChatArtwork.PhotoIpe.theme
         createChatPresenter().test {
             consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.SelectTheme(ipe))
@@ -462,7 +462,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chosen photo is previewed, adjusted, uploaded and saved with the bubble unchanged`() = runTest {
+    fun `a chosen photo is uploaded and saved with its adjustments and the current bubble`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val upload = aChatBackgroundPhotoUpload(size = 1_000)
         val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }).apply {
@@ -514,7 +514,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo for the default is kept on this device, without the upload limit`() = runTest {
+    fun `a default photo is stored locally regardless of the upload limit`() = runTest {
         val setting = FakeChatThemeSetting(sunsetPink)
         val upload = aChatBackgroundPhotoUpload(size = 1_000)
         val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(500) }).apply {
@@ -543,7 +543,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a default photo uploaded by an earlier version is pointed out`() = runTest {
+    fun `an uploaded photo is flagged in default mode but not in chat mode`() = runTest {
         val uploaded = ChatTheme(ChatBackground.Photo("mxc://gua.global/photo", "image/jpeg", 800, 600, 1_000, null), ChatBubbleColor.Blue)
 
         createDefaultPresenter(setting = FakeChatThemeSetting(uploaded)).test {
@@ -555,7 +555,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a bubble change on a chat with an artwork this build does not know keeps the artwork`() = runTest {
+    fun `changing the bubble preserves an unknown artwork ID`() = runTest {
         val service = FakeChatBackgroundService(initialContent = unknownArtContent)
         val presenter = createChatPresenter(service = service)
 
@@ -572,7 +572,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `on a chat this build cannot show as stored, choosing the wallpaper it shows can be saved`() = runTest {
+    fun `saving the fallback wallpaper replaces an unsupported room theme`() = runTest {
         val service = FakeChatBackgroundService(initialContent = unknownArtContent)
         val presenter = createChatPresenter(service = service)
         val ocean = ChatBackground.Preset(ChatBackgroundPreset.Ocean)
@@ -591,7 +591,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `on a default this build cannot show as stored, choosing the wallpaper it shows can be saved`() = runTest {
+    fun `saving the fallback wallpaper replaces an unsupported personal default`() = runTest {
         val setting = FakeChatThemeSetting(initialContent = unknownArtContent)
         val ocean = ChatBackground.Preset(ChatBackgroundPreset.Ocean)
 
@@ -610,7 +610,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat never copies a default photo kept on this device`() = runTest {
+    fun `changing the bubble does not copy a locally stored default photo to the room`() = runTest {
         val service = FakeChatBackgroundService()
         val setting = FakeChatThemeSetting(sunsetPink)
         setting.setLocalPhoto(aChatBackgroundPhotoUpload(), dim = 35, alignX = 500, alignY = 500)
@@ -628,7 +628,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat whose own content shows the default starts the bubble picker from that content, as the write does`() = runTest {
+    fun `the bubble picker does not inherit the default when the room has an unsupported theme`() = runTest {
         val service = FakeChatBackgroundService(initialContent = hologramContent)
         val skyPurple = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Sky), ChatBubbleColor.Purple)
         val presenter = createChatPresenter(service = service, setting = FakeChatThemeSetting(skyPurple))
@@ -653,7 +653,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a wallpaper on a chat whose own content shows the default is previewed as written`() = runTest {
+    fun `selecting a wallpaper for an unsupported room theme does not inherit the default bubble`() = runTest {
         val service = FakeChatBackgroundService(initialContent = hologramContent)
         val skyPurple = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Sky), ChatBubbleColor.Purple)
         val mint = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Mint))
@@ -671,7 +671,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat following a default with a photo this build cannot show starts from no wallpaper, as the write does`() = runTest {
+    fun `changing the bubble does not copy the fallback of an unsupported default photo to the room`() = runTest {
         val service = FakeChatBackgroundService()
         val setting = FakeChatThemeSetting(initialContent = """{"fallback_preset":"sky","kind":"photo","photo":{"url":"mxc://gua.global/photo"},"v":2}""")
         val presenter = createChatPresenter(service = service, setting = setting)
@@ -693,7 +693,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `cancelling the photo goes back to the wallpaper picker`() = runTest {
+    fun `cancelling the photo returns to the wallpaper picker`() = runTest {
         val presenter = createChatPresenter(
             matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }),
             pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
@@ -709,7 +709,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a photo over the upload limit is refused before the preview`() = runTest {
+    fun `a photo that exceeds the upload limit is rejected before the preview`() = runTest {
         val presenter = createChatPresenter(
             matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(500) }),
             pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
@@ -728,7 +728,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed upload shows an error and saves nothing`() = runTest {
+    fun `a failed upload shows an error without changing the theme`() = runTest {
         val service = FakeChatBackgroundService()
         val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }).apply {
             givenUploadMediaResult(Result.failure(IllegalStateException("upload failed")))
@@ -749,7 +749,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a failed save keeps the preview open with an error`() = runTest {
+    fun `a failed save shows an error and keeps the preview open`() = runTest {
         val presenter = createChatPresenter(service = FakeChatBackgroundService(setResult = { Result.failure(IllegalStateException("403")) }))
 
         presenter.test {
@@ -763,7 +763,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `without permission nothing opens or saves`() = runTest {
+    fun `events that change the theme are ignored without permission`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         var processedPhotos = 0
         val presenter = createChatPresenter(
@@ -794,7 +794,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `nothing can change until the permissions have loaded`() = runTest {
+    fun `changes are ignored until the permissions have loaded`() = runTest {
         createChatPresenter().test {
             val loading = awaitItem()
             assertThat(loading.hasPermission).isNull()
@@ -807,7 +807,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chat photo is hidden in a public room while media is off, and shown in a private chat`() = runTest {
+    fun `a photo is hidden in public rooms but not in private rooms when media previews are disabled`() = runTest {
         val photo = ChatTheme(aChatBackgroundPhoto(), ChatBubbleColor.Blue)
         val mediaOff = MediaPreviewConfig(mediaPreviewValue = MediaPreviewValue.Off, hideInviteAvatar = false)
 

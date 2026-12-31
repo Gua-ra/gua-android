@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
 
-/** The gray incoming bubble disappears into light wallpapers, so over one it is white and casts a shadow. */
+/** The gray incoming bubble has insufficient contrast on light wallpapers. */
 data class IncomingBubbleStyle(
     val color: Color,
     val hasShadow: Boolean,
@@ -41,7 +41,7 @@ val IncomingBubbleShadow = Shadow(
     alpha = 0.13f,
 )
 
-/** The reply quote's usual white would match a white incoming bubble. */
+/** The default white reply background would be invisible on a white incoming bubble. */
 val IncomingBubbleReplyColor: Color
     @Composable
     @ReadOnlyComposable
@@ -49,7 +49,7 @@ val IncomingBubbleReplyColor: Color
 
 val LocalIsInIncomingBubble = staticCompositionLocalOf { false }
 
-/** White surfaces inside a bubble, such as a play button, would vanish in a white incoming bubble. */
+/** White surfaces would be invisible on a white incoming bubble. */
 val bubbleSurfaceColor: Color
     @Composable
     @ReadOnlyComposable
@@ -65,15 +65,13 @@ fun incomingBubbleStyle(): IncomingBubbleStyle {
     )
 }
 
-/** For bubbles that draw nothing over their edges, such as the theme samples. */
 fun Modifier.bubbleBackground(color: Color, shape: Shape, hasShadow: Boolean = false): Modifier {
     return incomingBubbleShadow(shape, hasShadow).background(color, shape)
 }
 
-/** Apply before the surface's clip, which would cut off the shadow. */
+/** Apply before clip(), which would cut off the shadow. */
 fun Modifier.incomingBubbleShadow(shape: Shape, hasShadow: Boolean): Modifier = if (hasShadow) dropShadow(shape, IncomingBubbleShadow) else this
 
-/** No shadow shows inside the avatar cut at [avatarCutCenter], which is null when the bubble has no cut. */
 fun incomingBubbleShadowDrawing(
     shadowContext: ShadowContext,
     shape: Shape,

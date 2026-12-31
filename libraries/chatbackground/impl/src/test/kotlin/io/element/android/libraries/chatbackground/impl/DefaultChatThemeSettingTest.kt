@@ -45,7 +45,7 @@ class DefaultChatThemeSettingTest {
     private val dawnBlueContent = """{"bubble":"blue","kind":"preset","preset":"dawn","v":1}"""
 
     @Test
-    fun `the cached default shows before the store is read`() = runTest {
+    fun `shows the cached default when the store cannot be read`() = runTest {
         val setting = createSetting(cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent), readResult = { Result.failure(Exception("store")) })
 
         assertThat(setting.theme.value).isEqualTo(ChatTheme.STOCK)
@@ -56,7 +56,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `the stored default replaces the cached one at session start and is cached`() = runTest {
+    fun `applies and caches the stored default on preload`() = runTest {
         val cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent)
         val setting = createSetting(cache = cache, stored = { dawnBlueContent })
 
@@ -68,7 +68,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `an empty store keeps the cached default until a sync confirms there is none`() = runTest {
+    fun `keeps the cached default until a sync confirms that no default is stored`() = runTest {
         val roomListService = FakeRoomListService()
         val setting = createSetting(cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent), roomListService = roomListService)
 
@@ -82,7 +82,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a default changed on another device is read after a sync`() = runTest {
+    fun `applies a default changed on another device after a sync`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -98,7 +98,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `the room list running again reads the store`() = runTest {
+    fun `reads the store when the room list starts running`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = null
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -113,7 +113,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `sync updates are read at most once every five seconds, and the last one is not lost`() = runTest {
+    fun `throttles reads after sync updates to one every five seconds without dropping the last update`() = runTest {
         val roomListService = FakeRoomListService()
         var reads = 0
         var stored: String? = null
@@ -148,7 +148,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `setting a default shows it at once, then stores and caches it`() = runTest {
+    fun `applies a new default immediately, then stores and caches it`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(cache = cache, writes = writes)
@@ -166,7 +166,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `clearing the default writes an empty theme`() = runTest {
+    fun `removing the default writes an empty object`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { oceanTealContent }, writes = writes)
         setting.preload()
@@ -179,7 +179,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a stale read does not undo a write until its echo arrives`() = runTest {
+    fun `ignores stale reads until the write is echoed`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -212,7 +212,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a restarted room list accepts a value other than the unechoed write`() = runTest {
+    fun `accepts the stored value after a room list restart, even if the write was not echoed`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -232,7 +232,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a failed write puts the stored default back`() = runTest {
+    fun `a failed write restores the stored default`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val setting = createSetting(cache = cache, stored = { oceanTealContent }, writeResult = { Result.failure(Exception("offline")) })
         setting.preload()
@@ -246,7 +246,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a failed write does not undo a newer request`() = runTest {
+    fun `a failed write does not revert a newer request`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(
             writes = writes,
@@ -264,7 +264,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a bubble change keeps an artwork this build does not know, and the raw content is cached`() = runTest {
+    fun `preserves and caches an unknown artwork when the bubble colour changes`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val writes = mutableListOf<Pair<String, String>>()
         val unknownArt = """{"art":"future-artwork","bubble":"teal","fallback_preset":"ocean","kind":"art","v":1}"""
@@ -283,7 +283,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a photo that is not on the server is never written`() = runTest {
+    fun `rejects a photo without an mxc URL`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { oceanTealContent }, writes = writes)
         setting.preload()
@@ -297,7 +297,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a local photo is kept on this device only and shows with the stored bubbles`() = runTest {
+    fun `stores a local photo without writing account data and combines it with the stored bubble colour`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val writes = mutableListOf<Pair<String, String>>()
         val sessionPaths = aSessionPaths()
@@ -317,7 +317,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a bubble change keeps the local photo`() = runTest {
+    fun `a bubble colour change keeps the local photo`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val writes = mutableListOf<Pair<String, String>>()
@@ -338,7 +338,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a wallpaper picked on another device deletes the local photo after a sync`() = runTest {
+    fun `deletes the local photo after a sync when the wallpaper was changed on another device`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = oceanTealContent
         val cache = InMemoryChatBackgroundCache()
@@ -383,7 +383,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a photo record that cannot be read leaves every photo file in place`() = runTest {
+    fun `keeps all photo files when the photo record cannot be read`() = runTest {
         val sessionPaths = aSessionPaths()
         val record = aKeptPhoto(sessionPaths)
         val cache = InMemoryChatBackgroundCache(defaultTheme = oceanTealContent, defaultPhoto = record, defaultPhotoReadError = IOException("disk"))
@@ -398,7 +398,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a photo whose record cannot be saved is not kept, and the previous photo stays`() = runTest {
+    fun `keeps the previous photo when the new photo's record cannot be saved`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val sessionPaths = aSessionPaths()
         val setting = createSetting(cache = cache, stored = { oceanTealContent }, sessionPaths = sessionPaths)
@@ -418,7 +418,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `the chosen wallpaper shows while it is written, and the local photo is deleted once the write succeeds`() = runTest {
+    fun `shows the new wallpaper during the write and deletes the local photo after the write succeeds`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val writes = mutableListOf<Pair<String, String>>()
         val sessionPaths = aSessionPaths()
@@ -467,7 +467,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a preset chosen for the default deletes the local photo and is written`() = runTest {
+    fun `selecting a preset writes it and deletes the local photo`() = runTest {
         val cache = InMemoryChatBackgroundCache()
         val writes = mutableListOf<Pair<String, String>>()
         val sessionPaths = aSessionPaths()
@@ -485,7 +485,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `a default photo on the server still shows and is left alone`() = runTest {
+    fun `shows an uploaded default photo and preserves it when the bubble colour changes`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         val uploaded = ChatTheme(aPhoto(url = "mxc://gua.global/photo"), ChatBubbleColor.Blue)
@@ -504,7 +504,7 @@ class DefaultChatThemeSettingTest {
     }
 
     @Test
-    fun `signing out deletes the local photo, and none is kept after it`() = runTest {
+    fun `deleting the session directory on sign-out removes the local photo and prevents saving a new one`() = runTest {
         val sessionPaths = aSessionPaths()
         val setting = createSetting(stored = { oceanTealContent }, sessionPaths = sessionPaths)
         setting.preload()

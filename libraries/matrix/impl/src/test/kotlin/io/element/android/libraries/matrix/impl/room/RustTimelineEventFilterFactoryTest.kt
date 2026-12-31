@@ -20,17 +20,17 @@ class RustTimelineEventFilterFactoryTest {
     private val factory = RustTimelineEventFilterFactory()
 
     @Test
-    fun `custom state events are not excluded, so the chat background notice reaches the timeline`() {
+    fun `the filter does not exclude custom state events`() {
         val filter = factory.create(joinRule = JoinRule.Invite, isEncrypted = true, excludedStateTypes = emptyList())
 
         assertThat(filter).isEqualTo(TimelineEventFilter.Exclude(emptyList()))
     }
 
     @Test
-    fun `excluded state types and public room membership churn are still excluded`() {
+    fun `the filter excludes the given state types and, in public unencrypted rooms, membership and profile changes`() {
         val filter = factory.create(joinRule = JoinRule.Public, isEncrypted = false, excludedStateTypes = listOf(StateEventType.RoomTopic))
 
-        // TimelineEventType compares through the native library, so the event type is checked by identity.
+        // TimelineEventType.equals requires the native library. Compare by identity instead.
         val conditions = (filter as TimelineEventFilter.Exclude).v1
         assertThat((conditions.first() as TimelineEventCondition.EventType).v1).isSameInstanceAs(TimelineEventType.RoomTopic)
         assertThat(conditions.drop(1)).containsExactly(

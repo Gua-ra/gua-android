@@ -6,12 +6,11 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Fails if git tracks a licensed file: a file with the name of a file manifest.json marks
-// "restricted", a file with the bytes of one under any name, or anything in a staging folder.
+// Fails if git tracks a file that manifest.json marks "restricted", matched by name or by content,
+// or any file in a staging folder.
 //
-//   node tools/licensed-assets/check-tree.mjs
-//
-// Exit codes: 0 nothing found, 1 found something, 2 could not check.
+// Usage: node tools/licensed-assets/check-tree.mjs
+// Exit codes: 0 no violations, 1 violations found, 2 the check could not run.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -21,7 +20,7 @@ import { MANIFEST, STAGING_DIRS, restrictedFiles, sha256 } from "./restricted.mj
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// A checkout without Git LFS holds pointer files, whose oid is the sha256 of the real content.
+// The oid of a Git LFS pointer file is the SHA-256 of the actual content.
 function lfsOid(bytes) {
   if (bytes.length > 1024) return null;
   const text = bytes.toString("utf8");
@@ -44,7 +43,6 @@ function findings(root) {
       continue;
     }
     const full = path.join(root, file);
-    // Symlinks and files deleted from the working tree have no bytes of their own to compare.
     const stat = fs.lstatSync(full, { throwIfNoEntry: false });
     if (!stat?.isFile()) continue;
     const bytes = fs.readFileSync(full);

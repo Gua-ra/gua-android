@@ -146,7 +146,6 @@ class TimelinePresenter(
      */
     private val selectionState: MutableState<SelectionState> = mutableStateOf(SelectionState.Disabled)
 
-    // GUA FORK: drives the live wallpaper's send pulse.
     private val ownNewEventCounter = OwnNewEventCounter()
 
     /**

@@ -40,7 +40,7 @@ data class ChatThemeTargetState(
     val defaultTheme: ChatTheme,
     val hasPermission: Boolean?,
     val isPhotoHidden: Boolean,
-    /** When false, choosing what is shown still replaces the stored content. */
+    /** False if this version does not support the stored content. The displayed theme can then be saved to replace it. */
     val isCurrentUnderstood: Boolean,
     val hasOwnContent: Boolean,
     val isDefaultPhoto: Boolean,
@@ -74,7 +74,7 @@ class RoomChatThemeTarget(
         val hasOwnContent by remember { chatBackgroundService.hasOwnThemeFlow(room) }.collectAsState(false)
         val defaultTheme by chatThemeSetting.theme.collectAsState()
         val isDefaultUnderstood by chatThemeSetting.isContentUnderstood.collectAsState()
-        // Keyed on understanding too: a photo this build cannot show decodes like no photo.
+        // isDefaultUnderstood is a key because an unsupported photo decodes to the same theme as no photo.
         val isDefaultPhoto = remember(defaultTheme, isDefaultUnderstood) { ChatThemeContent.hasPhoto(chatThemeSetting.currentContent()) }
         val hasPermission by room.permissionsAsState<Boolean?>(null) { it.canChangeChatBackground() }
         val mediaPreviewValue by remember { mediaPreviewService.mediaPreviewConfigFlow.mapState { it.mediaPreviewValue } }.collectAsState()
@@ -108,7 +108,6 @@ class PersonalDefaultChatThemeTarget(
     override fun present(): ChatThemeTargetState {
         val current by chatThemeSetting.theme.collectAsState()
         val isCurrentUnderstood by chatThemeSetting.isContentUnderstood.collectAsState()
-        // The user's own photo always shows.
         return ChatThemeTargetState(
             current = current,
             defaultTheme = current,

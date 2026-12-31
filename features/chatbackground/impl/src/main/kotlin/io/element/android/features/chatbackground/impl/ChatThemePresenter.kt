@@ -162,7 +162,6 @@ class ChatThemePresenter(
         action.value = AsyncAction.Loading
         photoProcessor.process(uri)
             .flatMap { upload ->
-                // The personal default's photo is never uploaded, so the server's limit does not apply.
                 val maxSize = if (target.mode == ChatThemeMode.Chat) matrixClient.getMaxFileUploadSize().getOrNull() else null
                 if (maxSize != null && upload.data.size > maxSize) Result.failure(PhotoTooLargeException()) else Result.success(upload)
             }
