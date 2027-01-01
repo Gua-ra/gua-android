@@ -53,7 +53,7 @@ class DefaultChatBackgroundPhotoProcessor(
             decodeUpright(uri, orientation, maxEdge)
         } catch (e: OutOfMemoryError) {
             // runCatchingExceptions does not catch Errors. Rethrow as an exception to prevent a crash on very large photos.
-            throw IllegalStateException("Not a decodable image", e)
+            throw IllegalStateException("Not enough memory to decode the photo", e)
         }
         val data = ByteArrayOutputStream().use { output ->
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) { "JPEG encoding failed" }

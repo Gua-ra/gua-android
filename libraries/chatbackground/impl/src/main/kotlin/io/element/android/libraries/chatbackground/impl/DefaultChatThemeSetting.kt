@@ -180,7 +180,7 @@ class DefaultChatThemeSetting(
                         )
                     }
                     .flatMap { keep(it) }
-                    .onFailure { Timber.e(it, "Failed to keep the default chat theme photo") }
+                    .onFailure { Timber.e(it, "Failed to save the default chat theme photo") }
             }
         }.await()
     }

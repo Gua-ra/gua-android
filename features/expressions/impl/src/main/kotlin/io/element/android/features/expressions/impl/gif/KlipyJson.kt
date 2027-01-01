@@ -33,7 +33,7 @@ internal object KlipyJson {
         )
     }
 
-    /** Returns null for other types. KLIPY includes ads and other media in some responses. */
+    /** Returns null if the item is not a GIF or has no slug. Some KLIPY responses also contain ads and other media. */
     fun item(json: JsonObject): GifItem? {
         if (json.primitive("type")?.content != GIF_TYPE) return null
         // The items endpoint accepts slugs, not numeric ids.

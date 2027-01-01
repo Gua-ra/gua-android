@@ -130,7 +130,7 @@ class DefaultChatBackgroundService(
         val current = slot(room.roomId).value.stored?.contentJson
         val content = ChatThemeContent.applyEdit(current, edit, ChatThemeEditTarget.Room(default))
         if (!ChatThemeContent.isWritable(content)) {
-            return Result.failure(IllegalArgumentException("Only an uploaded photo can be a chat theme"))
+            return Result.failure(IllegalArgumentException("Only an uploaded photo can be stored in a chat theme"))
         }
         return send(room, content)
             .onFailure { Timber.e(it, "Failed to send the chat theme of ${room.roomId}") }

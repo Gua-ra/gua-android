@@ -233,7 +233,7 @@ class ResetIdentityFlowNode(
         when (approval) {
             ApprovedIdentityReset.Approval.Granted -> finishApprovedReset()
             is ApprovedIdentityReset.Approval.PageRequired -> {
-                // GUA FORK: use an ephemeral tab. A shared browser session may be signed in to another account and approve the wrong reset.
+                // GUA FORK: use an ephemeral tab. If a shared browser session were signed in to another account, the approval would apply to that account.
                 Timber.d("Launching reset confirmation in MAS")
                 val url = sessionEnterpriseService.tweakMasUrl(approval.url).withAppIdentity().withUiLocales()
                 activity.openUrlInChromeCustomTab(null, darkTheme, url, ephemeral = true)
