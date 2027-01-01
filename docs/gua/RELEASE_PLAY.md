@@ -62,7 +62,7 @@ and these repository variables:
 | --- | --- |
 | `FIREBASE_PROJECT_NUMBER` | `511804071315` |
 | `FIREBASE_ANDROID_APP_ID` | the Firebase app id of `global.gua`: `1:511804071315:android:7a87ae8499f379204e1c66` (`BuildTimeConfig.GOOGLE_APP_ID_RELEASE`) |
-| `FIREBASE_BETA_GROUP` | App Distribution group alias of the beta testers; default `android-beta` |
+| `FIREBASE_BETA_GROUP` | alias of the App Distribution group that receives production builds. Required: there is no default, and the group must already exist. For a staged rollout, set it to a smaller group, and to `android-beta` for all beta testers |
 | `PLAY_SIGNING_CERT_SHA256` | SHA-256 of the Play **app signing** certificate (Play Console > Test and release > Setup > App signing), the same fingerprint as in `https://gua.global/.well-known/assetlinks.json`: `05:DF:39:93:8C:C7:E2:AC:A6:C3:A5:F3:3A:DD:F4:D2:91:CF:F4:BA:F9:A3:91:06:FD:09:00:B1:D0:9C:77:92` |
 | `GUA_LICENSED_ASSETS_APP_ID` | App ID of the GitHub App that reads `Gua-ra/gua-licensed-assets`. Both Play builds fail without it |
 | `GIF_PROXY_HOST` | optional, QA app only. Without it, the app connects to KLIPY directly |
@@ -150,10 +150,10 @@ allow it or debug-APK sign-in fails.
   job existed.
 
 ### Firebase App Distribution
-The `FIREBASE_BETA_GROUP` group is the beta channel, and it is meant to receive every
-production-signed upload: after any successful `publish-prod`, whether a merge to `main` or an
+The tester group named in `FIREBASE_BETA_GROUP` receives every production-signed upload: after any
+successful `publish-prod`, whether a merge to `main` or an
 `app=prod` dispatch to `internal`, `alpha`, `beta` or `production`, the `publish-firebase` job hands
-the same build to the Android beta testers (`.github/workflows/scripts/publish-firebase-app-distribution.mjs`).
+the same build to that group (`.github/workflows/scripts/publish-firebase-app-distribution.mjs`).
 The Firebase-only dispatch runs the same script for a versionCode that is already on Play.
 
 1. asks Play for the APKs it generated for that versionCode and takes the universal APK of the
@@ -165,8 +165,8 @@ The Firebase-only dispatch runs the same script for a versionCode that is alread
    -jarfile` or, for an APK without a JAR signature, `apksigner verify --max-sdk-version 36`;
 3. uploads it to App Distribution, sets the release notes from
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` when that file exists, and
-   distributes the release to the `FIREBASE_BETA_GROUP` group, creating the group empty when it
-   does not exist yet.
+   distributes the release to the `FIREBASE_BETA_GROUP` group. Before the upload, the job fails if
+   the variable is empty or the group does not exist.
 
 The job prints the tester link and the Firebase console link of the release and exposes them as the
 job outputs `testing_uri` and `firebase_console_uri`. Uploading the same bytes again answers

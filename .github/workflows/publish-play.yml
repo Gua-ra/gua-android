@@ -520,8 +520,8 @@ jobs:
   #                                       APKs; it also needs roles/firebaseappdistro.admin on the
   #                                       Firebase project
   #   vars FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID (the global.gua app), FIREBASE_BETA_GROUP
-  #        (group alias, default android-beta), PLAY_SIGNING_CERT_SHA256 (the Play app signing
-  #        certificate, as shown in Play Console)
+  #        (alias of the tester group; the job fails if the variable is empty or the group does not
+  #        exist), PLAY_SIGNING_CERT_SHA256 (the Play app signing certificate, as shown in Play Console)
   # Details and one-time setup: docs/gua/RELEASE_PLAY.md.
   publish-firebase:
     name: Publish to Firebase App Distribution
@@ -550,7 +550,7 @@ jobs:
           PLAY_SIGNING_CERT_SHA256: ${{ vars.PLAY_SIGNING_CERT_SHA256 }}
           FIREBASE_PROJECT_NUMBER: ${{ vars.FIREBASE_PROJECT_NUMBER }}
           FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
-          FIREBASE_BETA_GROUP: ${{ vars.FIREBASE_BETA_GROUP || 'android-beta' }}
+          FIREBASE_BETA_GROUP: ${{ vars.FIREBASE_BETA_GROUP }}
           RELEASE_NOTES_FILE: fastlane/metadata/android/en-US/changelogs/${{ needs.publish-prod.outputs.version_code }}.txt
           WORK_DIR: ${{ runner.temp }}
         run: node .github/workflows/scripts/publish-firebase-app-distribution.mjs
@@ -600,7 +600,7 @@ jobs:
           PLAY_SIGNING_CERT_SHA256: ${{ vars.PLAY_SIGNING_CERT_SHA256 }}
           FIREBASE_PROJECT_NUMBER: ${{ vars.FIREBASE_PROJECT_NUMBER }}
           FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
-          FIREBASE_BETA_GROUP: ${{ vars.FIREBASE_BETA_GROUP || 'android-beta' }}
+          FIREBASE_BETA_GROUP: ${{ vars.FIREBASE_BETA_GROUP }}
           RELEASE_NOTES_FILE: fastlane/metadata/android/en-US/changelogs/${{ needs.gate.outputs.firebase_version_code }}.txt
           WORK_DIR: ${{ runner.temp }}
         run: node .github/workflows/scripts/publish-firebase-app-distribution.mjs

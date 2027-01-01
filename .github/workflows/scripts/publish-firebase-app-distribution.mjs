@@ -9,7 +9,7 @@
 // Gives the Android beta testers the production release that was just uploaded to Google Play:
 // downloads the universal APK Play generated and signed for VERSION_CODE, checks that its signing
 // certificate is the production one, uploads it to Firebase App Distribution, sets the release
-// notes and distributes the release to the beta group. Same bytes uploaded twice give
+// notes and distributes the release to one tester group. Same bytes uploaded twice give
 // RELEASE_UNMODIFIED, so re-running the job is safe.
 //
 //   node .github/workflows/scripts/publish-firebase-app-distribution.mjs
@@ -17,7 +17,7 @@
 // Env: PLAY_SERVICE_ACCOUNT_JSON (the Play upload service account's key, which can read generated
 //      APKs, plus roles/firebaseappdistro.admin on the Firebase project), VERSION_CODE,
 //      PLAY_SIGNING_CERT_SHA256 (expected certificate, with or without colons),
-//      FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID, FIREBASE_BETA_GROUP (default android-beta),
+//      FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID, FIREBASE_BETA_GROUP (alias of an existing group),
 //      PLAY_PACKAGE (default global.gua; .dev and .debug packages are refused),
 //      RELEASE_NOTES_FILE (used when it exists), WORK_DIR (default RUNNER_TEMP).
 // Writes result, release, testing_uri and console_uri to $GITHUB_OUTPUT.
@@ -66,7 +66,7 @@ export const formatFingerprint = (hex) => hex.match(/.{2}/g)?.join(":") ?? hex;
 
 /** Reads and validates the settings. Error messages name settings, never their values. */
 export function readConfig(env) {
-  const missing = ["PLAY_SERVICE_ACCOUNT_JSON", "VERSION_CODE", "PLAY_SIGNING_CERT_SHA256", "FIREBASE_PROJECT_NUMBER", "FIREBASE_ANDROID_APP_ID"].filter(
+  const missing = ["PLAY_SERVICE_ACCOUNT_JSON", "VERSION_CODE", "PLAY_SIGNING_CERT_SHA256", "FIREBASE_PROJECT_NUMBER", "FIREBASE_ANDROID_APP_ID", "FIREBASE_BETA_GROUP"].filter(
     (name) => !env[name]?.trim(),
   );
   if (missing.length) throw new PublishError(`missing ${missing.join(", ")}`);
@@ -106,7 +106,7 @@ export function readConfig(env) {
   if (!appProject) throw new PublishError("FIREBASE_ANDROID_APP_ID is not an Android Firebase app id");
   if (appProject !== projectNumber) throw new PublishError("FIREBASE_ANDROID_APP_ID belongs to another project than FIREBASE_PROJECT_NUMBER");
 
-  const group = (env.FIREBASE_BETA_GROUP || "android-beta").trim();
+  const group = env.FIREBASE_BETA_GROUP.trim();
   if (!GROUP_ALIAS_RE.test(group)) throw new PublishError("FIREBASE_BETA_GROUP is not a group alias (lowercase letters, digits and hyphens, 4+ characters)");
 
   return {
@@ -399,20 +399,12 @@ async function setReleaseNotes(cfg, token, release, log) {
   return true;
 }
 
-/** The beta group must exist before a release can be distributed to it; a missing one is created empty. */
-async function ensureGroup(cfg, token, log) {
-  const url = `${cfg.firebaseApi}/v1/projects/${cfg.projectNumber}/groups/${cfg.group}`;
-  const existing = await google(token, "GET", url);
-  if (existing.ok) {
-    log(`group ${cfg.group}: ${existing.json.testerCount ?? 0} tester(s), ${existing.json.releaseCount ?? 0} release(s)`);
-    return;
-  }
-  if (existing.status !== 404) throw new PublishError(`reading group ${cfg.group} failed (${describeError(existing.status, existing.json)})`);
-  const created = await google(token, "POST", `${cfg.firebaseApi}/v1/projects/${cfg.projectNumber}/groups?groupId=${cfg.group}`, {
-    displayName: "Android beta",
-  });
-  if (!created.ok) throw new PublishError(`creating group ${cfg.group} failed (${describeError(created.status, created.json)})`);
-  log(`::notice::Created the empty Firebase App Distribution group ${cfg.group}; testers are added by the beta-invite workflow.`);
+/** Runs before the upload. Never falls back to another group and never creates one, because the group decides who gets the build. */
+async function checkGroup(cfg, token, log) {
+  const res = await google(token, "GET", `${cfg.firebaseApi}/v1/projects/${cfg.projectNumber}/groups/${cfg.group}`);
+  if (res.status === 404) throw new PublishError(`the Firebase App Distribution group ${cfg.group} does not exist; nothing was uploaded`);
+  if (!res.ok) throw new PublishError(`reading group ${cfg.group} failed (${describeError(res.status, res.json)}); nothing was uploaded`);
+  log(`group ${cfg.group}: ${res.json.testerCount ?? 0} tester(s), ${res.json.releaseCount ?? 0} release(s)`);
 }
 
 async function distribute(cfg, token, release) {
@@ -473,10 +465,10 @@ export async function main(env, deps = {}) {
   log("no Play automatic protection in the APK");
 
   const firebaseToken = await googleToken(cfg, FIREBASE_SCOPE);
+  await checkGroup(cfg, firebaseToken, log);
   const outcome = await uploadRelease(cfg, firebaseToken, apkPath, log, { sleep: wait });
   log(`release ${outcome.release.name?.split("/").pop()}: ${outcome.result}`);
   await setReleaseNotes(cfg, firebaseToken, outcome.release, log);
-  await ensureGroup(cfg, firebaseToken, log);
   await distribute(cfg, firebaseToken, outcome.release);
   log(`distributed to group ${cfg.group}`);
 
