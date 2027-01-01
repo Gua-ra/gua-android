@@ -67,6 +67,24 @@ jobs:
           node --test .github/workflows/scripts/publish-play-gate.test.mjs .github/workflows/scripts/publish-firebase-app-distribution.test.mjs
           node --test tools/licensed-assets/stage.test.mjs tools/licensed-assets/check-tree.test.mjs tools/licensed-assets/check-apk.test.mjs tools/wallpapers/*.test.mjs
 
+  # Pull requests from forks and bots cannot read the secret, and a fork of this repository does not have it.
+  # The job runs no build or test code. The push after a merge covers what was skipped.
+  private-identifiers:
+    name: Private identifiers
+    if: >-
+      github.repository == 'Gua-ra/gua-android' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Check tracked files
+        run: ./tools/scripts/check-private-identifiers.sh
+        env:
+          GUA_FORBIDDEN_IDENTIFIERS: ${{ secrets.GUA_FORBIDDEN_IDENTIFIERS }}
+
   # --- 2. Build the primary fork artifact. ----------------------------------
   build:
     name: Assemble Gplay debug APK

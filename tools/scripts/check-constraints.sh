@@ -6,9 +6,11 @@
 # GUA FORK constraint guard.
 #
 # Fails the build if forbidden content has leaked into the tree or git history:
-#   * scrubbed personal / infra identifiers (developer handle, reverse-DNS app ids, lab box name)
+#   * app ids or hosts of a development setup
 #   * AI authorship attribution in commit messages
 #   * a committed keystore / signing secret (other than the known upstream debug & nightly keystores)
+#
+# check-private-identifiers.sh covers names that cannot be listed in a public repository.
 #
 # Runnable locally:  ./tools/scripts/check-constraints.sh
 # Exit code 0 = clean, 1 = at least one violation found.
@@ -40,36 +42,26 @@ ok() {
 }
 
 # ---------------------------------------------------------------------------
-# 1. Forbidden identifier strings in tracked file CONTENT.
-#
-#    These are scrubbed personal / infra identifiers that must never appear in
-#    the public fork. We grep tracked files only (never build output / .git),
-#    and we exclude this guard script itself (it necessarily contains the
-#    patterns it searches for).
+# 1. App ids and hosts of a development setup in tracked file CONTENT.
 # ---------------------------------------------------------------------------
-FORBIDDEN_STRINGS=(
-    "sarahlacerda"
-    "me.sarahlacerda.gua"
-    "dev.gua.sarahlacerda.me"
-    "canada-goose"
-)
-
-SELF_REL="tools/scripts/check-constraints.sh"
-
-echo "→ Scanning tracked file content for forbidden identifiers..."
-for needle in "${FORBIDDEN_STRINGS[@]}"; do
-    # -F fixed string, -I skip binary, -n line numbers. List tracked files via git ls-files
-    # so we never touch ignored/build artifacts. Exclude this script from the match set.
-    matches="$(git ls-files -z \
-        | grep -zZv "^${SELF_REL}\$" \
-        | xargs -0 grep -F -I -n -- "$needle" 2>/dev/null || true)"
-    if [ -n "$matches" ]; then
-        fail "forbidden string '${needle}' found in tracked files:"
+# Usage: scan_tracked <description> <extended regular expression>
+scan_tracked() {
+    local matches status
+    matches="$(git grep -I -n -E -e "$2")"
+    status=$?
+    if [ "$status" -eq 0 ]; then
+        fail "$1 found in tracked files:"
         echo "$matches" | sed 's/^/    /'
+    elif [ "$status" -eq 1 ]; then
+        ok "no $1"
     else
-        ok "no occurrences of '${needle}'"
+        fail "the scan for $1 did not run"
     fi
-done
+}
+
+echo "→ Scanning tracked file content for development identifiers..."
+scan_tracked "app id of a development setup" '(^|[^A-Za-z0-9_.-])[a-z]{2}\.[a-z0-9-]+\.gua([^A-Za-z0-9_-]|$)'
+scan_tracked "host of a development setup" '(^|[^A-Za-z0-9_-])(dev|int|qa|staging|test)[0-9]*\.gua\.[a-z0-9-]+\.[a-z]{2,}'
 
 # ---------------------------------------------------------------------------
 # 2. AI authorship attribution in commit messages.

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# Copyright 2026 Gua
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Fails if a tracked file contains a private identifier from GUA_FORBIDDEN_IDENTIFIERS (one per line,
+# case-insensitive). CI runs it only where the secret of the same name is available. Contributors do not
+# need it.
+#
+# CI logs are public: only the number of affected files is printed, because a path can contain the identifier.
+
+set -uo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
+
+identifiers="$(printf '%s\n' "${GUA_FORBIDDEN_IDENTIFIERS:-}" | tr -d ' \t\r' | grep -v '^$')"
+unset GUA_FORBIDDEN_IDENTIFIERS
+if [ -z "$identifiers" ]; then
+    echo "::error::GUA_FORBIDDEN_IDENTIFIERS is empty"
+    exit 1
+fi
+
+# The process substitution keeps the identifiers out of the process list. Git's messages can repeat a pattern.
+contents="$(git grep -I -l -i -F -f <(printf '%s\n' "$identifiers") 2>/dev/null)"
+status=$?
+if [ "$status" -gt 1 ]; then
+    echo "::error::The scan for private identifiers did not run"
+    exit 1
+fi
+paths="$(git ls-files | grep -i -F -f <(printf '%s\n' "$identifiers"))"
+
+files="$(printf '%s\n%s\n' "$contents" "$paths" | grep -v '^$' | sort -u | wc -l | tr -d ' ')"
+if [ "$files" -ne 0 ]; then
+    echo "::error::Private identifiers found in ${files} tracked file(s). Search for them in a local checkout."
+    exit 1
+fi
+echo "No private identifiers in tracked files."
