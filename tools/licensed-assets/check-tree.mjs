@@ -39,7 +39,7 @@ function findings(root) {
       continue;
     }
     if (name) {
-      found.push(`${file} has the name of a file of ${name}, which is restricted`);
+      found.push(`${file} has the same name as a file of the restricted artwork ${name}`);
       continue;
     }
     const full = path.join(root, file);
@@ -47,7 +47,7 @@ function findings(root) {
     if (!stat?.isFile()) continue;
     const bytes = fs.readFileSync(full);
     const match = hashes.get(sha256(bytes)) || hashes.get(lfsOid(bytes));
-    if (match) found.push(`${file} has the bytes of ${match}, which is restricted`);
+    if (match) found.push(`${file} has the same content as ${match}, which is restricted`);
   }
   return { found, checked: tracked.length, restricted: names.size };
 }
@@ -65,7 +65,7 @@ function main() {
     console.error(`Licensed artwork belongs only in the private store; see ${MANIFEST} and tools/wallpapers/README.md.`);
     return 1;
   }
-  console.log(`${result.checked} tracked files hold none of the ${result.restricted} restricted file(s)`);
+  console.log(`checked ${result.checked} tracked files; none match the ${result.restricted} restricted file(s)`);
   return 0;
 }
 

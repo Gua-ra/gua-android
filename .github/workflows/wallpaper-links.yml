@@ -40,7 +40,7 @@ jobs:
           status=0
           node tools/wallpapers/check-links.mjs || status=$?
           if [ "$status" -eq 2 ]; then
-            echo "::warning::Some wallpaper credit links could not be reached (network only); every link that answered passed."
+            echo "::warning::Some wallpaper credit links could not be checked because of network errors. All other links passed."
             exit 0
           fi
           exit "$status"

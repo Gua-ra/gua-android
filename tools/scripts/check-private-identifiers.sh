@@ -3,9 +3,9 @@
 # Copyright 2026 Gua
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Fails if a tracked file contains a private identifier from GUA_FORBIDDEN_IDENTIFIERS (one per line,
-# case-insensitive). CI runs it only where the secret of the same name is available. Contributors do not
-# need it.
+# Fails if a tracked file contains a private identifier from the GUA_FORBIDDEN_IDENTIFIERS environment variable
+# (one per line, case-insensitive). CI sets the variable from the repository secret of the same name and skips the
+# check in forks and for pull requests from forks and bots. Contributors do not need to run this script.
 #
 # CI logs are public: only the number of affected files is printed, because a path can contain the identifier.
 

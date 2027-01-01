@@ -113,7 +113,7 @@ jobs:
   #   GUA_DEV_LOCAL_PROPERTIES: the gua.* dev host lines of local.properties
   # Secret in both the dev and production environments:
   #   GUA_LICENSED_ASSETS_APP_KEY: private key of the GitHub App that reads Gua-ra/gua-licensed-assets.
-  #   Its id is in the variable GUA_LICENSED_ASSETS_APP_ID.
+  #   The App ID is stored in the GUA_LICENSED_ASSETS_APP_ID variable.
   publish-qa:
     name: Publish QA to Google Play (${{ needs.gate.outputs.track }})
     needs: gate
@@ -246,13 +246,13 @@ jobs:
         env:
           GUA_LICENSED_ASSETS_DIR: ${{ github.workspace }}/.licensed-store
         run: node tools/licensed-assets/stage.mjs --require
-      - name: Check the approved service cards
-        # Do not print the list. The `case` check rejects quotes and line breaks, which would break the BuildConfig string.
+      - name: Validate the service card allowlist
+        # Do not print the allowlist. The `case` check rejects quotes and line breaks, which would break the BuildConfig string.
         env:
           SERVICE_CARD_APPROVALS: ${{ secrets.SERVICE_CARD_APPROVALS_DEV }}
         run: |
           set -euo pipefail
-          error="The approved service cards must be lower-case hex hashes separated by commas, each optionally followed by :en, :pt-BR, :es or :fr."
+          error="The service card allowlist must contain comma-separated lowercase hexadecimal SHA-256 hashes, each optionally followed by :en, :pt-BR, :es or :fr."
           case "$SERVICE_CARD_APPROVALS" in
             *[!0-9a-zA-Z:,-]*) echo "::error::$error"; exit 1 ;;
           esac
@@ -451,13 +451,13 @@ jobs:
         env:
           GUA_LICENSED_ASSETS_DIR: ${{ github.workspace }}/.licensed-store
         run: node tools/licensed-assets/stage.mjs --require
-      - name: Check the approved service cards
-        # Same check as in the QA job. Do not print the list and do not use grep -q.
+      - name: Validate the service card allowlist
+        # Same check as in the QA job. Do not print the allowlist and do not use grep -q.
         env:
           SERVICE_CARD_APPROVALS: ${{ secrets.SERVICE_CARD_APPROVALS }}
         run: |
           set -euo pipefail
-          error="The approved service cards must be lower-case hex hashes separated by commas, each optionally followed by :en, :pt-BR, :es or :fr."
+          error="The service card allowlist must contain comma-separated lowercase hexadecimal SHA-256 hashes, each optionally followed by :en, :pt-BR, :es or :fr."
           case "$SERVICE_CARD_APPROVALS" in
             *[!0-9a-zA-Z:,-]*) echo "::error::$error"; exit 1 ;;
           esac

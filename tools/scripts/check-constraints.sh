@@ -6,7 +6,7 @@
 # GUA FORK constraint guard.
 #
 # Fails the build if forbidden content has leaked into the tree or git history:
-#   * app ids or hosts of a development setup
+#   * application IDs or hostnames of a development environment
 #   * AI authorship attribution in commit messages
 #   * a committed keystore / signing secret (other than the known upstream debug & nightly keystores)
 #
@@ -42,7 +42,7 @@ ok() {
 }
 
 # ---------------------------------------------------------------------------
-# 1. App ids and hosts of a development setup in tracked file CONTENT.
+# 1. Application IDs and hostnames of a development environment in tracked file CONTENT.
 # ---------------------------------------------------------------------------
 # Usage: scan_tracked <description> <extended regular expression>
 scan_tracked() {
@@ -60,8 +60,8 @@ scan_tracked() {
 }
 
 echo "→ Scanning tracked file content for development identifiers..."
-scan_tracked "app id of a development setup" '(^|[^A-Za-z0-9_.-])[a-z]{2}\.[a-z0-9-]+\.gua([^A-Za-z0-9_-]|$)'
-scan_tracked "host of a development setup" '(^|[^A-Za-z0-9_-])(dev|int|qa|staging|test)[0-9]*\.gua\.[a-z0-9-]+\.[a-z]{2,}'
+scan_tracked "development application ID" '(^|[^A-Za-z0-9_.-])[a-z]{2}\.[a-z0-9-]+\.gua([^A-Za-z0-9_-]|$)'
+scan_tracked "development hostname" '(^|[^A-Za-z0-9_-])(dev|int|qa|staging|test)[0-9]*\.gua\.[a-z0-9-]+\.[a-z]{2,}'
 
 # ---------------------------------------------------------------------------
 # 2. AI authorship attribution in commit messages.

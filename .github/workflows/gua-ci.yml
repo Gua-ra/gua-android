@@ -67,8 +67,9 @@ jobs:
           node --test .github/workflows/scripts/publish-play-gate.test.mjs .github/workflows/scripts/publish-firebase-app-distribution.test.mjs
           node --test tools/licensed-assets/stage.test.mjs tools/licensed-assets/check-tree.test.mjs tools/licensed-assets/check-apk.test.mjs tools/wallpapers/*.test.mjs
 
-  # Pull requests from forks and bots cannot read the secret, and a fork of this repository does not have it.
-  # The job runs no build or test code. The push after a merge covers what was skipped.
+  # Skipped where the GUA_FORBIDDEN_IDENTIFIERS secret is unavailable: in forks of this repository and for pull requests from
+  # forks and bots. The push run after a merge covers the changes of those pull requests.
+  # Do not run build or test code in this job, because it could read the secret.
   private-identifiers:
     name: Private identifiers
     if: >-
@@ -107,7 +108,7 @@ jobs:
       - name: Assemble Gplay debug APK
         run: ./gradlew :app:assembleGplayDebug $CI_GRADLE_ARG_PROPERTIES
       # The debug APK is uploaded as a public workflow artifact.
-      - name: Check the APKs hold no licensed artwork
+      - name: Check that the APKs contain no licensed artwork
         run: node tools/licensed-assets/check-apk.mjs app/build/outputs/apk/gplay/debug/*.apk
       - name: Upload debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
