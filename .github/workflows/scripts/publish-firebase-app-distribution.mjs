@@ -19,8 +19,10 @@
 //      PLAY_SIGNING_CERT_SHA256 (expected certificate, with or without colons),
 //      FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID, FIREBASE_BETA_GROUP (default android-beta),
 //      PLAY_PACKAGE (default global.gua; .dev and .debug packages are refused),
-//      RELEASE_NOTES_FILE (used when it exists), WORK_DIR (default RUNNER_TEMP).
-// Writes result, release, testing_uri and console_uri to $GITHUB_OUTPUT.
+//      RELEASE_NOTES_FILE (used when it exists), WORK_DIR (default RUNNER_TEMP),
+//      FIREBASE_DISTRIBUTION ("enabled" or "paused"; anything else fails), REQUIRE_DISTRIBUTION
+//      ("true" makes a pause an error, for a publish someone asked for by hand).
+// Writes result (PAUSED when nothing was sent), release, testing_uri and console_uri to $GITHUB_OUTPUT.
 //
 // Logs never carry the key, a token or a raw API response: the secret is stored multi-line, so the
 // runner masks every line of it, braces included, and a printed JSON body would come out garbled.
@@ -63,6 +65,13 @@ export const normalizeFingerprint = (value) =>
     .replace(/[:\s]/g, "")
     .toUpperCase();
 export const formatFingerprint = (hex) => hex.match(/.{2}/g)?.join(":") ?? hex;
+
+/** Whether releases go out. A missing or misspelled value is an error, so it never sends a release. */
+export function distributionEnabled(env) {
+  const state = env.FIREBASE_DISTRIBUTION?.trim();
+  if (state !== "enabled" && state !== "paused") throw new PublishError('FIREBASE_DISTRIBUTION must be "enabled" or "paused"');
+  return state === "enabled";
+}
 
 /** Reads and validates the settings. Error messages name settings, never their values. */
 export function readConfig(env) {
@@ -447,6 +456,15 @@ function writeSummary(env, cfg, outcome) {
 export async function main(env, deps = {}) {
   const log = deps.log ?? console.log;
   const wait = deps.sleep ?? sleep;
+  if (!distributionEnabled(env)) {
+    if (env.REQUIRE_DISTRIBUTION === "true") throw new PublishError("Firebase distribution is paused; set FIREBASE_DISTRIBUTION to enabled first");
+    log("::notice::Firebase distribution is paused. Beta testers did not receive this build.");
+    writeOutputs(env, { result: "PAUSED" });
+    if (env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(env.GITHUB_STEP_SUMMARY, "## Firebase App Distribution\n\nPaused. Beta testers did not receive this build.\n");
+    }
+    return { result: "PAUSED" };
+  }
   const cfg = readConfig(env);
   maskIdentifiers(cfg, log);
   log(`publishing ${cfg.pkg} versionCode ${cfg.versionCode} to Firebase App Distribution group ${cfg.group}`);
