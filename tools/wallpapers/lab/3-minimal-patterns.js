@@ -1343,7 +1343,7 @@
     ].join('\n')
   });
 
-  // Read by the icon review page.
+  // Used by an icon review page that is not in this repository.
   window.GUA_PATTERN_ICONS = { brasil: BRAZIL, canada: CANADA, fillBrasil: FILL_BRAZIL, fillCanada: FILL_CANADA };
 })();
 

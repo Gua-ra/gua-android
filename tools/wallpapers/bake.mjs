@@ -599,7 +599,7 @@ export function convertToSrgb(rgb, { matrix: m, linear: [lr, lg, lb] }) {
 export function bakePhoto(photo, originalId, originalsDir, tools, work) {
   const dir = path.join(originalsDir, originalId);
   const found = fs.readdirSync(dir).filter((f) => !f.startsWith('.'));
-  if (found.length !== 1) throw new Error(`${dir} must hold exactly one file, the original of ${originalId}`);
+  if (found.length !== 1) throw new Error(`${dir} must contain exactly one file, the original of ${originalId}`);
   const original = path.join(dir, found[0]);
   const bytes = fs.readFileSync(original);
   if (sha256(bytes) !== photo.original.sha256) throw new Error(`${original}: sha256 ${sha256(bytes)}, photos.json pins ${photo.original.sha256}`);
@@ -798,7 +798,7 @@ function bakePhotos(args) {
     for (const [name, buf] of files) fs.writeFileSync(path.join(dir, name), buf);
     fs.writeFileSync(path.join(dir, 'manifest.json'), manifestBytes);
     const extra = unlistedFiles(dir, (f) => listed.has(f) || f === 'manifest.json');
-    if (extra.length) console.warn(`warning: ${dir} also holds ${extra.join(', ')}, which manifest.json does not list`);
+    if (extra.length) console.warn(`warning: ${dir} also contains ${extra.join(', ')}, which manifest.json does not list`);
   }
   if (licensedFiles.size) {
     const store = path.join(args.licensed, 'wallpapers');
@@ -991,8 +991,8 @@ async function main() {
     for (const [name, buf] of p.files) fs.writeFileSync(path.join(p.dir, name), buf);
     const extra = unlistedFiles(p.dir, (f) => p.files.has(f) || photoFiles.has(f));
     if (extra.length) {
-      const why = args.imagesOnly ? '; --images-only leaves shader ports out, so do not commit them with this manifest' : '';
-      console.warn(`warning: ${p.dir} also holds ${extra.join(', ')}, which manifest.json does not list${why}`);
+      const why = args.imagesOnly ? '. --images-only omits the shaders from the manifest. Do not commit this manifest together with shader files.' : '';
+      console.warn(`warning: ${p.dir} also contains ${extra.join(', ')}, which manifest.json does not list${why}`);
     }
   }
 }

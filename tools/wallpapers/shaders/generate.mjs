@@ -55,11 +55,12 @@ const HASH_FUNCTIONS = new Set(['hash12', 'hash22']);
 const HOSKINS_BLOCK = `/*\n${HOSKINS_MIT.map((l) => (l ? ` * ${l}` : ' *')).join('\n')}\n */`;
 
 // dotScale() does not use mix(), because its ramp extends beyond 0..1, where mix() is undefined in Metal.
-const DOT_SIZE_GLSL = `// Sizes in device pixels are the Lab preview's, 1720 pixels tall. Frames 1200 pixels or taller draw them unchanged.
-// Shorter frames, such as gallery tiles, scale them down, reaching the still's scale at 600 pixels and below.
+const DOT_SIZE_GLSL = `// Dot sizes are in pixels at the Lab preview height of 1720. Frames at least 1200 pixels tall use
+// them unchanged. Shorter frames, such as gallery tiles, scale them down. At a height of 600 pixels or less, the scale is that
+// of a downscaled static frame.
 float dotScale(){return min(1.0,max(u_res.y/1720.0,(u_res.y-600.0)/600.0*(1.0-600.0/1720.0)+600.0/1720.0));}
-// A dot scaled below the floor is drawn at the floor and dimmed by the area it lost. smin keeps a dot from shrinking
-// past that scale. x: radius, y: gain.
+// Dots have a minimum radius of up to 1.2 pixels, depending on the scale. Smaller dots are drawn at the minimum and dimmed
+// by the area ratio. smin is the lower bound of the scale factor. x: radius, y: gain.
 vec2 dotSize(float r,float smin){float s=max(dotScale(),smin);float rs=r*s;float re=max(rs,1.2*clamp(2.0-2.0*s,0.0,1.0));return vec2(re,re>rs?rs*rs/(re*re):1.0);}
 `;
 
