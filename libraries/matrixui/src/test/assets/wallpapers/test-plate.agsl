@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Please see LICENSE files in the repository root for full details.
 //
-// Shows the plate, read as the generated shaders read theirs, moved left by u_time frames.
+// Samples the plate in the same way as the generated shaders and shifts it left by u_time times the frame width.
 
 uniform float2 u_res;
 uniform float u_time;

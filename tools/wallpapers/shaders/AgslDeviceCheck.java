@@ -43,7 +43,7 @@ public final class AgslDeviceCheck {
         int height = Integer.parseInt(args[2]);
         String[] ids = args[3].split(",");
         boolean draw = Build.VERSION.SDK_INT >= 34;
-        System.out.println("device API " + Build.VERSION.SDK_INT + (draw ? "" : ": compiles and uniforms only, drawing needs API 34"));
+        System.out.println("device API " + Build.VERSION.SDK_INT + (draw ? "" : ": checking compilation and uniforms only; rendering requires API 34"));
         for (String id : ids) {
             RuntimeShader shader;
             try {

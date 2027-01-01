@@ -475,7 +475,7 @@ function cropUpright(img, orientation, crop) {
 function readPam(buf) {
   const end = buf.indexOf('ENDHDR\n') + 'ENDHDR\n'.length;
   const header = Object.fromEntries(buf.toString('latin1', 0, end).split('\n').map((l) => l.split(' ')));
-  if (header.DEPTH !== '4' || header.MAXVAL !== '255') throw new Error('dwebp wrote a PAM header the bake does not read');
+  if (header.DEPTH !== '4' || header.MAXVAL !== '255') throw new Error('unsupported PAM header from dwebp: expected DEPTH 4 and MAXVAL 255');
   return { width: Number(header.WIDTH), height: Number(header.HEIGHT), data: buf.subarray(end) };
 }
 
@@ -543,7 +543,7 @@ function iccTone(tag) {
   }
   const fn = type === 'para' ? tag.readUInt16BE(8) : -1;
   const count = [1, 3, 4, 5, 7][fn];
-  if (!count) throw new Error(`ICC tone curve ${type} ${fn} is not one the bake reads`);
+  if (!count) throw new Error(`unsupported ICC tone curve type ${type}${fn < 0 ? '' : `, function type ${fn}`}`);
   const [g, a, b, c, d, e, f] = Array.from({ length: count }, (_, i) => tag.readInt32BE(12 + 4 * i) / 65536);
   return [
     (x) => x ** g,
@@ -572,7 +572,7 @@ export function iccToSrgb(icc) {
   }
   if (icc.toString('latin1', 16, 20) !== 'RGB ') throw new Error('ICC profile is not RGB');
   const missing = ['rXYZ', 'gXYZ', 'bXYZ', 'rTRC', 'gTRC', 'bTRC'].filter((t) => !tags.has(t));
-  if (missing.length) throw new Error(`ICC profile has no ${missing.join(', ')}; the bake reads matrix/TRC profiles only`);
+  if (missing.length) throw new Error(`ICC profile has no ${missing.join(', ')}; only matrix/TRC profiles are supported`);
   const columns = ['r', 'g', 'b'].map((c) => [8, 12, 16].map((o) => tags.get(`${c}XYZ`).readInt32BE(o) / 65536));
   const toSrgb = inverse3(SRGB_D50);
   const matrix = toSrgb.map((row) => columns.map((col) => row[0] * col[0] + row[1] * col[1] + row[2] * col[2]));
@@ -604,7 +604,7 @@ export function bakePhoto(photo, originalId, originalsDir, tools, work) {
   const bytes = fs.readFileSync(original);
   if (sha256(bytes) !== photo.original.sha256) throw new Error(`${original}: sha256 ${sha256(bytes)}, photos.json pins ${photo.original.sha256}`);
   const orientation = jpegOrientation(bytes);
-  if (!orientationMap(orientation, 1, 1)) throw new Error(`${original}: EXIF orientation ${orientation}`);
+  if (!orientationMap(orientation, 1, 1)) throw new Error(`${original}: unsupported EXIF orientation ${orientation}`);
   const f = (name) => path.join(work, `${originalId}.${name}`);
 
   run(tools.cwebp, ['-lossless', '-z', '0', '-metadata', 'icc', '-quiet', original, '-o', f('full.webp')]);
@@ -614,7 +614,7 @@ export function bakePhoto(photo, originalId, originalsDir, tools, work) {
   fs.rmSync(f('full.webp'));
   fs.rmSync(f('full.pam'));
   const [w, h] = orientation >= 5 ? [img.height, img.width] : [img.width, img.height];
-  if (w !== photo.original.width || h !== photo.original.height) throw new Error(`${photo.id}: upright size ${w}x${h}, photos.json says ${photo.original.width}x${photo.original.height}`);
+  if (w !== photo.original.width || h !== photo.original.height) throw new Error(`${photo.id}: upright size ${w}x${h} does not match ${photo.original.width}x${photo.original.height} in photos.json`);
   const c = photo.crop;
   if (c.x < 0 || c.y < 0 || c.x + c.w > w || c.y + c.h > h) throw new Error(`${photo.id}: crop is outside the ${w}x${h} original`);
 
@@ -719,7 +719,7 @@ function readManifests(args) {
   const [iosText, androidText] = dirs.map((d) => fs.readFileSync(path.join(d, 'manifest.json'), 'utf8'));
   if (iosText !== androidText) throw new Error('manifest.json differs between the platforms');
   const manifest = JSON.parse(androidText);
-  if (serializeManifest(manifest) !== androidText) throw new Error('manifest.json is not in the format the bake writes');
+  if (serializeManifest(manifest) !== androidText) throw new Error('manifest.json does not match the output format of bake.mjs');
   return { dirs, manifest };
 }
 
@@ -824,10 +824,10 @@ function parseArgs(argv) {
     else if (k === '--credits') a.credits = true;
     else throw new Error(`Unknown argument ${k}. See README.md.`);
   }
-  if (a.credits && (a.photos || a.only || a.png || a.imagesOnly)) throw new Error('--credits rewrites only the photo credits of manifest.json and takes no bake options.');
+  if (a.credits && (a.photos || a.only || a.png || a.imagesOnly)) throw new Error('--credits cannot be combined with --photos, --only, --png or --images-only.');
   if (!a.only && (!a.android || !a.ios)) throw new Error('Pass --android <gua-android checkout> and --ios <gua-ios checkout>. See README.md.');
   if (a.only && !a.png) throw new Error('--only renders a subset for review and needs --png <dir>; it writes nothing else.');
-  if (a.photos && (a.only || a.png || a.imagesOnly)) throw new Error('--photos bakes only the photos and takes no art options.');
+  if (a.photos && (a.only || a.png || a.imagesOnly)) throw new Error('--photos cannot be combined with --only, --png or --images-only.');
   return a;
 }
 

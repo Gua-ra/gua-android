@@ -411,7 +411,7 @@ void main(){
     float cyc=u_time*0.0034906585;
     float tc=u_time/1800.0;
     float pz=u_pulse*smoothstep(0.0,0.08,u_pulse);
-    // Low in the sky the aurora adds only a few LSB, so it fades out there and is skipped below.
+    // Low in the sky the aurora contributes only a few LSB. Fade it out between q.y = 0.4 and 0.2, and skip it below that.
     vec3 ac=vec3(0.0);
     if(q.y>0.2) ac=aurora(q+u_tilt*vec2(0.012,0.008),asp,cyc,tc,pz,o.x)*smoothstep(0.2,0.4,q.y);
     // Hue-preserving roll-off, then a whitish lime core where it saturates.
@@ -837,7 +837,7 @@ void main(){
     col=sea;
   }
   col+=mix(hex(0xFFD2A0.0)*0.16,hex(0xFF9E6E.0)*0.22,u_dark)*sg;
-  // Rounded headland on the left (28% to 40% from the top), and a low far one on the right.
+  // Rounded headland on the left, from 28% to 38% of the height measured from the top, and a low, distant headland on the right.
   float hx=q.x+u_tilt.x*0.008;
   float hill=hz+0.095*exp(-sq((hx-0.00)/0.11))+0.050*exp(-sq((hx-0.14)/0.06))+0.010*exp(-sq((hx-0.22)/0.03));
   float hm=smoothstep(hill+px,hill-px,q.y)*step(hz-0.0015,q.y);

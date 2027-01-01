@@ -248,7 +248,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         Shadow.extract<ShadowViewRootImpl>(activity!!.window.decorView.parent).callWindowFocusChanged(isFocused)
     }
 
-    /** Robolectric's hidden setDurationScale does not notify the listeners. */
+    /** Also notifies the listeners, because Robolectric's implementation of the hidden ValueAnimator.setDurationScale does not. */
     private fun setAnimatorDurationScale(scale: Float) {
         ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, scale)
         val listeners = ValueAnimator::class.java.getDeclaredField("sDurationScaleChangeListeners").apply { isAccessible = true }.get(null) as List<*>

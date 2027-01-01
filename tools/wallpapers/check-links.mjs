@@ -109,8 +109,8 @@ export function staticProblems(photosJson, manifest, names = { photos: 'photos.j
       continue;
     }
     if (Boolean(photo.dark) !== Boolean(entry.credit_dark)) {
-      const has = (yes) => (yes ? 'has' : 'has no');
-      problems.push(`${photo.id}: ${names.photos} ${has(photo.dark)} dark part, ${names.manifest} ${has(entry.credit_dark)} credit_dark`);
+      const has = (yes) => (yes ? 'has a' : 'has no');
+      problems.push(`${photo.id}: ${names.photos} ${has(photo.dark)} dark entry, but ${names.manifest} ${has(entry.credit_dark)} credit_dark entry`);
     }
     const pairs = [[photo.id, photo, entry.credit ?? {}]];
     if (photo.dark && entry.credit_dark) pairs.push([`${photo.id} (dark)`, photo.dark, entry.credit_dark]);
@@ -242,7 +242,7 @@ async function fetchPolitely(url, { fetch, pace }) {
       discard(response);
       wait = retryDelay(response.headers.get('retry-after'));
       if (wait > MAX_RETRY_AFTER_MS) {
-        return { network: `${response.status}, Retry-After asks for ${Math.round(wait / 1000)} s, over ${MAX_RETRY_AFTER_MS / 1000} s` };
+        return { network: `${response.status}, Retry-After of ${Math.round(wait / 1000)} s exceeds the limit of ${MAX_RETRY_AFTER_MS / 1000} s` };
       }
       continue;
     }

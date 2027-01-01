@@ -255,7 +255,7 @@ describe('online checks', () => {
       [SOURCE_URL]: { body: SOURCE_PAGE },
     });
     assert.equal(tooLong.code, 2, tooLong.lines.join('\n'));
-    assert.match(lineFor(tooLong.lines, CC0_URL), /^NETWORK .*Retry-After asks for 120 s, over 60 s/);
+    assert.match(lineFor(tooLong.lines, CC0_URL), /^NETWORK .*Retry-After of 120 s exceeds the limit of 60 s/);
     assert.equal(tooLong.calls.filter(({ url }) => url === CC0_URL).length, 1);
 
     const busy = await runOnline(onePhoto(), {

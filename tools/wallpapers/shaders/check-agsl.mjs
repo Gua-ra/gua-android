@@ -105,7 +105,7 @@ export function lintAgsl(src) {
       else params.push(rest[1].v);
     }
     i++;
-    if (peek().v !== '{') { err(name, `${name.v}: prototypes are not used here`); break; }
+    if (peek().v !== '{') { err(name, `${name.v}: function prototypes are not supported`); break; }
     const bodyStart = i;
     let depth = 0;
     for (; i < toks.length; i++) {

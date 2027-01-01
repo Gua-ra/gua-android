@@ -224,7 +224,7 @@ describe('bake.mjs --credits', () => {
     const r = bake('--credits', '--android', android, '--ios', ios);
 
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /not in the format the bake writes/);
+    assert.match(r.stderr, /does not match the output format of bake\.mjs/);
     assert.deepEqual(read(), [compact, compact]);
   });
 
@@ -234,7 +234,7 @@ describe('bake.mjs --credits', () => {
       const r = bake('--credits', ...extra, '--android', android, '--ios', ios);
 
       assert.equal(r.status, 1);
-      assert.match(r.stderr, /--credits rewrites only the photo credits of manifest\.json and takes no bake options/);
+      assert.match(r.stderr, /--credits cannot be combined with --photos, --only, --png or --images-only/);
     });
   }
 });

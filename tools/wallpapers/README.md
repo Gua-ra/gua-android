@@ -67,7 +67,7 @@ This updates the credits in both manifests and does not require the originals. C
     - `still_time` is the shader time of a live artwork's static frame.
     - `credit_text` is the credit line required by the license. The apps display it untranslated.
 - `aliases` in `artworks.json` maps retired IDs to their replacements. Do not remove an alias, because existing chat themes can still reference the retired ID.
-- `lab/` contains the source modules of the Gua Wallpaper Lab, with later modifications. Do not overwrite them with copies from the Lab page.
+- `lab/` contains the source modules of the Gua Wallpaper Lab, the HTML page used to design the first wallpapers. The page is not part of this repository, and the modules have been modified since they were copied from it. Do not overwrite them with copies from the page.
 - `art/` contains one module for each artwork created after the Lab. Static artworks export `render`. Live artworks export `plate` and `frag`.
 
 `bake.mjs` omits the grain from the rendered images, except for artworks with `lab_texture`, where the grain is part of the design. Artworks with `lab_size` are rendered at the size of the Lab preview and then upscaled, because their stars, glints and snow are sized in device pixels.
