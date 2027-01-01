@@ -52,7 +52,7 @@ function entryBytes(buf, entry) {
   const data = buf.subarray(start, start + entry.size);
   if (entry.method === 0) return data;
   if (entry.method === 8) return zlib.inflateRawSync(data);
-  throw new Error(`${entry.name}: compression method ${entry.method}`);
+  throw new Error(`${entry.name}: unsupported compression method ${entry.method}`);
 }
 
 function main() {

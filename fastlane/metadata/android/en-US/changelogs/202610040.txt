@@ -1,2 +1,2 @@
 Choose a wallpaper and bubble colors for each chat, from animated scenes to your own photo. Send stickers and make your own from a photo. Messages can have buttons that open links, and approved services can show cards with current amounts and payment details. Canceling an encryption reset no longer deletes your message backup.
-Wallpaper photos and sticker images are not end-to-end encrypted. Update over the installed app: deleting Gua also deletes the messages on this device.
+Wallpaper photos and sticker images are not end-to-end encrypted. Do not uninstall Gua before updating. Uninstalling deletes the messages on this device.

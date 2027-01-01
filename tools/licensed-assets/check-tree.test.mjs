@@ -78,7 +78,7 @@ describe("check-tree.mjs", () => {
     r.git("add", "art/renamed.png");
     const run = check(r.root);
     assert.equal(run.status, 1);
-    assert.match(run.stderr, /art\/renamed\.png has the same content as locked \(locked\.webp\)/);
+    assert.match(run.stderr, /art\/renamed\.png has the same content as the restricted artwork locked \(locked\.webp\)/);
   });
 
   it("fails on a Git LFS pointer to a restricted file's content", () => {
@@ -87,7 +87,7 @@ describe("check-tree.mjs", () => {
     r.git("add", "art/pointer.png");
     const run = check(r.root);
     assert.equal(run.status, 1);
-    assert.match(run.stderr, /art\/pointer\.png has the same content as locked/);
+    assert.match(run.stderr, /art\/pointer\.png has the same content as the restricted artwork locked/);
   });
 
   it("fails on any tracked file in a staging folder", () => {
@@ -97,7 +97,7 @@ describe("check-tree.mjs", () => {
       r.git("add", "-f", rel);
       const run = check(r.root);
       assert.equal(run.status, 1, rel);
-      assert.match(run.stderr, /is in (app\/licensed-assets|\.licensed-store), where only official builds stage licensed files/);
+      assert.match(run.stderr, /is tracked by git, but files in the staging folder (app\/licensed-assets|\.licensed-store) must not be committed/);
     }
   });
 

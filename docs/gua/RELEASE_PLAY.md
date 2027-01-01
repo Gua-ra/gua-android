@@ -44,7 +44,7 @@ app is ever distributed to the beta group.
 - An **organization** account avoids the personal-account "12 testers / 14 days" pre-production rule.
 
 ### CI secrets and variables
-`.github/workflows/publish-play.yml` reads these repository secrets:
+`.github/workflows/publish-play.yml` reads these secrets. Store them at repository level unless the table names an environment:
 
 | Secret | Purpose |
 | --- | --- |
@@ -52,7 +52,9 @@ app is ever distributed to the beta group.
 | `GUA_RELEASE_KEYSTORE_PASSWORD`, `GUA_RELEASE_KEY_ALIAS`, `GUA_RELEASE_KEY_PASSWORD` | its passwords and alias |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Play Console service account that uploads bundles; app permissions "Release to testing tracks" and "Release to production" on `global.gua` and `global.gua.dev`. The Firebase step uses the same key, so the account also needs the role `roles/firebaseappdistro.admin` on the Firebase project |
 | `GUA_DEV_LOCAL_PROPERTIES` | the `gua.*` dev-host lines of `local.properties`, baked into the QA app |
-| `SERVICE_CARD_APPROVALS`, `SERVICE_CARD_APPROVALS_DEV` | service card allowlist of the production and the QA app, in the format described below. Store them in the `production` and `dev` environments, not at repository level. An empty value disables service cards |
+| `SERVICE_CARD_APPROVALS`, `SERVICE_CARD_APPROVALS_DEV` | service card allowlist of the production and the QA app, in the format described below. Store them in the `production` and `dev` environments respectively, not at repository level. An empty value disables service cards |
+| `GUA_LICENSED_ASSETS_APP_KEY` | private key of the GitHub App that reads the private repository `Gua-ra/gua-licensed-assets`. Store it in both the `dev` and `production` environments. Both Play builds fail without it |
+| `KLIPY_API_KEY` | optional, QA app only. An empty value disables GIF search |
 
 and these repository variables:
 
@@ -62,12 +64,15 @@ and these repository variables:
 | `FIREBASE_ANDROID_APP_ID` | the Firebase app id of `global.gua`: `1:511804071315:android:7a87ae8499f379204e1c66` (`BuildTimeConfig.GOOGLE_APP_ID_RELEASE`) |
 | `FIREBASE_BETA_GROUP` | App Distribution group alias of the beta testers; default `android-beta` |
 | `PLAY_SIGNING_CERT_SHA256` | SHA-256 of the Play **app signing** certificate (Play Console > Test and release > Setup > App signing), the same fingerprint as in `https://gua.global/.well-known/assetlinks.json`: `05:DF:39:93:8C:C7:E2:AC:A6:C3:A5:F3:3A:DD:F4:D2:91:CF:F4:BA:F9:A3:91:06:FD:09:00:B1:D0:9C:77:92` |
+| `GUA_LICENSED_ASSETS_APP_ID` | App ID of the GitHub App that reads `Gua-ra/gua-licensed-assets`. Both Play builds fail without it |
+| `GIF_PROXY_HOST` | optional, QA app only. Without it, the app connects to KLIPY directly |
 
 The service card allowlist contains comma-separated entries without whitespace. Each entry is the
 lowercase hexadecimal SHA-256 hash of the sender's user ID, the service origin and the room ID,
 joined by single line feeds with no trailing line feed. `*` in place of the room ID approves the sender
-and service in every room. Use it only for a service whose identity is public, and approve single rooms
-otherwise.
+and service in every room. Use `*` only if the identity of the service is public, because the hashes
+are included in the app and their input can be guessed without a room ID. Otherwise, approve
+individual rooms.
 
 An optional `:en`, `:pt-BR`, `:es` or `:fr` suffix sets the locale of the localized strings, dates
 and amounts in the card and its sheets. Without a suffix, they use the app language. The locale of a

@@ -20,7 +20,8 @@ if [ -z "$identifiers" ]; then
     exit 1
 fi
 
-# The process substitution keeps the identifiers out of the process list. Git's messages can repeat a pattern.
+# The process substitution keeps the identifiers out of the process list. Git's error output is discarded because it can
+# contain a pattern.
 contents="$(git grep -l -i -F -f <(printf '%s\n' "$identifiers") 2>/dev/null)"
 status=$?
 if [ "$status" -gt 1 ]; then

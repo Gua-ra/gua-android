@@ -35,7 +35,7 @@ function findings(root) {
     const staging = STAGING_DIRS.find((dir) => file.startsWith(`${dir}/`));
     const name = names.get(path.posix.basename(file).toLowerCase());
     if (staging) {
-      found.push(`${file} is in ${staging}, where only official builds stage licensed files`);
+      found.push(`${file} is tracked by git, but files in the staging folder ${staging} must not be committed`);
       continue;
     }
     if (name) {
@@ -47,7 +47,7 @@ function findings(root) {
     if (!stat?.isFile()) continue;
     const bytes = fs.readFileSync(full);
     const match = hashes.get(sha256(bytes)) || hashes.get(lfsOid(bytes));
-    if (match) found.push(`${file} has the same content as ${match}, which is restricted`);
+    if (match) found.push(`${file} has the same content as the restricted artwork ${match}`);
   }
   return { found, checked: tracked.length, restricted: names.size };
 }

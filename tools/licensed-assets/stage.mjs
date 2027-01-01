@@ -7,7 +7,7 @@
  */
 
 // Copies the files that manifest.json marks "restricted" from the private store into app/licensed-assets,
-// which only the gplay flavour packages.
+// which only the gplay flavor packages.
 //
 // Usage: node tools/licensed-assets/stage.mjs [--require] [--dir <store>]
 // --dir overrides GUA_LICENSED_ASSETS_DIR. --require fails without a store; official builds must pass it.
