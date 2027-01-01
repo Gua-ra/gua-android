@@ -13,7 +13,7 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
-identifiers="$(printf '%s\n' "${GUA_FORBIDDEN_IDENTIFIERS:-}" | tr -d ' \t\r' | grep -v '^$')"
+identifiers="$(printf '%s\n' "${GUA_FORBIDDEN_IDENTIFIERS:-}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$')"
 unset GUA_FORBIDDEN_IDENTIFIERS
 if [ -z "$identifiers" ]; then
     echo "::error::GUA_FORBIDDEN_IDENTIFIERS is empty"
@@ -21,7 +21,7 @@ if [ -z "$identifiers" ]; then
 fi
 
 # The process substitution keeps the identifiers out of the process list. Git's messages can repeat a pattern.
-contents="$(git grep -I -l -i -F -f <(printf '%s\n' "$identifiers") 2>/dev/null)"
+contents="$(git grep -l -i -F -f <(printf '%s\n' "$identifiers") 2>/dev/null)"
 status=$?
 if [ "$status" -gt 1 ]; then
     echo "::error::The scan for private identifiers did not run"
