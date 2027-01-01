@@ -70,7 +70,7 @@ class ServiceCardViewTest : RobolectricTest() {
     fun `a failed refresh keeps the values and offers a retry`() = runAndroidComposeUiTest<ComponentActivity> {
         val events = EventsRecorder<ServiceCardViewEvent>()
         setCard(aServiceCardViewState(freshness = aConnectedCard(hasFailed = true), eventSink = events))
-        onNodeWithText("4.350,00", substring = true).assertExists()
+        onNodeWithText("6.000,00", substring = true).assertExists()
         onNodeWithText("Updated today at 14:32. Couldn’t update now.", substring = true).assertExists()
         clickOn(R.string.gua_service_card_try_again)
         events.assertSingle(ServiceCardViewEvent.TryAgain)
@@ -113,7 +113,7 @@ class ServiceCardViewTest : RobolectricTest() {
     @Test
     fun `progress is exposed to accessibility services only through its text`() = runAndroidComposeUiTest<ComponentActivity> {
         setCard(ServiceCardViewStatePreviewParam().values.first { it.content.progress != null })
-        onNodeWithText("36% paid", substring = true).assertExists()
+        onNodeWithText("18% paid", substring = true).assertExists()
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true).assertCountEquals(0)
     }
 

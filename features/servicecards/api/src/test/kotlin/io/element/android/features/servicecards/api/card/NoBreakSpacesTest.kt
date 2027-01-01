@@ -16,7 +16,7 @@ class NoBreakSpacesTest {
     @Test
     fun `keeps a currency symbol and its amount on the same line`() {
         val expectedTexts = mapOf(
-            "of R$ 4.350,00 in all" to "of R$\u00A04.350,00 in all",
+            "of R$ 6.000,00 in all" to "of R$\u00A06.000,00 in all",
             "R$ 1,00 and R$ 2,00" to "R$\u00A01,00 and R$\u00A02,00",
             "−R$ 500,00" to "−R$\u00A0500,00",
             "12,50 € on 5 December" to "12,50\u00A0€ on 5 December",

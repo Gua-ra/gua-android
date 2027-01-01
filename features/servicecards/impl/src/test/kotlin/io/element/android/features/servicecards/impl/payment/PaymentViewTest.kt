@@ -117,11 +117,11 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     fun `each amount notice displays its own message`() {
-        val changed = "The amount changed. Copy the new code. Don’t use the earlier one, of R$\u00A04.350,00."
+        val changed = "The amount changed. Copy the new code. Don’t use the earlier one, of R$\u00A06.000,00."
         val selectedOther = "You chose another amount. Copy the new code before you open the bank."
         val expectedTexts = mapOf<AmountNotice?, String?>(
             null to null,
-            AmountNotice.Changed(earlierMinor = 435_000) to changed,
+            AmountNotice.Changed(earlierMinor = 600_000) to changed,
             AmountNotice.SelectedOther to selectedOther,
         )
         for ((notice, expectedText) in expectedTexts) {
@@ -148,9 +148,9 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     fun `amounts in a sentence are bold including their currency symbol`() {
-        for (text in listOf("Now it is R$\u00A0590,00.", "Now it is 590,00\u00A0€, not more.")) {
+        for (text in listOf("Now it is R$\u00A0680,00.", "Now it is 680,00\u00A0€, not more.")) {
             val bold = text.withBoldAmounts().spanStyles.single()
-            assertThat(text.substring(bold.start, bold.end)).isAnyOf("R$\u00A0590,00", "590,00\u00A0€")
+            assertThat(text.substring(bold.start, bold.end)).isAnyOf("R$\u00A0680,00", "680,00\u00A0€")
         }
         assertThat("The amounts changed.".withBoldAmounts().spanStyles).isEmpty()
     }
@@ -187,7 +187,7 @@ class PaymentViewTest : RobolectricTest() {
 
     @Test
     fun `a notice scrolls into view below the pinned amount each time it is displayed`() = runAndroidComposeUiTest<ComponentActivity> {
-        val app = somePaymentApps()[2]
+        val app = somePaymentApps()[0]
         val toPay = aPaymentStateToPay()
         val copyFirst = toPay.copy(isCopyFirstShown = true, noticeCount = 1)
         val failure = PaymentAppFailure(app.missingText, isMissing = true, storeTarget = app.targets.first())
@@ -195,7 +195,7 @@ class PaymentViewTest : RobolectricTest() {
         setSafeContent(clearAndroidUiDispatcher = true) {
             PaymentView(state = state.value, canSendReceipt = true, modifier = Modifier.height(320.dp))
         }
-        val lastApp = onNodeWithContentDescription("Fourth Bank")
+        val lastApp = onNodeWithContentDescription("Third Bank")
         lastApp.performScrollTo()
         for (count in 1..2) {
             state.value = copyFirst.copy(noticeCount = count)
@@ -214,13 +214,13 @@ class PaymentViewTest : RobolectricTest() {
     @Test
     fun `the amount is hidden and the copy button is disabled until the code is issued`() = runAndroidComposeUiTest<ComponentActivity> {
         setPayment(aPaymentState(step = PaymentStep.Pay, option = aChildTicket()))
-        onAllNodesWithText("1.590,00", substring = true).assertCountEquals(0)
+        onAllNodesWithText("1.680,00", substring = true).assertCountEquals(0)
         onNodeWithText("Getting the code…").assertIsNotEnabled()
     }
 
     @Test
     fun `the store opens only when its button is clicked`() = runAndroidComposeUiTest<ComponentActivity> {
-        val app = somePaymentApps()[2]
+        val app = somePaymentApps()[0]
         val failure = PaymentAppFailure(app.missingText, isMissing = true, storeTarget = app.targets.first())
         setPayment(aPaymentStateToPay(eventSink = events).copy(copy = CodeCopy.Copied, appFailure = failure))
         events.assertEmpty()
@@ -232,8 +232,8 @@ class PaymentViewTest : RobolectricTest() {
     fun `selecting a target in the dialog emits the choice`() = runAndroidComposeUiTest<ComponentActivity> {
         val state = aPaymentStateWithQuestion().copy(eventSink = events)
         setPayment(state)
-        onNodeWithText("Example Bank Business").performClick()
-        events.assertSingle(PaymentEvent.ChooseTarget(somePaymentApps()[0].targets[1]))
+        onNodeWithText("Third Bank Business").performClick()
+        events.assertSingle(PaymentEvent.ChooseTarget(somePaymentApps()[2].targets[1]))
     }
 
     @Test
@@ -242,9 +242,9 @@ class PaymentViewTest : RobolectricTest() {
             runAndroidComposeUiTest<ComponentActivity> {
                 setPayment(aSmallerPaymentState().copy(step = step))
                 val tops = listOf(
-                    hasSpokenTexts("Current balance", "R$\u00A01.590,00"),
+                    hasSpokenTexts("Current balance", "R$\u00A01.680,00"),
                     hasSpokenTexts("To pay", "R$\u00A0500,00"),
-                    hasSpokenTexts("Balance after this payment", "R$\u00A01.090,00"),
+                    hasSpokenTexts("Balance after this payment", "R$\u00A01.180,00"),
                     hasSpokenTexts("This balance only counts once the payment is made and recorded."),
                     hasSpokenTexts("Recipient", "Craft Studio", "Example Bank"),
                 ).map { onNode(it).fetchSemanticsNode().boundsInRoot.top }
@@ -314,7 +314,7 @@ class PaymentViewTest : RobolectricTest() {
         val sheet = aPaymentSheet()
         val widest = aSmallerPaymentState().maxMinor
         // Includes a short amount, which can fit beside its label at widths where the widest amount wraps below it.
-        val amounts = listOf(PaymentSheetText.BalanceLabel to widest, PaymentSheetText.AfterLabel to 109_000L, PaymentSheetText.AfterLabel to 9_000L)
+        val amounts = listOf(PaymentSheetText.BalanceLabel to widest, PaymentSheetText.AfterLabel to 118_000L, PaymentSheetText.AfterLabel to 9_000L)
         val rows = listOf(1f, 1.3f, 2f).flatMap { fontScale ->
             (200..440 step 4).flatMap { width ->
                 amounts.flatMap { (label, minor) -> listOf(false, true).map { hasArrived -> BalanceRowCase(fontScale, width, label, minor, hasArrived) } }
@@ -364,7 +364,7 @@ class PaymentViewTest : RobolectricTest() {
                 PaymentView(state = aSmallerPaymentState(), canSendReceipt = true, modifier = Modifier.width(320.dp))
             }
         }
-        val texts = listOf("R$\u00A0500,00", "R$\u00A01.590,00", "R$\u00A01.090,00", "Balance after this payment", "Craft Studio")
+        val texts = listOf("R$\u00A0500,00", "R$\u00A01.680,00", "R$\u00A01.180,00", "Balance after this payment", "Craft Studio")
         val layouts = texts.map { text ->
             val results = mutableListOf<TextLayoutResult>()
             onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }

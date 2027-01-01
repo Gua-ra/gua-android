@@ -33,8 +33,8 @@ import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-private const val AN_AMOUNT = 159_000L
-private const val EVERYTHING = 435_000L
+private const val AN_AMOUNT = 168_000L
+private const val EVERYTHING = 600_000L
 
 internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState> {
     override val values: Sequence<PaymentState>
@@ -61,7 +61,7 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
             aPaymentState(step = PaymentStep.Pay, option = aChildTicket()),
             aPaymentStateToPay(),
             aPaymentStateToPay().copy(copy = CodeCopy.Copied),
-            aPaymentStateToPay().copy(copy = CodeCopy.Copied, lastAppId = "app2", chosenTargetIds = persistentMapOf("app1" to "app1b")),
+            aPaymentStateToPay().copy(copy = CodeCopy.Copied, lastAppId = "app2", chosenTargetIds = persistentMapOf("app3" to "app3b")),
             aPaymentStateToPay().copy(amountNotice = AmountNotice.Changed(earlierMinor = EVERYTHING)),
             aPaymentStateToPay(note = "This receipt will be checked by hand.").copy(isCopyFirstShown = true),
             aPaymentStateToPay().copy(copy = CodeCopy.Failed),
@@ -91,7 +91,7 @@ internal class PaymentStatePreviewParam : PreviewParameterProvider<PaymentState>
             aSmallerPaymentState(details = null),
             aSmallerPaymentState(),
             aSmallerPaymentState().copy(step = PaymentStep.OtherDevice),
-            aSmallerPaymentState().copy(amountNotice = AmountNotice.SelectedOther, lastAppId = "app4"),
+            aSmallerPaymentState().copy(amountNotice = AmountNotice.SelectedOther, lastAppId = "app3"),
         )
 }
 
@@ -100,11 +100,11 @@ internal class LargeTextPaymentStatePreviewParam : PreviewParameterProvider<Paym
         get() = sequenceOf(
             aPaymentState(step = PaymentStep.Choose),
             aPaymentStateToPay(),
-            aPaymentStateToPay().copy(copy = CodeCopy.Copied, lastAppId = "app2", chosenTargetIds = persistentMapOf("app1" to "app1b")),
+            aPaymentStateToPay().copy(copy = CodeCopy.Copied, lastAppId = "app2", chosenTargetIds = persistentMapOf("app3" to "app3b")),
             aPaymentStateToPay().copy(step = PaymentStep.Return),
             aSmallerPaymentState(),
             aSmallerPaymentState().copy(step = PaymentStep.OtherDevice),
-            aSmallerPaymentState().copy(amountNotice = AmountNotice.SelectedOther, lastAppId = "app4"),
+            aSmallerPaymentState().copy(amountNotice = AmountNotice.SelectedOther, lastAppId = "app3"),
         )
 }
 
@@ -143,7 +143,7 @@ internal fun aPaymentStateToPay(note: String? = null, eventSink: (PaymentEvent) 
 
 /** Null [details] represents a pending code request. */
 internal fun aSmallerPaymentState(
-    details: PaymentDetails? = anIssuedCode(minor = 50_000, balance = PaymentBalance(open = AN_AMOUNT, after = 109_000)).details(),
+    details: PaymentDetails? = anIssuedCode(minor = 50_000, balance = PaymentBalance(open = AN_AMOUNT, after = 118_000)).details(),
 ) = aPaymentState(
     step = PaymentStep.Pay,
     option = AN_OPTION_TO_TYPE,
@@ -153,7 +153,7 @@ internal fun aSmallerPaymentState(
 )
 
 private fun PaymentState.withAppFailure(isMissing: Boolean): PaymentState {
-    val app = checkNotNull(sheet).apps.last()
+    val app = checkNotNull(sheet).apps.first()
     return copy(
         copy = CodeCopy.Copied,
         appFailure = PaymentAppFailure(
@@ -166,7 +166,7 @@ private fun PaymentState.withAppFailure(isMissing: Boolean): PaymentState {
 
 internal fun aPaymentStateWithQuestion(): PaymentState {
     val state = aPaymentStateToPay().copy(copy = CodeCopy.Copied)
-    val app = checkNotNull(state.sheet).apps.first()
+    val app = checkNotNull(state.sheet).apps.last()
     return state.copy(targetQuestion = PaymentTargetQuestion(app = app, targets = app.targets))
 }
 
@@ -211,7 +211,7 @@ internal fun aPaymentOffer(
     warning: PaymentWarning? = null,
     options: List<PaymentOption> = listOf(
         aChildTicket(),
-        PaymentOption("adults", "Adult tickets", null, OptionAmount.Fixed(276_000), "The receipt will be checked by hand."),
+        PaymentOption("adults", "Adult tickets", null, OptionAmount.Fixed(432_000), "The receipt will be checked by hand."),
         PaymentOption("all", "All tickets", "Adults and children", OptionAmount.Fixed(EVERYTHING), null),
         AN_OPTION_TO_TYPE,
     ),
@@ -238,10 +238,9 @@ internal fun aPaymentSheet(apps: List<PaymentApp> = somePaymentApps()) = Payment
 )
 
 internal fun somePaymentApps(): List<PaymentApp> = listOf(
-    aPaymentApp(id = "app1", name = "Example Bank", targetIds = listOf("app1a", "app1b")),
-    aPaymentApp(id = "app2", name = "Other Bank", background = 0xFF1B2A6B.toInt()),
-    aPaymentApp(id = "app3", name = "Third Bank", background = 0xFFB3261E.toInt()),
-    aPaymentApp(id = "app4", name = "Fourth Bank"),
+    aPaymentApp(id = "app1", name = "Example Bank", background = 0xFF1F4E3D.toInt()),
+    aPaymentApp(id = "app2", name = "Other Bank", background = 0xFF5B3A8C.toInt()),
+    aPaymentApp(id = "app3", name = "Third Bank", targetIds = listOf("app3a", "app3b")),
 )
 
 internal fun aPaymentApp(

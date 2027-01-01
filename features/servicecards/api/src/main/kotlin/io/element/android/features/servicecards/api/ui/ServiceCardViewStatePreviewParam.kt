@@ -38,12 +38,12 @@ class ServiceCardViewStatePreviewParam : PreviewParameterProvider<ServiceCardVie
                     caption = null,
                     tone = CardTone.Positive,
                     icon = CardIcon.Check,
-                    paid = "1.590,00",
-                    price = "1.590,00",
+                    paid = "1.680,00",
+                    price = "1.680,00",
                 ),
             ),
             aConfirmationCardViewState(
-                aCardContent(text = "Left to pay: R$\u00A01.210,00", caption = "Adults", tone = CardTone.Progress, icon = CardIcon.Info)
+                aCardContent(text = "Left to pay: R$\u00A03.240,00", caption = "Adults", tone = CardTone.Progress, icon = CardIcon.Info)
                     .copy(note = "The receipt will be checked by hand."),
             ),
         )
@@ -89,30 +89,30 @@ fun aConnectedCard(isReading: Boolean = false, hasFailed: Boolean = false) = Car
 private fun anOpenCardContent(tone: CardTone = CardTone.Neutral) = CardContent(
     title = "Pottery class",
     caption = "Starts on March 15",
-    value = CardValue(label = "All tickets · Adults and children", prefix = "R$", text = "4.350,00", detail = null),
+    value = CardValue(label = "All tickets · Adults and children", prefix = "R$", text = "6.000,00", detail = null),
     status = CardStatus(tone, "To pay", null),
     progress = null,
     progressText = null,
-    rows = listOf(aRow("Children", "R$\u00A01.590,00"), aRow("Adults", "R$\u00A02.760,00")).toImmutableList(),
+    rows = listOf(aRow("Children", "R$\u00A01.680,00"), aRow("Adults", "R$\u00A04.320,00")).toImmutableList(),
     note = null,
 )
 
 private fun aPartlyPaidCardContent() = anOpenCardContent().copy(
-    value = CardValue(label = "Left to pay · Adults and children", prefix = "R$", text = "2.800,00", detail = "of R$\u00A04.350,00"),
+    value = CardValue(label = "Left to pay · Adults and children", prefix = "R$", text = "4.920,00", detail = "of R$\u00A06.000,00"),
     status = CardStatus(CardTone.Progress, "Deposit paid", null),
-    progress = 36,
-    progressText = "36% paid",
-    rows = listOf(aRow("Children", "R$\u00A01.590,00"), aRow("Adults", "R$\u00A01.210,00", detail = "of R$\u00A02.760,00")).toImmutableList(),
+    progress = 18,
+    progressText = "18% paid",
+    rows = listOf(aRow("Children", "R$\u00A01.680,00"), aRow("Adults", "R$\u00A03.240,00", detail = "of R$\u00A04.320,00")).toImmutableList(),
 )
 
 private fun aCardContentWithAdultsPaid() = aPartlyPaidCardContent().copy(
     status = CardStatus(CardTone.Progress, "Partly paid", null),
-    value = CardValue(label = "Left to pay · Adults and children", prefix = "R$", text = "1.590,00", detail = "of R$\u00A04.350,00"),
-    progress = 63,
-    progressText = "63% paid",
+    value = CardValue(label = "Left to pay · Adults and children", prefix = "R$", text = "1.680,00", detail = "of R$\u00A06.000,00"),
+    progress = 72,
+    progressText = "72% paid",
     rows = listOf(
-        aRow("Children", "R$\u00A01.590,00"),
-        aRow("Adults", "Paid", detail = "R$\u00A02.760,00", tone = CardTone.Positive),
+        aRow("Children", "R$\u00A01.680,00"),
+        aRow("Adults", "Paid", detail = "R$\u00A04.320,00", tone = CardTone.Positive),
     ).toImmutableList(),
 )
 
@@ -121,9 +121,9 @@ private fun aPaidCardContent() = anOpenCardContent().copy(
     status = CardStatus(CardTone.Positive, "Places booked", CardIcon.Check),
     note = "You don’t have to pay again.",
     rows = listOf(
-        aRow("All tickets", "R$\u00A04.350,00"),
-        aRow("Children", "R$\u00A01.590,00"),
-        aRow("Adults", "R$\u00A02.760,00"),
+        aRow("All tickets", "R$\u00A06.000,00"),
+        aRow("Children", "R$\u00A01.680,00"),
+        aRow("Adults", "R$\u00A04.320,00"),
     ).toImmutableList(),
 )
 
@@ -132,9 +132,9 @@ private fun anUncertainCardContent() = anOpenCardContent().copy(
     status = CardStatus(CardTone.Neutral, "Ask before you pay", CardIcon.Info),
     note = "One booking is being checked, so the places may change.",
     rows = listOf(
-        aRow("Children", "R$\u00A01.590,00"),
-        aRow("Adults", "R$\u00A01.210,00", detail = "of R$\u00A02.760,00"),
-        aRow("Being checked", "R$\u00A01.210,00").copy(isSeparated = true),
+        aRow("Children", "R$\u00A01.680,00"),
+        aRow("Adults", "R$\u00A03.240,00", detail = "of R$\u00A04.320,00"),
+        aRow("Being checked", "R$\u00A03.240,00").copy(isSeparated = true),
     ).toImmutableList(),
 )
 
@@ -143,8 +143,8 @@ private fun aCardContent(
     caption: String?,
     tone: CardTone,
     icon: CardIcon,
-    paid: String = "1.550,00",
-    price: String = "2.760,00",
+    paid: String = "1.080,00",
+    price: String = "4.320,00",
 ) = CardContent(
     title = if (caption == null) "Pottery class · Children" else "Pottery class",
     caption = caption,

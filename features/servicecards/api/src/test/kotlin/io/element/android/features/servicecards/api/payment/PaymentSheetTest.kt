@@ -57,7 +57,7 @@ class PaymentSheetTest {
 
     @Test
     fun `parses a formatted amount back to the same value`() {
-        for (minor in listOf(1L, 99L, 100L, 159_000L, 123_456_789L)) {
+        for (minor in listOf(1L, 99L, 100L, 168_000L, 123_456_789L)) {
             assertThat(sheet.parse(sheet.format(minor).removePrefix(sheet.currencySymbol).trim { !it.isDigit() })).isEqualTo(minor)
         }
     }

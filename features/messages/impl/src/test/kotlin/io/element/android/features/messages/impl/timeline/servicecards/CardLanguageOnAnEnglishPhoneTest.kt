@@ -86,7 +86,7 @@ class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
                 "confirmation, still open",
                 aCard(
                     confirmation(
-                        "Falta pagar: R$\u00A01.210,00",
+                        "Falta pagar: R$\u00A03.240,00",
                         "Adultos",
                         CardTone.Progress,
                         CardIcon.Info,
@@ -155,35 +155,35 @@ class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
         fun announced(tone: CardTone = CardTone.Neutral) = CardContent(
             title = "Aula de cerâmica",
             caption = "Começa em 15 de março",
-            value = CardValue(label = "Todos os ingressos · Adultos e crianças", prefix = "R$", text = "4.350,00", detail = null),
+            value = CardValue(label = "Todos os ingressos · Adultos e crianças", prefix = "R$", text = "6.000,00", detail = null),
             status = CardStatus(tone, "A pagar", null),
             progress = null,
             progressText = null,
-            rows = persistentListOf(aRow("Crianças", "R$\u00A01.590,00"), aRow("Adultos", "R$\u00A02.760,00")),
+            rows = persistentListOf(aRow("Crianças", "R$\u00A01.680,00"), aRow("Adultos", "R$\u00A04.320,00")),
             note = null,
         )
 
         fun partlyPaid() = announced().copy(
-            value = CardValue(label = "Falta pagar · Adultos e crianças", prefix = "R$", text = "2.800,00", detail = "de R$\u00A04.350,00"),
+            value = CardValue(label = "Falta pagar · Adultos e crianças", prefix = "R$", text = "4.920,00", detail = "de R$\u00A06.000,00"),
             status = CardStatus(CardTone.Progress, "Sinal pago", null),
-            progress = 36,
-            progressText = "36% pago",
-            rows = persistentListOf(aRow("Crianças", "R$\u00A01.590,00"), aRow("Adultos", "R$\u00A01.210,00", detail = "de R$\u00A02.760,00")),
+            progress = 18,
+            progressText = "18% pago",
+            rows = persistentListOf(aRow("Crianças", "R$\u00A01.680,00"), aRow("Adultos", "R$\u00A03.240,00", detail = "de R$\u00A04.320,00")),
         )
 
         fun adultsPaid() = partlyPaid().copy(
             status = CardStatus(CardTone.Progress, "Pago em parte", null),
-            value = CardValue(label = "Falta pagar · Adultos e crianças", prefix = "R$", text = "1.590,00", detail = "de R$\u00A04.350,00"),
-            progress = 63,
-            progressText = "63% pago",
-            rows = persistentListOf(aRow("Crianças", "R$\u00A01.590,00"), aRow("Adultos", "Pago", detail = "R$\u00A02.760,00", tone = CardTone.Positive)),
+            value = CardValue(label = "Falta pagar · Adultos e crianças", prefix = "R$", text = "1.680,00", detail = "de R$\u00A06.000,00"),
+            progress = 72,
+            progressText = "72% pago",
+            rows = persistentListOf(aRow("Crianças", "R$\u00A01.680,00"), aRow("Adultos", "Pago", detail = "R$\u00A04.320,00", tone = CardTone.Positive)),
         )
 
         fun paid() = announced().copy(
             value = null,
             status = CardStatus(CardTone.Positive, "Vagas reservadas", CardIcon.Check),
             note = "Você não precisa pagar de novo.",
-            rows = persistentListOf(aRow("Todos os ingressos", "R$\u00A04.350,00"), aRow("Crianças", "R$\u00A01.590,00"), aRow("Adultos", "R$\u00A02.760,00")),
+            rows = persistentListOf(aRow("Todos os ingressos", "R$\u00A06.000,00"), aRow("Crianças", "R$\u00A01.680,00"), aRow("Adultos", "R$\u00A04.320,00")),
         )
 
         fun beingChecked() = announced().copy(
@@ -191,9 +191,9 @@ class CardLanguageOnAnEnglishPhoneTest : RobolectricTest() {
             status = CardStatus(CardTone.Neutral, "Pergunte antes de pagar", CardIcon.Info),
             note = "Uma reserva está sendo conferida, e as vagas podem mudar.",
             rows = persistentListOf(
-                aRow("Crianças", "R$\u00A01.590,00"),
-                aRow("Adultos", "R$\u00A01.210,00", detail = "de R$\u00A02.760,00"),
-                aRow("Em conferência", "R$\u00A01.210,00").copy(isSeparated = true),
+                aRow("Crianças", "R$\u00A01.680,00"),
+                aRow("Adultos", "R$\u00A03.240,00", detail = "de R$\u00A04.320,00"),
+                aRow("Em conferência", "R$\u00A03.240,00").copy(isSeparated = true),
             ),
         )
 

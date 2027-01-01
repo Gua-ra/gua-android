@@ -123,16 +123,16 @@ class ServiceCardFactoryTest : RobolectricTest() {
         val message = display(aMessage(confirmation))
 
         val above = checkNotNull(message.serviceCard?.textAbove)
-        assertThat(above.plainText).isEqualTo("@Sam, I recorded the payment of R\$ 1.550,00.")
-        assertThat(above.formattedBody.toString()).contains("R\$&nbsp;1.550,00")
+        assertThat(above.plainText).isEqualTo("@Sam, I recorded the payment of R\$ 1.080,00.")
+        assertThat(above.formattedBody.toString()).contains("R\$&nbsp;1.080,00")
         assertThat(above.formattedBody.toString()).doesNotContain("blockquote")
-        assertThat(message.plainText).contains("Total paid: R\$ 1.550,00")
+        assertThat(message.plainText).contains("Total paid: R\$ 1.080,00")
         assertThat(message.htmlBody).contains("<blockquote>")
     }
 
     @Test
     fun `a card has no preceding text when the message contains only the quote`() = runTest {
-        val html = confirmation.string("formatted_body").substringAfter("1.550,00.")
+        val html = confirmation.string("formatted_body").substringAfter("1.080,00.")
         val serviceCard = display(aMessage(confirmation.with("formatted_body", html))).serviceCard
         assertThat(serviceCard).isNotNull()
         assertThat(serviceCard?.textAbove).isNull()

@@ -73,7 +73,7 @@ class PaymentPresenterTest {
         },
     )
 
-    private var installedTargetIds = setOf("app1a", "app2a")
+    private var installedTargetIds = setOf("app3a", "app2a")
     private var opensApps = true
     private val openedTargetIds = mutableListOf<String>()
     private val openedStoreIds = mutableListOf<String?>()
@@ -88,7 +88,7 @@ class PaymentPresenterTest {
 
     private val childTickets = aChildTicket()
     private val adultTickets = aPaymentOffer().options[1]
-    private val firstApp = somePaymentApps()[0]
+    private val appWithTwoTargets = somePaymentApps()[2]
     private val secondApp = somePaymentApps()[1]
 
     private val lateAnswers = listOf<ServiceAnswer<PaymentCodeAnswer>>(
@@ -151,8 +151,8 @@ class PaymentPresenterTest {
 
         assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
         assertThat(payment.state.code).isNull()
-        assertThat(payment.state.minor).isEqualTo(159_000)
-        assertThat(codeRequests).containsExactly(CodeRequest(A_CARD_REF, "child", 159_000))
+        assertThat(payment.state.minor).isEqualTo(168_000)
+        assertThat(codeRequests).containsExactly(CodeRequest(A_CARD_REF, "child", 168_000))
 
         answer.complete(ServiceAnswer.Success(anIssuedCode(code = "A code")))
         assertThat(payment.state.code).isEqualTo(PaymentCode("A code"))
@@ -175,11 +175,11 @@ class PaymentPresenterTest {
         val payment = open()
         payment.send(PaymentEvent.SelectOption(AN_OPTION_TO_TYPE))
         assertThat(payment.state.step).isEqualTo(PaymentStep.Amount)
-        assertThat(payment.state.maxMinor).isEqualTo(159_000)
-        for (text in listOf("", "0", "1.590,01", "1.2.3", "a")) {
+        assertThat(payment.state.maxMinor).isEqualTo(168_000)
+        for (text in listOf("", "0", "1.680,01", "1.2.3", "a")) {
             payment.send(PaymentEvent.ChangeAmount(text))
             assertThat(payment.state.minor).isNull()
-            assertThat(payment.state.isAmountTooHigh).isEqualTo(text == "1.590,01")
+            assertThat(payment.state.isAmountTooHigh).isEqualTo(text == "1.680,01")
             payment.send(PaymentEvent.ConfirmAmount)
             assertThat(payment.state.step).isEqualTo(PaymentStep.Amount)
         }
@@ -200,8 +200,8 @@ class PaymentPresenterTest {
 
     @Test
     fun `a partial payment leaves a balance while its code is requested and after it is issued`() = runTest {
-        val balance = PaymentBalance(open = 159_000, after = 109_000)
-        for ((text, expectedBalance) in listOf("500,00" to balance, "1.590,00" to null)) {
+        val balance = PaymentBalance(open = 168_000, after = 118_000)
+        for ((text, expectedBalance) in listOf("500,00" to balance, "1.680,00" to null)) {
             val answer = CompletableDeferred<ServiceAnswer<PaymentCodeAnswer>>()
             codes = { answer.await() }
             val payment = open()
@@ -313,7 +313,7 @@ class PaymentPresenterTest {
         payment.send(PaymentEvent.CopyCode)
         assertThat(payment.state.noticeCount).isEqualTo(2)
         payment.pass(1.seconds)
-        payment.send(PaymentEvent.OpenApp(somePaymentApps()[2]))
+        payment.send(PaymentEvent.OpenApp(somePaymentApps()[0]))
         opensApps = false
         payment.send(PaymentEvent.OpenApp(secondApp))
         assertThat(payment.state.noticeCount).isEqualTo(4)
@@ -329,7 +329,7 @@ class PaymentPresenterTest {
         payment.send(PaymentEvent.CopyCode)
         payment.pass(999.milliseconds)
         payment.send(PaymentEvent.OpenApp(secondApp))
-        payment.send(PaymentEvent.ChangeTarget(firstApp))
+        payment.send(PaymentEvent.ChangeTarget(appWithTwoTargets))
         assertThat(openedTargetIds).isEmpty()
         assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
         assertThat(payment.state.isCopyFirstShown).isFalse()
@@ -360,7 +360,7 @@ class PaymentPresenterTest {
     @Test
     fun `a missing app or failed launch displays an error on the payment step`() = runTest {
         val payment = openWithCopiedCode()
-        val missingApp = somePaymentApps()[2]
+        val missingApp = somePaymentApps()[0]
         payment.send(PaymentEvent.OpenApp(missingApp))
         assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
         assertThat(payment.state.appFailure).isEqualTo(PaymentAppFailure(missingApp.missingText, isMissing = true, storeTarget = missingApp.targets.first()))
@@ -368,7 +368,7 @@ class PaymentPresenterTest {
         assertThat(openedStoreIds).isEmpty()
 
         payment.send(PaymentEvent.OpenStore)
-        assertThat(openedStoreIds).containsExactly("org.example.app3a")
+        assertThat(openedStoreIds).containsExactly("org.example.app1a")
 
         opensApps = false
         payment.send(PaymentEvent.OpenApp(secondApp))
@@ -384,62 +384,62 @@ class PaymentPresenterTest {
 
     @Test
     fun `the choice between two installed targets is retained and can be changed`() = runTest {
-        installedTargetIds = setOf("app1a", "app1b")
+        installedTargetIds = setOf("app3a", "app3b")
         val payment = openWithCopiedCode()
-        payment.send(PaymentEvent.OpenApp(firstApp))
+        payment.send(PaymentEvent.OpenApp(appWithTwoTargets))
         assertThat(openedTargetIds).isEmpty()
-        assertThat(payment.state.targetQuestion?.targets).isEqualTo(firstApp.targets)
+        assertThat(payment.state.targetQuestion?.targets).isEqualTo(appWithTwoTargets.targets)
         payment.send(PaymentEvent.DismissTargetQuestion)
         assertThat(payment.state.targetQuestion).isNull()
         assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
 
-        payment.send(PaymentEvent.OpenApp(firstApp))
-        payment.send(PaymentEvent.ChooseTarget(firstApp.targets[1]))
-        assertThat(openedTargetIds).containsExactly("app1b")
+        payment.send(PaymentEvent.OpenApp(appWithTwoTargets))
+        payment.send(PaymentEvent.ChooseTarget(appWithTwoTargets.targets[1]))
+        assertThat(openedTargetIds).containsExactly("app3b")
         assertThat(payment.state.targetQuestion).isNull()
-        assertThat(payment.state.chosenTarget(firstApp)).isEqualTo(firstApp.targets[1])
-        assertThat(service.openedPaymentApps).isEqualTo(OpenedPaymentApps(lastAppId = "app1", chosenTargetIds = mapOf("app1" to "app1b")))
+        assertThat(payment.state.chosenTarget(appWithTwoTargets)).isEqualTo(appWithTwoTargets.targets[1])
+        assertThat(service.openedPaymentApps).isEqualTo(OpenedPaymentApps(lastAppId = "app3", chosenTargetIds = mapOf("app3" to "app3b")))
 
         payment.send(PaymentEvent.NotPaid)
-        payment.send(PaymentEvent.OpenApp(firstApp))
-        assertThat(openedTargetIds).containsExactly("app1b", "app1b")
+        payment.send(PaymentEvent.OpenApp(appWithTwoTargets))
+        assertThat(openedTargetIds).containsExactly("app3b", "app3b")
 
         payment.send(PaymentEvent.NotPaid)
-        payment.send(PaymentEvent.ChangeTarget(firstApp))
-        payment.send(PaymentEvent.ChooseTarget(firstApp.targets[0]))
-        assertThat(openedTargetIds).containsExactly("app1b", "app1b", "app1a").inOrder()
+        payment.send(PaymentEvent.ChangeTarget(appWithTwoTargets))
+        payment.send(PaymentEvent.ChooseTarget(appWithTwoTargets.targets[0]))
+        assertThat(openedTargetIds).containsExactly("app3b", "app3b", "app3a").inOrder()
     }
 
     @Test
     fun `the stored target is opened unless it has been uninstalled`() = runTest {
-        installedTargetIds = setOf("app1a", "app1b")
-        service.openedPaymentApps = OpenedPaymentApps(lastAppId = "app1", chosenTargetIds = mapOf("app1" to "app1b"))
+        installedTargetIds = setOf("app3a", "app3b")
+        service.openedPaymentApps = OpenedPaymentApps(lastAppId = "app3", chosenTargetIds = mapOf("app3" to "app3b"))
         val payment = openWithCopiedCode()
-        assertThat(payment.state.lastAppId).isEqualTo("app1")
-        payment.send(PaymentEvent.OpenApp(firstApp))
-        assertThat(openedTargetIds).containsExactly("app1b")
+        assertThat(payment.state.lastAppId).isEqualTo("app3")
+        payment.send(PaymentEvent.OpenApp(appWithTwoTargets))
+        assertThat(openedTargetIds).containsExactly("app3b")
 
-        installedTargetIds = setOf("app1a")
+        installedTargetIds = setOf("app3a")
         payment.send(PaymentEvent.NotPaid)
-        payment.send(PaymentEvent.OpenApp(firstApp))
-        assertThat(openedTargetIds).containsExactly("app1b", "app1a").inOrder()
+        payment.send(PaymentEvent.OpenApp(appWithTwoTargets))
+        assertThat(openedTargetIds).containsExactly("app3b", "app3a").inOrder()
     }
 
     @Test
     fun `changing the target opens the only installed one without a dialog`() = runTest {
-        installedTargetIds = setOf("app1a")
-        service.openedPaymentApps = OpenedPaymentApps(lastAppId = "app1", chosenTargetIds = mapOf("app1" to "app1b"))
+        installedTargetIds = setOf("app3a")
+        service.openedPaymentApps = OpenedPaymentApps(lastAppId = "app3", chosenTargetIds = mapOf("app3" to "app3b"))
         val payment = openWithCopiedCode()
-        payment.send(PaymentEvent.ChangeTarget(firstApp))
+        payment.send(PaymentEvent.ChangeTarget(appWithTwoTargets))
         assertThat(payment.state.targetQuestion).isNull()
-        assertThat(openedTargetIds).containsExactly("app1a")
+        assertThat(openedTargetIds).containsExactly("app3a")
     }
 
     @Test
     fun `a long absence dismisses the target selection dialog`() = runTest {
-        installedTargetIds = setOf("app1a", "app1b")
+        installedTargetIds = setOf("app3a", "app3b")
         val payment = openWithCopiedCode()
-        payment.send(PaymentEvent.OpenApp(firstApp))
+        payment.send(PaymentEvent.OpenApp(appWithTwoTargets))
         assertThat(payment.state.targetQuestion).isNotNull()
         payment.leaveFor(2.minutes)
         assertThat(payment.state.step).isEqualTo(PaymentStep.Return)
@@ -469,7 +469,7 @@ class PaymentPresenterTest {
         val payment = openWithCopiedCode()
         payment.meetChangedAmounts()
         payment.send(PaymentEvent.SelectOption(adultTickets))
-        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.Changed(earlierMinor = 159_000))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.Changed(earlierMinor = 168_000))
 
         payment.send(PaymentEvent.CopyCode)
         assertThat(payment.state.amountNotice).isNull()
@@ -489,7 +489,7 @@ class PaymentPresenterTest {
 
         payment.send(PaymentEvent.Back)
         payment.send(PaymentEvent.SelectOption(adultTickets))
-        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.Changed(earlierMinor = 159_000))
+        assertThat(payment.state.amountNotice).isEqualTo(AmountNotice.Changed(earlierMinor = 168_000))
     }
 
     @Test
@@ -519,7 +519,7 @@ class PaymentPresenterTest {
 
         payment.send(PaymentEvent.Back)
         payment.send(PaymentEvent.SelectOption(AN_OPTION_TO_TYPE))
-        payment.send(PaymentEvent.ChangeAmount("1.590,00"))
+        payment.send(PaymentEvent.ChangeAmount("1.680,00"))
         payment.send(PaymentEvent.ConfirmAmount)
         assertThat(payment.state.code).isNotNull()
         assertThat(payment.state.amountNotice).isNull()
@@ -801,7 +801,7 @@ class PaymentPresenterTest {
         codes = { ServiceAnswer.Success(anIssuedCode()) }
         payment.send(PaymentEvent.Retry)
         assertThat(payment.state.step).isEqualTo(PaymentStep.Pay)
-        assertThat(codeRequests).containsExactly(CodeRequest(A_CARD_REF, "child", 159_000), CodeRequest(A_CARD_REF, "child", 159_000))
+        assertThat(codeRequests).containsExactly(CodeRequest(A_CARD_REF, "child", 168_000), CodeRequest(A_CARD_REF, "child", 168_000))
     }
 
     @Test
@@ -813,7 +813,7 @@ class PaymentPresenterTest {
         assertThat(payment.state.offer?.payFirst).isNull()
 
         payment.send(PaymentEvent.SelectOption(childTickets))
-        assertThat(codeRequests).containsExactly(CodeRequest("drawing", "child", 159_000))
+        assertThat(codeRequests).containsExactly(CodeRequest("drawing", "child", 168_000))
         payment.close()
         // The payment can change the amounts of both cards.
         assertThat(refreshedRefs).containsExactly(A_CARD_REF, A_CARD_REF, "drawing").inOrder()

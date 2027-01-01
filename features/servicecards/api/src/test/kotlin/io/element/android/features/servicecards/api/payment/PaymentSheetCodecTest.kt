@@ -108,9 +108,9 @@ class PaymentSheetCodecTest {
     @Test
     fun `formats amounts with the locale and currency of the sheet`() {
         val brazilian = checkNotNull(PaymentSheetCodec.decode(sheet))
-        assertThat(brazilian.format(minor = 280_000).replace('\u00a0', ' ')).isEqualTo("R$ 2.800,00")
+        assertThat(brazilian.format(minor = 492_000).replace('\u00a0', ' ')).isEqualTo("R$ 4.920,00")
         val yen = checkNotNull(PaymentSheetCodec.decode(sheet.with("locale", "\"en-US\"").with("currency", "\"JPY\"")))
-        assertThat(yen.format(minor = 280_000)).isEqualTo("¥280,000")
+        assertThat(yen.format(minor = 492_000)).isEqualTo("¥492,000")
     }
 
     @Test
