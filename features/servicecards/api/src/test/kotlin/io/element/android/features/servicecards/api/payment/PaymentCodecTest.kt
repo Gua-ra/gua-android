@@ -36,7 +36,7 @@ class PaymentCodecTest {
     private val code = json(
         """
         {
-          "code": "00020126580014EXAMPLE", "minor": 50000, "payee": {"name": "Craft Studio", "bank": "Example Bank"},
+          "code": "EXAMPLE-0000-1111", "minor": 50000, "payee": {"name": "Craft Studio", "bank": "Example Bank"},
           "reference": "pottery", "open": 84000, "after": 34000, "show_for": 600, "note": "Checked by hand"
         }
         """.trimIndent()
@@ -110,7 +110,7 @@ class PaymentCodecTest {
     @Test
     fun `decodes every field of a payment code response`() {
         val decoded = checkNotNull(PaymentCodec.decodeCode(code, minor = 50_000))
-        assertThat(decoded.code).isEqualTo("00020126580014EXAMPLE")
+        assertThat(decoded.code).isEqualTo("EXAMPLE-0000-1111")
         assertThat(decoded.minor).isEqualTo(50_000)
         assertThat(decoded.payeeName).isEqualTo("Craft Studio")
         assertThat(decoded.payeeBank).isEqualTo("Example Bank")

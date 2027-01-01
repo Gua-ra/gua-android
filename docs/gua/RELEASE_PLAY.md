@@ -65,9 +65,9 @@ and these repository variables:
 
 The service card allowlist contains comma-separated entries without whitespace. Each entry is the
 lowercase hexadecimal SHA-256 hash of the sender's user ID, the service origin and the room ID,
-joined by single line feeds with no trailing line feed. Use `*` in place of the room ID to approve
-the sender and service in every room. The allowlist can be read from a published app, and a `*` entry can
-be confirmed by guessing the sender and the service, so prefer entries with a room ID in production.
+joined by single line feeds with no trailing line feed. `*` in place of the room ID approves the sender
+and service in every room. Use it only for a service whose identity is public, and approve single rooms
+otherwise.
 
 An optional `:en`, `:pt-BR`, `:es` or `:fr` suffix sets the locale of the localized strings, dates
 and amounts in the card and its sheets. Without a suffix, they use the app language. The locale of a
