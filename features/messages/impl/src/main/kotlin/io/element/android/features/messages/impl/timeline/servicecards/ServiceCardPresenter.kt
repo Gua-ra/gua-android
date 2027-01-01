@@ -52,7 +52,7 @@ class ServiceCardPresenter(
         override fun create(content: TimelineItemTextContent): ServiceCardPresenter
     }
 
-    private val message = requireNotNull(content.serviceCard) { "Only a message with a card has this presenter" }
+    private val message = requireNotNull(content.serviceCard) { "ServiceCardPresenter requires a message with a service card" }
     private val card = message.card
 
     /** Null for the app language. */

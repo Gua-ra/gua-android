@@ -25,4 +25,4 @@ data class OwnSticker(
     val addedAt: Long?,
 )
 
-class StickerLimitReachedException : Exception("My stickers already holds ${StickerLibraryCodec.MAX_STICKERS} stickers")
+class StickerLimitReachedException : Exception("My stickers has reached the limit of ${StickerLibraryCodec.MAX_STICKERS} stickers")

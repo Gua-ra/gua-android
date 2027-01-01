@@ -292,7 +292,7 @@ class DefaultExpressionPanelPresenter(
             sessionCoroutineScope.launch {
                 runCatchingExceptions {
                     val canvas = editorEngine.render(picture, frame, editor.text)
-                    val file = editorEngine.encode(canvas, editor.text) ?: error("Nothing to keep in the picture")
+                    val file = editorEngine.encode(canvas, editor.text) ?: error("The rendered sticker is fully transparent")
                     val image = stickerSender.upload(file).getOrThrow()
                     if (openEditor(id) == null) return@launch
                     val libraryError = stickerLibrarySetting.add(image).exceptionOrNull()

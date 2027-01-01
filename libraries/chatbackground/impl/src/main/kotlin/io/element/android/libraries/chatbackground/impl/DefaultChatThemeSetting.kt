@@ -249,7 +249,7 @@ class DefaultChatThemeSetting(
 
     private suspend fun refresh(isAfterSync: Boolean) {
         loadedPhoto.await()
-        // Capture this before the read. The result may not reflect a sync or write that completes while the read is in flight.
+        // Capture the sync and write state before the read. The result may not include a sync or write that completes during the read.
         val settledWrite = synchronized(lock) { successfulWrites.takeIf { unechoedWrite != null && hasSyncedSinceOverdue } }
         val content = matrixClient.getAccountData(CHAT_THEME_ACCOUNT_DATA_TYPE).getOrElse { return }
         // Before a sync, the SDK store may be empty because its cache was cleared. Keep the cached theme in that case.

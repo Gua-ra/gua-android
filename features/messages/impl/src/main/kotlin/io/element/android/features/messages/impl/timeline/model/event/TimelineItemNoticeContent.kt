@@ -21,7 +21,7 @@ data class TimelineItemNoticeContent(
     override val formattedBody: CharSequence,
     override val isEdited: Boolean,
     override val messageTree: DocumentNode? = null,
-    // GUA FORK: htmlDocument, formattedBody and plainText omit the fallback link of these actions. The source values include it.
+    // GUA FORK: htmlDocument, formattedBody and plainText omit the fallback link of the actions. The source* properties retain the link.
     val actions: ImmutableList<MessageAction> = persistentListOf(),
     val sourceHtmlBody: String? = null,
     val sourceFormattedBody: CharSequence? = null,

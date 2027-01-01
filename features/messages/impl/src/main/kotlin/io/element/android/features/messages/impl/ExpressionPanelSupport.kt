@@ -33,7 +33,7 @@ import kotlinx.serialization.json.put
 
 private val DEFAULT_PANEL_HEIGHT = 300.dp
 
-/** Grabber, tabs and search field of the panel. */
+/** Combined height of the grabber, tabs and search field of the panel. */
 private val SEARCHED_PANEL_MIN_HEIGHT = 136.dp
 
 @Composable

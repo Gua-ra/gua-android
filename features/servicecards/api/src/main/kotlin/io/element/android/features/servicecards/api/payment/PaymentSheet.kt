@@ -73,7 +73,7 @@ data class PaymentSheetTexts(
     val selectedOther: String?,
 ) {
     init {
-        require(values.size == PaymentSheetText.entries.size) { "Every text is required" }
+        require(values.size == PaymentSheetText.entries.size) { "A value is required for every PaymentSheetText" }
     }
 
     operator fun get(text: PaymentSheetText): String = values.getValue(text)

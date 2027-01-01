@@ -480,7 +480,7 @@ private fun CardTone.backgroundColor(): Color = when (this) {
     CardTone.Positive -> ServiceCardColors.positiveBackground
 }
 
-/** Traversal order for screen readers. The status precedes the amount, although it is displayed below it. */
+/** Traversal order for screen readers. The status is read before the amount but displayed below it. */
 private object ReadingOrder {
     const val TITLE = 0f
     const val STATUS = 1f

@@ -132,7 +132,7 @@ class DefaultServiceConnectionStore(
         }
         val sealed = seal(connections)
         if (sealed == null) {
-            Timber.w("Unable to seal the service connections, keeping the saved ones")
+            Timber.w("Unable to encrypt the service connections; keeping the stored connections")
             return false
         }
         this[key] = sealed

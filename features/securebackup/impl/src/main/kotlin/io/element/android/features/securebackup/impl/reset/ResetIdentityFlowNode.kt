@@ -240,7 +240,7 @@ class ResetIdentityFlowNode(
             }
             ApprovedIdentityReset.Approval.PasswordRequired -> startPasswordReset()
             is ApprovedIdentityReset.Approval.Failed -> {
-                Timber.e(approval.error, "Could not ask for the reset approval.")
+                Timber.e(approval.error, "Could not request the reset approval.")
                 snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_failed))
             }
         }
@@ -285,12 +285,12 @@ class ResetIdentityFlowNode(
         resetJob = sessionCoroutineScope.launch {
             try {
                 val operation = approvedIdentityReset.reset() ?: return@launch
-                Timber.d("Approval came back, starting the reset")
+                Timber.d("Reset approved and started")
                 finishing.value = true
 
                 val watched = withTimeoutOrNull(RESET_CALL_CEILING) { operation.await() }
                 if (watched == null) {
-                    Timber.w("The reset has not settled within $RESET_CALL_CEILING; it keeps running under the guard.")
+                    Timber.w("The reset did not complete within $RESET_CALL_CEILING and is still running.")
                     finishing.value = false
                     snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_still_finishing))
                 }
@@ -301,7 +301,7 @@ class ResetIdentityFlowNode(
                 result.fold(
                     onSuccess = { onResetLanded() },
                     onFailure = { error ->
-                        Timber.e(error, "The identity reset failed after the approval came back.")
+                        Timber.e(error, "The approved identity reset failed.")
                         abandonAttempt()
                     },
                 )

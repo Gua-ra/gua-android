@@ -34,7 +34,7 @@ class MlKitSubjectCutout : SubjectCutout {
         return try {
             withTimeoutOrNull(TIMEOUT) {
                 runCatchingExceptions { segmenter.process(InputImage.fromBitmap(image, 0)).await().foregroundBitmap }
-                    .onFailure { Timber.w(it, "No subject cut-out") }
+                    .onFailure { Timber.w(it, "Subject segmentation failed") }
                     .getOrNull()
             }
         } finally {

@@ -94,7 +94,7 @@ class DefaultGifSender(
         val stillFile = selection.still?.let { still ->
             File(directory, STILL_FILE_NAME).takeIf { target ->
                 runCatchingExceptions { fetch(still.url, target) }
-                    .onFailure { Timber.w(it, "Sending a GIF without its still") }
+                    .onFailure { Timber.w(it, "Failed to download the still image; sending the GIF without a thumbnail") }
                     .isSuccess
             }
         }
@@ -133,7 +133,7 @@ class DefaultGifSender(
 
     private suspend fun fetch(url: String, target: File) {
         httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
-            if (!response.isSuccessful) throw IOException("The GIF host answered ${response.code}")
+            if (!response.isSuccessful) throw IOException("GIF download failed with HTTP status ${response.code}")
             response.body.byteStream().use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

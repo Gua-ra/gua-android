@@ -587,7 +587,7 @@ class ChatThemePresenterTest : RobolectricTest() {
             consumeItemsUntilPredicate { it.photoDraft?.isDarkPreview == false }
             previewing.eventSink(ChatThemeEvent.SetPhotoDim(60))
             val dimmed = consumeItemsUntilPredicate { it.photoDraft?.dim == 60 }.last()
-            assertWithMessage("The dim only shows in the dark preview").that(dimmed.photoDraft?.isDarkPreview).isTrue()
+            assertWithMessage("Setting the dim switches to the dark preview").that(dimmed.photoDraft?.isDarkPreview).isTrue()
             previewing.eventSink(ChatThemeEvent.SetPhotoAlign(-1000, 250))
             val adjusted = consumeItemsUntilPredicate { it.photoDraft?.alignY == 250 }.last()
             assertThat(adjusted.photoDraft?.alignX).isEqualTo(0)
@@ -623,7 +623,7 @@ class ChatThemePresenterTest : RobolectricTest() {
         val setting = FakeChatThemeSetting(sunsetPink)
         val upload = aChatBackgroundPhotoUpload(size = 1_000)
         val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(500) }).apply {
-            givenUploadMediaResult(Result.failure(IllegalStateException("nothing is uploaded")))
+            givenUploadMediaResult(Result.failure(IllegalStateException("uploadMedia must not be called")))
         }
         val presenter = createDefaultPresenter(
             setting = setting,

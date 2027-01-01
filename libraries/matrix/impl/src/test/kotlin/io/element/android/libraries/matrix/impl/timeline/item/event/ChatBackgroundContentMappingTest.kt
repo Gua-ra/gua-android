@@ -39,8 +39,8 @@ class ChatBackgroundContentMappingTest {
         val other = StateContent("", OtherState.Custom("org.example.custom"))
         val withStateKey = StateContent("key", OtherState.Custom(CHAT_BACKGROUND_EVENT_TYPE))
 
-        assertThat(other.withChatBackgroundContent { error("not read") }).isEqualTo(other)
-        assertThat(withStateKey.withChatBackgroundContent { error("not read") }).isEqualTo(withStateKey)
-        assertThat(UnknownContent.withChatBackgroundContent { error("not read") }).isEqualTo(UnknownContent)
+        assertThat(other.withChatBackgroundContent { error("The event JSON must not be read") }).isEqualTo(other)
+        assertThat(withStateKey.withChatBackgroundContent { error("The event JSON must not be read") }).isEqualTo(withStateKey)
+        assertThat(UnknownContent.withChatBackgroundContent { error("The event JSON must not be read") }).isEqualTo(UnknownContent)
     }
 }

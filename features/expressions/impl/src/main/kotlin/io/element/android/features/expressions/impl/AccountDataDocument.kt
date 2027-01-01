@@ -132,7 +132,7 @@ internal class AccountDataDocument(
 
     private fun isRoomListSynced() = matrixClient.roomListService.state.value == RoomListService.State.Running
 
-    private fun notSynced() = IllegalStateException("Not synced, so $eventType may be out of date")
+    private fun notSynced() = IllegalStateException("The room list is not synced; $eventType may be outdated")
 
     private suspend fun waitForSync(): Boolean = withTimeoutOrNull(ACCOUNT_DATA_SYNC_TIMEOUT) {
         matrixClient.roomListService.state.first { it == RoomListService.State.Running }
@@ -204,7 +204,7 @@ internal class AccountDataDocument(
     }
 
     private suspend fun refresh(isAfterSync: Boolean): Result<Unit> {
-        // Capture this before the read, whose result may not include a sync or write that completes in the meantime.
+        // Capture the sync and write state before the read. The result may not include a sync or write that completes during the read.
         val (read, settledWrites) = synchronized(lock) {
             val hasRestarted = restartedSinceWrite && isRoomListSynced()
             ++readCount to recentWrites.takeIf { hasSyncedSinceOverdue || hasRestarted }

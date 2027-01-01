@@ -113,7 +113,7 @@ class TimelineItemContentMessageFactory(
             is TextMessageType -> {
                 val body = messageType.body.trimEnd()
                 val htmlDocument = messageType.formatted?.toHtmlDocument(permalinkParser = permalinkParser)
-                // GUA FORK: removes the fallback link from htmlDocument and must run before any displayed value is derived from it.
+                // GUA FORK: extract() removes the fallback link from htmlDocument. Call it before deriving any displayed value from htmlDocument.
                 val extractedActions = MessageActions.extract(messageType.formatted, htmlDocument, latestJsonProvider)
                 val formattedBody = htmlDocument?.let(::parseHtml)
                     ?: textPillificator.pillify(body).safeLinkify()
@@ -291,7 +291,7 @@ class TimelineItemContentMessageFactory(
             is NoticeMessageType -> {
                 val body = messageType.body.trimEnd()
                 val htmlDocument = messageType.formatted?.toHtmlDocument(permalinkParser = permalinkParser)
-                // GUA FORK: removes the fallback link from htmlDocument and must run before any displayed value is derived from it.
+                // GUA FORK: extract() removes the fallback link from htmlDocument. Call it before deriving any displayed value from htmlDocument.
                 val extractedActions = MessageActions.extract(messageType.formatted, htmlDocument, latestJsonProvider)
                 val formattedBody = htmlDocument?.let(::parseHtml)
                     ?: textPillificator.pillify(body).safeLinkify()

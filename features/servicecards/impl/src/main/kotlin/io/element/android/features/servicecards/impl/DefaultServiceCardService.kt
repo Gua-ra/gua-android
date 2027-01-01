@@ -170,7 +170,7 @@ class DefaultServiceCardService(
         val locale = approvals.locale(source)
         if (answer !is ServiceAnswer.Success || locale == null) return answer
         if (ServiceLocale.parse(answer.value.locale.toLanguageTag()) != locale) {
-            Timber.i("The payment sheet names another language than its card's approval, whose language is used")
+            Timber.i("The payment sheet locale differs from the approved service locale; using the approved locale")
         }
         return ServiceAnswer.Success(answer.value.formattedIn(locale))
     }

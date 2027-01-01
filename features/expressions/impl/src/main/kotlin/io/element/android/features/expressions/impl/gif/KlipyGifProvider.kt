@@ -72,7 +72,7 @@ class KlipyGifProvider(
         return withContext(ioDispatcher) {
             runCatchingExceptions {
                 httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
-                    if (!response.isSuccessful) throw IOException("KLIPY answered ${response.code}")
+                    if (!response.isSuccessful) throw IOException("KLIPY request failed with HTTP status ${response.code}")
                     KlipyJson.page(parseJsonObject(response.body.string()), requestedPage)
                 }
             }

@@ -25,7 +25,7 @@ class GifHostAllowlist(
             val response = chain.proceed(request)
             val location = response.header("Location")?.takeIf { response.isRedirect } ?: return response
             response.close()
-            val next = request.url.resolve(location) ?: throw IOException("Unreadable redirect")
+            val next = request.url.resolve(location) ?: throw IOException("Invalid redirect location")
             request = request.newBuilder().url(next).build()
         }
         throw IOException("Too many redirects")

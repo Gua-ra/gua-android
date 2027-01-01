@@ -37,7 +37,7 @@ class LeftRooms(private val matrixClient: MatrixClient) {
         emit(matrixClient.getRoomInfo(roomId).getOrNull())
         emitAll(matrixClient.getRoomInfoFlow(roomId).map { it.getOrNull() })
     }
-        .catch { error -> Timber.w(error, "Unable to follow a room of a connected service") }
+        .catch { error -> Timber.w(error, "Unable to observe a room with a connected service") }
         .filter { info -> info?.currentUserMembership in LEFT }
         .map { roomId }
 

@@ -115,4 +115,4 @@ enum class ChatThemeOperation {
     Save,
 }
 
-class PhotoTooLargeException : Exception("The photo is over the server's upload limit")
+class PhotoTooLargeException : Exception("The photo exceeds the server's upload limit")

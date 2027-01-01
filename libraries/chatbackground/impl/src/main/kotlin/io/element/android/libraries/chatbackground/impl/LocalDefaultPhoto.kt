@@ -34,7 +34,7 @@ internal class LocalDefaultPhotoFiles(private val sessionDirectory: File) {
 
     /** Fails after sign-out, because the deleted session directory must not be recreated. */
     fun write(data: ByteArray): String {
-        check(sessionDirectory.isDirectory) { "The session directory is gone" }
+        check(sessionDirectory.isDirectory) { "The session directory does not exist" }
         directory.mkdir()
         val fileName = "${UUID.randomUUID()}.jpg"
         file(fileName).writeBytes(data)

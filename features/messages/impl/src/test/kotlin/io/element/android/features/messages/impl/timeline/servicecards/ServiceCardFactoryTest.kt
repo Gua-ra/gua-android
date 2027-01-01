@@ -150,7 +150,7 @@ class ServiceCardFactoryTest : RobolectricTest() {
 
     @Test
     fun `the event JSON is not read when there are no approvals`() = runTest {
-        val message = aMessage(places).copy(latestJsonProvider = LatestJsonProvider { error("The event was read") })
+        val message = aMessage(places).copy(latestJsonProvider = LatestJsonProvider { error("The event JSON must not be read") })
         val content = display(aMessage(places))
         assertThat(factory(FakeServiceCardApprovals()).create(message, content)).isNull()
     }

@@ -76,7 +76,7 @@ class ApprovedIdentityReset(
                 is IdentityOAuthResetHandle -> handle.resetOAuth().onFailure { handle.cancel() }
                 is IdentityPasswordResetHandle -> {
                     handle.cancel()
-                    Result.failure(IllegalStateException("The server asked for a password after approving the reset"))
+                    Result.failure(IllegalStateException("The server requires password authentication although the reset was approved"))
                 }
             }
         }
@@ -102,7 +102,7 @@ class ApprovedIdentityReset(
                     Timber.d("Reset approved from the app's own session")
                     true
                 } else {
-                    Timber.w("App-side approval answered $code; falling back to the approval page.")
+                    Timber.w("App-side approval returned HTTP status $code; falling back to the approval page.")
                     false
                 }
             }

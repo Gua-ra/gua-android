@@ -219,7 +219,7 @@ class DefaultServiceCardApiTest {
             json(aCardJson()).removeHeader("Content-Type"),
         ).forEachIndexed { index, response ->
             server.enqueue(response)
-            assertWithMessage("answer $index").that(api.card(service, A_TOKEN, "pottery")).isEqualTo(ApiResult.Failed())
+            assertWithMessage("response $index").that(api.card(service, A_TOKEN, "pottery")).isEqualTo(ApiResult.Failed())
         }
     }
 

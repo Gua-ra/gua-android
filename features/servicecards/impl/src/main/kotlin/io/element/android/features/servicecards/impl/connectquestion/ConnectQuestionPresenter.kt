@@ -56,7 +56,7 @@ class ConnectQuestionPresenter(
 
     @Composable
     override fun present(): ConnectQuestionState {
-        // The connector is shared. Until the user starts an attempt here, its state belongs to an earlier attempt and is ignored.
+        // The connector is app-scoped. Ignore its state until this prompt starts an attempt, because the state can belong to an earlier attempt.
         var hasStarted by remember { mutableStateOf(false) }
         var hasNoPage by remember { mutableStateOf(false) }
         val connectorState by connector.state.collectAsState()
