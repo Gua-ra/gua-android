@@ -28,7 +28,7 @@ class PaymentCodecTest {
             {"id": "adults", "label": "Adult tickets", "detail": "Ages 13 and up", "minor": 84000, "note": "Checked by hand"},
             {"id": "other", "label": "Another amount", "min": 1, "max": 84000}
           ],
-          "oldest_open": {"ref": "drawing", "text": "Drawing class fills up first.", "action": "Open Drawing class"}
+          "pay_first": {"ref": "drawing", "text": "Drawing class fills up first.", "action": "Open Drawing class"}
         }
         """.trimIndent()
     )
@@ -100,8 +100,8 @@ class PaymentCodecTest {
             "detail" to "\"111.222.333-44\"",
             "notice" to """{"text": "pay@craft.example"}""",
             "warning" to """{"text": "Again", "action": "pay@craft.example"}""",
-            "oldest_open" to """{"ref": "../a", "text": "Drawing class fills up first.", "action": "Open"}""",
-            "oldest_open" to """{"ref": "drawing", "text": "Drawing class fills up first."}""",
+            "pay_first" to """{"ref": "../a", "text": "Drawing class fills up first.", "action": "Open"}""",
+            "pay_first" to """{"ref": "drawing", "text": "Drawing class fills up first."}""",
         ).forEach { (key, value) ->
             assertWithMessage("$key: $value").that(PaymentCodec.decodeOffer(offer.with(key, value))).isNull()
         }

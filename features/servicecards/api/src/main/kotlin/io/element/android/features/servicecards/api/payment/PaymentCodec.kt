@@ -79,7 +79,7 @@ object PaymentCodec {
                 PaymentWarning(text = text("text", MAX_TEXT), action = optionalText("action", MAX_TEXT))
             },
             options = options(isOpen = standing == PaymentStanding.Open),
-            payFirst = optionalFields("oldest_open")?.run {
+            payFirst = optionalFields("pay_first")?.run {
                 CardToPayFirst(ref = ref("ref"), text = text("text", MAX_TEXT), action = text("action", MAX_TEXT))
             },
         )

@@ -62,7 +62,7 @@ class DefaultServiceConnectorTest : RobolectricTest() {
 
         assertThat(page.scheme).isEqualTo("https")
         assertThat(page.authority).isEqualTo("craft.example.org")
-        assertThat(page.path).isEqualTo("/conectar")
+        assertThat(page.path).isEqualTo("/connect")
         assertThat(page.queryParameterNames).containsExactly("redirect_uri", "state", "code_challenge", "code_challenge_method")
         assertThat(page.getQueryParameter("redirect_uri")).isEqualTo("https://gua.global/connect/return")
         assertThat(page.getQueryParameter("code_challenge_method")).isEqualTo("S256")

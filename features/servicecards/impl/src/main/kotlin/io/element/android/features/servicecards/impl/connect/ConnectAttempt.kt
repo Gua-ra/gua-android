@@ -24,7 +24,7 @@ internal class ConnectAttempt(
     private val state: String = randomToken()
 
     fun page(): String = source.service.value.toHttpUrl().newBuilder()
-        .addPathSegment("conectar")
+        .addPathSegment("connect")
         .addQueryParameter("redirect_uri", ConnectReturnLink.ADDRESS)
         .addQueryParameter("state", state)
         .addQueryParameter("code_challenge", BASE64.encode(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
