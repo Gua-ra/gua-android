@@ -1,0 +1,24 @@
+//
+// Copyright 2026 Gua
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+// Please see LICENSE files in the repository root for full details.
+//
+// Shows the plate, read as the generated shaders read theirs, moved left by u_time frames.
+
+uniform float2 u_res;
+uniform float u_time;
+uniform float u_dark;
+uniform float u_pulse;
+uniform float2 u_tilt;
+uniform float2 u_origin;
+uniform shader u_plate;
+
+float3 plate(float2 p) {
+    return u_plate.eval(float2(p.x, 1.0 - p.y) * u_res).rgb;
+}
+
+half4 main(float2 fragCoord) {
+    float2 p = float2(fragCoord.x, u_res.y - fragCoord.y) / u_res;
+    return half4(plate(p + float2(u_time, 0.0)), 1.0);
+}

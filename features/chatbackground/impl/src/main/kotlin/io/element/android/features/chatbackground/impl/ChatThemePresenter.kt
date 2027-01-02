@@ -88,7 +88,7 @@ class ChatThemePresenter(
         fun save() {
             val draft = photoDraft
             val write: suspend () -> Result<Unit> = if (draft != null) {
-                { target.setPhoto(draft) }
+                { target.setPhoto(draft) { url -> photoDraft = photoDraft?.copy(uploadedUrl = url) } }
             } else {
                 val edit = editToSave() ?: return
                 { target.set(edit) }
@@ -128,8 +128,13 @@ class ChatThemePresenter(
                     }
                 }
                 ChatThemeEvent.OpenPhotoCredits -> showsPhotoCredits = true
-                ChatThemeEvent.Save -> if (canChange) save()
+                ChatThemeEvent.Save -> if (canChange) {
+                    if (photoDraft != null && target.mode == ChatThemeMode.Chat) action.value = AsyncAction.ConfirmingNoParams else save()
+                }
+                // Not ignored without permission: the target checks it again and answers with the error.
+                ChatThemeEvent.SharePhoto -> if (action.value.isConfirming()) save()
                 ChatThemeEvent.Cancel -> when {
+                    action.value.isConfirming() -> action.value = AsyncAction.Uninitialized
                     showsPhotoCredits -> showsPhotoCredits = false
                     photoDraft != null -> photoDraft = null
                     preview != null -> preview = null
@@ -173,13 +178,16 @@ class ChatThemePresenter(
             .onFailure { action.value = AsyncAction.Failure(it) }
     }
 
-    private fun CoroutineScope.save(action: MutableState<AsyncAction<Unit>>, onSaved: () -> Unit, write: suspend () -> Result<Unit>) = launch {
+    private fun CoroutineScope.save(action: MutableState<AsyncAction<Unit>>, onSaved: () -> Unit, write: suspend () -> Result<Unit>) {
+        // Before launching, so a second tap on Share wallpaper no longer finds a confirmation.
         action.value = AsyncAction.Loading
-        write()
-            .onSuccess {
-                onSaved()
-                action.value = AsyncAction.Uninitialized
-            }
-            .onFailure { action.value = AsyncAction.Failure(it) }
+        launch {
+            write()
+                .onSuccess {
+                    onSaved()
+                    action.value = AsyncAction.Uninitialized
+                }
+                .onFailure { action.value = AsyncAction.Failure(it) }
+        }
     }
 }

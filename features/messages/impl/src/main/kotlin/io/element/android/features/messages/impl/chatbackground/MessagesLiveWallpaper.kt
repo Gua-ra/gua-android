@@ -26,7 +26,6 @@ import io.element.android.libraries.matrix.ui.chatbackground.LocalLiveWallpaperH
 
 internal fun MessagesState.liveWallpaperCues(isChatHidden: Boolean = false) = LiveWallpaperCues(
     isCovered = isChatHidden || isTimelineCovered(),
-    sendCount = timelineState.ownNewEventCount,
 )
 
 internal fun MessagesState.isTimelineCovered(): Boolean {

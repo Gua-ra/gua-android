@@ -44,7 +44,10 @@ fun rememberLiveWallpaperCanAnimate(artwork: ChatArtwork): Boolean {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-internal fun rememberWallpaperMotion(isCovered: Boolean): WallpaperMotion {
+internal fun rememberWallpaperMotion(
+    isCovered: Boolean,
+    isOverFrameBudget: Boolean = LiveWallpaperSession.isOverFrameBudget,
+): WallpaperMotion {
     val context = LocalContext.current
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -58,7 +61,7 @@ internal fun rememberWallpaperMotion(isCovered: Boolean): WallpaperMotion {
         animationsEnabled = animationsEnabled,
         isPowerSaveMode = isPowerSaveMode,
         thermalStatus = thermalStatus,
-        isOverFrameBudget = LiveWallpaperSession.isOverFrameBudget,
+        isOverFrameBudget = isOverFrameBudget,
     ).motion
 }
 

@@ -41,6 +41,15 @@ class ChatArtworkManifestTest {
     }
 
     @Test
+    fun `the retired ids are the manifest's, each with a listed artwork and no longer listed itself`() {
+        val aliases = manifest.obj("aliases").mapValues { it.value.jsonPrimitive.content }
+        val listed = artworks.map { it.string("id") }
+        assertThat(ChatArtwork.aliases.mapValues { it.value.id }).isEqualTo(aliases)
+        assertThat(listed).containsAtLeastElementsIn(aliases.values.toSet())
+        assertThat(listed).containsNoneIn(aliases.keys)
+    }
+
+    @Test
     fun `every artwork agrees with the manifest`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
@@ -54,6 +63,8 @@ class ChatArtworkManifestTest {
             message.that(artwork.anchor.y).isEqualTo(entry.obj("anchor").getValue("y").jsonPrimitive.float)
             message.that(artwork.fallbackPreset.id).isEqualTo(entry.string("fallback_preset"))
             message.that(artwork.shaderFile).isEqualTo(entry.obj("files")["agsl"]?.jsonPrimitive?.content)
+            message.that(artwork.plateFile(isLight = true)).isEqualTo(entry.obj("files")["plate_light"]?.jsonPrimitive?.content)
+            message.that(artwork.plateFile(isLight = false)).isEqualTo(entry.obj("files")["plate_dark"]?.jsonPrimitive?.content)
             if (artwork.isLive) {
                 message.that(artwork.stillTime).isEqualTo(entry.getValue("still_time").jsonPrimitive.float)
             } else {
@@ -73,14 +84,16 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo has the manifest's credit and no other artwork has one`() {
+    fun `every photo has the manifest's credit for each appearance and no other artwork has one`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
-            val credit = artwork.credit
-            if (credit == null) {
-                message.that(entry.containsKey("credit")).isFalse()
-            } else {
-                val entryCredit = entry.obj("credit")
+            if (!artwork.isPhoto) {
+                message.that(entry.keys).containsNoneOf("credit", "credit_dark")
+                return@forEach
+            }
+            val entryCredits = mapOf(true to entry.obj("credit"), false to (entry["credit_dark"] ?: entry.getValue("credit")).jsonObject)
+            entryCredits.forEach { (isLight, entryCredit) ->
+                val credit = requireNotNull(artwork.credit(isLight))
                 message.that(credit.author).isEqualTo(entryCredit.string("author"))
                 message.that(credit.text).isEqualTo(entryCredit["text"]?.jsonPrimitive?.content)
                 message.that(credit.licence.manifestName).isEqualTo(entryCredit.string("licence"))
@@ -92,11 +105,11 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo carries its credit in XMP and no EXIF`() {
-        ChatArtwork.photos.forEach { photo ->
-            val credit = requireNotNull(photo.credit)
-            val chunks = webpChunks(fileOf(photo, photo.lightFile) ?: return@forEach)
-            val message = assertWithMessage(photo.id)
+    fun `every photo's files carry their credit in XMP and no EXIF`() {
+        ChatArtwork.photos.flatMap { photo -> listOf(true, false).map { photo to it } }.forEach { (photo, isLight) ->
+            val credit = requireNotNull(photo.credit(isLight))
+            val chunks = webpChunks(fileOf(photo, photo.file(isLight)) ?: return@forEach)
+            val message = assertWithMessage(photo.file(isLight))
             message.that(chunks.keys).doesNotContain("EXIF")
             val xmp = chunks.getValue("XMP ").decodeToString()
             message.that(xmp).contains("<dc:creator><rdf:Seq><rdf:li>${xmlEscaped(credit.author)}</rdf:li></rdf:Seq></dc:creator>")
@@ -112,10 +125,10 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every artwork's images and Android shader are in the assets with the manifest's checksums`() {
+    fun `every artwork's images, plates and Android shader are in the assets with the manifest's checksums`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val checksums = entry.obj("sha256")
-            listOfNotNull(artwork.lightFile, artwork.darkFile, artwork.shaderFile).forEach { file ->
+            entry.androidFiles().forEach { file ->
                 val image = fileOf(artwork, file) ?: return@forEach
                 assertWithMessage(file).that(image.exists()).isTrue()
                 assertWithMessage(file).that(sha256(image)).isEqualTo(checksums.string(file))
@@ -124,8 +137,21 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the assets hold no iOS shaders`() {
-        assertThat(assets.list().orEmpty().filter { it.endsWith(".msl") }).isEmpty()
+    fun `the assets hold only the files the manifest lists for Android, so no iOS shader and nothing of a removed artwork`() {
+        val unrestricted = ChatArtwork.entries.zip(artworks).filterNot { (artwork, _) -> artwork.isRestricted }.map { (_, entry) -> entry }
+        val listed = unrestricted.flatMap { it.androidFiles() } + ChatArtwork.NOISE_FILE + "manifest.json"
+        assertThat(assets.list().orEmpty().toList()).containsExactlyElementsIn(listed)
+    }
+
+    @Test
+    fun `exactly the shaders that declare a plate have one for each appearance, named after the artwork`() {
+        artworks.forEach { entry ->
+            val id = entry.string("id")
+            val files = entry.obj("files").mapValues { it.value.jsonPrimitive.content }
+            val declaresPlate = files["agsl"]?.let { "uniform shader u_plate;" in File(assets, it).readText() } ?: false
+            val expected = if (declaresPlate) listOf("$id-plate-light.webp", "$id-plate-dark.webp") else listOf(null, null)
+            assertWithMessage(id).that(listOf(files["plate_light"], files["plate_dark"])).isEqualTo(expected)
+        }
     }
 
     @Test
@@ -150,6 +176,8 @@ class ChatArtworkManifestTest {
 private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
 
 private fun JsonObject.obj(key: String) = getValue(key).jsonObject
+
+private fun JsonObject.androidFiles() = obj("files").filterKeys { it != "msl" }.values.map { it.jsonPrimitive.content }.toSet()
 
 private fun webpChunks(file: File): Map<String, ByteArray> {
     val bytes = file.readBytes()

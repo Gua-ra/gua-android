@@ -67,7 +67,7 @@ class ChatThemeStatePreviewParam : PreviewParameterProvider<ChatThemeState> {
             ),
             aChatThemeState(current = ChatArtwork.Azulejo.theme, page = ChatThemePage.WallpaperPicker),
             aChatThemeState(current = ChatArtwork.GlassDrops.theme, page = ChatThemePage.WallpaperPicker),
-            aChatThemeState(current = ChatArtwork.PhotoYukonSled.theme, hasPermission = false),
+            aChatThemeState(current = ChatArtwork.PhotoYukonTrail.theme, hasPermission = false),
             aChatThemeState(preview = ChatThemePreview(shown = ChatArtwork.PhotoPeytoLake.theme, saved = ChatArtwork.PhotoPeytoLake.theme)),
             aChatThemeState(
                 preview = ChatThemePreview(shown = ChatArtwork.PhotoPeytoLake.theme, saved = ChatArtwork.PhotoPeytoLake.theme, isDarkPreview = true),

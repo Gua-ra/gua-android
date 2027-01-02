@@ -34,6 +34,10 @@ data class ChatThemeState(
     val canChange: Boolean
         get() = hasPermission == true
 
+    /** A progress, confirmation or error dialog is over the screen. */
+    val isCovered: Boolean
+        get() = !action.isUninitialized()
+
     val baseTheme: ChatTheme
         get() = baseChatTheme(mode, current, defaultTheme, hasOwnContent, isDefaultPhoto)
 
@@ -106,6 +110,8 @@ data class ChatBackgroundPhotoDraft(
     val alignY: Int = ChatBackground.Photo.DEFAULT_ALIGN,
     /** Null follows the app's appearance. The dim applies only in dark. */
     val isDarkPreview: Boolean? = null,
+    /** Set once a chat's photo is uploaded, so a retry does not upload it again. */
+    val uploadedUrl: String? = null,
 )
 
 enum class ChatThemeOperation {

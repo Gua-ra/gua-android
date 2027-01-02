@@ -258,7 +258,7 @@ class PreferencesRootViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `click on Chat theme invokes the expected callback`() = runAndroidComposeUiTest {
+    fun `click on Chat themes invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
             setView(
@@ -268,13 +268,12 @@ class PreferencesRootViewTest : RobolectricTest() {
                 ),
                 onOpenChatTheme = callback,
             )
-            val text = activity!!.getString(R.string.gua_chat_theme_settings_row_title)
-            onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+            onNode(hasText("Chat themes") and hasClickAction()).performScrollTo().performClick()
         }
     }
 
     @Test
-    fun `when showChatThemeItem is false, Chat theme is not shown`() = runAndroidComposeUiTest {
+    fun `when showChatThemeItem is false, Chat themes is not shown`() = runAndroidComposeUiTest {
         setView(aPreferencesRootState(showChatThemeItem = false))
         assertNoNodeWithText(R.string.gua_chat_theme_settings_row_title)
     }

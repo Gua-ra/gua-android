@@ -43,6 +43,7 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContentPreviewParam
 import io.element.android.libraries.designsystem.atomic.atoms.PlaybackSpeedButton
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryTextColor
 import io.element.android.libraries.designsystem.chatbackground.bubbleSurfaceColor
 import io.element.android.libraries.designsystem.components.media.WaveformPlaybackView
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -129,7 +130,7 @@ fun TimelineItemVoiceView(
             )
             Text(
                 text = state.time,
-                color = ElementTheme.colors.textSecondary,
+                color = bubbleSecondaryTextColor,
                 style = ElementTheme.typography.fontBodySmMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

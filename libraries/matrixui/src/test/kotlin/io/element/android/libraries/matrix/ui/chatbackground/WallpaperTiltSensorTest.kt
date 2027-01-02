@@ -120,11 +120,11 @@ class WallpaperTiltSensorTest : RobolectricTest() {
             assertThat(tilt).isNull()
         }
     }
+}
 
-    private fun SensorManager.sendRotationRate(timestampNanos: Long, rateY: Float) {
-        val event = SensorEventBuilder.newBuilder(getDefaultSensor(Sensor.TYPE_GYROSCOPE)!!, floatArrayOf(0f, rateY, 0f))
-            .setTimestamp(timestampNanos)
-            .build()
-        shadowOf(this).sendSensorEventToListeners(event)
-    }
+internal fun SensorManager.sendRotationRate(timestampNanos: Long, rateY: Float) {
+    val event = SensorEventBuilder.newBuilder(getDefaultSensor(Sensor.TYPE_GYROSCOPE)!!, floatArrayOf(0f, rateY, 0f))
+        .setTimestamp(timestampNanos)
+        .build()
+    shadowOf(this).sendSensorEventToListeners(event)
 }

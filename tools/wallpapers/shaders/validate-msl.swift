@@ -167,10 +167,20 @@ for name in goldens {
     pass.colorAttachments[0].storeAction = .store
     var uniforms = Uniforms(res: SIMD2(Float(width), Float(height)), tilt: .zero, origin: .zero,
                             time: time, dark: dark ? 1 : 0, pulse: pulse)
+    var plate: MTLTexture?
+    let plateFile = goldenDir.appendingPathComponent("\(id)-\(group(2))-plate.png")
+    if let picture = loadRGBA(plateFile) {
+        let plateDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: picture.width,
+                                                                       height: picture.height, mipmapped: false)
+        plate = device.makeTexture(descriptor: plateDescriptor)
+        plate?.replace(region: MTLRegionMake2D(0, 0, picture.width, picture.height), mipmapLevel: 0,
+                       withBytes: picture.pixels, bytesPerRow: picture.width * 4)
+    }
     let commands = queue.makeCommandBuffer()!
     let encoder = commands.makeRenderCommandEncoder(descriptor: pass)!
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+    encoder.setFragmentTexture(plate, index: 0)
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding()
     commands.commit()

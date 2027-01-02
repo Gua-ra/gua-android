@@ -51,6 +51,7 @@ import kotlin.time.Duration.Companion.seconds
 
 internal const val CHAT_THEME_ACCOUNT_DATA_TYPE = "global.gua.chat_theme"
 internal val CHAT_THEME_REFRESH_INTERVAL = 5.seconds
+internal val CHAT_THEME_ECHO_TIMEOUT = 30.seconds
 
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
@@ -76,7 +77,12 @@ class DefaultChatThemeSetting(
     private var requestCount = 0L
     private var writesInFlight = 0
     private var unechoedWrite: String? = null
+
+    // Tells writes apart where the content cannot: every empty theme is the same string.
+    private var successfulWrites = 0L
     private var restartedSinceWrite = false
+    private var isEchoOverdue = false
+    private var hasSyncedSinceOverdue = false
     private var hasSynced = false
     private var lastStored: String? = null
 
@@ -112,7 +118,11 @@ class DefaultChatThemeSetting(
                 .filter { it == RoomListService.State.Running }
                 .map { },
         )
-            .onEach { refreshRequests.trySend(Unit) }
+            .onEach {
+                // Noted here because the refresh can run seconds later, when an older sync would pass for a newer one.
+                synchronized(lock) { if (isEchoOverdue) hasSyncedSinceOverdue = true }
+                refreshRequests.trySend(Unit)
+            }
             .launchIn(sessionCoroutineScope)
         sessionCoroutineScope.launch {
             refreshRequests.consumeEach {
@@ -197,7 +207,14 @@ class DefaultChatThemeSetting(
                 .onSuccess {
                     unechoedWrite = content
                     restartedSinceWrite = false
+                    isEchoOverdue = false
+                    hasSyncedSinceOverdue = false
                     lastStored = content
+                    val write = ++successfulWrites
+                    sessionCoroutineScope.launch {
+                        delay(CHAT_THEME_ECHO_TIMEOUT)
+                        synchronized(lock) { if (unechoedWrite != null && successfulWrites == write) isEchoOverdue = true }
+                    }
                 }
                 .onFailure {
                     Timber.e(it, "Failed to store the default chat theme")
@@ -216,21 +233,29 @@ class DefaultChatThemeSetting(
 
     private suspend fun refresh(isAfterSync: Boolean) {
         loadedPhoto.await()
+        // Taken before the read: a sync or a write that lands during it may not be in what it returns.
+        val settledWrite = synchronized(lock) { successfulWrites.takeIf { unechoedWrite != null && hasSyncedSinceOverdue } }
         val content = matrixClient.getAccountData(CHAT_THEME_ACCOUNT_DATA_TYPE).getOrElse { return }
         // Before a sync the store may have been cleared, so only a stored value replaces the cached one.
         if (content == null && !isAfterSync) return
-        val applied = applyStored(content, isAfterSync) ?: return
+        val applied = applyStored(content, isAfterSync, settledWrite) ?: return
         if (applied.isChanged) cache.saveDefaultTheme(content ?: ChatBackgroundCodec.REMOVED_CONTENT)
         applied.droppedPhoto?.let { forgetPhoto(it) }
     }
 
-    /** Reads can be stale until this device's write is echoed back or the room list restarts. */
-    private fun applyStored(content: String?, isAfterSync: Boolean): AppliedRead? = synchronized(lock) {
+    /**
+     * Reads can be stale until this device's write is echoed back or the room list restarts.
+     * The echo never shows when another device writes before the next read, so a sync settles it after a while.
+     */
+    private fun applyStored(content: String?, isAfterSync: Boolean, settledWrite: Long?): AppliedRead? = synchronized(lock) {
         if (writesInFlight > 0) return null
         val expected = unechoedWrite
         val echoMayHaveArrived = restartedSinceWrite && matrixClient.roomListService.state.value == RoomListService.State.Running
-        if (expected != null && canonical(content) != expected && !echoMayHaveArrived) return null
+        val stopsWaiting = echoMayHaveArrived || settledWrite == successfulWrites
+        if (expected != null && canonical(content) != expected && !stopsWaiting) return null
         unechoedWrite = null
+        isEchoOverdue = false
+        hasSyncedSinceOverdue = false
         isKnown = true
         val isChanged = content != lastStored
         lastStored = content

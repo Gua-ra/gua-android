@@ -540,7 +540,7 @@
     var P = d ? {
       crest: '#575C84', mid: '#3B3F5C', shade: '#262842', lagS: '#2A6478', lagD: '#123546', lagB: '#1C4E63', wet: '#2C3150', haze: '#3B4060'
     } : {
-      crest: '#FFFDF8', mid: '#F1EADC', shade: '#DCCCB0', lagS: '#6FCFD0', lagD: '#2E9FB0', lagB: '#5FC6C9', wet: '#D8CDB6', haze: '#EEF0EA'
+      crest: '#FFFBF3', mid: '#F4EAD6', shade: '#DCC9A8', lagS: '#6FCFD0', lagD: '#2E9FB0', lagB: '#5FC6C9', wet: '#D7C8AC', haze: '#F2EAD9', lagC: '#9ADAD8'
     };
     var A = 0.5, ca = Math.cos(A), sa = Math.sin(A), F = 3.4;
     // light from the upper left by day, from the upper right under the moon
@@ -585,6 +585,8 @@
         lc = mix(lc, P.lagB, 0.3);
         // sky sheen drifts across the open water
         lc = mix(lc, d ? '#3A7890' : '#C9F1EE', 0.22 * (0.5 + 0.5 * f2(x * 2.2, y * 5, 621, 2)));
+        // by day the pools under the messages are paler, so they stay water without striping the text
+        if (!d) lc = mix(lc, P.lagC, 0.45 * band);
         if (moonAt) {
           var mr = Math.sqrt((x - moonAt[0]) * (x - moonAt[0]) + (y - moonAt[1]) * (y - moonAt[1]));
           lc = mix(lc, '#7FA8C4', 0.6 * Math.exp(-mr * mr / 0.0035));
@@ -1214,7 +1216,8 @@
     } : {
       sky: [[0, '#A3C7DC'], [0.5, '#CFE3EB'], [1, '#E8F1F2']],
       sea0: '#B3D6DD', sea1: '#86B2C0', rock: '#8A9896', rockHi: '#D3DBD7', far: '#AFC6CB', fog: '#F5F9F9', foam: '#FFFFFF',
-      tower: '#FAF8F2', towerSh: '#D9DEDF', band: '#C9574A', lantern: '#B84A3F', spruce: '#3B5E5C'
+      tower: '#FAF8F2', towerSh: '#D9DEDF', band: '#C9574A', lantern: '#B84A3F', spruce: '#3B5E5C',
+      water: [[0, '#B0C8CD'], [0.25, '#A0BEC5'], [0.55, '#93B5BD'], [1, '#84A9B4']]
     };
     fillAll(ctx, w, h, vlin(ctx, 0, hz * h, P.sky));
     if (d) stars(ctx, w, h, S, 131, Math.round(70 * (w * h) / (390 * 844)), 0, 0.32, '#E6EEFF', 0.6);
@@ -1264,6 +1267,20 @@
     }
     ctx.stroke();
     ctx.restore();
+    if (!d) {
+      // The point's fill runs to the bottom of the frame; by day the open water below its waterline gets the sea's own colour.
+      var wy = (hz + 0.004) * h;
+      ctx.fillStyle = vlin(ctx, wy, h, P.water);
+      ctx.fillRect(0, wy, w, h - wy);
+      // the point's soft reflection and a line of mist at its foot, so the granite does not stop dead at the waterline
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, wy, w, h - wy);
+      ctx.clip();
+      eglow(ctx, 0.84 * w, wy, 0.42 * w, 0.045 * h, mix(P.rock, P.water[1][1], 0.25), 0.85);
+      ctx.restore();
+      eglow(ctx, 0.86 * w, wy, 0.4 * w, 0.009 * h, P.fog, 0.38);
+    }
     eglow(ctx, 0.6 * w, (hz + 0.004) * h, 0.12 * w, 0.004 * h, P.foam, d ? 0.3 : 0.8);
 
     // lighthouse: tapered tower, gallery, lantern room and dome
@@ -2372,10 +2389,10 @@
       // the edge stays darker than the coat and covers about a quarter of a leg, so the legs still read black
       edge: '#3B4944', edgeA: 1, edgeFar: 0.95, edgeW: 0.018, edgeF: 0.006, edgePaw: 0.7
     } : {
-      sky: [[0, '#B9DAC8'], [0.45, '#C8E2D3'], [0.85, '#D5E9DC'], [1, '#DCEAD9']],
-      sun: '#FFF8E9', sunHalo: '#F5DFBC', horizon: '#EDE3CA',
-      far: '#C6DCCD', farLo: '#C0D8C6', knoll: ['#BCD6C2', '#B3CEBA'], hills: [['#C2DBC8', '#B8D3BE'], ['#BAD5C0', '#B0CDB7'], ['#B2CEB9', '#A8C7B0']],
-      crest: '#E2D8AE', mist: '#D6E8DC',
+      sky: [[0, '#B5D8C9'], [0.45, '#C6E1D2'], [0.85, '#D8E9D9'], [1, '#E3EAD3']],
+      sun: '#FFF8E9', sunHalo: '#F5DFBC', horizon: '#F0E2C2',
+      far: '#C5DCCD', farLo: '#C0D8C4', knoll: ['#BED7BF', '#B4CDB2'], hills: [['#C3DBC6', '#B9D3BB'], ['#BED7BB', '#B2CCAD'], ['#B9D0B0', '#ADC5A2']],
+      crest: '#E6D9A8', mist: '#D7E8DA',
       tree: '#9DBBA6', shadow: '#5E7A66',
       coat: '#B8704A', coatLo: '#A65F3D', coatCool: '#A65F3D', coolA: 0.25, belly: 0.35, dark: '#2B2320', tip: '#F5EDE1',
       earDeep: '#D8C4A8', earDeepA: 0.6, paleA: 0.95, farCoat: '#9A5838', farDark: '#3A312C', farShade: 0.1, rim: '#F8E3C6', rimA: 0.34, rimDk: 0.8,

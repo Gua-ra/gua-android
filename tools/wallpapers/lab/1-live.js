@@ -167,7 +167,7 @@ void main(){
     blurb: 'Rose glass beads rise and gently merge, bending the light behind them; each message buds a new bead from your bubble.',
     bubble: { light: 'purple', dark: 'pink' },
     frag: glass({
-      light: { b0: '#F7E9EC', b1: '#FBF4EF', bs: '#F3DCD9', d0: '#F7C3B5', d1: '#EF8E80', rim: '#FFFFFF', glow: '#FBD9CC', pg: '#F6C2BB', ra: 0.75, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
+      light: { b0: '#FBE0E4', b1: '#FDECE5', bs: '#F8D3D1', d0: '#F7C3B5', d1: '#EF8E80', rim: '#FFFFFF', glow: '#FBD9CC', pg: '#F6C2BB', ra: 0.75, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
       dark: { b0: '#130B19', b1: '#1E1026', bs: '#2A1531', d0: '#D9607F', d1: '#6B2A55', rim: '#FFB3C4', glow: '#F08AA0', pg: '#7A2C55', ra: 0.75, rimA: 0.5, bw: 0.6, ct: 0.55, sh: 0.0 }
     })
   });
@@ -177,7 +177,7 @@ void main(){
     blurb: 'The same glass beads in sea blue and ice; each message buds a new bead from your bubble.',
     bubble: { light: 'teal', dark: 'teal' },
     frag: glass({
-      light: { b0: '#E8F0F6', b1: '#F4F7FA', bs: '#DAE7F1', d0: '#BFE3F0', d1: '#5FA3CF', rim: '#FFFFFF', glow: '#CDEFF7', pg: '#B9DCF0', ra: 0.72, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
+      light: { b0: '#D8EBF7', b1: '#E9F4FA', bs: '#C8E2F2', d0: '#BFE3F0', d1: '#5FA3CF', rim: '#FFFFFF', glow: '#CDEFF7', pg: '#B9DCF0', ra: 0.72, rimA: 0.9, bw: 0.55, ct: 0.40, sh: 0.10 },
       dark: { b0: '#0C1420', b1: '#101C2C', bs: '#16263A', d0: '#7FD3E6', d1: '#2F6FA3', rim: '#CFF4FF', glow: '#8FE0F0', pg: '#1F5A80', ra: 0.75, rimA: 0.5, bw: 0.6, ct: 0.55, sh: 0.0 }
     })
   });
@@ -227,11 +227,13 @@ void main(){
     col+=hex(0x6070A8.0)*0.30*sendGlow(q,o,asp);
     col=mix(col,hex(0x9AA6CF.0),wave*0.18);
   } else {
-    vec3 s0=hex(0xF3D6E8.0),s1=hex(0xD5E6F7.0),s2=hex(0xDDF3E6.0);
+    // Slower hue drift than dark, so the stronger colours stay calm behind messages. 0.24 keeps the phase of the still.
+    hc=fract(ph*0.035+q.x*0.35+q.y*0.25+t*0.15+0.24)*3.0;
+    vec3 s0=hex(0xFBCBDA.0),s1=hex(0xC0DCFA.0),s2=hex(0xC6EFDE.0);
     vec3 sh=hc<1.0?mix(s0,s1,smoothstep(0.0,1.0,hc)):(hc<2.0?mix(s1,s2,smoothstep(1.0,2.0,hc)):mix(s2,s0,smoothstep(2.0,3.0,hc)));
-    col=hex(0xF4F1F6.0);
+    col=hex(0xE7EEF7.0);
     col=mix(col,sh,(0.25+0.75*lit)*0.9*k);
-    col=mix(col,hex(0xDCD6E4.0),shade*0.70*k);
+    col=mix(col,hex(0xCDD5E8.0),shade*0.70*k);
     col=mix(col,vec3(1.0),ridge*0.70);
     col=mix(col,hex(0xDCC8F0.0),clamp(sendGlow(q,o,asp)*0.7,0.0,1.0));
   }
@@ -425,14 +427,14 @@ void main(){
   vec3 col;
   if(dk) col=mix(mix(hex(0x0E2733.0),hex(0x061024.0),smoothstep(0.0,0.25,s)),hex(0x050A1C.0),smoothstep(0.25,0.6,s));
   else {
-    col=mix(hex(0xF7EFEA.0),hex(0xEAF1F7.0),smoothstep(0.0,0.75,s));
-    col=mix(col,hex(0xDCE7F1.0),smoothstep(0.55,1.0,s)*0.6);
+    col=mix(hex(0xFDE2E2.0),hex(0xD4E8F7.0),smoothstep(0.0,0.75,s));
+    col=mix(col,hex(0xC4DDF1.0),smoothstep(0.55,1.0,s)*0.6);
     vec2 sv=q-vec2(asp*0.74,0.80);
     col=mix(col,hex(0xFFF8EE.0),exp(-dot(sv,sv)*14.0)*0.75);
     col=mix(col,hex(0xFFFDF8.0),smoothstep(0.034,0.028,length(sv))*0.9);
     // Far hills in winter haze.
     float fh=hz+0.055+0.025*sin(q.x*5.0+1.3)+0.012*sin(q.x*13.0+0.4);
-    col=mix(col,hex(0xD6E0EA.0),smoothstep(fh+0.002,fh-0.002,q.y)*0.8);
+    col=mix(col,hex(0xCAD9E7.0),smoothstep(fh+0.002,fh-0.002,q.y)*0.8);
   }
   if(dk){
     // One 2 pi cycle per 1800 s.
@@ -544,11 +546,11 @@ void main(){
     col+=hex(0xE9D7AE.0)*sheen*0.35*k;
     col+=hex(0x2F7A6A.0)*0.35*sg;
   } else {
-    vec3 lo=hex(0xC9D6CC.0), md=hex(0xE9F0EA.0), hi=hex(0xFFFFFF.0);
+    vec3 lo=hex(0xC4D5C3.0), md=hex(0xDCE9DA.0), hi=hex(0xF4F9F4.0);
     col=mix(lo,md,smoothstep(0.0,0.6,body));
     col=mix(col,hi,smoothstep(0.55,1.0,body));
     col=mix(md,col,k);
-    col+=vec3(1.0)*sheen*0.18;
+    col+=vec3(1.0)*sheen*0.05;
     col=mix(col,hex(0xBFDCCB.0),clamp(sg*0.5,0.0,1.0));
   }
   gl_FragColor=vec4(dither(clamp(col,0.0,1.0)),1.0);
@@ -597,8 +599,8 @@ void main(){
     col+=hex(0xA8F2EC.0)*sq(v)*0.05*k;
     col+=hex(0x7FE0E6.0)*(0.30*ring+0.16*sg);
   } else {
-    col=mix(hex(0xF2E9D6.0),hex(0xE8F5F2.0),smoothstep(0.18,0.62,q.y));
-    col=mix(col,hex(0xD7EEEA.0),smoothstep(0.55,1.0,q.y)*0.55);
+    col=mix(hex(0xF2E5CE.0),hex(0xD9F2ED.0),smoothstep(0.18,0.62,q.y));
+    col=mix(col,hex(0xC8EBE7.0),smoothstep(0.55,1.0,q.y)*0.55);
     float k=1.0-0.5*bb;
     col=mix(col,col*hex(0xE7EEE6.0),(1.0-clamp(v,0.0,1.0))*0.35*k);
     col=mix(col,vec3(1.0),clamp(v*0.35*k,0.0,1.0));
@@ -685,8 +687,8 @@ void main(){
   } else {
     // Shallow water seen at a low angle: deeper aqua at the top, pale over the sand below.
     float bb=bubbleBand(q.y);
-    col=mix(hex(0xF3F8F6.0),hex(0xDDF0F1.0),smoothstep(0.05,0.55,q.y));
-    col=mix(col,hex(0xBFE1E5.0),smoothstep(0.55,1.0,q.y));
+    col=mix(hex(0xE1F1EE.0),hex(0xC9ECEE.0),smoothstep(0.05,0.55,q.y));
+    col=mix(col,hex(0xB3DFE5.0),smoothstep(0.55,1.0,q.y));
     // Swell crests: thin bright lines that compress towards the top (perspective).
     float zy=1.0/(1.25-q.y);
     float cr=sin(zy*26.0+2.0*sin(q.x*5.0*zy*0.5+t*0.20)+1.2*sin(q.x*13.0-t*0.25)-t*0.55);
@@ -733,6 +735,20 @@ void main(){
     bubble: { light: 'pink', dark: 'orange' },
     frag: `
 float cn(vec2 p){ return 0.5+0.25*sin(p.x*1.7+sin(p.y*2.3))+0.25*sin(p.x*3.9-p.y*1.3+1.7*sin(p.x*0.7)); }
+// Exact lattice hash from Sea Sparks: every value is a whole number below 2^20, so fused multiply-adds cannot
+// change it and the baked still matches every GPU. Rows (c.y) must stay within +-50.
+float ihm(float x){return x-1019.0*floor((x+0.5)*(1.0/1019.0));}
+float icube(float n){return ihm(ihm(n*n)*n);}
+float iv(vec2 c){float x=ihm(c.x);return icube(ihm(x*13.0+c.y*56.0+x*c.y*19.0+1156.0));}
+float ivnoise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(iv(i),iv(i+vec2(1.0,0.0)),f.x),mix(iv(i+vec2(0.0,1.0)),iv(i+vec2(1.0,1.0)),f.x),f.y)/1019.0;}
+// A crest family on the water plane: 0..1 wave, faded to its mean where one period spans under ~4 render pixels.
+// rate is the phase change per render pixel, known in closed form because AGSL has no derivatives.
+float crest(float ph,float rate){return 0.5+0.5*sin(ph)*smoothstep(2.4,1.1,rate);}
+// A sharpened crest pow(c,n), about 3.33/sqrt(n) radians wide at half height. Where that spans under
+// 1.2 render pixels the exponent is lowered to keep the line 1.2 pixels wide, and the line is dimmed by
+// the width it gained, so small frames such as gallery tiles draw it at the same strength without shimmer.
+float glint(float c,float n,float rate){float m=min(n,7.7/(rate*rate+0.0001));return pow(max(c,0.0),m)*sqrt(m/n);}
 void main(){
   float asp=u_res.x/u_res.y;
   vec2 q=gl_FragCoord.xy/u_res.y;
@@ -787,23 +803,73 @@ void main(){
       sea=mix(hex(0xE8C9C0.0),hex(0x9CCAD6.0),smoothstep(0.0,0.30,dd));
       sea=mix(sea,hex(0xAFD5DC.0),smoothstep(0.5,1.0,dd));
     }
-    float bb=bubbleBand(q.y);
-    // Long low swell lines, very faint.
-    float freq=140.0/(dd+0.25);
-    float wl=0.5+0.5*sin(q.y*freq+2.0*sin(q.x*6.0/(dd+0.3)+t*0.3)+t*0.5);
-    sea=mix(sea,sea*mix(0.96,0.90,u_dark),wl*(1.0-0.5*bb));
-    float pw=0.020+dd*0.16;
-    float path=exp(-sq((q.x-sun.x)/pw));
-    float gl=pow(0.5+0.5*sin(q.y*freq*1.8+3.0*sin(q.x*40.0/(dd+0.3)+t*0.6)+t*0.8),8.0)
-            *smoothstep(0.55,0.9,0.5+0.5*sin(q.x*90.0/(dd+0.2)-t*0.4+q.y*30.0));
-    float pathA=path*(1.0-dd*0.55)*(1.0-0.45*bb);
-    sea+=glc*exp(-sq((q.x-sun.x)/(0.10+dd*0.3)))*(1.0-dd)*mix(0.10,0.12,u_dark)*sw;
-    sea=mix(sea,hex(0xFFE3C2.0),clamp(gl*(0.25*pathA+0.06*(1.0-bb))+gl*sg*0.6,0.0,1.0));
-    sea=mix(sea,mix(hex(0xFFE9CF.0),hex(0xFFB48A.0),u_dark),clamp(pathA*0.18*sw,0.0,1.0));
+    // Calm under the messages: 0 on the water near the horizon, 1 from just below the band's top edge down to the
+    // shore. bubbleBand() would let the lowest water, by the composer, come alive again.
+    float cm=smoothstep(0.595,0.525,q.y);
+    // Water-plane coordinates: z is the distance (0.8 at the bottom, 4 at the horizon), x widens with it.
+    float z=1.0/(dd+0.25);
+    float sx=q.x-sun.x;
+    float wx=sx*z;
+    // A crest family z*K changes phase by K*pr per render pixel.
+    float pr=z*z/(hz*u_res.y);
+    // A slow domain warp shared by the families, so crests bend, merge and part instead of running parallel.
+    // It changes slowly with distance: where its slope in z nears a family's K, crests fold back into thick
+    // soft blots. ivnoise rows (the second coordinate) stay within +-50.
+    float wa=ivnoise(vec2(wx*2.1+t*0.021,z*3.0))-0.5;
+    float wb=ivnoise(vec2(wx*3.7-t*0.016+7.0,z*3.5-12.0))-0.5;
+    float bx=sx*(26.0+8.0*z);
+    // Perspective steepens the warp's tilt on the near water, so it is eased there.
+    float fw=mix(1.0,0.5,smoothstep(0.25,0.9,dd));
+    // Swell and chop, moving shorewards at different speeds while their breaks drift apart sideways. Their bends
+    // grow with distance, where perspective would flatten them into straight rows, and shift sideways from one crest
+    // to the next, so neighbours never bend together into parallel waves. The shift follows log(z): a shift in z
+    // would be steep enough on the far water to fold crests back.
+    float bz=0.6+0.4*z;
+    float lz=log(z);
+    float b1=1.4*sin(bx*1.25+t*0.21+3.0*wb+18.0*lz)+1.0*sin(bx*0.7-t*0.13+2.1-13.0*lz);
+    float b2=1.4*sin(bx*2.0-t*0.29+1.3+5.0*wa-22.0*lz)+1.0*sin(bx*1.2+t*0.17+4.0+16.0*lz);
+    float c1=crest(z*80.0+(6.0*wa+3.0*wb)*fw+bz*b1+t*0.45,80.0*pr);
+    float c2=crest(z*141.0+(5.0*wa-6.0*wb)*fw+bz*b2+t*0.72,141.0*pr);
+    // Each crest runs for an irregular length and stops. A break cell spans about half a swell spacing in z
+    // (the chop's about one), so neighbouring crests light independently and never stack into evenly spaced
+    // lines. The chop breaks only where the swell does not, so lit crests of the two families never cross into a net.
+    // Breaks shorten towards the horizon, so the far sun path sparkles instead of filling with parallel strokes, and
+    // under the messages, in the dark most, fewer and shorter crests catch the light.
+    float ck=cm*mix(0.35,1.0,u_dark);
+    float k1=smoothstep(0.36+0.13*ck,0.70+0.07*ck,ivnoise(vec2(sx*(26.0+7.0*z*z)*(1.0+0.4*ck)+t*0.05,z*24.0-50.0)));
+    float k2=smoothstep(0.42+0.12*ck,0.74+0.05*ck,ivnoise(vec2(sx*(44.0+9.0*z*z)*(1.0+0.4*ck)-t*0.07,z*20.0-45.0)))*(1.0-k1);
+    // Broad wind patches give the water its depth; perspective flattens them into bands on the far water, so they
+    // fade in with distance from the horizon. The troughs follow the breaks only softly, fade on the
+    // near water where they would be broad (in the light more, so the shallows by the sand stay smooth),
+    // and the far water turns glassy towards the horizon.
+    float wp=ivnoise(vec2(wx*1.3-t*0.012,z*3.0+20.0))-0.5;
+    sea*=1.0+mix(0.05,0.06,u_dark)*wp*(1.0-0.4*cm)*smoothstep(0.05,0.40,dd);
+    float wl=((1.0-c1)*(0.35+0.65*k1)*0.8+(1.0-c2)*(0.35+0.65*k2)*0.45)
+            *(0.3+0.7*smoothstep(0.02,0.22,dd))*(1.0-mix(0.85,0.5,u_dark)*smoothstep(0.55,1.0,dd));
+    sea=mix(sea,sea*mix(0.945,0.935,u_dark),clamp(wl,0.0,1.0)*(1.0-mix(0.62,0.75,u_dark)*cm));
+    // The sun path: a ragged column of short glints, narrow at the horizon and wider towards the viewer,
+    // calmer where the messages are. Its width wanders between 0.8 and 1.1 of the original column.
+    float pw=(0.020+dd*0.16)*(0.80+0.30*(wb+0.5));
+    float path=exp(-sq((sx-pw*0.5*wa)/pw));
+    float pathA=path*(1.0-dd*0.55)*(1.0-0.45*cm);
+    float c3=crest(z*233.0+4.0*wa-3.0*wb+0.9*sin(bx*2.3+t*0.4)+t*1.05,233.0*pr);
+    float k3=smoothstep(0.50,0.78,ivnoise(vec2(wx*34.0+t*0.13,z*15.0-30.0)))*(1.0-max(k1,k2));
+    // Crests thin out towards the viewer, so near glints stay short dashes rather than soft blocks. Under the
+    // lowest messages the near glints, which are the longest, are dimmed.
+    float gl=(1.0-0.35*cm*smoothstep(0.55,0.85,dd))*max(glint(c1,14.0+40.0*dd,80.0*pr)*k1*k1,glint(c2,16.0+30.0*dd,141.0*pr)*k2*0.9);
+    float sp=glint(c3,10.0,233.0*pr)*k3;
+    sea+=glc*exp(-sq(sx/(0.10+dd*0.3)))*(1.0-dd)*mix(0.10,0.12,u_dark)*sw;
+    sea=mix(sea,hex(0xFFE3C2.0),clamp(gl*(0.26*pathA*(1.0-mix(0.25,0.4,u_dark)*cm)+mix(0.05,0.03,u_dark)*(1.0-cm))+sp*0.20*pathA*(1.0-mix(0.4,0.6,u_dark)*cm)+(gl+sp)*sg*0.5,0.0,1.0));
+    // The path's tint brightens along the lit crests only on the far water above the messages. Its broad crest
+    // shape would draw soft bars behind the messages and thick arcs on the near water.
+    float sliv=1.0+(max(sq(sq(c1))*k1,sq(sq(c2))*k2)-0.12)*(1.0-max(cm,smoothstep(0.45,0.75,dd)));
+    sea=mix(sea,mix(hex(0xFFE9CF.0),hex(0xFFB48A.0),u_dark),clamp(pathA*0.18*sw*sliv,0.0,1.0));
     if(!dk){
       // Wet sand and a soft foam line at the very bottom.
       float fy=0.055+0.008*sin(q.x*9.0+t*0.15)+0.004*sin(q.x*23.0-t*0.2);
       float foam=exp(-sq((q.y-fy)/0.004));
+      // The water pales over the sand before the foam, so the shore starts softly under the lowest messages.
+      sea=mix(sea,hex(0xD0E2DA.0),smoothstep(fy+0.085,fy+0.002,q.y));
       sea=mix(sea,hex(0xF0DCC8.0),smoothstep(fy+0.002,fy-0.004,q.y));
       sea=mix(sea,hex(0xFFFFFF.0),foam*0.7);
     }
@@ -851,11 +917,13 @@ void main(){
     sk0=hex(0x141A33.0);sk1=hex(0x232546.0);bk=hex(0x0B0A14.0);
     bl0=hex(0x7A4F18.0);bl1=hex(0xD99E32.0);bl2=hex(0xFFD877.0);pt0=hex(0xC08A2C.0);pt1=hex(0xFFDB80.0);
   } else {
-    sk0=hex(0xF8F2EE.0);sk1=hex(0xE2ECF5.0);bk=hex(0x6A5560.0);
+    sk0=hex(0xFBE0CB.0);sk1=hex(0xC8E2F6.0);bk=hex(0x6A5560.0);
     bl0=hex(0xC9668F.0);bl1=hex(0xE993B6.0);bl2=hex(0xFBD3E3.0);pt0=hex(0xE48AB0.0);pt1=hex(0xF9CFE0.0);
   }
   vec3 col=mix(sk0,sk1,smoothstep(0.1,1.0,q.y));
   if(dk) col=mix(col,hex(0x3A2F55.0),exp(-sq((q.y-0.62)/0.22))*0.30);
+  // Lilac between the peach and the blue: mixed directly they meet in grey.
+  else   col=mix(mix(mix(sk0,hex(0xFCE8D6.0),smoothstep(0.0,0.32,q.y)),hex(0xEEE8F7.0),smoothstep(0.39,0.66,q.y)),sk1,smoothstep(0.55,0.82,q.y));
   vec2 cp=q+u_tilt*0.010;
   // Canopy seen out of focus: soft blossom masses across the top, ragged towards 30%.
   float cn=vnoise(cp*vec2(3.2,4.0)+vec2(1.3,t*0.004))*0.6+vnoise(cp*vec2(7.0,8.0)+vec2(7.1,2.2+t*0.006))*0.4;
@@ -922,7 +990,7 @@ void main(){
 vec3 scene(vec2 p,float asp,bool dk){
   vec3 c;
   if(dk) c=mix(hex(0x101826.0),hex(0x0B111C.0),smoothstep(0.3,1.0,p.y));
-  else   c=mix(hex(0xD3E0D8.0),hex(0xC9D8E2.0),smoothstep(0.3,1.0,p.y));
+  else   c=mix(hex(0xC0DBD7.0),hex(0xBAD6E1.0),smoothstep(0.3,1.0,p.y));
   for(int i=0;i<7;i++){
     float fi=float(i);
     vec2 h=hash22(vec2(fi*3.1,7.7));
@@ -933,7 +1001,7 @@ vec3 scene(vec2 p,float asp,bool dk){
     float disc=smoothstep(1.0,0.70,dd)*(0.78+0.22*smoothstep(0.5,0.92,dd));
     vec3 lc;
     if(dk) lc=fi<2.0?hex(0xE2A55C.0):(fi<4.0?hex(0xC9607A.0):hex(0x3F9EB0.0));
-    else   lc=fi<3.0?hex(0x7FA88B.0):(fi<5.0?hex(0x9DBF8A.0):hex(0xA8C4B4.0));
+    else   lc=fi<3.0?hex(0x78A984.0):(fi<5.0?hex(0x9DC082.0):hex(0xA1C5B1.0));
     float a=(i>4?0.45:0.85)*disc;
     if(dk) c+=lc*a*0.50; else c=mix(c,lc,a*0.75);
   }
@@ -994,7 +1062,7 @@ void main(){
     col+=hex(0xDDE8FF.0)*clamp(hi,0.0,1.0)*0.40;
     col+=hex(0x6FA0D8.0)*0.16*sg+hex(0xBFD3F0.0)*wedge*0.10;
   } else {
-    col=mix(col,hex(0xF3F6F5.0),mist*0.62*(1.0-0.15*bb));
+    col=mix(col,hex(0xE7F2F0.0),mist*0.56*(1.0-0.15*bb));
     col=mix(col,hex(0x8FA19A.0),clamp(shade,0.0,1.0)*0.40);
     col=mix(col,vec3(1.0),clamp(hi,0.0,1.0)*0.85);
     

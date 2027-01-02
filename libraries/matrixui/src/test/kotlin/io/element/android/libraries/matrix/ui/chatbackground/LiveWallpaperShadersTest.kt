@@ -8,6 +8,8 @@
 package io.element.android.libraries.matrix.ui.chatbackground
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -20,8 +22,17 @@ import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.chatbackground.api.UnitPoint
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -29,7 +40,7 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `every live artwork's shader compiles once and takes every uniform`() {
+    fun `every live artwork's shader compiles once and takes every uniform`() = runTest {
         ChatArtwork.entries.filter { it.isLive }.forEach { artwork ->
             val shader = LiveWallpaperShaders.get(context, artwork)
             assertWithMessage(artwork.id).that(shader).isNotNull()
@@ -41,8 +52,35 @@ class LiveWallpaperShadersTest : RobolectricTest() {
     }
 
     @Test
-    fun `a static artwork has no shader`() {
+    fun `a static artwork has no shader`() = runTest {
         assertThat(LiveWallpaperShaders.get(context, ChatArtwork.PalmCoast)).isNull()
+    }
+
+    @Test
+    fun `shaders compile one at a time`() = runBlocking {
+        // Not found, so they never reach the shaders the session keeps.
+        val artworks = listOf(ChatArtwork.Azulejo, ChatArtwork.Paper)
+        val compiling = AtomicInteger()
+        val mostAtOnce = AtomicInteger()
+        val slowAssets = object : ContextWrapper(context) {
+            override fun getAssets(): AssetManager {
+                mostAtOnce.accumulateAndGet(compiling.incrementAndGet(), ::maxOf)
+                Thread.sleep(50)
+                compiling.decrementAndGet()
+                return super.getAssets()
+            }
+        }
+        artworks.forEach { mockkObject(it) }
+        try {
+            artworks.forEach { every { it.shaderFile } returns "missing.agsl" }
+            val shaders = artworks.map { async(Dispatchers.Default) { LiveWallpaperShaders.get(slowAssets, it) } }.awaitAll()
+            assertThat(shaders).containsExactly(null, null)
+            assertThat(mostAtOnce.get()).isEqualTo(1)
+            assertThat(artworks.none(LiveWallpaperSession::isAvailable)).isTrue()
+        } finally {
+            artworks.forEach { unmockkObject(it) }
+            LiveWallpaperSession.reset()
+        }
     }
 
     @Test

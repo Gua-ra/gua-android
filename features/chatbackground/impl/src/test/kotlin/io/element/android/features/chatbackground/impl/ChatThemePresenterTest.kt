@@ -8,6 +8,10 @@
 package io.element.android.features.chatbackground.impl
 
 import android.net.Uri
+import app.cash.molecule.RecompositionMode
+import app.cash.molecule.moleculeFlow
+import app.cash.turbine.TurbineTestContext
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.libraries.architecture.AsyncAction
@@ -22,6 +26,7 @@ import io.element.android.libraries.chatbackground.test.FakeChatBackgroundServic
 import io.element.android.libraries.chatbackground.test.FakeChatThemeSetting
 import io.element.android.libraries.chatbackground.test.aChatBackgroundPhotoUpload
 import io.element.android.libraries.chatbackground.test.aLocalPhoto
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.media.MediaPreviewConfig
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.room.CHAT_BACKGROUND_EVENT_TYPE
@@ -40,6 +45,8 @@ import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -434,7 +441,7 @@ class ChatThemePresenterTest : RobolectricTest() {
 
     @Test
     fun `the photo credits open without permission, and cancel closes them first`() = runTest {
-        createChatPresenter(service = FakeChatBackgroundService(ChatArtwork.PhotoIpe.theme), canChange = false).test {
+        createChatPresenter(service = FakeChatBackgroundService(ChatArtwork.PhotoIpe.theme), canChange = { false }).test {
             val state = consumeItemsUntilPredicate { it.hasPermission == false }.last()
             assertThat(state.showsPhotoCredits).isFalse()
             state.eventSink(ChatThemeEvent.OpenPhotoCredits)
@@ -462,12 +469,10 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `a chosen photo is previewed, adjusted, uploaded and saved with the bubble unchanged`() = runTest {
+    fun `a chosen photo is previewed, adjusted, and once shared uploaded and saved with the bubble unchanged`() = runTest {
         val service = FakeChatBackgroundService(auroraGreen)
         val upload = aChatBackgroundPhotoUpload(size = 1_000)
-        val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }).apply {
-            givenUploadMediaResult(Result.success("mxc://gua.global/uploaded"))
-        }
+        val matrixClient = PhotoUploadClient()
         val presenter = createChatPresenter(
             service = service,
             matrixClient = matrixClient,
@@ -492,13 +497,18 @@ class ChatThemePresenterTest : RobolectricTest() {
             val adjusted = consumeItemsUntilPredicate { it.photoDraft?.alignY == 250 }.last()
             assertThat(adjusted.photoDraft?.alignX).isEqualTo(0)
             adjusted.eventSink(ChatThemeEvent.Save)
+            val confirming = consumeItemsUntilPredicate { it.action.isConfirming() }.last()
+            assertThat(confirming.photoDraft).isEqualTo(adjusted.photoDraft)
+            assertThat(matrixClient.uploads).isEqualTo(0)
+            assertThat(service.sentThemes).isEmpty()
+            confirming.eventSink(ChatThemeEvent.SharePhoto)
             val saved = consumeItemsUntilPredicate { it.photoDraft == null && it.page == ChatThemePage.Gallery }.last()
             assertThat(saved.action).isEqualTo(AsyncAction.Uninitialized)
         }
         assertThat(service.sentThemes).containsExactly(
             ChatTheme(
                 ChatBackground.Photo(
-                    url = "mxc://gua.global/uploaded",
+                    url = "mxc://gua.global/upload-1",
                     mimetype = "image/jpeg",
                     width = upload.width,
                     height = upload.height,
@@ -569,6 +579,51 @@ class ChatThemePresenterTest : RobolectricTest() {
         }
         assertThat(service.sentEdits).containsExactly(ChatThemeEdit.Bubbles(ChatBubbleColor.Pink, null))
         assertThat(service.sentContents).containsExactly("""{"art":"future-artwork","bubble":"pink","fallback_preset":"ocean","kind":"art","v":1}""")
+    }
+
+    @Test
+    fun `a retired id opens as what replaced it, in a chat and in the default, and a bubble change keeps the id`() = runTest {
+        val shown = ChatArtwork.aliases.mapValues { ChatBackground.Art(it.value) } + ("river-bends" to ChatBackground.Preset(ChatBackgroundPreset.Mint))
+        shown.forEach { (id, background) ->
+            fun content(bubble: String) = """{"art":"$id","bubble":"$bubble","fallback_preset":"mint","kind":"art","v":1}"""
+            val service = FakeChatBackgroundService(initialContent = content("teal"))
+            val setting = FakeChatThemeSetting(initialContent = content("teal"))
+            listOf(createChatPresenter(service = service), createDefaultPresenter(setting = setting)).forEach { presenter ->
+                presenter.test {
+                    val loaded = consumeItemsUntilPredicate { it.canChange && it.current.background != ChatBackground.None }.last()
+                    assertWithMessage(id).that(loaded.current).isEqualTo(ChatTheme(background, ChatBubbleColor.Teal))
+                    loaded.eventSink(ChatThemeEvent.OpenBubblePicker)
+                    consumeItemsUntilPredicate { it.page is ChatThemePage.BubblePicker }.last().eventSink(ChatThemeEvent.SelectBubble(ChatBubbleColor.Pink))
+                    consumeItemsUntilPredicate { it.page == ChatThemePage.BubblePicker(selection = ChatBubbleColor.Pink) }.last()
+                        .eventSink(ChatThemeEvent.Save)
+                    consumeItemsUntilPredicate { it.page == ChatThemePage.Gallery && it.current == ChatTheme(background, ChatBubbleColor.Pink) }
+                }
+            }
+            assertWithMessage(id).that(service.sentContents + setting.sentContents).containsExactly(content("pink"), content("pink"))
+        }
+    }
+
+    @Test
+    fun `on a chat with a retired photo, choosing the photo that replaced it with the same bubbles sends nothing`() = runTest {
+        val content = """{"art":"photo-lencois-dunes","bubble":"teal","bubble_dark":"purple","fallback_preset":"graphite","kind":"art","v":1}"""
+        val service = FakeChatBackgroundService(initialContent = content)
+        val lencois = ChatArtwork.PhotoLencoisLagoon.theme
+
+        createChatPresenter(service = service).test {
+            val loaded = consumeItemsUntilPredicate { it.canChange }.last()
+            assertThat(loaded.current).isEqualTo(lencois)
+            assertThat(loaded.isCurrentUnderstood).isTrue()
+            loaded.eventSink(ChatThemeEvent.SelectTheme(lencois))
+            val tilePreview = consumeItemsUntilPredicate { it.preview != null }.last()
+            assertThat(tilePreview.canSaveChoice(lencois, isPickerChoice = false)).isFalse()
+            tilePreview.eventSink(ChatThemeEvent.Save)
+            tilePreview.eventSink(ChatThemeEvent.Cancel)
+            consumeItemsUntilPredicate { it.preview == null }.last().eventSink(ChatThemeEvent.OpenWallpaperPicker)
+            consumeItemsUntilPredicate { it.page == ChatThemePage.WallpaperPicker }.last().eventSink(ChatThemeEvent.SelectWallpaper(lencois.background))
+            consumeItemsUntilPredicate { it.preview != null }.last().eventSink(ChatThemeEvent.Save)
+            ensureAllEventsConsumed()
+        }
+        assertThat(service.sentEdits).isEmpty()
     }
 
     @Test
@@ -693,18 +748,26 @@ class ChatThemePresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `cancelling the photo goes back to the wallpaper picker`() = runTest {
-        val presenter = createChatPresenter(
-            matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }),
-            pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
-        )
-
-        presenter.test {
-            consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.OpenWallpaperPicker)
-            awaitItem().eventSink(ChatThemeEvent.ChoosePhoto)
-            consumeItemsUntilPredicate { it.photoDraft != null }.last().eventSink(ChatThemeEvent.Cancel)
-            val back = consumeItemsUntilPredicate { it.photoDraft == null }.last()
-            assertThat(back.page).isEqualTo(ChatThemePage.WallpaperPicker)
+    fun `cancelling the system picker or the photo goes back to the screen it was opened from`() = runTest {
+        listOf(ChatThemePage.Gallery, ChatThemePage.WallpaperPicker).forEach { page ->
+            val pickerProvider = FakePickerProvider()
+            createChatPresenter(matrixClient = PhotoUploadClient(), pickerProvider = pickerProvider).test {
+                val loaded = consumeItemsUntilPredicate { it.canChange }.last()
+                val opened = if (page == ChatThemePage.Gallery) {
+                    loaded
+                } else {
+                    loaded.eventSink(ChatThemeEvent.OpenWallpaperPicker)
+                    awaitItem()
+                }
+                assertThat(opened.page).isEqualTo(page)
+                opened.eventSink(ChatThemeEvent.ChoosePhoto)
+                expectNoEvents()
+                pickerProvider.givenResult(aPhotoUri)
+                opened.eventSink(ChatThemeEvent.ChoosePhoto)
+                consumeItemsUntilPredicate { it.photoDraft != null }.last().eventSink(ChatThemeEvent.Cancel)
+                assertThat(consumeItemsUntilPredicate { it.photoDraft == null }.last().page).isEqualTo(page)
+                cancelAndIgnoreRemainingEvents()
+            }
         }
     }
 
@@ -730,9 +793,7 @@ class ChatThemePresenterTest : RobolectricTest() {
     @Test
     fun `a failed upload shows an error and saves nothing`() = runTest {
         val service = FakeChatBackgroundService()
-        val matrixClient = FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }).apply {
-            givenUploadMediaResult(Result.failure(IllegalStateException("upload failed")))
-        }
+        val matrixClient = PhotoUploadClient(isFailing = true)
         val presenter = createChatPresenter(
             service = service,
             matrixClient = matrixClient,
@@ -742,10 +803,121 @@ class ChatThemePresenterTest : RobolectricTest() {
         presenter.test {
             consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.ChoosePhoto)
             consumeItemsUntilPredicate { it.photoDraft != null && it.action == AsyncAction.Uninitialized }.last().eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.action.isConfirming() }.last().eventSink(ChatThemeEvent.SharePhoto)
             val failed = consumeItemsUntilPredicate { it.action is AsyncAction.Failure }.last()
             assertThat(failed.photoDraft).isNotNull()
         }
         assertThat(service.sentThemes).isEmpty()
+    }
+
+    @Test
+    fun `cancelling the confirmation uploads nothing and keeps the photo as it was adjusted`() = runTest {
+        val service = FakeChatBackgroundService()
+        val matrixClient = PhotoUploadClient()
+
+        createPhotoPresenter(service, matrixClient).test {
+            val editing = choosePhoto()
+            editing.eventSink(ChatThemeEvent.SetPhotoDim(60))
+            editing.eventSink(ChatThemeEvent.SetPhotoAlign(100, 900))
+            editing.eventSink(ChatThemeEvent.SetDarkPreview(false))
+            val adjusted = consumeItemsUntilPredicate { it.photoDraft?.isDarkPreview == false }.last()
+            adjusted.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.action.isConfirming() }.last().eventSink(ChatThemeEvent.Cancel)
+            val back = consumeItemsUntilPredicate { it.action == AsyncAction.Uninitialized }.last()
+            assertThat(back.photoDraft).isEqualTo(adjusted.photoDraft)
+            assertThat(back.photoDraft).isEqualTo(
+                ChatBackgroundPhotoDraft(adjusted.photoDraft!!.upload, dim = 60, alignX = 100, alignY = 900, isDarkPreview = false)
+            )
+            back.eventSink(ChatThemeEvent.SharePhoto)
+            expectNoEvents()
+            back.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.action.isConfirming() }
+        }
+        assertThat(matrixClient.uploads).isEqualTo(0)
+        assertThat(service.sentEdits).isEmpty()
+    }
+
+    @Test
+    fun `sharing twice uploads and sets the photo once`() = runTest {
+        val service = FakeChatBackgroundService()
+        val matrixClient = PhotoUploadClient()
+        val presenter = createPhotoPresenter(service, matrixClient)
+
+        // This dispatcher queues the upload, as the app's does, so the second tap comes before it starts.
+        moleculeFlow(RecompositionMode.Immediate) { presenter.present() }.flowOn(StandardTestDispatcher(testScheduler)).test {
+            choosePhoto().eventSink(ChatThemeEvent.Save)
+            val confirming = consumeItemsUntilPredicate { it.action.isConfirming() }.last()
+            confirming.eventSink(ChatThemeEvent.SharePhoto)
+            confirming.eventSink(ChatThemeEvent.SharePhoto)
+            consumeItemsUntilPredicate { it.photoDraft == null && it.action == AsyncAction.Uninitialized }
+        }
+        assertThat(matrixClient.uploads).isEqualTo(1)
+        assertThat(service.sentEdits).hasSize(1)
+    }
+
+    @Test
+    fun `losing the permission while the confirmation is open shows the error and uploads nothing`() = runTest {
+        val service = FakeChatBackgroundService()
+        val matrixClient = PhotoUploadClient()
+        var canChange = true
+
+        createPhotoPresenter(service, matrixClient, canChange = { canChange }).test {
+            choosePhoto().eventSink(ChatThemeEvent.Save)
+            val confirming = consumeItemsUntilPredicate { it.action.isConfirming() }.last()
+            canChange = false
+            confirming.eventSink(ChatThemeEvent.SharePhoto)
+            val failed = consumeItemsUntilPredicate { it.action is AsyncAction.Failure }.last()
+            assertThat(failed.operation).isEqualTo(ChatThemeOperation.Save)
+            assertThat(failed.photoDraft).isNotNull()
+        }
+        assertThat(matrixClient.uploads).isEqualTo(0)
+        assertThat(service.sentEdits).isEmpty()
+    }
+
+    @Test
+    fun `when the theme change fails, a retry asks again and reuses the uploaded photo, and another photo is uploaded itself`() = runTest {
+        var isFailing = true
+        val service = FakeChatBackgroundService(setResult = { if (isFailing) Result.failure(IllegalStateException("403")) else Result.success(Unit) })
+        val matrixClient = PhotoUploadClient()
+
+        suspend fun TurbineTestContext<ChatThemeState>.share(editing: ChatThemeState) {
+            editing.eventSink(ChatThemeEvent.Save)
+            consumeItemsUntilPredicate { it.action.isConfirming() }.last().eventSink(ChatThemeEvent.SharePhoto)
+        }
+
+        suspend fun TurbineTestContext<ChatThemeState>.failSharing(editing: ChatThemeState): ChatThemeState {
+            share(editing)
+            consumeItemsUntilPredicate { it.action is AsyncAction.Failure }.last().eventSink(ChatThemeEvent.ClearError)
+            return consumeItemsUntilPredicate { it.action == AsyncAction.Uninitialized }.last()
+        }
+        createPhotoPresenter(service, matrixClient).test {
+            val retried = failSharing(failSharing(choosePhoto()))
+            assertThat(matrixClient.uploads).isEqualTo(1)
+            retried.eventSink(ChatThemeEvent.Cancel)
+            val gallery = consumeItemsUntilPredicate { it.photoDraft == null }.last()
+            isFailing = false
+            share(choosePhoto(from = gallery))
+            consumeItemsUntilPredicate { it.photoDraft == null && it.action == AsyncAction.Uninitialized }
+        }
+        assertThat(service.sentThemes.map { (it.background as ChatBackground.Photo).url }).containsExactly(
+            "mxc://gua.global/upload-1",
+            "mxc://gua.global/upload-1",
+            "mxc://gua.global/upload-2",
+        ).inOrder()
+    }
+
+    @Test
+    fun `built-in photography is set without a confirmation`() = runTest {
+        val service = FakeChatBackgroundService()
+        val ipe = ChatArtwork.PhotoIpe.theme
+
+        createChatPresenter(service = service).test {
+            consumeItemsUntilPredicate { it.canChange }.last().eventSink(ChatThemeEvent.SelectTheme(ipe))
+            awaitItem().eventSink(ChatThemeEvent.Save)
+            val states = consumeItemsUntilPredicate { it.preview == null && it.current == ipe }
+            assertThat(states.none { it.action.isConfirming() }).isTrue()
+        }
+        assertThat(service.sentThemes).containsExactly(ipe)
     }
 
     @Test
@@ -773,7 +945,7 @@ class ChatThemePresenterTest : RobolectricTest() {
                 processedPhotos++
                 Result.success(aChatBackgroundPhotoUpload())
             },
-            canChange = false,
+            canChange = { false },
         )
 
         presenter.test {
@@ -826,10 +998,10 @@ class ChatThemePresenterTest : RobolectricTest() {
     private fun createChatPresenter(
         service: FakeChatBackgroundService = FakeChatBackgroundService(),
         setting: FakeChatThemeSetting = FakeChatThemeSetting(),
-        matrixClient: FakeMatrixClient = FakeMatrixClient(),
+        matrixClient: MatrixClient = FakeMatrixClient(),
         pickerProvider: FakePickerProvider = FakePickerProvider(),
         photoProcessor: FakeChatBackgroundPhotoProcessor = FakeChatBackgroundPhotoProcessor(),
-        canChange: Boolean = true,
+        canChange: () -> Boolean = { true },
         joinRule: JoinRule = JoinRule.Public,
         mediaPreviewConfig: MediaPreviewConfig = MediaPreviewConfig.DEFAULT,
     ) = ChatThemePresenter(
@@ -838,7 +1010,7 @@ class ChatThemePresenterTest : RobolectricTest() {
                 baseRoom = FakeBaseRoom(
                     initialRoomInfo = aRoomInfo(joinRule = joinRule),
                     roomPermissions = FakeRoomPermissions(
-                        canSendState = { it == StateEventType.Custom(CHAT_BACKGROUND_EVENT_TYPE) && canChange },
+                        canSendState = { it == StateEventType.Custom(CHAT_BACKGROUND_EVENT_TYPE) && canChange() },
                     ),
                 ),
             ),
@@ -852,6 +1024,23 @@ class ChatThemePresenterTest : RobolectricTest() {
         mediaPickerProvider = pickerProvider,
     )
 
+    private fun createPhotoPresenter(
+        service: FakeChatBackgroundService,
+        matrixClient: MatrixClient,
+        canChange: () -> Boolean = { true },
+    ) = createChatPresenter(
+        service = service,
+        matrixClient = matrixClient,
+        pickerProvider = FakePickerProvider().apply { givenResult(aPhotoUri) },
+        canChange = canChange,
+    )
+
+    private suspend fun TurbineTestContext<ChatThemeState>.choosePhoto(from: ChatThemeState? = null): ChatThemeState {
+        val opened = from ?: consumeItemsUntilPredicate { it.canChange }.last()
+        opened.eventSink(ChatThemeEvent.ChoosePhoto)
+        return consumeItemsUntilPredicate { it.photoDraft != null && it.action == AsyncAction.Uninitialized }.last()
+    }
+
     private fun createDefaultPresenter(
         setting: FakeChatThemeSetting = FakeChatThemeSetting(),
         matrixClient: FakeMatrixClient = FakeMatrixClient(),
@@ -863,4 +1052,17 @@ class ChatThemePresenterTest : RobolectricTest() {
         photoProcessor = photoProcessor,
         mediaPickerProvider = pickerProvider,
     )
+}
+
+/** Gives each upload its own address. */
+private class PhotoUploadClient(
+    private val isFailing: Boolean = false,
+) : MatrixClient by FakeMatrixClient(getMaxUploadSizeResult = { Result.success(10_000) }) {
+    var uploads = 0
+        private set
+
+    override suspend fun uploadMedia(mimeType: String, data: ByteArray): Result<String> {
+        uploads++
+        return if (isFailing) Result.failure(IllegalStateException("upload failed")) else Result.success("mxc://gua.global/upload-$uploads")
+    }
 }

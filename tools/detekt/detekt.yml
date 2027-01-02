@@ -248,6 +248,7 @@ Compose:
       - LocalLiveWallpaperHidden
       - LocalUnavailableArtworks
       - LocalIsInIncomingBubble
+      - LocalMessageBubbleIsMine
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryTextColor
 import io.element.android.libraries.designsystem.chatbackground.bubbleSurfaceColor
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -105,7 +106,7 @@ private fun TimelineItemAttachmentHeaderView(
             )
             Text(
                 text = fileExtensionAndSize,
-                color = ElementTheme.colors.textSecondary,
+                color = bubbleSecondaryTextColor,
                 style = ElementTheme.typography.fontBodySmRegular,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

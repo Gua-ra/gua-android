@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ANDROID_DIR, LIVE_ARTWORKS } from './generate.mjs';
-import { CASES, HEIGHT, WIDTH, compare, decodePng, goldenName, limitsFor, readGolden } from './harness.mjs';
+import { CASES, HEIGHT, WIDTH, compare, decodePng, goldenName, limitsFor, plateName, readGolden } from './harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEVICE_DIR = '/data/local/tmp/gua-agsl-check';
@@ -61,7 +61,12 @@ try {
   adb('shell', 'rm', '-rf', DEVICE_DIR);
   adb('shell', 'mkdir', '-p', DEVICE_DIR);
   adb('push', path.join(work, 'classes.dex'), `${DEVICE_DIR}/check.dex`);
-  for (const art of LIVE_ARTWORKS) adb('push', path.join(agslDir, `${art.id}.agsl`), `${DEVICE_DIR}/${art.id}.agsl`);
+  for (const art of LIVE_ARTWORKS) {
+    const file = path.join(agslDir, `${art.id}.agsl`);
+    adb('push', file, `${DEVICE_DIR}/${art.id}.agsl`);
+    if (!/\bu_plate\b/.test(fs.readFileSync(file, 'utf8'))) continue;
+    for (const dark of [false, true]) adb('push', path.join(goldenDir, plateName(art.id, dark)), `${DEVICE_DIR}/${art.id}-plate-${dark ? 1 : 0}.png`);
+  }
 
   const cases = CASES.map((c) => `${c.dark ? 'dark' : 'light'}-t${c.t}-p${Math.round(c.pulse * 100)}:${c.t}:${c.pulse}:${c.dark ? 1 : 0}`);
   const log = adb('shell', `CLASSPATH=${DEVICE_DIR}/check.dex`, 'app_process', '/system/bin', 'AgslDeviceCheck',
