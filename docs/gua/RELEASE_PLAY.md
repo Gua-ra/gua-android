@@ -37,7 +37,7 @@ Push notifications and App Distribution use Gua's Firebase project `gua-global` 
 
 App Distribution must be activated for the `global.gua` app (Firebase console > Release & Monitor >
 App Distribution). Testers and groups are project-wide, releases are per app: only the production
-app is ever distributed to the beta group.
+app is ever distributed to testers.
 
 ### Play developer account
 - Verify the developer account (identity; **D-U-N-S** for an organization account).
@@ -62,7 +62,7 @@ and these repository variables:
 | --- | --- |
 | `FIREBASE_PROJECT_NUMBER` | `511804071315` |
 | `FIREBASE_ANDROID_APP_ID` | the Firebase app id of `global.gua`: `1:511804071315:android:7a87ae8499f379204e1c66` (`BuildTimeConfig.GOOGLE_APP_ID_RELEASE`) |
-| `FIREBASE_BETA_GROUP` | alias of the App Distribution group that receives production builds. Required: there is no default, and the group must already exist. For a staged rollout, set it to a smaller group, and to `android-beta` for all beta testers |
+| `FIREBASE_BETA_GROUP` | alias of the first-stage App Distribution group, which receives every production upload. Required: there is no default, and the group must already exist. The workflow refuses `android-beta`, the group of all beta testers |
 | `PLAY_SIGNING_CERT_SHA256` | SHA-256 of the Play **app signing** certificate (Play Console > Test and release > Setup > App signing), the same fingerprint as in `https://gua.global/.well-known/assetlinks.json`: `05:DF:39:93:8C:C7:E2:AC:A6:C3:A5:F3:3A:DD:F4:D2:91:CF:F4:BA:F9:A3:91:06:FD:09:00:B1:D0:9C:77:92` |
 | `GUA_LICENSED_ASSETS_APP_ID` | App ID of the GitHub App that reads `Gua-ra/gua-licensed-assets`. Both Play builds fail without it |
 | `GIF_PROXY_HOST` | optional, QA app only. Without it, the app connects to KLIPY directly |
@@ -136,21 +136,24 @@ allow it or debug-APK sign-in fails.
   `production` environment, whatever the track, and is followed by the Firebase step below.
 - **Firebase only** (`Run workflow` with `app=prod` and `firebase_version_code=<versionCode>`): no
   build and no Play upload. The versionCode named must already be on Play (any track, draft
-  included); the `publish-firebase-only` job hands exactly that build to the beta group, after the
-  same `production` approval as any production action. `track` and `status` are ignored. The
-  environment lets only `main` deploy, so from the command line:
+  included); the `publish-firebase-only` job hands exactly that build to the first-stage group, or
+  to `android-beta` with `firebase_all_testers`, after the same `production` approval as any
+  production action. The job name shows the approver the group. `track` and `status` are ignored.
+  The environment lets only `main` deploy, so to open a release to every beta tester from the
+  command line:
 
   ```bash
   gh workflow run publish-play.yml --repo Gua-ra/gua-android --ref main \
-    -f app=prod -f firebase_version_code=202606060
+    -f app=prod -f firebase_version_code=202606060 -f firebase_all_testers=true
   ```
 
-  then approve the waiting job under the run's **Review deployments**. This is how the beta channel
-  catches up with an upload that `publish-firebase` did not follow, such as one made before that
-  job existed.
+  then approve the waiting job under the run's **Review deployments** and set `ANDROID_BETA_BUILD` in
+  `gua-support-inbox` to the same versionCode, so that invitations distribute it too. Without
+  `firebase_all_testers`, the dispatch repeats the first stage for an upload that `publish-firebase`
+  did not follow.
 
 ### Firebase App Distribution
-The tester group named in `FIREBASE_BETA_GROUP` receives every production-signed upload: after any
+The first-stage group named in `FIREBASE_BETA_GROUP` receives every production-signed upload: after any
 successful `publish-prod`, whether a merge to `main` or an
 `app=prod` dispatch to `internal`, `alpha`, `beta` or `production`, the `publish-firebase` job hands
 the same build to that group (`.github/workflows/scripts/publish-firebase-app-distribution.mjs`).
@@ -165,11 +168,11 @@ The Firebase-only dispatch runs the same script for a versionCode that is alread
    -jarfile` or, for an APK without a JAR signature, `apksigner verify --max-sdk-version 36`;
 3. uploads it to App Distribution, sets the release notes from
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` when that file exists, and
-   distributes the release to the `FIREBASE_BETA_GROUP` group. Before the upload, the job fails if
-   the variable is empty or the group does not exist.
+   distributes the release to the group the workflow chose. The job fails before the upload if the
+   group does not exist.
 
 The job prints the tester link and the Firebase console link of the release and exposes them as the
 job outputs `testing_uri` and `firebase_console_uri`. Uploading the same bytes again answers
 `RELEASE_UNMODIFIED`, so **Re-run failed jobs** on the workflow run repeats only this job without
-rebuilding or re-uploading to Play. A QA publish never reaches Firebase. Testers join the group
-through the beta-invite workflow in `gua-support-inbox`, not here.
+rebuilding or re-uploading to Play. A QA publish never reaches Firebase. Testers join
+`android-beta` through the beta-invite workflow in `gua-support-inbox`, not here.
