@@ -44,8 +44,10 @@ data class EventTimelineItem(
     /** If [forwarder] is set, the profile of the forwarding user, if it was cached at the time this `EventTimelineItem` was created. */
     val forwarderProfile: ProfileDetails?,
 ) {
-    fun inReplyTo(): InReplyTo? {
-        return (content as? MessageContent)?.inReplyTo
+    fun inReplyTo(): InReplyTo? = when (content) {
+        is MessageContent -> content.inReplyTo
+        is StickerContent -> content.inReplyTo
+        else -> null
     }
 
     fun threadInfo(): EventThreadInfo? = when (content) {

@@ -13,6 +13,9 @@ package io.element.android.features.messages.impl
 import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.PinUnpinAction
+import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
+import io.element.android.features.expressions.api.panel.ExpressionPanelPresenter
+import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.features.location.test.FakeActiveLiveLocationShareManager
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListState
@@ -21,6 +24,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.chatbackground.MessagesChatBackgroundPresenter
 import io.element.android.features.messages.impl.crypto.identity.anIdentityChangeState
 import io.element.android.features.messages.impl.fixtures.aMessageEvent
+import io.element.android.features.messages.impl.fixtures.aReceivedStickerContent
 import io.element.android.features.messages.impl.link.aLinkState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerState
@@ -1580,6 +1584,22 @@ class MessagesPresenterTest {
         }
     }
 
+    @Test
+    fun `present - handle action save sticker hands the sticker to the panel`() = runTest {
+        val panelEvents = mutableListOf<ExpressionPanelEvent>()
+        val panelState = object : ExpressionPanelState by ExpressionPanelState.Disabled {
+            override val isEnabled = true
+            override val eventSink: (ExpressionPanelEvent) -> Unit = { panelEvents += it }
+        }
+        val content = aReceivedStickerContent()
+        createMessagesPresenter(expressionPanelState = panelState).testWithLifecycleOwner {
+            awaitItem().eventSink(MessagesEvent.HandleAction(TimelineItemAction.SaveSticker, aMessageEvent(isMine = false, content = content)))
+            advanceUntilIdle()
+            assertThat(panelEvents).containsExactly(ExpressionPanelEvent.SaveTimelineSticker(content.toStickerImage()!!))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun TestScope.createMessagesPresenter(
         coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
         timeline: Timeline = FakeTimeline(),
@@ -1620,6 +1640,7 @@ class MessagesPresenterTest {
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         chatTheme: ChatTheme = ChatTheme.STOCK,
+        expressionPanelState: ExpressionPanelState = ExpressionPanelState.Disabled,
     ): MessagesPresenter {
         return MessagesPresenter(
             navigator = navigator,
@@ -1656,6 +1677,7 @@ class MessagesPresenterTest {
             addRecentEmoji = addRecentEmoji,
             markAsFullyRead = markAsFullyRead,
             liveLocationShareManager = liveLocationShareManager,
+            expressionPanelPresenterFactory = { ExpressionPanelPresenter { expressionPanelState } },
             sessionCoroutineScope = backgroundScope,
             chatBackgroundPresenterFactory = { MessagesChatBackgroundPresenter { chatTheme } },
         )

@@ -36,28 +36,28 @@ class ChatPhotoCreditTextTest : RobolectricTest() {
     @Test
     fun `in English the credit is Foto Gabriel Bonfa`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · All rights reserved",
-        otherCredit = "Photo: Wilfredo Rodriguez (Wilfredor)",
+        otherCredit = "Photo: Wilfredo Rodríguez (Wilfredor)",
     )
 
     @Config(qualifiers = "+pt-rBR")
     @Test
     fun `in Brazilian Portuguese the credit is Foto Gabriel Bonfa`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · Todos os direitos reservados",
-        otherCredit = "Foto: Wilfredo Rodriguez (Wilfredor)",
+        otherCredit = "Foto: Wilfredo Rodríguez (Wilfredor)",
     )
 
     @Config(qualifiers = "+es")
     @Test
     fun `in Spanish the credit is Foto Gabriel Bonfa`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · Todos los derechos reservados",
-        otherCredit = "Foto: Wilfredo Rodriguez (Wilfredor)",
+        otherCredit = "Foto: Wilfredo Rodríguez (Wilfredor)",
     )
 
     @Config(qualifiers = "+fr")
     @Test
     fun `in French the credit is Foto Gabriel Bonfa`() = assertCredits(
         licenceLine = "Foto: Gabriel Bonfa · Tous droits réservés",
-        otherCredit = "Photo\u00A0: Wilfredo Rodriguez (Wilfredor)",
+        otherCredit = "Photo\u00A0: Wilfredo Rodríguez (Wilfredor)",
     )
 
     private fun assertCredits(licenceLine: String, otherCredit: String) = runAndroidComposeUiTest<ComponentActivity> {

@@ -134,12 +134,14 @@ fun aStickerContent(
     mediaSource: MediaSource,
     body: String? = null,
     threadInfo: EventThreadInfo? = null,
+    inReplyTo: InReplyTo? = null,
 ) = StickerContent(
     filename = filename,
     body = body,
     info = info,
     source = mediaSource,
     threadInfo = threadInfo,
+    inReplyTo = inReplyTo,
 )
 
 fun aRedactedContent(

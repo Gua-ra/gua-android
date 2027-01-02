@@ -11,6 +11,7 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundPhotoUpload
 import io.element.android.libraries.chatbackground.api.ChatBubbleColor
+import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
 import io.element.android.libraries.chatbackground.api.ChatTheme
 
 data class ChatThemeState(
@@ -27,6 +28,8 @@ data class ChatThemeState(
     val preview: ChatThemePreview?,
     val photoDraft: ChatBackgroundPhotoDraft?,
     val showsPhotoCredits: Boolean,
+    /** The credit whose licence notice shows, over the screen it was opened from. */
+    val licenceNoticeCredit: ChatPhotoCredit?,
     val operation: ChatThemeOperation,
     val action: AsyncAction<Unit>,
     val eventSink: (ChatThemeEvent) -> Unit,

@@ -48,7 +48,8 @@ class TimelineItemContentStickerFactory(
             height = content.info.height?.toInt(),
             aspectRatio = aspectRatio,
             formattedFileSize = fileSizeFormatter.format(content.info.size ?: 0),
-            fileExtension = fileExtensionExtractor.extractFromName(content.filename)
+            fileExtension = fileExtensionExtractor.extractFromName(content.filename),
+            isAnimated = content.info.isAnimated == true,
         )
     }
 }

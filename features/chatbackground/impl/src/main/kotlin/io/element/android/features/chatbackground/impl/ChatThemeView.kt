@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,11 +73,26 @@ fun ChatThemeView(
     val photoDraft = state.photoDraft
     val preview = state.preview
     val page = state.page
+    val noticeCredit = state.licenceNoticeCredit
+    val notice = noticeCredit?.notice
     val cancel = { state.eventSink(ChatThemeEvent.Cancel) }
+    // Held here so a screen that the notice covers comes back scrolled where it was; each starts at the top again once its screen closes.
+    val creditsListState = key(state.showsPhotoCredits) { rememberLazyListState() }
+    val bubblePickerScrollState = key(page is ChatThemePage.BubblePicker) { rememberScrollState() }
     when {
+        noticeCredit != null && notice != null -> {
+            BackHandler(onBack = cancel)
+            ChatPhotoLicenceNoticeView(credit = noticeCredit, notice = notice, onCloseClick = cancel, modifier = modifier)
+        }
         state.showsPhotoCredits -> {
             BackHandler(onBack = cancel)
-            ChatPhotoCreditsView(onBackClick = cancel, onOpenUrl = onOpenUrl, modifier = modifier)
+            ChatPhotoCreditsView(
+                onBackClick = cancel,
+                onOpenUrl = onOpenUrl,
+                onOpenNotice = { state.eventSink(ChatThemeEvent.OpenLicenceNotice(it)) },
+                listState = creditsListState,
+                modifier = modifier,
+            )
         }
         photoDraft != null -> {
             BackHandler(onBack = cancel)
@@ -102,7 +118,7 @@ fun ChatThemeView(
         }
         page is ChatThemePage.BubblePicker -> {
             BackHandler(onBack = cancel)
-            ChatBubblePickerView(state = state, picker = page, modifier = modifier)
+            ChatBubblePickerView(state = state, picker = page, scrollState = bubblePickerScrollState, modifier = modifier)
         }
         page == ChatThemePage.WallpaperPicker -> {
             BackHandler(onBack = cancel)

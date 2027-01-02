@@ -86,7 +86,7 @@ How the port works: every Lab function becomes a member of one struct, together 
 ## Android (AGSL)
 
 - `RuntimeShader(source)` on API 33 and up, source read from `assets/wallpapers/<id>.agsl`.
-- Uniforms, set with `setFloatUniform`: `u_res` (float2), `u_time` (float), `u_dark` (float), `u_pulse` (float), `u_tilt` (float2), `u_origin` (float2). `u_plate` is the only child shader, in artworks that list a plate. `RuntimeShader` accepts all six even in a shader that never reads one, such as `u_tilt` in Rain on Glass.
+- Uniforms, set with `setFloatUniform`: `u_res` (float2), `u_time` (float), `u_dark` (float), `u_pulse` (float), `u_tilt` (float2), `u_origin` (float2). `u_plate` is the only child shader, in artworks that list a plate. `RuntimeShader` accepts all six even in a shader that never reads one.
 - `half4 main(float2 fragCoord)`: `fragCoord` must be in the same pixel space as `u_res`, origin top-left, so set `u_res` to the size of the area the shader brush is drawn over. `main` flips y itself.
 
 How the port works: type names become `float2`/`float3`/`float4`/`float2x2`, `smoothstep` becomes `gua_smoothstep` (explicit formula, so reversed edges behave the same on every GPU), helpers that read `gl_FragCoord` take it as their first parameter, and the Lab `main` body is inlined into `main(fragCoord)`.
@@ -104,7 +104,7 @@ Two shaders have an allowance, the same in `harness.mjs` and `validate-msl.swift
 
 A value that switches a whole feature on or off, picks one of several discrete choices or places a feature must not come from `hash12` or `hash22`. Their output is the `fract` of a large product, so the one-ulp difference of a fused multiply-add can flip a threshold or wrap the value between 0 and 1, and the live view then pops against the still. Metal fuses even with fast math off, and AGSL cannot turn fusion off.
 
-Sea Sparks and Boreal take every such value from `ih`, `ih1` and `iv`, in which every value is a whole number below 2^20: in Sea Sparks the night sparks, the send flare, the daytime glints and the noise that breaks the swell; in Boreal the stars, snowflakes, spruces, the snow on their tiers, the aurora's ray noise and the mask that dims parts of the band. fp32 holds those numbers exactly, so fused and unfused multiply-adds agree and both shaders get the normal limits on every GPU.
+Sea Sparks, Boreal and Rain on Glass take every such value from `ih`, `ih1` and `iv`, in which every value is a whole number below 2^20: in Sea Sparks the night sparks, the send flare, the daytime glints and the noise that breaks the swell; in Boreal the stars, snowflakes, spruces, the snow on their tiers, the aurora's ray noise and the mask that dims parts of the band. Rain on Glass takes its beads and its sliding drops from `ih`, and the places of its blurred lights are written out. fp32 holds those numbers exactly, so fused and unfused multiply-adds agree and these shaders get the normal limits on every GPU.
 
 - `floor((x+0.5)*(1.0/1019.0))` is exact: the product is within 1e-4 of a quotient that is at least 1/2038 from a whole number.
 - Decisions read from `h = n/1019` (on or off, the stars' twinkle rate and size) sit at least 2e-4 from their boundary, and positions are `fract(n*K)` with each `K` keeping the product at least 9e-4 from a whole number, so neither can flip or wrap.
