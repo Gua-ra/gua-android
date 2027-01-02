@@ -38,19 +38,19 @@ import org.junit.Test
 
 class TextComposerTrailingButtonTest : RobolectricTest() {
     @Test
-    fun `the trailing button stays reachable by TalkBack while text formatting is open`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the trailing button is accessible while text formatting is open`() = runAndroidComposeUiTest<ComponentActivity> {
         setTextComposer(aTextEditorStateRich(initialFocus = true))
         assertThat(onTrailingButton().isHiddenFromAccessibility()).isFalse()
     }
 
     @Test
-    fun `the rich editor wrapper stays hidden from TalkBack, as upstream has it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the rich text editor container is hidden from accessibility`() = runAndroidComposeUiTest<ComponentActivity> {
         setTextComposer(aTextEditorStateRich(initialFocus = true))
         assertThat(onNodeWithTag(TestTags.textEditor.value, useUnmergedTree = true).fetchSemanticsNode().isHiddenFromAccessibility()).isTrue()
     }
 
     @Test
-    fun `the trailing button is reachable by TalkBack in the plain composer`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `the trailing button is accessible in the plain text composer`() = runAndroidComposeUiTest<ComponentActivity> {
         setTextComposer(aTextEditorStateMarkdown(initialFocus = true))
         assertThat(onTrailingButton().isHiddenFromAccessibility()).isFalse()
     }
@@ -58,13 +58,13 @@ class TextComposerTrailingButtonTest : RobolectricTest() {
     private fun AndroidComposeUiTest<ComponentActivity>.onTrailingButton(): SemanticsNode =
         onNodeWithContentDescription(TRAILING_BUTTON, useUnmergedTree = true).fetchSemanticsNode()
 
-    // TalkBack skips a node when it or any node above it is hidden.
+    // TalkBack skips a node when it or an ancestor is hidden.
     private fun SemanticsNode.isHiddenFromAccessibility(): Boolean =
         generateSequence(this) { it.parent }.any { SemanticsProperties.HideFromAccessibility in it.config }
 
     private fun AndroidComposeUiTest<ComponentActivity>.setTextComposer(state: TextEditorState) {
         setContent {
-            // The rich editor loads its native library outside inspection mode, which Robolectric cannot do.
+            // Inspection mode prevents the rich text editor from loading its native library, which is not available under Robolectric.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 TextComposer(
                     state = state,

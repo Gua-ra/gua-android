@@ -44,22 +44,22 @@ class ActionListSaveStickerTest {
     val warmUpRule = WarmUpRule()
 
     @Test
-    fun `holding a received sticker offers to save it`() = runTest {
+    fun `offers to save a received sticker`() = runTest {
         assertThat(actionsFor(aReceivedStickerContent())).contains(TimelineItemAction.SaveSticker)
     }
 
     @Test
-    fun `an encrypted sticker cannot be saved`() = runTest {
+    fun `does not offer to save an encrypted sticker`() = runTest {
         assertThat(actionsFor(aReceivedStickerContent(source = anEncryptedStickerSource()))).doesNotContain(TimelineItemAction.SaveSticker)
     }
 
     @Test
-    fun `a hidden sticker cannot be saved before it shows`() = runTest {
+    fun `does not offer to save a hidden sticker`() = runTest {
         assertThat(actionsFor(aReceivedStickerContent(), isContentHidden = true)).doesNotContain(TimelineItemAction.SaveSticker)
     }
 
     @Test
-    fun `a sticker already in my stickers is not offered again`() = runTest {
+    fun `does not offer to save a sticker that is already saved`() = runTest {
         val saved = OwnSticker(shortcode = "s1", image = StickerImage(url = A_STICKER_URL, body = "Waving cat", info = null), addedAt = 1L)
         val library = StickerLibrary(favourites = emptyList(), stickers = listOf(saved))
 
@@ -67,12 +67,12 @@ class ActionListSaveStickerTest {
     }
 
     @Test
-    fun `without the stickers flag there is nothing to save to`() = runTest {
+    fun `does not offer to save a sticker when the stickers flag is disabled`() = runTest {
         assertThat(actionsFor(aReceivedStickerContent(), isStickersEnabled = false)).doesNotContain(TimelineItemAction.SaveSticker)
     }
 
     @Test
-    fun `other media is not offered as a sticker`() = runTest {
+    fun `does not offer to save other media as a sticker`() = runTest {
         assertThat(actionsFor(aTimelineItemImageContent())).doesNotContain(TimelineItemAction.SaveSticker)
     }
 
@@ -96,7 +96,6 @@ class ActionListSaveStickerTest {
             stickerLibrarySetting = FakeStickerLibrarySetting(library = MutableStateFlow(library)),
         ).test {
             val initialState = awaitItem()
-            // The flag is read from a flow.
             testScheduler.advanceUntilIdle()
             val event = aMessageEvent(isMine = false, isEditable = false, content = content)
             initialState.eventSink(ActionListEvent.ComputeForMessage(event, aUserEventPermissions(canSendMessage = true), isContentHidden))

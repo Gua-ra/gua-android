@@ -29,7 +29,6 @@ class DefaultGifImageLoader(
         ImageLoader.Builder(context)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { httpClient.okHttpClient }))
-                // Below API 28 an animated WebP shows its first frame.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     add(AnimatedImageDecoder.Factory())
                 } else {

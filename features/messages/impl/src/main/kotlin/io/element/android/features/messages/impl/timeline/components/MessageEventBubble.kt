@@ -99,7 +99,7 @@ fun MessageEventBubble(
     val yOffsetPx = -(NEGATIVE_MARGIN_FOR_BUBBLE + avatarRadius).toPx()
 
     val updatedBorderColor by rememberUpdatedState(borderColor)
-    // GUA FORK: the shadow is drawn outside the clipped layer, which would cut it off.
+    // GUA FORK: the shadow is rendered outside the clipped layer, which would otherwise cut it off.
     val shadowContext = LocalGraphicsContext.current.shadowContext.takeIf { state.castsIncomingShadow(incomingBubbleStyle()) }
     BoxWithConstraints(
         modifier = modifier
@@ -109,7 +109,7 @@ fun MessageEventBubble(
                 // Calculate the outline of the background and cache it
                 val outline = MessageEventBubbleDefaults.shape(cutTopStart, state.groupPosition, state.isMine).createOutline(size, layoutDirection, this)
                 val avatarCutCenter = Offset(x = if (layoutDirection == LayoutDirection.Rtl) size.width else 0f, y = yOffsetPx)
-                // GUA FORK: no shadow when lifted, as the message menu clips the bubble to its bounds.
+                // GUA FORK: the message menu clips the lifted bubble to its bounds. Skip the shadow, which would be cut off.
                 val drawShadow = shadowContext?.takeIf { !isLifted() }?.let {
                     val shape = MessageEventBubbleDefaults.shape(cutTopStart, state.groupPosition, state.isMine)
                     incomingBubbleShadowDrawing(it, shape, avatarCutCenter.takeIf { cutTopStart }, radiusPx)
@@ -160,7 +160,6 @@ fun MessageEventBubble(
                 )
                 .then(clickableModifier),
         ) {
-            // GUA FORK: secondary text inside reads this to keep 4.5:1 against this bubble.
             CompositionLocalProvider(LocalMessageBubbleIsMine provides state.isMine) { content() }
         }
     }
@@ -240,5 +239,5 @@ internal fun MessageEventBubblePreview(@PreviewParameter(BubbleStatePreviewParam
     }
 }
 
-// GUA FORK: a bubble without a background (a sticker) casts no shadow, as the whole shadow would show through it.
+/** GUA FORK: excludes content without a bubble background, such as stickers, because the shadow would show through it. */
 internal fun BubbleState.castsIncomingShadow(style: IncomingBubbleStyle): Boolean = !isMine && displayBackground && style.hasShadow

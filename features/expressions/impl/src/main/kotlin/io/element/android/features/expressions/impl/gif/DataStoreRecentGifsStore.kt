@@ -42,7 +42,7 @@ class DataStoreRecentGifsStore(
     private suspend fun update(transform: (List<String>) -> List<String>) {
         runCatchingExceptions {
             preferences.store.edit { it[key] = encode(transform(decode(it[key]))) }
-        }.onFailure { Timber.e(it, "Failed to store the recents") }
+        }.onFailure { Timber.e(it, "Failed to store the recent GIFs") }
     }
 
     private fun decode(json: String?): List<String> {

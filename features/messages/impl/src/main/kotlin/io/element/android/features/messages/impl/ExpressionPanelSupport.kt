@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import io.element.android.features.expressions.api.parseJsonObject
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
@@ -29,6 +32,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 private val DEFAULT_PANEL_HEIGHT = 300.dp
+
+/** Combined height of the grabber, tabs and search field of the panel. */
+private val SEARCHED_PANEL_MIN_HEIGHT = 136.dp
 
 @Composable
 internal fun rememberLastKeyboardHeight(): Dp {
@@ -41,10 +47,12 @@ internal fun rememberLastKeyboardHeight(): Dp {
     return if (lastHeight > 0) with(density) { lastHeight.toDp() } else DEFAULT_PANEL_HEIGHT
 }
 
-/**
- * A sticker's image object, or null when its media is encrypted: a saved sticker is only a URL, with no key to decrypt the file.
- * Values the sender left out stay out, so the timeline's placeholders are not saved as facts about the file.
- */
+internal fun topBarHeightWithPanel(layoutHeight: Dp, heightAbovePanel: Dp, keyboardHeight: Dp): Dp {
+    val left = layoutHeight - heightAbovePanel - SEARCHED_PANEL_MIN_HEIGHT
+    return min(TopAppBarDefaults.TopAppBarExpandedHeight, keyboardHeight).coerceIn(0.dp, max(left, 0.dp))
+}
+
+/** Null for non-mxc sources and for encrypted media. A saved sticker stores only the URL, without the decryption key. */
 internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
     val url = mediaSource.safeUrl.takeIf { mediaSource.isPlain() && it.startsWith("mxc://") } ?: return null
     return StickerImage(
@@ -53,7 +61,7 @@ internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
         info = buildJsonObject {
             height?.takeIf { it > 0 }?.let { put("h", it) }
             if (isAnimated) put("is_animated", true)
-            // The factory's placeholder for a sticker without a mimetype.
+            // The timeline factory uses this placeholder for a missing mimetype.
             mimeType.takeUnless { it == MimeTypes.Images }?.let { put("mimetype", it) }
             fileSize?.takeIf { it > 0 }?.let { put("size", it) }
             width?.takeIf { it > 0 }?.let { put("w", it) }
@@ -61,5 +69,5 @@ internal fun TimelineItemStickerContent.toStickerImage(): StickerImage? {
     )
 }
 
-// The SDK gives every source its JSON, `{"url":..}` for plain media and `{"file":{..}}` for encrypted media.
+/** The SDK source JSON is `{"url":..}` for plain media and `{"file":{..}}` for encrypted media. */
 private fun MediaSource.isPlain(): Boolean = json == null || "url" in parseJsonObject(json)

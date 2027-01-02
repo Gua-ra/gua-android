@@ -175,10 +175,8 @@ class RoomListPresenter(
                     isFinishingEncryptionSetup = true
                     coroutineScope.launch {
                         try {
-                            // GUA FORK: a reset that was started but never approved leaves an identity in the
-                            // local store that the server has never seen. Every repair below would export it
-                            // into new key storage and call the account healthy. Only finishing the reset can
-                            // put it right.
+                            // GUA FORK: an interrupted reset leaves a local identity that the homeserver has not accepted.
+                            // A repair would export that identity to new key storage. Only completing the reset restores the account.
                             val outcome = if (identityResetPendingStore.isPending()) {
                                 Timber.w("An identity reset is still pending; refusing to repair around it.")
                                 EncryptionRepairOutcome.ResetRequired

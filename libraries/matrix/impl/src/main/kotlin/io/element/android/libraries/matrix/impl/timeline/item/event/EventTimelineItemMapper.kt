@@ -72,11 +72,12 @@ class EventTimelineItemMapper(
             sendHandleProvider = { lazyProvider.getSendHandle()?.let(::RustSendHandle) },
             forwarder = forwarder?.let { UserId(it) },
             forwarderProfile = forwarderProfile?.map(),
+            latestJsonProvider = { lazyProvider.latestJson() },
         )
     }
 }
 
-// The SDK sees the chat background as opaque custom state, so its content is read from the event JSON.
+// The SDK exposes the chat background as custom state without its content. Read the content from the event JSON.
 internal fun EventContent.withChatBackgroundContent(originalJson: () -> String?): EventContent {
     val stateContent = this as? StateContent ?: return this
     val custom = stateContent.content as? OtherState.Custom ?: return this

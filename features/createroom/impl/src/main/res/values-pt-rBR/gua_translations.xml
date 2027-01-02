@@ -8,4 +8,5 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="screen_create_room_room_access_section_private_option_title">Privado</string>
     <string name="screen_create_room_room_access_section_public_option_title">Público</string>
+    <string name="screen_create_room_space_selection_no_space_option">"Não adicionar a um espaço"</string>
 </resources>

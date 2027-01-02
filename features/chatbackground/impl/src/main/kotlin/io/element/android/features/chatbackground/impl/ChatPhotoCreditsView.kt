@@ -95,7 +95,6 @@ internal fun PhotoCreditLine(
     }
 }
 
-/** Never disabled, so members who cannot change the theme still reach the credits. */
 @Composable
 internal fun PhotoCreditsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     TextButton(

@@ -17,9 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-/**
- * An image pack image object. [info] is kept as received, so writing it back loses nothing.
- */
+/** [info] is kept as raw JSON to preserve unknown fields. */
 data class StickerImage(
     val url: String,
     val body: String?,
@@ -38,7 +36,6 @@ data class StickerImage(
     }
 
     companion object {
-        /** Null for anything that is not an object with an mxc `url`. */
         fun fromJson(element: JsonElement, bodyFallback: String? = null): StickerImage? {
             val json = element as? JsonObject ?: return null
             val url = json.string("url")?.takeIf { it.startsWith("mxc://") } ?: return null

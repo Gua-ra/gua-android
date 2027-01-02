@@ -51,7 +51,7 @@
   <string name="screen_labs_title">"Experimentos"</string>
   <string name="screen_notification_settings_additional_settings_section_title">"Configurações adicionais"</string>
   <string name="screen_notification_settings_calls_label">"Chamadas de áudio e vídeo"</string>
-  <string name="screen_notification_settings_configuration_mismatch">"Não correspondência de configuração"</string>
+  <string name="screen_notification_settings_configuration_mismatch">"Configurações divergentes"</string>
   <string name="screen_notification_settings_configuration_mismatch_description">"Simplificamos as configurações de notificações para facilitar a localização das opções. Algumas configurações personalizadas que você escolheu no passado não são mostradas aqui, mas ainda estão ativas.
 
 Se você continuar, algumas de suas configurações poderão mudar."</string>

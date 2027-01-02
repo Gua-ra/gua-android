@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ fun Button(
     showProgress: Boolean = false,
     destructive: Boolean = false,
     leadingIcon: IconSource? = null,
+    maxLines: Int = 1,
 ) = ButtonInternal(
     text = text,
     onClick = onClick,
@@ -74,7 +76,8 @@ fun Button(
     size = size,
     showProgress = showProgress,
     destructive = destructive,
-    leadingIcon = leadingIcon
+    leadingIcon = leadingIcon,
+    maxLines = maxLines,
 )
 
 @Composable
@@ -87,6 +90,7 @@ fun OutlinedButton(
     showProgress: Boolean = false,
     destructive: Boolean = false,
     leadingIcon: IconSource? = null,
+    maxLines: Int = 1,
 ) = ButtonInternal(
     text = text,
     onClick = onClick,
@@ -96,7 +100,8 @@ fun OutlinedButton(
     size = size,
     showProgress = showProgress,
     destructive = destructive,
-    leadingIcon = leadingIcon
+    leadingIcon = leadingIcon,
+    maxLines = maxLines,
 )
 
 @Composable
@@ -143,6 +148,7 @@ private fun ButtonInternal(
     size: ButtonSize = ButtonSize.Large,
     showProgress: Boolean = false,
     leadingIcon: IconSource? = null,
+    maxLines: Int = 1,
 ) {
     val minHeight = size.toMinHeight()
     val hasStartDrawable = showProgress || leadingIcon != null
@@ -259,7 +265,8 @@ private fun ButtonInternal(
             Text(
                 text = text,
                 style = ElementTheme.typography.fontBodyLgMedium,
-                maxLines = 1,
+                textAlign = if (maxLines > 1) TextAlign.Center else null,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }

@@ -11,8 +11,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.libraries.androidutils.bitmap.rotateToExifMetadataOrientation
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.di.CacheDirectory
@@ -26,15 +28,20 @@ import kotlin.math.max
 data class ImageFacts(
     val width: Int,
     val height: Int,
+    /** False for an animated PNG, which Android renders as a still image. */
     val isAnimated: Boolean,
     val hasTransparency: Boolean,
+    /** Whether the EXIF data contains a location, comment or description. Do not send such a file unmodified. */
+    val hasPrivateMetadata: Boolean = false,
 )
 
 interface ImageFiles {
     fun mimeType(uri: Uri): String?
 
-    /** Copies the content now: a keyboard's uri may stop being readable once the callback returns. */
+    /** Must be called within the receive callback. Access to a keyboard [uri] may be revoked afterwards. */
     fun copy(uri: Uri): File?
+
+    fun isGif(file: File): Boolean
 
     fun facts(file: File, mimeType: String): ImageFacts?
 
@@ -59,16 +66,18 @@ class AndroidImageFiles(
         return target.takeIf { isComplete }
     }
 
+    override fun isGif(file: File): Boolean = tryOrNull { ImageHeaders.isGif(file.header()) } == true
+
     override fun facts(file: File, mimeType: String): ImageFacts? = tryOrNull {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@tryOrNull null
-        val header = ByteArray(ImageHeaders.HEADER_SIZE).also { header -> file.inputStream().use { it.read(header) } }
         ImageFacts(
             width = bounds.outWidth,
             height = bounds.outHeight,
-            isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(header),
+            isAnimated = mimeType == MimeTypes.Gif || ImageHeaders.isAnimatedWebp(file.header()),
             hasTransparency = decode(file, TRANSPARENCY_SAMPLE_SIDE)?.let { bitmap -> bitmap.hasTransparentPixels().also { bitmap.recycle() } } == true,
+            hasPrivateMetadata = tryOrNull { ExifInterface(file).let { exif -> privateTags.any(exif::hasAttribute) } } == true,
         )
     }
 
@@ -77,8 +86,13 @@ class AndroidImageFiles(
         BitmapFactory.decodeFile(file.path, bounds)
         var sampleSize = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxSide) sampleSize *= 2
-        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+        // BitmapFactory ignores the EXIF orientation.
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })?.rotateToExifMetadataOrientation(orientation(file))
     }
+
+    private fun orientation(file: File): Int = tryOrNull {
+        ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+    } ?: ExifInterface.ORIENTATION_UNDEFINED
 
     override fun writeFirstFrame(file: File, target: File): Boolean = tryOrNull {
         val bitmap = BitmapFactory.decodeFile(file.path) ?: return@tryOrNull false
@@ -86,6 +100,8 @@ class AndroidImageFiles(
         bitmap.recycle()
         true
     } == true
+
+    private fun File.header() = ByteArray(ImageHeaders.HEADER_SIZE).also { header -> inputStream().use { it.read(header) } }
 
     private fun Bitmap.hasTransparentPixels(): Boolean {
         if (!hasAlpha()) return false
@@ -112,6 +128,17 @@ class AndroidImageFiles(
         const val TRANSPARENCY_SAMPLE_SIDE = 256
         const val JPEG_QUALITY = 80
         const val OPAQUE = 0xFF
+
+        val privateTags = listOf(
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_DEST_LATITUDE,
+            ExifInterface.TAG_GPS_DEST_LONGITUDE,
+            ExifInterface.TAG_GPS_AREA_INFORMATION,
+            ExifInterface.TAG_GPS_PROCESSING_METHOD,
+            ExifInterface.TAG_USER_COMMENT,
+            ExifInterface.TAG_IMAGE_DESCRIPTION,
+        )
     }
 }
 
@@ -120,7 +147,8 @@ internal object ImageHeaders {
     private const val VP8X_FLAGS_OFFSET = 20
     private const val ANIMATION_FLAG = 0x02
 
-    /** Extended WebP files announce animation in the VP8X chunk's flags. */
+    fun isGif(header: ByteArray): Boolean = String(header, Charsets.US_ASCII).let { it.startsWith("GIF87a") || it.startsWith("GIF89a") }
+
     fun isAnimatedWebp(header: ByteArray): Boolean {
         if (header.size <= VP8X_FLAGS_OFFSET) return false
         val isWebp = header.ascii(0, 4) == "RIFF" && header.ascii(8, 12) == "WEBP" && header.ascii(12, 16) == "VP8X"

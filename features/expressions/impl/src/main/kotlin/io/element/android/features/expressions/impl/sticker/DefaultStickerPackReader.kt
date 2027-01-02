@@ -20,10 +20,7 @@ import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Reads the packs from the server: sync does not carry pack state, and the SDK can only list the
- * state the sync carried. Every state key counts, so this reads the whole state.
- */
+/** Fetches the full room state over HTTP, because the sync omits pack state and the SDK only exposes synced state. */
 @ContributesBinding(SessionScope::class)
 class DefaultStickerPackReader(
     private val matrixClient: MatrixClient,
@@ -32,7 +29,7 @@ class DefaultStickerPackReader(
 ) : StickerPackReader {
     override suspend fun packs(roomId: RoomId, roomName: String, roomAvatarUrl: String?): Result<List<StickerPack>> = runCatchingExceptions {
         val session = sessionStore.getSession(matrixClient.sessionId.value) ?: error("No stored session")
-        // Unlogged, since every request carries the access token.
+        // Do not log these requests: they contain the access token.
         val api = retrofitFactory.createUnlogged(session.homeserverUrl).create(RoomStateApi::class.java)
         api.state(authorization = "Bearer ${session.accessToken}", roomId = roomId.value)
             .mapNotNull { it as? JsonObject }

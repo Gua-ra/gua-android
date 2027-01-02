@@ -7,20 +7,16 @@
 
 package io.element.android.libraries.matrix.ui.chatbackground
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
-import io.element.android.libraries.designsystem.components.blurhash.BlurHashImage
+import androidx.compose.ui.layout.ScaleFactor
+import io.element.android.libraries.designsystem.components.blurhash.rememberBlurHashImage
 import kotlin.math.max
 
-/** A loading photo's blurhash, cropped and aligned as the [width] x [height] photo will be. */
 @Composable
 fun ChatBackgroundBlurHash(
     blurhash: String?,
@@ -30,14 +26,20 @@ fun ChatBackgroundBlurHash(
     alignY: Int,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize().clipToBounds()) {
-        val scale = max(maxWidth.value / width, maxHeight.value / height)
-        Box(
-            modifier = Modifier
-                .wrapContentSize(chatBackgroundPhotoAlignment(alignX, alignY), unbounded = true)
-                .requiredSize(width = (width * scale).dp, height = (height * scale).dp),
-        ) {
-            BlurHashImage(blurHash = blurhash, contentScale = ContentScale.FillBounds)
-        }
+    val image = rememberBlurHashImage(blurhash) ?: return
+    Image(
+        bitmap = image,
+        contentDescription = null,
+        modifier = modifier.fillMaxSize(),
+        alignment = chatBackgroundPhotoAlignment(alignX, alignY),
+        contentScale = PhotoShapeCrop(width, height),
+    )
+}
+
+/** Applies the photo's aspect ratio during drawing, because layout constraints cannot represent ratios such as 1 x 8192. */
+internal data class PhotoShapeCrop(private val width: Int, private val height: Int) : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+        val scale = max(dstSize.width / width, dstSize.height / height)
+        return ScaleFactor(scaleX = width * scale / srcSize.width, scaleY = height * scale / srcSize.height)
     }
 }

@@ -9,10 +9,7 @@ package io.element.android.libraries.chatbackground.api
 
 import androidx.annotation.StringRes
 
-/**
- * In gallery order, as in manifest.json, with the same ids, bubbles, anchors and fallbacks as iOS.
- * Whether an artwork is live comes from here, never from the wire.
- */
+/** Order, IDs, bubbles, anchors and fallbacks must match manifest.json and iOS. */
 enum class ChatArtwork(
     val id: String,
     val section: ChatArtworkSection,
@@ -20,20 +17,18 @@ enum class ChatArtwork(
     @StringRes val nameRes: Int,
     val bubble: ChatBubbleColor,
     val bubbleDark: ChatBubbleColor,
-    /** The point of the image that stays on screen when it is cropped. */
+    /** Focal point for aspect-fill cropping, as fractions of the image from the top left. */
     val anchor: UnitPoint,
-    /** What builds without this artwork show instead. It never changes once shipped. */
+    /** Sent in the event for clients that do not support this artwork. Must not change after release. */
     val fallbackPreset: ChatBackgroundPreset,
-    /** The shader time the stills show, where a live artwork's animation starts. */
+    /** Shader time, in seconds, of the static images and of the first animated frame. */
     val stillTime: Float = 0f,
-    /** A live artwork whose shader samples a painted picture, with one for each appearance. */
+    /** The shader samples a background image (plate), with one file per appearance. */
     val hasPlate: Boolean = false,
-    /** Non-null exactly for photos. Without a [creditDark] it covers the dark file too. */
     private val credit: ChatPhotoCredit? = null,
-    /** A photo with a file for each appearance, as drawn artworks have. */
     val isPhotoPair: Boolean = false,
     private val creditDark: ChatPhotoCredit? = null,
-    /** Its file comes from the private licensed-asset store, so only official builds have it. */
+    /** The file comes from the private licensed-asset store and exists only in official builds. */
     val isRestricted: Boolean = false,
 ) {
     GlassDrops(
@@ -262,6 +257,126 @@ enum class ChatArtwork(
         anchor = UnitPoint(0.78f, 0.19f),
         fallbackPreset = ChatBackgroundPreset.Mint,
     ),
+    PhotoQuebecLeaves(
+        id = "photo-quebec-leaves",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_quebec_leaves,
+        bubble = ChatBubbleColor.Teal,
+        bubbleDark = ChatBubbleColor.Graphite,
+        anchor = UnitPoint(0.5f, 0.5f),
+        fallbackPreset = ChatBackgroundPreset.Sand,
+        credit = ChatPhotoCredit(
+            author = "Wilfredo Rodríguez (Wilfredor)",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Autumn_leaves_on_the_ground_in_Quebec_City.jpg",
+        ),
+    ),
+    PhotoQuebecIce(
+        id = "photo-quebec-ice",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_quebec_ice,
+        bubble = ChatBubbleColor.Green,
+        bubbleDark = ChatBubbleColor.Teal,
+        anchor = UnitPoint(0.47f, 0.7f),
+        fallbackPreset = ChatBackgroundPreset.Sand,
+        credit = ChatPhotoCredit(
+            author = "Wilfredo Rodríguez (Wilfredor)",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Ice_on_a_branch_in_Quebec_City.jpg",
+        ),
+    ),
+    PhotoLacDelage(
+        id = "photo-lac-delage",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_lac_delage,
+        bubble = ChatBubbleColor.Blue,
+        bubbleDark = ChatBubbleColor.Blue,
+        anchor = UnitPoint(0.5f, 0.35f),
+        fallbackPreset = ChatBackgroundPreset.Sand,
+        credit = ChatPhotoCredit(
+            author = "Wilfredo Rodríguez (Wilfredor)",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Lac_Delage_at_night,_Quebec,_Canada.jpg",
+        ),
+    ),
+    PhotoJasperAurora(
+        id = "photo-jasper-aurora",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_jasper_aurora,
+        bubble = ChatBubbleColor.Green,
+        bubbleDark = ChatBubbleColor.Teal,
+        anchor = UnitPoint(0.5f, 0.55f),
+        fallbackPreset = ChatBackgroundPreset.Sky,
+        credit = ChatPhotoCredit(
+            author = "Priscilla Du Preez",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Northern_lights_over_a_lake_(Unsplash).jpg",
+        ),
+    ),
+    PhotoLoneCanoe(
+        id = "photo-lone-canoe",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_lone_canoe,
+        bubble = ChatBubbleColor.Orange,
+        bubbleDark = ChatBubbleColor.Purple,
+        anchor = UnitPoint(0.48f, 0.62f),
+        fallbackPreset = ChatBackgroundPreset.Ocean,
+        credit = ChatPhotoCredit(
+            author = "Braxton Stuntz",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:The_Lone_Canoe_(Unsplash).jpg",
+        ),
+    ),
+    PhotoPeytoLake(
+        id = "photo-peyto-lake",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_peyto_lake,
+        bubble = ChatBubbleColor.Teal,
+        bubbleDark = ChatBubbleColor.Blue,
+        anchor = UnitPoint(0.4f, 0.6f),
+        fallbackPreset = ChatBackgroundPreset.Ocean,
+        credit = ChatPhotoCredit(
+            author = "Ezra Jeffrey-Comeau",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:The_Highest_Highs_(Unsplash).jpg",
+        ),
+    ),
+    PhotoYukonTrail(
+        id = "photo-yukon-trail",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_yukon_trail,
+        bubble = ChatBubbleColor.Blue,
+        bubbleDark = ChatBubbleColor.Teal,
+        anchor = UnitPoint(0.45f, 0.55f),
+        fallbackPreset = ChatBackgroundPreset.Sky,
+        credit = ChatPhotoCredit(
+            author = "Sarah Lacerda",
+            licence = ChatPhotoLicence.CcBy4,
+            sourceUrl = null,
+        ),
+    ),
+    PhotoGrutaAzul(
+        id = "photo-gruta-azul",
+        section = ChatArtworkSection.Photos,
+        isLive = false,
+        nameRes = R.string.gua_chat_theme_art_photo_gruta_azul,
+        bubble = ChatBubbleColor.Teal,
+        bubbleDark = ChatBubbleColor.Blue,
+        anchor = UnitPoint(0.65f, 0.68f),
+        fallbackPreset = ChatBackgroundPreset.Sky,
+        credit = ChatPhotoCredit(
+            author = "Wilfredo Rodríguez (Wilfredor)",
+            licence = ChatPhotoLicence.Cc0,
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Rock_walls_and_entrance_of_Gruta_Azul%2C_Arraial_do_Cabo%2C_Brazil.jpg",
+        ),
+    ),
     PhotoLencoisLagoon(
         id = "photo-lencois-lagoon",
         section = ChatArtworkSection.Photos,
@@ -283,50 +398,23 @@ enum class ChatArtwork(
             sourceUrl = "https://commons.wikimedia.org/wiki/File:Sand_dunes_before_sunset%2C_Len%C3%A7%C3%B3is_Maranhenses.jpg",
         ),
     ),
-    PhotoGrutaAzul(
-        id = "photo-gruta-azul",
+    PhotoManedWolfSmiling(
+        id = "photo-maned-wolf-smiling",
         section = ChatArtworkSection.Photos,
         isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_gruta_azul,
-        bubble = ChatBubbleColor.Teal,
-        bubbleDark = ChatBubbleColor.Blue,
-        anchor = UnitPoint(0.65f, 0.68f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Wilfredo Rodríguez (Wilfredor)",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Rock_walls_and_entrance_of_Gruta_Azul%2C_Arraial_do_Cabo%2C_Brazil.jpg",
-        ),
-    ),
-    PhotoIpe(
-        id = "photo-ipe",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_ipe,
+        nameRes = R.string.gua_chat_theme_art_photo_maned_wolf_smiling,
         bubble = ChatBubbleColor.Blue,
-        bubbleDark = ChatBubbleColor.Orange,
-        anchor = UnitPoint(0.47f, 0.28f),
-        fallbackPreset = ChatBackgroundPreset.Graphite,
+        bubbleDark = ChatBubbleColor.Purple,
+        anchor = UnitPoint(0.38f, 0.32f),
+        fallbackPreset = ChatBackgroundPreset.Mint,
         credit = ChatPhotoCredit(
-            author = "Thyrome",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Handroanthus_ochraceus.jpg",
+            author = "Gabriel Bonfa",
+            licence = ChatPhotoLicence.AllRightsReserved,
+            sourceUrl = null,
+            text = "Foto: Gabriel Bonfa",
+            notice = ChatPhotoLicenceNotice.GabrielBonfaPhoto,
         ),
-    ),
-    PhotoAraucaria(
-        id = "photo-araucaria",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_araucaria,
-        bubble = ChatBubbleColor.Green,
-        bubbleDark = ChatBubbleColor.Teal,
-        anchor = UnitPoint(0.45f, 0.42f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Themium",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Arauc%C3%A1ria_jordanense_1.jpg",
-        ),
+        isRestricted = true,
     ),
     PhotoManedWolf(
         id = "photo-maned-wolf",
@@ -358,127 +446,34 @@ enum class ChatArtwork(
             sourceUrl = "https://nationalzoo.si.edu/object/nzp_NZP-20160729-011GM",
         ),
     ),
-    PhotoManedWolfSmiling(
-        id = "photo-maned-wolf-smiling",
+    PhotoAraucaria(
+        id = "photo-araucaria",
         section = ChatArtworkSection.Photos,
         isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_maned_wolf_smiling,
-        bubble = ChatBubbleColor.Blue,
-        bubbleDark = ChatBubbleColor.Purple,
-        anchor = UnitPoint(0.38f, 0.32f),
-        fallbackPreset = ChatBackgroundPreset.Mint,
-        credit = ChatPhotoCredit(
-            author = "Gabriel Bonfa",
-            licence = ChatPhotoLicence.AllRightsReserved,
-            sourceUrl = null,
-            text = "Foto: Gabriel Bonfa",
-            notice = ChatPhotoLicenceNotice.GabrielBonfaPhoto,
-        ),
-        isRestricted = true,
-    ),
-    PhotoYukonTrail(
-        id = "photo-yukon-trail",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_yukon_trail,
-        bubble = ChatBubbleColor.Blue,
-        bubbleDark = ChatBubbleColor.Teal,
-        anchor = UnitPoint(0.45f, 0.55f),
-        fallbackPreset = ChatBackgroundPreset.Sky,
-        credit = ChatPhotoCredit(
-            author = "Sarah Lacerda",
-            licence = ChatPhotoLicence.CcBy4,
-            sourceUrl = null,
-        ),
-    ),
-    PhotoPeytoLake(
-        id = "photo-peyto-lake",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_peyto_lake,
-        bubble = ChatBubbleColor.Teal,
-        bubbleDark = ChatBubbleColor.Blue,
-        anchor = UnitPoint(0.4f, 0.6f),
-        fallbackPreset = ChatBackgroundPreset.Ocean,
-        credit = ChatPhotoCredit(
-            author = "Ezra Jeffrey-Comeau",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:The_Highest_Highs_(Unsplash).jpg",
-        ),
-    ),
-    PhotoLoneCanoe(
-        id = "photo-lone-canoe",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_lone_canoe,
-        bubble = ChatBubbleColor.Orange,
-        bubbleDark = ChatBubbleColor.Purple,
-        anchor = UnitPoint(0.48f, 0.62f),
-        fallbackPreset = ChatBackgroundPreset.Ocean,
-        credit = ChatPhotoCredit(
-            author = "Braxton Stuntz",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:The_Lone_Canoe_(Unsplash).jpg",
-        ),
-    ),
-    PhotoJasperAurora(
-        id = "photo-jasper-aurora",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_jasper_aurora,
+        nameRes = R.string.gua_chat_theme_art_photo_araucaria,
         bubble = ChatBubbleColor.Green,
         bubbleDark = ChatBubbleColor.Teal,
-        anchor = UnitPoint(0.5f, 0.55f),
+        anchor = UnitPoint(0.45f, 0.42f),
         fallbackPreset = ChatBackgroundPreset.Sky,
         credit = ChatPhotoCredit(
-            author = "Priscilla Du Preez",
+            author = "Themium",
             licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Northern_lights_over_a_lake_(Unsplash).jpg",
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Arauc%C3%A1ria_jordanense_1.jpg",
         ),
     ),
-    PhotoLacDelage(
-        id = "photo-lac-delage",
+    PhotoIpe(
+        id = "photo-ipe",
         section = ChatArtworkSection.Photos,
         isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_lac_delage,
+        nameRes = R.string.gua_chat_theme_art_photo_ipe,
         bubble = ChatBubbleColor.Blue,
-        bubbleDark = ChatBubbleColor.Blue,
-        anchor = UnitPoint(0.5f, 0.35f),
-        fallbackPreset = ChatBackgroundPreset.Sand,
+        bubbleDark = ChatBubbleColor.Orange,
+        anchor = UnitPoint(0.47f, 0.28f),
+        fallbackPreset = ChatBackgroundPreset.Graphite,
         credit = ChatPhotoCredit(
-            author = "Wilfredo Rodríguez (Wilfredor)",
+            author = "Thyrome",
             licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Lac_Delage_at_night,_Quebec,_Canada.jpg",
-        ),
-    ),
-    PhotoQuebecIce(
-        id = "photo-quebec-ice",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_quebec_ice,
-        bubble = ChatBubbleColor.Green,
-        bubbleDark = ChatBubbleColor.Teal,
-        anchor = UnitPoint(0.47f, 0.7f),
-        fallbackPreset = ChatBackgroundPreset.Sand,
-        credit = ChatPhotoCredit(
-            author = "Wilfredo Rodríguez (Wilfredor)",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Ice_on_a_branch_in_Quebec_City.jpg",
-        ),
-    ),
-    PhotoQuebecLeaves(
-        id = "photo-quebec-leaves",
-        section = ChatArtworkSection.Photos,
-        isLive = false,
-        nameRes = R.string.gua_chat_theme_art_photo_quebec_leaves,
-        bubble = ChatBubbleColor.Teal,
-        bubbleDark = ChatBubbleColor.Graphite,
-        anchor = UnitPoint(0.5f, 0.5f),
-        fallbackPreset = ChatBackgroundPreset.Sand,
-        credit = ChatPhotoCredit(
-            author = "Wilfredo Rodríguez (Wilfredor)",
-            licence = ChatPhotoLicence.Cc0,
-            sourceUrl = "https://commons.wikimedia.org/wiki/File:Autumn_leaves_on_the_ground_in_Quebec_City.jpg",
+            sourceUrl = "https://commons.wikimedia.org/wiki/File:Handroanthus_ochraceus.jpg",
         ),
     ),
     Currents(
@@ -571,7 +566,6 @@ enum class ChatArtwork(
 
     fun file(isLight: Boolean): String = if (isLight) lightFile else darkFile
 
-    /** The credit of the [file] shown in the same appearance. */
     fun credit(isLight: Boolean): ChatPhotoCredit? = if (isLight) credit else creditDark ?: credit
 
     val shaderFile: String? get() = if (isLive) "$id.agsl" else null
@@ -585,7 +579,7 @@ enum class ChatArtwork(
         const val ASSETS_FOLDER = "wallpapers"
         const val NOISE_FILE = "noise.webp"
 
-        /** Retired ids that stored themes still hold, each with the artwork that replaced it. They must match the manifest's. */
+        /** Maps retired artwork IDs in stored themes to their replacements. Must match the aliases in manifest.json. */
         val aliases: Map<String, ChatArtwork> = mapOf(
             "photo-lencois-dunes" to PhotoLencoisLagoon,
             "photo-yukon-sun" to PhotoYukonTrail,
@@ -596,7 +590,6 @@ enum class ChatArtwork(
             "currents-live" to Currents,
         )
 
-        /** Also finds the artwork of a retired id. */
         fun fromId(id: String?): ChatArtwork? = entries.firstOrNull { it.id == id } ?: aliases[id]
 
         val photos: List<ChatArtwork> = entries.filter { it.isPhoto }

@@ -24,7 +24,7 @@ import org.junit.Test
 
 class StickerPackCodecTest {
     @Test
-    fun `the shared fixtures read as expected`() {
+    fun `decoding matches the shared fixtures`() {
         val cases = SharedFixtures.cases("packs")
 
         assertThat(cases).isNotEmpty()
@@ -42,7 +42,7 @@ class StickerPackCodecTest {
     }
 
     @Test
-    fun `a pack without an avatar falls back to the room avatar`() {
+    fun `a pack without a name or avatar falls back to those of the room`() {
         val pack = StickerPackCodec.decode(
             eventType = StickerPackCodec.EVENT_TYPE,
             stateKey = "",
@@ -56,7 +56,7 @@ class StickerPackCodecTest {
     }
 
     @Test
-    fun `image usage only counts in the unstable format`() {
+    fun `per-image usage is ignored in the stable format`() {
         val content = parseJsonObject("""{"images":{"a":{"url":"mxc://gua.global/a","usage":["emoticon"]}},"pack":{"usage":["sticker"]}}""")
 
         val pack = StickerPackCodec.decode(StickerPackCodec.EVENT_TYPE, "", content, roomName = "Family", roomAvatarUrl = null)

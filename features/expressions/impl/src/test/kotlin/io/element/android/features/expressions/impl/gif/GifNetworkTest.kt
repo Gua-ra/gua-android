@@ -28,7 +28,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `only the provider hosts over https on 443 are allowed`() {
+    fun `allows only KLIPY hosts over HTTPS on port 443`() {
         assertThat(GifHostAllowlist.isKlipyUrl("https://api.klipy.com/api/v1/k/gifs/search".toHttpUrl())).isTrue()
         assertThat(GifHostAllowlist.isKlipyUrl("https://static.klipy.com/ii/a.webp".toHttpUrl())).isTrue()
         assertThat(GifHostAllowlist.isKlipyUrl("https://static2.klipy.com/ii/a.webp".toHttpUrl())).isTrue()
@@ -40,7 +40,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `a request to another host never leaves the device`() {
+    fun `rejects requests to hosts outside the allowlist`() {
         val client = OkHttpClient.Builder().addInterceptor(GifHostAllowlist()).build()
 
         assertThrows(GifHostRefusedException::class.java) {
@@ -50,7 +50,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `a redirect is followed within the allowed hosts and refused outside them`() {
+    fun `follows redirects only to allowed hosts`() {
         val allowedPath = "/allowed"
         val client = OkHttpClient.Builder()
             .followRedirects(false)
@@ -70,7 +70,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `requests carry a generic user agent and nothing else of the app`() {
+    fun `sends requests with a generic User-Agent and no credentials or cookies`() {
         server.enqueue(MockResponse())
         val client = GifHttpClient.create(GifProxy.None).okHttpClient.newBuilder()
             .apply { interceptors().removeAll { it is GifHostAllowlist } }
@@ -85,7 +85,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `the client never follows redirects by itself`() {
+    fun `disables automatic redirects and uses no proxy by default`() {
         val client = GifHttpClient.create(GifProxy.None).okHttpClient
 
         assertThat(client.followRedirects).isFalse()
@@ -94,7 +94,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `a configured proxy tunnels every request through it, unresolved`() {
+    fun `configures an HTTP proxy with an unresolved address`() {
         val client = GifHttpClient.create(GifProxy.Tunnel(host = "gifs.gua.global", port = 8443)).okHttpClient
 
         val proxy = client.proxy!!
@@ -106,7 +106,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `the proxy setting reads host and optional port`() {
+    fun `parses the proxy host with an optional port`() {
         assertThat(GifProxy.parse("")).isEqualTo(GifProxy.None)
         assertThat(GifProxy.parse("  ")).isEqualTo(GifProxy.None)
         assertThat(GifProxy.parse("gifs.gua.global")).isEqualTo(GifProxy.Tunnel("gifs.gua.global", 443))
@@ -117,7 +117,7 @@ class GifNetworkTest {
     }
 
     @Test
-    fun `an unreadable proxy setting is invalid rather than ignored`() {
+    fun `parses a malformed proxy setting as Invalid`() {
         listOf(
             "gifs.gua.global:0",
             "gifs.gua.global:65536",

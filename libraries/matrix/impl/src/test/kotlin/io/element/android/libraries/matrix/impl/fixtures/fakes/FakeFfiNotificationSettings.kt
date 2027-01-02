@@ -9,13 +9,18 @@
 package io.element.android.libraries.matrix.impl.fixtures.fakes
 
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustRoomNotificationSettings
+import io.element.android.tests.testutils.lambda.lambdaError
+import org.matrix.rustcomponents.sdk.Action
 import org.matrix.rustcomponents.sdk.NoHandle
 import org.matrix.rustcomponents.sdk.NotificationSettings
 import org.matrix.rustcomponents.sdk.NotificationSettingsDelegate
+import org.matrix.rustcomponents.sdk.PushCondition
 import org.matrix.rustcomponents.sdk.RoomNotificationSettings
+import org.matrix.rustcomponents.sdk.RuleKind
 
 class FakeFfiNotificationSettings(
     private val roomNotificationSettings: RoomNotificationSettings = aRustRoomNotificationSettings(),
+    private val setCustomPushRuleResult: (String, RuleKind, List<Action>, List<PushCondition>) -> Unit = { _, _, _, _ -> lambdaError() },
 ) : NotificationSettings(NoHandle) {
     private var delegate: NotificationSettingsDelegate? = null
 
@@ -28,4 +33,11 @@ class FakeFfiNotificationSettings(
         isEncrypted: Boolean,
         isOneToOne: Boolean,
     ): RoomNotificationSettings = roomNotificationSettings
+
+    override suspend fun setCustomPushRule(
+        ruleId: String,
+        ruleKind: RuleKind,
+        actions: List<Action>,
+        conditions: List<PushCondition>,
+    ) = setCustomPushRuleResult(ruleId, ruleKind, actions, conditions)
 }

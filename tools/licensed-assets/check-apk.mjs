@@ -6,13 +6,10 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Fails if an APK (or any zip) holds a file manifest.json marks "restricted", found by its name or
-// by its bytes under any name. Builds that do not stage the private store must pass, so CI runs it
-// on every APK it builds before uploading one.
+// Fails if an APK contains a file that manifest.json marks "restricted", matched by name or by content.
 //
-//   node tools/licensed-assets/check-apk.mjs <apk>...
-//
-// Exit codes: 0 nothing found, 1 found something, 2 bad arguments or an unreadable file.
+// Usage: node tools/licensed-assets/check-apk.mjs <apk>...
+// Exit codes: 0 no restricted files, 1 restricted files found, 2 invalid arguments or unreadable file.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +19,6 @@ import { restrictedFiles, sha256 } from "./restricted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// Reads the central directory; ZIP64 archives are refused rather than half read.
 function zipEntries(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
@@ -56,7 +52,7 @@ function entryBytes(buf, entry) {
   const data = buf.subarray(start, start + entry.size);
   if (entry.method === 0) return data;
   if (entry.method === 8) return zlib.inflateRawSync(data);
-  throw new Error(`${entry.name}: compression method ${entry.method}`);
+  throw new Error(`${entry.name}: unsupported compression method ${entry.method}`);
 }
 
 function main() {

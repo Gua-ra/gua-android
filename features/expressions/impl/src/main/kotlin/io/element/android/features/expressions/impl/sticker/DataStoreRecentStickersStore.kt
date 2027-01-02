@@ -42,7 +42,7 @@ class DataStoreRecentStickersStore(
     private suspend fun update(transform: (List<StickerImage>) -> List<StickerImage>) {
         runCatchingExceptions {
             preferences.store.edit { it[key] = encode(transform(decode(it[key]))) }
-        }.onFailure { Timber.e(it, "Failed to store the recents") }
+        }.onFailure { Timber.e(it, "Failed to store the recent stickers") }
     }
 
     private fun decode(json: String?): List<StickerImage> {

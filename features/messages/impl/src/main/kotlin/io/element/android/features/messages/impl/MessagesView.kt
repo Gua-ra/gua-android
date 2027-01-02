@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -42,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,10 +58,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -74,6 +80,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
 import io.element.android.features.expressions.api.panel.ExpressionPanelRenderer
+import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.features.expressions.api.panel.KeyboardContent
 import io.element.android.features.expressions.api.panel.NoOpExpressionPanelRenderer
 import io.element.android.features.location.api.LiveLocationSharingBanner
@@ -133,6 +140,7 @@ import io.element.android.features.messages.impl.topbars.ThreadTopBar
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessagePermissionRationaleDialog
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessageSendingFailedDialog
 import io.element.android.features.roomcall.api.RoomCallState
+import io.element.android.features.servicecards.api.sheet.LocalServiceCardSheetSink
 import io.element.android.libraries.androidutils.ui.hideKeyboard
 import io.element.android.libraries.androidutils.ui.showKeyboard
 import io.element.android.libraries.chatbackground.api.ChatBackground
@@ -167,6 +175,7 @@ import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
+import io.element.android.libraries.matrix.ui.chatbackground.LiveWallpaperVisibleArea
 import io.element.android.libraries.matrix.ui.chatbackground.isShowingBackground
 import io.element.android.libraries.matrix.ui.chatbackground.liveWallpaperChatArea
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColorOrNull
@@ -184,6 +193,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -220,6 +230,7 @@ fun MessagesView(
 
     var maxComposerHeightPx by remember { mutableIntStateOf(120) }
     var layoutHeightPx by remember { mutableIntStateOf(0) }
+    var heightAbovePanelPx by remember { mutableIntStateOf(0) }
 
     // This is needed because the composer is inside an AndroidView that can't be affected by the FocusManager in Compose
     val localView = LocalView.current
@@ -241,6 +252,7 @@ fun MessagesView(
     BackHandler(enabled = expressionPanelState.isOpen) {
         expressionPanelState.eventSink(ExpressionPanelEvent.Close)
     }
+    CloseExpressionPanelWhenTyping(expressionPanelState, state.composerState.textEditorState)
 
     fun toggleExpressionPanel() {
         if (expressionPanelState.isOpen) {
@@ -250,8 +262,8 @@ fun MessagesView(
         } else {
             localView.hideKeyboard()
             expressionCoroutineScope.launch {
-                // Opened over a keyboard still sliding away, the panel would squeeze out the top bar and the chat until it is gone.
-                // A keyboard that turns back means the user went back to typing; one that never moves (a toolbar strip) times out.
+                // Open the panel only after the keyboard is hidden. Showing both would leave no height for the timeline.
+                // If the keyboard inset grows again, the user has resumed typing and the panel stays closed.
                 var lowest = Int.MAX_VALUE
                 var isKeyboardReturning = false
                 withTimeoutOrNull(KEYBOARD_HIDE_TIMEOUT) {
@@ -283,7 +295,7 @@ fun MessagesView(
         val eventId = event.eventId
         if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
 
-        // With TalkBack on, the row takes the click and not the Show button that covers a hidden sticker.
+        // With TalkBack, the row receives the click intended for the Show button of a hidden sticker.
         if (event.content is TimelineItemStickerContent && state.timelineProtectionState.hideMediaContent(eventId, event.isMine)) {
             state.timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(eventId))
             return
@@ -371,14 +383,9 @@ fun MessagesView(
     val isShowingChatBackground = chatBackgroundTransition.isShowingBackground
     var topBarHeight by remember { mutableStateOf(0.dp) }
     val chatArea = rememberLiveWallpaperVisibleArea()
-    val density = LocalDensity.current
-    val isChatHidden by remember(density) {
-        derivedStateOf {
-            val top = chatArea.top
-            val bottom = chatArea.bottom
-            top != null && bottom != null && bottom - top < with(density) { 4.dp.toPx() }
-        }
-    }
+    val isChatHidden by rememberIsLowerThan(chatArea, height = 4.dp)
+    val isChatTooLowForSnackbar by rememberIsLowerThan(chatArea, height = SNACKBAR_MIN_CHAT_HEIGHT)
+    val showsSnackbarOverPanel = expressionPanelState.isOpen && isChatTooLowForSnackbar
     MessageMenuHost(
         controller = messageMenuController,
         modifier = modifier,
@@ -400,7 +407,7 @@ fun MessagesView(
         },
     ) {
         if (isShowingChatBackground) {
-            // Outside the keyboard padding, so opening the keyboard neither resizes nor moves the background.
+            // Must be outside imePadding(): the keyboard must not resize the wallpaper.
             ChatBackgroundCanvas(
                 transition = chatBackgroundTransition,
                 modifier = Modifier
@@ -545,10 +552,12 @@ fun MessagesView(
                         }
                     },
                     snackbarHost = {
-                        SnackbarHost(
-                            snackbarHostState,
-                            modifier = Modifier.navigationBarsPadding()
-                        )
+                        if (!showsSnackbarOverPanel) {
+                            SnackbarHost(
+                                snackbarHostState,
+                                modifier = Modifier.navigationBarsPadding()
+                            )
+                        }
                     },
                 )
             },
@@ -559,6 +568,7 @@ fun MessagesView(
                     keyboardHeight = keyboardHeight,
                     maxComposerHeightWithPanel = (maxComposerHeightPx / 2).toDp(),
                     onToggleExpressionPanel = ::toggleExpressionPanel,
+                    onHeightAbovePanelChange = { heightAbovePanelPx = it },
                     onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
                     onRoomSuccessorClick = { roomId ->
                         state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
@@ -566,7 +576,6 @@ fun MessagesView(
                 )
             },
             sheetDragHandle = @Composable { toggleAction ->
-                // GUA FORK: the open expression panel takes the room an expanded formatting composer would.
                 if (state.composerState.showTextFormatting && !expressionPanelState.isOpen) {
                     val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
                     val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
@@ -601,9 +610,28 @@ fun MessagesView(
                 RectangleShape
             },
             maxBottomSheetContentHeight = (if (expressionPanelState.isOpen) layoutHeightPx else maxComposerHeightPx).toDp(),
-            // The composer has no background of its own and would show the chat background through it.
+            minContentHeight = if (expressionPanelState.isOpen) {
+                topBarHeightWithPanel(
+                    layoutHeight = layoutHeightPx.toDp(),
+                    heightAbovePanel = heightAbovePanelPx.toDp(),
+                    keyboardHeight = imeInsets.getBottom(imeDensity).toDp(),
+                )
+            } else {
+                0.dp
+            },
             backgroundColor = if (isShowingChatBackground) ElementTheme.colors.bgCanvasDefault else Color.Transparent,
         )
+        if (showsSnackbarOverPanel) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .systemBarsPadding(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                SnackbarHost(snackbarHostState)
+            }
+        }
     }
 
     if (endPollConfirmingEvent != null) {
@@ -797,6 +825,7 @@ private fun MessagesViewContent(
             CompositionLocalProvider(
                 LocalChatBackgroundActive provides (state.chatTheme.background != ChatBackground.None),
                 LocalOutgoingBubbleColor provides state.chatTheme.outgoingBubbleColorOrNull(),
+                LocalServiceCardSheetSink provides state.serviceCardSheetState.eventSink,
             ) {
                 TimelineView(
                     state = state.timelineState,
@@ -852,6 +881,16 @@ private fun MessagesViewContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CloseExpressionPanelWhenTyping(expressionPanelState: ExpressionPanelState, textEditorState: TextEditorState) {
+    // The message field retains focus behind the panel and dialogs. Focus alone does not indicate typing.
+    val isTyping = WindowInsets.isImeVisible && textEditorState.hasFocus() && LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isTyping) {
+        if (isTyping && expressionPanelState.isOpen) expressionPanelState.eventSink(ExpressionPanelEvent.Close)
+    }
+}
+
 @Composable
 private fun MessagesViewComposerBottomSheetContents(
     state: MessagesState,
@@ -859,6 +898,7 @@ private fun MessagesViewComposerBottomSheetContents(
     keyboardHeight: Dp,
     maxComposerHeightWithPanel: Dp,
     onToggleExpressionPanel: () -> Unit,
+    onHeightAbovePanelChange: (Int) -> Unit,
     onRoomSuccessorClick: (RoomId) -> Unit,
     onLinkClick: (String, Boolean) -> Unit,
 ) {
@@ -897,8 +937,7 @@ private fun MessagesViewComposerBottomSheetContents(
                     MessageComposerView(
                         state = state.composerState,
                         voiceMessageState = state.voiceMessageComposerState,
-                        // GUA FORK: the composer fills any height the sheet gives it, which would leave the open panel below it none.
-                        // A long draft scrolls inside the cap instead.
+                        // GUA FORK: limit the composer height. The composer otherwise fills the available height and leaves none for the panel.
                         modifier = if (expressionPanelState.isOpen) {
                             Modifier.fillMaxWidth().heightIn(max = maxComposerHeightWithPanel).height(IntrinsicSize.Min)
                         } else {
@@ -923,7 +962,13 @@ private fun MessagesViewComposerBottomSheetContents(
                         },
                         onComposerAction = { if (expressionPanelState.isOpen) expressionPanelState.eventSink(ExpressionPanelEvent.Close) },
                     )
-                    expressionPanelRenderer.Panel(expressionPanelState, keyboardHeight, Modifier.fillMaxWidth())
+                    expressionPanelRenderer.Panel(
+                        state = expressionPanelState,
+                        keyboardHeight = keyboardHeight,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPlaced { onHeightAbovePanelChange(it.positionInParent().y.roundToInt()) },
+                    )
                 }
             }
         }
@@ -1081,5 +1126,19 @@ internal fun MessagesViewA11yPreview() = ElementPreview {
     )
 }
 
-// Long enough for the keyboard's hide animation, short enough that a keyboard which never leaves cannot block the panel.
+@Composable
+private fun rememberIsLowerThan(area: LiveWallpaperVisibleArea, height: Dp): State<Boolean> {
+    val density = LocalDensity.current
+    return remember(area, height, density) {
+        derivedStateOf {
+            val top = area.top
+            val bottom = area.bottom
+            top != null && bottom != null && bottom - top < with(density) { height.toPx() }
+        }
+    }
+}
+
+private val SNACKBAR_MIN_CHAT_HEIGHT = 72.dp
+
+/** Exceeds the duration of the IME hide animation. The timeout is needed because an IME reduced to its toolbar keeps a nonzero inset. */
 private val KEYBOARD_HIDE_TIMEOUT = 1000.milliseconds

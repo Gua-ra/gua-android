@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+  <string name="gua_service_card_values_from">Valores de %1$s</string>
+  <string name="gua_service_card_updated_today">Atualizado hoje às %1$s</string>
+  <string name="gua_service_card_updated_yesterday">Atualizado ontem às %1$s</string>
+  <string name="gua_service_card_updated_on">Atualizado em %1$s</string>
+  <string name="gua_service_card_failed">%1$s. Não foi possível atualizar agora.</string>
+  <string name="gua_service_card_see_current_values">Ver valores atuais</string>
+  <string name="gua_service_card_try_again">Tentar novamente</string>
+  <string name="gua_service_card_unavailable">Não está mais disponível</string>
+</resources>

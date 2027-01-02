@@ -15,7 +15,6 @@ import io.element.android.libraries.designsystem.components.preferences.Preferen
 import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
 
-/** Sits below the upload quality settings, so it waits for them to load instead of jumping down once they do. */
 @Composable
 internal fun PlayGifsAutomaticallySection(state: MediaSettingsState) {
     if (state.mediaOptimizationState == null) return

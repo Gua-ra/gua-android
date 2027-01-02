@@ -15,6 +15,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.wysiwyg.link.Link
 
 // For previews
 @Composable
@@ -25,6 +26,8 @@ internal fun ATimelineItemEventRow(
     isLastOutgoingMessage: Boolean = false,
     timelineProtectionState: TimelineProtectionState = aTimelineProtectionState(),
     displayThreadSummaries: Boolean = false,
+    onLongClick: () -> Unit = {},
+    onLinkClick: (Link) -> Unit = {},
 ) = TimelineItemEventRow(
     event = event,
     timelineMode = timelineMode,
@@ -34,8 +37,8 @@ internal fun ATimelineItemEventRow(
     displayThreadSummaries = displayThreadSummaries,
     onEventClick = {},
     onGalleryItemClick = {},
-    onLongClick = {},
-    onLinkClick = {},
+    onLongClick = onLongClick,
+    onLinkClick = onLinkClick,
     onLinkLongClick = {},
     onUserDataClick = {},
     inReplyToClick = {},

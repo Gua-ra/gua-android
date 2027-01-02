@@ -31,9 +31,8 @@ data class MediaRequestData(
         data class File(
             val fileName: String,
             val mimeType: String,
-            /** A downloaded file larger than this fails to load instead of being decoded. */
             val maxBytes: Long? = null,
-            /** A downloaded image whose width or height is unreadable or over this fails to load instead of being decoded. */
+            /** Also rejects images whose dimensions cannot be read. */
             val maxPixelEdge: Int? = null,
         ) : Kind
 

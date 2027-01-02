@@ -34,7 +34,6 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-/** Sends GIF files as they are: they never go through the media pre-processor. */
 @ContributesBinding(RoomScope::class)
 class DefaultGifSender(
     private val httpClient: GifHttpClient,
@@ -83,19 +82,19 @@ class DefaultGifSender(
         return try {
             block(directory)
         } finally {
-            // The send queue has its own copy once the send is queued.
+            // Deletion is safe because the SDK send queue keeps its own copy of enqueued media.
             withContext(NonCancellable + dispatchers.io) { directory.deleteRecursively() }
         }
     }
 
     private suspend fun download(selection: GifSelection, directory: File): MediaUploadInfo.Image {
         if (!directory.mkdirs()) throw IOException("Cannot create ${directory.name}")
-        // Without a caption the SDK uses the file name as the body, so the file is named after the body.
+        // Without a caption the SDK sends the file name as the body.
         val file = File(directory, fileName(selection.body)).also { fetch(selection.file.url, it) }
         val stillFile = selection.still?.let { still ->
             File(directory, STILL_FILE_NAME).takeIf { target ->
                 runCatchingExceptions { fetch(still.url, target) }
-                    .onFailure { Timber.w(it, "Sending a GIF without its still") }
+                    .onFailure { Timber.w(it, "Failed to download the still image; sending the GIF without a thumbnail") }
                     .isSuccess
             }
         }
@@ -134,7 +133,7 @@ class DefaultGifSender(
 
     private suspend fun fetch(url: String, target: File) {
         httpClient.okHttpClient.newCall(Request.Builder().url(url).build()).await().use { response ->
-            if (!response.isSuccessful) throw IOException("The GIF host answered ${response.code}")
+            if (!response.isSuccessful) throw IOException("GIF download failed with HTTP status ${response.code}")
             response.body.byteStream().use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

@@ -248,7 +248,10 @@ Compose:
       - LocalLiveWallpaperHidden
       - LocalPlayGifsAutomatically
       - LocalUnavailableArtworks
+      - LocalChatPhotoRetries
       - LocalIsInIncomingBubble
+      - LocalServiceCardSheetSink
+      - LocalServiceLocale
       - LocalMessageBubbleIsMine
   CompositionLocalNaming:
     active: true

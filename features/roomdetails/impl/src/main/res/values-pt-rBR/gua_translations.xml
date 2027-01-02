@@ -11,4 +11,5 @@
     <string name="screen_room_notification_settings_mode_mute">Silenciar</string>
     <string name="gua_chat_theme_row_title">Tema da conversa</string>
     <string name="gua_chat_background_row_no_permission">Somente administradores e moderadores podem alterá-lo.</string>
+    <string name="screen_security_and_privacy_room_access_space_members_option_title">"Membros do espaço"</string>
 </resources>

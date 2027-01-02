@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -57,6 +59,9 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -65,6 +70,20 @@ private const val CROSSFADE_DURATION_MS = 200
 internal const val MAX_DECODED_EDGE_PX = 2048
 private const val MAX_SOURCE_EDGE_PX = 4096
 private const val FILE_URL_PREFIX = "file://"
+
+val LocalChatPhotoRetries = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+
+private enum class PhotoLoad {
+    Loading,
+    Loaded,
+    Failed,
+
+    /** Rendered like [Failed], because showing the blurhash on every attempt would cause flicker. */
+    Retrying,
+
+    /** The file exceeds the size limits or is not a supported image. Not retried. */
+    Refused,
+}
 
 @Composable
 fun ChatBackgroundService.collectThemeAsState(room: JoinedRoom): State<ChatTheme> {
@@ -80,11 +99,6 @@ fun rememberChatBackgroundTransition(background: ChatBackground): Transition<Cha
 val Transition<ChatBackground>.isShowingBackground: Boolean
     get() = currentState != ChatBackground.None || targetState != ChatBackground.None
 
-/**
- * A live artwork animates with [live] cues, or as one of a screen's [thumbnails].
- * Without either it shows its still.
- * With [loadsBothAppearances] the other still of a photo pair or a live artwork loads too, so a light and dark toggle shows it at once.
- */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun ChatBackgroundCanvas(
@@ -177,29 +191,34 @@ private fun DrawScope.offsetOf(point: UnitPoint) = Offset(point.x * size.width, 
 
 @Composable
 private fun PhotoBackground(photo: ChatBackground.Photo) {
-    var isLoaded by remember(photo.url) { mutableStateOf(false) }
-    var hasFailed by remember(photo.url) { mutableStateOf(false) }
+    var load by remember(photo.url) { mutableStateOf(PhotoLoad.Loading) }
+    if (load == PhotoLoad.Failed) {
+        val retries = LocalChatPhotoRetries.current
+        LaunchedEffect(retries) {
+            if (retries.firstOrNull() != null) load = PhotoLoad.Retrying
+        }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.roundToInt().coerceIn(1, MAX_DECODED_EDGE_PX)
         val heightPx = with(density) { maxHeight.toPx() }.roundToInt().coerceIn(1, MAX_DECODED_EDGE_PX)
-        if (!isLoaded) {
+        if (load != PhotoLoad.Loaded) {
             Box(Modifier.fillMaxSize().background(ElementTheme.colors.bgCanvasDefault))
-            if (!hasFailed) {
-                ChatBackgroundBlurHash(photo.blurhash, photo.width, photo.height, photo.alignX, photo.alignY)
-            }
         }
-        if (!hasFailed) {
+        if (load == PhotoLoad.Loading) {
+            ChatBackgroundBlurHash(photo.blurhash, photo.width, photo.height, photo.alignX, photo.alignY)
+        }
+        if (load != PhotoLoad.Failed && load != PhotoLoad.Refused) {
             val context = LocalContext.current
             val request = remember(photo.url, widthPx, heightPx) {
-                // Downloaded to a file, not into memory, so Coil decodes it downsampled; the declared size is not trusted.
+                // The declared size is untrusted. Fetching a file lets Coil downsample while decoding, without loading the original into memory.
                 val kind = MediaRequestData.Kind.File(
                     fileName = "chat-background",
                     mimeType = photo.mimetype,
                     maxBytes = ChatBackground.Photo.MAX_SIZE,
                     maxPixelEdge = MAX_SOURCE_EDGE_PX,
                 )
-                // The personal default's photo can be a file kept on this device.
+                // The personal default theme can reference a local file.
                 val data = if (photo.url.startsWith(FILE_URL_PREFIX)) {
                     File(photo.url.removePrefix(FILE_URL_PREFIX))
                 } else {
@@ -208,7 +227,7 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                 ImageRequest.Builder(context)
                     .data(data)
                     .size(widthPx, heightPx)
-                    // Another member's photo must decode as a still raster, never as SVG or an endless animation.
+                    // Decode untrusted images as static bitmaps only, without support for SVG or animation.
                     .decoderFactory(BitmapFactoryDecoder.Factory())
                     .build()
             }
@@ -218,20 +237,22 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
                 alignment = chatBackgroundPhotoAlignment(photo.alignX, photo.alignY),
-                onSuccess = { isLoaded = true },
-                onError = { hasFailed = true },
+                onSuccess = { load = PhotoLoad.Loaded },
+                // Size limit violations and decoding errors throw IllegalStateException. Failed downloads do not.
+                onError = { load = if (it.result.throwable is IllegalStateException) PhotoLoad.Refused else PhotoLoad.Failed },
             )
+        }
+        if (load == PhotoLoad.Loading || load == PhotoLoad.Loaded) {
             ChatBackgroundScrim(photoDim = photo.dim)
         }
     }
 }
 
-/** With [ContentScale.Crop], a photo overflowing by `o` on an axis is offset by `-o × align / 1000` as on iOS, never mirrored for right-to-left. */
+/** A photo that overflows the view by `o` is offset by `-o × align / 1000`, as on iOS. Not mirrored in right-to-left layouts. */
 fun chatBackgroundPhotoAlignment(alignX: Int, alignY: Int) = chatBackgroundAlignment(
     UnitPoint(alignX.toFloat() / ChatBackground.Photo.MAX_ALIGN, alignY.toFloat() / ChatBackground.Photo.MAX_ALIGN)
 )
 
-/** With [ContentScale.Crop], the image's [anchor] lands on the same point of the frame, so it stays on screen. */
 fun chatBackgroundAlignment(anchor: UnitPoint) = BiasAbsoluteAlignment(
     horizontalBias = anchor.x * 2 - 1,
     verticalBias = anchor.y * 2 - 1,

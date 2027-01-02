@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -53,8 +55,12 @@ internal fun MessageComposerView(
         state.eventSink(MessageComposerEvent.SendUri(uri))
     }
 
+    // GUA FORK: the text fields retain the callback from their first composition, before the feature flag is loaded.
+    val currentOnReceiveContent by rememberUpdatedState(onReceiveContent)
+
     fun receiveContent(content: RichContent) {
-        if (onReceiveContent != null) onReceiveContent(content) else sendUri(content.uri)
+        val onContent = currentOnReceiveContent
+        if (onContent != null) onContent(content) else sendUri(content.uri)
     }
 
     fun onAddAttachment() {

@@ -189,10 +189,8 @@ enum class FeatureFlags(
     ChatBackgrounds(
         key = "feature.chat_backgrounds",
         title = "Chat themes",
-        description = "GUA FORK: show the Chat theme rows in Settings and chat details. Themes set from other devices always show." +
-            "\n\nOff in production until a release that hides the raw background event in group timelines is out.",
-        // On everywhere but production; QA builds use the .dev application ID.
-        defaultValue = { buildMeta -> buildMeta.buildType != BuildType.RELEASE || buildMeta.applicationId.endsWith(".dev") },
+        description = "GUA FORK: show the Chat theme rows in Settings and chat details. Themes set from other devices always show.",
+        defaultValue = { true },
         isFinished = false,
     ),
     ResolverVerification(
@@ -216,7 +214,7 @@ enum class FeatureFlags(
         key = "feature.stickers_and_gifs",
         title = "Stickers and GIFs",
         description = "Show the sticker and GIF panel in the composer.",
-        defaultValue = { buildMeta -> buildMeta.buildType != BuildType.RELEASE || buildMeta.applicationId.endsWith(".dev") },
+        defaultValue = { true },
         isFinished = false,
     ),
     GifSearch(

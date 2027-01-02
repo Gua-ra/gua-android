@@ -89,10 +89,7 @@ interface JoinedRoom : BaseRoom {
      */
     suspend fun typingNotice(isTyping: Boolean): Result<Unit>
 
-    /**
-     * Sends a message event with the given raw JSON content, encrypted when the room is.
-     * It has no local echo: the timeline only shows the event once the server has it.
-     */
+    /** Sends the event without a local echo. The event is encrypted in encrypted rooms. */
     suspend fun sendRaw(eventType: String, content: String): Result<EventId>
 
     /**
@@ -332,6 +329,6 @@ interface JoinedRoom : BaseRoom {
 
     suspend fun sendStateEventRaw(eventType: String, stateKey: String, content: String): Result<EventId>
 
-    /** Only what the SDK stores locally: an empty list does not mean the state was removed, since custom types are often not synced. */
+    /** Emits events from the local store only. An empty list can mean that the sync response omitted the event type. */
     fun stateEventsFlow(type: StateEventType): Flow<List<RoomStateEvent>>
 }

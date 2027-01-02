@@ -197,7 +197,7 @@ fun TextComposer(
                             resolveMentionDisplay = resolveMentionDisplay,
                             resolveRoomMentionDisplay = resolveAtRoomMentionDisplay,
                             onError = onError,
-                            // The rich editor does not say where content came from.
+                            // The rich text editor does not expose the MIME type or the source of the content.
                             onRichContentSelected = onSelectRichContent?.let { onContent ->
                                 { uri -> onContent(RichContent(uri = uri, mimeType = null, isFromInputMethod = false)) }
                             },
@@ -648,10 +648,9 @@ internal fun TextInputBox(
     onResetComposerMode: () -> Unit,
     isTextEmpty: Boolean,
     modifier: Modifier = Modifier,
-    // Applies to the editor only: what it hides from accessibility must leave trailingContent reachable.
+    // Applied to the editor only. Hiding the editor from accessibility must not hide trailingContent.
     inputModifier: Modifier = Modifier,
-    // Covers the whole box, which grows well past the text while formatting is open. Unlike clickable it adds no semantics,
-    // so nothing in the box has to be hidden from TalkBack for it.
+    // Applied to the whole box with pointerInput, because clickable would add semantics for TalkBack.
     onTapToFocus: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     textInput: @Composable () -> Unit,

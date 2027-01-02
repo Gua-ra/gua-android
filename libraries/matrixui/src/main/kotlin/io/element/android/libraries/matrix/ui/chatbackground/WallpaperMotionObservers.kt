@@ -33,13 +33,11 @@ import androidx.lifecycle.compose.currentStateAsState
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.designsystem.utils.LocalUiTestMode
 
-/** How long the thermal status has to stay below moderate before the wallpapers move again. */
 private const val THERMAL_COOL_DOWN_MILLIS = 60_000L
 
-/** Whether [artwork] animates here once nothing covers or pauses it. */
 @Composable
 fun rememberLiveWallpaperCanAnimate(artwork: ChatArtwork): Boolean {
-    // The preview and screenshot hosts cannot register the platform listeners below.
+    // Preview and screenshot hosts do not support the platform listeners below.
     if (LocalInspectionMode.current || LocalUiTestMode.current) return false
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         artwork.isLive &&
@@ -112,9 +110,8 @@ private fun rememberThermalThrottling(context: Context): Boolean {
 }
 
 /**
- * Throttled from the moment the thermal status reaches moderate until it has stayed below for [THERMAL_COOL_DOWN_MILLIS]. Stopping the
- * shader cools a warm phone and running it warms it again, so without the wait a phone near the limit would stop and start it over and over.
- * One for the app, which follows the status from the first wallpaper on, so a wallpaper that opens during the wait also waits for the rest.
+ * The cool-down prevents the wallpaper from alternating between live and still near the thermal threshold.
+ * The instance is shared by all screens to preserve the cool-down across navigation.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 private class WallpaperThermalThrottling(private val powerManager: PowerManager) {
@@ -125,11 +122,10 @@ private class WallpaperThermalThrottling(private val powerManager: PowerManager)
     private val endCoolDown = Runnable { isThrottled = false }
 
     init {
-        // Called on the main thread.
+        // Without an executor argument, the listener is called on the main thread.
         powerManager.addThermalStatusListener { status -> follow(status) }
     }
 
-    /** Changes below moderate do not start the wait again. */
     private fun follow(status: Int) {
         if (isThermalThrottling(status)) {
             handler.removeCallbacks(endCoolDown)
@@ -142,10 +138,13 @@ private class WallpaperThermalThrottling(private val powerManager: PowerManager)
     companion object {
         private var current: WallpaperThermalThrottling? = null
 
-        /** Shared for the application's [powerManager]: its listener lasts as long as the app, so it must not hold a screen. Main thread only. */
+        /**
+         * Main thread only. [powerManager] must come from the application context, because the listener is never unregistered
+         * and would leak an activity.
+         */
         fun of(powerManager: PowerManager): WallpaperThermalThrottling {
             val shared = current?.takeIf { it.powerManager === powerManager }
-            // A missed callback would otherwise last until the status changes again.
+            // Applies the current status in case a callback was missed.
             shared?.follow(powerManager.currentThermalStatus)
             return shared ?: WallpaperThermalThrottling(powerManager).also { current = it }
         }

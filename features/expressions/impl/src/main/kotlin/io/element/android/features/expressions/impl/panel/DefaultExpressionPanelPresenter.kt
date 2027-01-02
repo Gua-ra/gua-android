@@ -8,6 +8,8 @@
 package io.element.android.features.expressions.impl.panel
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,8 +38,11 @@ import io.element.android.features.expressions.api.panel.KeyboardContent
 import io.element.android.features.expressions.api.sticker.RecentStickersStore
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.api.sticker.StickerLibrarySetting
+import io.element.android.features.expressions.api.sticker.StickerLimitReachedException
 import io.element.android.features.expressions.api.sticker.StickerPack
 import io.element.android.features.expressions.api.sticker.StickerPackReader
+import io.element.android.features.expressions.api.sticker.StickerRelation
+import io.element.android.features.expressions.api.sticker.StickerSendException
 import io.element.android.features.expressions.api.sticker.StickerSender
 import io.element.android.features.expressions.impl.R
 import io.element.android.features.expressions.impl.editor.EditorFrame
@@ -55,6 +60,7 @@ import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -66,6 +72,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+
+private data class StickerReply(val answered: EventId?, val relation: StickerRelation)
 
 @AssistedInject
 class DefaultExpressionPanelPresenter(
@@ -107,15 +115,19 @@ class DefaultExpressionPanelPresenter(
         var hasOpened by remember { mutableStateOf(false) }
         var tab by remember { mutableStateOf(ExpressionTab.Stickers) }
         val shownTab = if (tab == ExpressionTab.Gif && !showsGifs) ExpressionTab.Stickers else tab
-        var stickerQuery by remember { mutableStateOf("") }
-        var gifQuery by remember { mutableStateOf("") }
+        val stickerSearch = remember { TextFieldState() }
+        val stickerQuery = stickerSearch.text.toString()
+        val gifSearch = remember { TextFieldState() }
+        val gifQuery = gifSearch.text.toString()
         var gifBrowse by remember { mutableStateOf<GifBrowse>(GifBrowse.Trending) }
         var gifContent by remember { mutableStateOf<GifContent>(GifContent.Loading) }
         var gifReload by remember { mutableIntStateOf(0) }
         var nextGifPage by remember { mutableIntStateOf(2) }
         var packs by remember { mutableStateOf<List<StickerPack>>(emptyList()) }
+        var hasLoadedPacks by remember { mutableStateOf(false) }
         var sendingStickerUrls by remember { mutableStateOf(emptySet<String>()) }
         var overlay by remember { mutableStateOf<ExpressionOverlay?>(null) }
+        var editorId by remember { mutableIntStateOf(0) }
         var loadMoreJob by remember { mutableStateOf<Job?>(null) }
 
         val library by stickerLibrarySetting.library.collectAsState()
@@ -129,11 +141,14 @@ class DefaultExpressionPanelPresenter(
         }
 
         suspend fun loadPacks() {
-            stickerPackReader.packs(room.roomId, roomInfo.name.orEmpty(), roomInfo.avatarUrl).onSuccess { packs = it }
+            stickerPackReader.packs(room.roomId, roomInfo.name.orEmpty(), roomInfo.avatarUrl).onSuccess {
+                packs = it
+                hasLoadedPacks = true
+            }
         }
 
-        LaunchedEffect(hasOpened) {
-            if (hasOpened) loadPacks()
+        LaunchedEffect(isOpen) {
+            if (isOpen && !hasLoadedPacks) loadPacks()
         }
 
         val favouriteGifIds = gifLibrary.favourites.filter { it.provider == gifProvider.id }.map { it.id }
@@ -184,10 +199,13 @@ class DefaultExpressionPanelPresenter(
             }
         }
 
+        fun isScreenGone(): Boolean = coroutineScope.coroutineContext[Job]?.isActive == false
+
         fun showError(error: Throwable, @StringRes fallback: Int = CommonStrings.error_unknown, retry: (() -> Unit)? = null) {
             val message = error.expressionErrorMessage() ?: fallback
             snackbarDispatcher.post(
-                if (retry != null) {
+                // Retrying requires the room, which is closed when the screen is dismissed.
+                if (retry != null && !isScreenGone()) {
                     SnackbarMessage(messageResId = message, duration = SnackbarDuration.Long, actionResId = CommonStrings.action_retry, action = retry)
                 } else {
                     SnackbarMessage(messageResId = message)
@@ -195,92 +213,117 @@ class DefaultExpressionPanelPresenter(
             )
         }
 
-        fun sendSticker(image: StickerImage) {
+        /** Pass the initial reply as [firstReply] when retrying, because the reply in the composer may have changed. */
+        fun sendSticker(image: StickerImage, firstReply: StickerReply? = null) {
             if (image.url in sendingStickerUrls) return
             sendingStickerUrls = sendingStickerUrls + image.url
             sessionCoroutineScope.launch {
-                stickerSender.send(image, composer.stickerRelation())
+                val reply = firstReply ?: StickerReply(composer.inReplyToEventId, composer.stickerRelation())
+                stickerSender.send(image, reply.relation)
                     .onSuccess {
                         recentStickersStore.add(image)
-                        composer.onSent()
+                        composer.onSent(reply.answered)
                     }
-                    .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image) } }
+                    .onFailure { showError(it, R.string.gua_sticker_send_failed) { sendSticker(image, reply) } }
                 sendingStickerUrls = sendingStickerUrls - image.url
             }
         }
 
-        fun sendGif(item: GifItem, caption: String) {
+        fun sendGif(item: GifItem, caption: String, answered: EventId?) {
             val preview = overlay as? ExpressionOverlay.GifPreview
             if (preview?.isSending == true) return
             if (preview != null) overlay = preview.copy(isSending = true)
             sessionCoroutineScope.launch {
-                gifSender.send(item, caption, composer.inReplyToEventId, composer.timelineMode)
+                gifSender.send(item, caption, answered, composer.timelineMode)
                     .onSuccess {
                         recentGifsStore.add(item.id)
-                        composer.onSent()
+                        composer.onSent(answered)
                         if ((overlay as? ExpressionOverlay.GifPreview)?.item == item) overlay = null
                     }
                     .onFailure {
                         (overlay as? ExpressionOverlay.GifPreview)?.let { current -> overlay = current.copy(isSending = false) }
-                        showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption) }
+                        showError(it, R.string.gua_gif_send_failed) { sendGif(item, caption, answered) }
                     }
             }
         }
 
-        fun updateEditor(update: (StickerEditorState) -> StickerEditorState) {
-            (overlay as? ExpressionOverlay.Editor)?.let { overlay = ExpressionOverlay.Editor(update(it.editor)) }
+        fun openEditor(id: Int): StickerEditorState? = (overlay as? ExpressionOverlay.Editor)?.takeIf { it.id == id }?.editor
+
+        fun updateEditor(id: Int, update: (StickerEditorState) -> StickerEditorState) {
+            openEditor(id)?.let { overlay = ExpressionOverlay.Editor(id, update(it)) }
         }
 
         val imagePicker = pickerProvider.registerGalleryImagePicker { uri ->
             if (uri == null) return@registerGalleryImagePicker
             coroutineScope.launch {
                 val showsNote = !panelStore.hasShownEditorNote()
+                val id = ++editorId
                 overlay = ExpressionOverlay.Editor(
-                    StickerEditorState(picture = null, cutOut = null, isCutOutOn = false, text = "", isSaving = false, showsNote = showsNote)
+                    id,
+                    StickerEditorState(
+                        picture = null,
+                        cutOut = null,
+                        isCutOutOn = false,
+                        text = "",
+                        isSaving = false,
+                        showsNote = showsNote,
+                        errorResId = null,
+                    ),
                 )
                 val picture = editorEngine.load(uri)
+                if (openEditor(id) == null) return@launch
                 if (picture == null) {
                     overlay = null
                     snackbarDispatcher.post(SnackbarMessage(R.string.gua_stickers_editor_unreadable))
                     return@launch
                 }
-                updateEditor { it.copy(picture = picture) }
+                updateEditor(id) { it.copy(picture = picture) }
                 val cutOut = editorEngine.cutOut(picture)
-                updateEditor { it.copy(cutOut = cutOut, isCutOutOn = cutOut != null) }
+                updateEditor(id) { it.copy(cutOut = cutOut, isCutOutOn = cutOut != null) }
             }
         }
 
         fun saveCreatedSticker(frame: EditorFrame, send: Boolean) {
-            val editor = (overlay as? ExpressionOverlay.Editor)?.editor ?: return
+            val id = editorId
+            val editor = openEditor(id) ?: return
             val picture = editor.shownPicture ?: return
             if (editor.isSaving) return
-            updateEditor { it.copy(isSaving = true) }
+            updateEditor(id) { it.copy(isSaving = true, errorResId = null) }
             sessionCoroutineScope.launch {
-                val result = runCatchingExceptions {
+                runCatchingExceptions {
                     val canvas = editorEngine.render(picture, frame, editor.text)
-                    val file = editorEngine.encode(canvas, editor.text) ?: error("Nothing to keep in the picture")
+                    val file = editorEngine.encode(canvas, editor.text) ?: error("The rendered sticker is fully transparent")
                     val image = stickerSender.upload(file).getOrThrow()
-                    stickerLibrarySetting.add(image).getOrThrow()
-                    image
+                    if (openEditor(id) == null) return@launch
+                    val libraryError = stickerLibrarySetting.add(image).exceptionOrNull()
+                    if (openEditor(id) == null) {
+                        // The editor was closed during the save, which cannot be cancelled. Roll it back.
+                        if (libraryError == null) stickerLibrarySetting.deleteByUrl(image.url)
+                        return@launch
+                    }
+                    if (libraryError != null && !(send && libraryError is StickerLimitReachedException)) throw libraryError
+                    image to libraryError
                 }
-                result
-                    .onSuccess { image ->
+                    .onSuccess { (image, libraryError) ->
                         overlay = null
                         panelStore.setEditorNoteShown()
                         if (send) sendSticker(image)
+                        libraryError?.let { showError(it) }
                     }
-                    .onFailure {
-                        updateEditor { current -> current.copy(isSaving = false) }
-                        showError(it)
+                    .onFailure { error ->
+                        // The message for StickerSendException refers to sending and does not apply when only saving.
+                        val message = if (!send && error is StickerSendException) null else error.expressionErrorMessage()
+                        val errorResId = message ?: CommonStrings.error_unknown
+                        if (isScreenGone() && openEditor(id) != null) snackbarDispatcher.post(SnackbarMessage(errorResId))
+                        updateEditor(id) { it.copy(isSaving = false, errorResId = errorResId) }
                     }
             }
         }
 
-        // Not tied to the screen: an edit can wait for a sync, and its result still matters after leaving the room.
+        // Use the session scope, because the edit may still be waiting for a sync after the user leaves the room.
         fun launchLibraryEdit(edit: suspend () -> Result<Unit>) {
             sessionCoroutineScope.launch {
                 edit().onFailure {
-                    // This sheet stays open after an edit and would cover the message.
                     if (overlay is ExpressionOverlay.TimelineSticker) overlay = null
                     showError(it)
                 }
@@ -302,7 +345,6 @@ class DefaultExpressionPanelPresenter(
                     tab = event.tab
                     coroutineScope.launch { panelStore.setLastTab(event.tab) }
                 }
-                is PanelEvent.UpdateQuery -> if (shownTab == ExpressionTab.Gif) gifQuery = event.query else stickerQuery = event.query
                 is PanelEvent.InsertEmoji -> {
                     composer.insertEmoji(event.emoji)
                     coroutineScope.launch { addRecentEmoji(event.emoji) }
@@ -332,7 +374,7 @@ class DefaultExpressionPanelPresenter(
                 }
                 is PanelEvent.SaveSticker -> saveSticker(event.image)
                 is PanelEvent.BrowseGifs -> {
-                    gifQuery = ""
+                    gifSearch.clearText()
                     gifBrowse = event.browse
                 }
                 PanelEvent.LoadMoreGifs -> loadMoreGifs()
@@ -348,10 +390,10 @@ class DefaultExpressionPanelPresenter(
                         }
                     }
                 }
-                is PanelEvent.SendGif -> sendGif(event.item, event.caption)
+                is PanelEvent.SendGif -> sendGif(event.item, event.caption, composer.inReplyToEventId)
                 PanelEvent.CreateSticker -> imagePicker.launch()
-                is PanelEvent.SetCutOut -> updateEditor { it.copy(isCutOutOn = event.isOn && it.cutOut != null) }
-                is PanelEvent.UpdateStickerText -> updateEditor { it.copy(text = EditorGeometry.limitText(event.text)) }
+                is PanelEvent.SetCutOut -> updateEditor(editorId) { it.copy(isCutOutOn = event.isOn && it.cutOut != null) }
+                is PanelEvent.UpdateStickerText -> updateEditor(editorId) { it.copy(text = EditorGeometry.limitText(event.text)) }
                 is PanelEvent.SaveCreatedSticker -> saveCreatedSticker(event.frame, event.send)
                 PanelEvent.DismissOverlay -> {
                     if (overlay is ExpressionOverlay.Editor) coroutineScope.launch { panelStore.setEditorNoteShown() }
@@ -385,7 +427,7 @@ class DefaultExpressionPanelPresenter(
                 ExpressionPanelEvent.Close -> isOpen = false
                 is ExpressionPanelEvent.ShowTimelineSticker -> {
                     overlay = ExpressionOverlay.TimelineSticker(event.image, packName = packs.packNameOf(event.image.url))
-                    if (!hasOpened) {
+                    if (!hasLoadedPacks) {
                         coroutineScope.launch {
                             loadPacks()
                             (overlay as? ExpressionOverlay.TimelineSticker)?.let { current ->
@@ -408,8 +450,8 @@ class DefaultExpressionPanelPresenter(
             isOpen = isEnabled && isOpen,
             tab = shownTab,
             showsGifs = showsGifs,
-            stickerQuery = stickerQuery,
-            gifQuery = gifQuery,
+            stickerSearch = stickerSearch,
+            gifSearch = gifSearch,
             emojiPickerState = emojiPickerState,
             stickerSections = if (isEnabled) sections else persistentListOf(),
             sendingStickerUrls = sendingStickerUrls.toImmutableSet(),
@@ -424,6 +466,10 @@ class DefaultExpressionPanelPresenter(
         )
     }
 
+    private suspend fun StickerLibrarySetting.deleteByUrl(url: String) {
+        library.value.stickers.firstOrNull { it.image.url == url }?.let { delete(it.shortcode) }
+    }
+
     private fun List<StickerPack>.packNameOf(url: String): String? = firstOrNull { pack -> pack.stickers.any { it.image.url == url } }?.displayName
 
     private fun PanelEvent.needsGifs(): Boolean = when (this) {
@@ -434,7 +480,6 @@ class DefaultExpressionPanelPresenter(
         is PanelEvent.OpenGif,
         is PanelEvent.ToggleGifFavourite,
         is PanelEvent.SendGif -> true
-        is PanelEvent.UpdateQuery,
         is PanelEvent.InsertEmoji,
         is PanelEvent.SendSticker,
         is PanelEvent.ShowStickerActions,

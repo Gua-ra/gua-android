@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TimelineItemEventRowStickerTest : RobolectricTestParameter() {
     @Test
-    fun `the sender name is clear of the sticker and of the avatar`(
+    fun `the sender name does not overlap the sticker or the avatar`(
         @TestParameter("1.0", "1.3", "2.0") fontScale: Float,
         @TestParameter isOverWallpaper: Boolean,
         @TestParameter layoutDirection: LayoutDirection,

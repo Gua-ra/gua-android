@@ -5,12 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// Checks the generated .agsl files without an Android device, in two passes:
-// 1. A lint against the AGSL (SkSL runtime effect, GLSL ES 1.00 subset) rules: globals, main()
-//    signature, ES2 built-ins only, declare-before-use, loop shape, reserved words, swizzles.
-// 2. Each file compiled as GLSL ES 1.00 behind a few type #defines and rendered in headless Chromium
-//    for every golden case, which type-checks the code and proves the port (y flip, fragCoord
-//    threading) still draws the goldens. check-agsl-device.mjs runs the files through Android's own SkSL.
+// Lints the generated .agsl files, then renders them as GLSL ES 1.00 in Chromium and compares with the goldens.
 // Usage: node tools/wallpapers/shaders/check-agsl.mjs [--agsl <folder>] [--goldens <folder>] [--playwright <dir>] [--lint-only true]
 
 import fs from 'node:fs';
@@ -30,7 +25,7 @@ const TYPES = new Set([
 const CHILD_SHADER = 'u_plate';
 const UNIFORM_TYPES = new Set(['float', 'float2', 'float3', 'float4', 'half', 'half2', 'half3', 'half4', 'float2x2', 'float3x3', 'float4x4']);
 const KEYWORDS = new Set(['if', 'else', 'for', 'return', 'break', 'continue', 'const', 'in', 'out', 'inout', 'uniform', 'true', 'false']);
-// Built-ins available to runtime effects (ES2 level; ES3-only ones such as round or trunc are not).
+// AGSL has no GLSL ES 3.00 built-ins.
 const BUILTINS = new Set([
   'radians', 'degrees', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'pow', 'exp', 'log', 'exp2', 'log2',
   'sqrt', 'inversesqrt', 'abs', 'sign', 'floor', 'ceil', 'fract', 'mod', 'min', 'max', 'clamp', 'saturate',
@@ -38,7 +33,6 @@ const BUILTINS = new Set([
   'refract', 'matrixCompMult', 'lessThan', 'lessThanEqual', 'greaterThan', 'greaterThanEqual', 'equal',
   'notEqual', 'any', 'all', 'not', 'unpremul', 'toLinearSrgb', 'fromLinearSrgb',
 ]);
-// GLSL and SkSL reserved words that are not usable as identifiers.
 const RESERVED = new Set([
   'attribute', 'varying', 'precision', 'invariant', 'asm', 'class', 'union', 'enum', 'typedef', 'template',
   'this', 'packed', 'goto', 'switch', 'default', 'case', 'inline', 'noinline', 'volatile', 'public', 'static',
@@ -93,7 +87,6 @@ export function lintAgsl(src) {
       i += 4;
       continue;
     }
-    // Function definition: type name ( params ) { body }
     const [ret, name, open] = [peek(0), peek(1), peek(2)];
     if (!TYPES.has(ret.v) || name.t !== 'id' || open.v !== '(') {
       err(t0, `only uniforms and functions may appear at the top level (found ${t0.v})`);
@@ -112,7 +105,7 @@ export function lintAgsl(src) {
       else params.push(rest[1].v);
     }
     i++;
-    if (peek().v !== '{') { err(name, `${name.v}: prototypes are not used here`); break; }
+    if (peek().v !== '{') { err(name, `${name.v}: function prototypes are not supported`); break; }
     const bodyStart = i;
     let depth = 0;
     for (; i < toks.length; i++) {
@@ -132,7 +125,6 @@ export function lintAgsl(src) {
 }
 
 function lintBody(fn, params, body, uniforms, functions, err) {
-  // Scopes: each { opens one; a for header's declarations live in the loop's scope.
   const scopes = [new Set(params)];
   const declared = (v) => scopes.some((s) => s.has(v));
   for (let k = 0; k < body.length; k++) {
@@ -154,7 +146,6 @@ function lintBody(fn, params, body, uniforms, functions, err) {
       if (!m) err(tok, `${fn.v}: loop header "${h}" is not of the form for(int i=K;i<N;i++) with constants`);
       else {
         scopes.push(new Set([m[1]]));
-        // The loop body must not assign the index.
         const after = body.slice(j);
         let depth = 0;
         for (let a = 0; a < after.length; a++) {
@@ -162,7 +153,6 @@ function lintBody(fn, params, body, uniforms, functions, err) {
           if (after[a].v === '}' && --depth === 0) break;
           if (after[a].v === m[1] && after[a + 1] && /^(=|\+=|-=|\*=|\/=|\+\+|--)$/.test(after[a + 1].v)) err(after[a], `${fn.v}: loop index ${m[1]} is modified`);
         }
-        // Pop the loop scope with the body's closing brace.
         let d = 0;
         for (let a = j; a < body.length; a++) {
           if (body[a].v === '{') d++;
@@ -180,7 +170,6 @@ function lintBody(fn, params, body, uniforms, functions, err) {
       continue;
     }
     if (TYPES.has(tok.v)) {
-      // Declarations: type name [= ...] {, name [= ...]} ;
       if (next && next.t === 'id' && !(prev && prev.v === '(' && body[k + 2] && body[k + 2].v === ')')) {
         let a = k + 1;
         let depth = 0;
@@ -224,8 +213,7 @@ function lintBody(fn, params, body, uniforms, functions, err) {
   }
 }
 
-// AGSL types spelled as GLSL ES 1.00, and AGSL's main(fragCoord) driven from gl_FragCoord the way
-// Android passes it (pixel centres, origin top-left).
+/** Flips y because fragCoord has a top-left origin and gl_FragCoord a bottom-left origin. */
 export function agslAsGlsl(source) {
   const src = source
     .replace('uniform shader u_plate;', 'uniform sampler2D u_plate;')

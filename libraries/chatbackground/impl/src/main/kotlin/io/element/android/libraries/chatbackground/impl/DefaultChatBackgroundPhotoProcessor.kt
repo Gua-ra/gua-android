@@ -32,7 +32,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Writes only decoded pixels, so no EXIF, GPS or other metadata from the original file reaches the upload. */
+/** Re-encodes the decoded pixels, which removes EXIF, GPS and other metadata. */
 @ContributesBinding(AppScope::class)
 class DefaultChatBackgroundPhotoProcessor(
     @ApplicationContext private val context: Context,
@@ -52,8 +52,8 @@ class DefaultChatBackgroundPhotoProcessor(
         val bitmap = try {
             decodeUpright(uri, orientation, maxEdge)
         } catch (e: OutOfMemoryError) {
-            // runCatchingExceptions lets Errors through, so a photo too large for memory would crash the app.
-            throw IllegalStateException("Not a decodable image", e)
+            // runCatchingExceptions does not catch Errors. Rethrow as an exception to prevent a crash on very large photos.
+            throw IllegalStateException("Not enough memory to decode the photo", e)
         }
         val data = ByteArrayOutputStream().use { output ->
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) { "JPEG encoding failed" }

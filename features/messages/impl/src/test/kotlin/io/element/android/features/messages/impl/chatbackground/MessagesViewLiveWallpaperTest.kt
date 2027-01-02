@@ -45,7 +45,7 @@ import org.junit.Test
 
 class MessagesViewLiveWallpaperTest : RobolectricTest() {
     @Test
-    fun `the timeline's wallpaper is covered by a sheet over it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `marks the wallpaper as covered when a bottom sheet is open`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(
             aMessagesState(
                 chatTheme = ChatArtwork.Silk.theme,
@@ -57,14 +57,14 @@ class MessagesViewLiveWallpaperTest : RobolectricTest() {
     }
 
     @Test
-    fun `the timeline's wallpaper is covered while the top bar and the composer leave no room for the chat`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `marks the wallpaper as covered when the top bar and composer leave no height for the timeline`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aMessagesState(chatTheme = ChatArtwork.GlassDrops.theme), modifier = Modifier.height(100.dp))
         onNode(SemanticsMatcher.keyIsDefined(LiveWallpaperCuesKey))
             .assert(SemanticsMatcher.expectValue(LiveWallpaperCuesKey, LiveWallpaperCues(isCovered = true)))
     }
 
     @Test
-    fun `the timeline's wallpaper is covered while the expression panel takes the chat's whole height`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `marks the wallpaper as covered when the expression panel leaves no height for the timeline`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(
             aMessagesState(chatTheme = ChatArtwork.GlassDrops.theme).copy(expressionPanelState = anExpressionPanelState(isOpen = true)),
             expressionPanelRenderer = TallPanelRenderer,
@@ -74,7 +74,7 @@ class MessagesViewLiveWallpaperTest : RobolectricTest() {
     }
 
     @Test
-    fun `live wallpapers are hidden while the overlay shows a screen over the chat`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `hides live wallpapers while an overlay is shown`() = runAndroidComposeUiTest<ComponentActivity> {
         val overlay = Overlay<String>(savedStateMap = null)
         var isHidden: Boolean? = null
         setContent {
@@ -94,7 +94,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
     expressionPanelRenderer: ExpressionPanelRenderer = NoOpExpressionPanelRenderer,
 ) {
     setSafeContent {
-        // The rich text editor cannot run here.
+        // The rich text editor does not run under Robolectric.
         CompositionLocalProvider(LocalInspectionMode provides true) {
             MessagesView(
                 state = state,
@@ -118,7 +118,6 @@ private fun AndroidComposeUiTest<ComponentActivity>.setMessagesView(
     }
 }
 
-/** An open panel taller than the screen, as the expanded or searching panel is once the composer reaches the top bar. */
 private object TallPanelRenderer : ExpressionPanelRenderer {
     @Composable
     override fun ToggleButton(state: ExpressionPanelState, onClick: () -> Unit) = Unit

@@ -12,10 +12,10 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.util.UUID
 
-/** Shows only while the account data's wallpaper identity is still [basis]. */
+/** Valid only while the wallpaper identity in account data equals [basis]. */
 @Serializable
 data class LocalDefaultPhoto(
-    /** Unique per photo, so an image cache keyed by URL never shows an older one. */
+    /** Unique per photo, because image caches are keyed by URL. */
     @SerialName("file") val fileName: String,
     @SerialName("w") val width: Int,
     @SerialName("h") val height: Int,
@@ -27,15 +27,14 @@ data class LocalDefaultPhoto(
     @SerialName("basis") val basis: String,
 )
 
-/** In the session directory, so signing out deletes the photos. */
 internal class LocalDefaultPhotoFiles(private val sessionDirectory: File) {
     private val directory = File(sessionDirectory, "chat-theme-default-photo")
 
     fun file(fileName: String) = File(directory, fileName)
 
-    /** Fails once the session directory is gone, so a write racing a sign-out never creates it again. */
+    /** Fails after sign-out, because the deleted session directory must not be recreated. */
     fun write(data: ByteArray): String {
-        check(sessionDirectory.isDirectory) { "The session directory is gone" }
+        check(sessionDirectory.isDirectory) { "The session directory does not exist" }
         directory.mkdir()
         val fileName = "${UUID.randomUUID()}.jpg"
         file(fileName).writeBytes(data)

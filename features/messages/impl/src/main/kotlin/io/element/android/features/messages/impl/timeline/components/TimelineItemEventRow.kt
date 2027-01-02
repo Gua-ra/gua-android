@@ -77,6 +77,7 @@ import io.element.android.features.messages.impl.messagemenu.messageMenuBubble
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
+import io.element.android.features.messages.impl.timeline.actions.messageActions
 import io.element.android.features.messages.impl.timeline.components.event.TimelineItemEventContentView
 import io.element.android.features.messages.impl.timeline.components.receipt.ReadReceiptViewState
 import io.element.android.features.messages.impl.timeline.components.receipt.TimelineItemReadReceiptView
@@ -100,6 +101,7 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.ensureActiveLiveLocation
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.mustBeProtected
+import io.element.android.features.messages.impl.timeline.servicecards.serviceCard
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleReplyColor
 import io.element.android.libraries.designsystem.chatbackground.LocalIsInIncomingBubble
@@ -171,7 +173,7 @@ val SENDER_AVATAR_BORDER_WIDTH = 3.dp
 
 private val BUBBLE_INCOMING_OFFSET = 16.dp
 
-// GUA FORK: keeps the bubble, which the negative margin moves up, clear of the sender name or its capsule.
+/** GUA FORK: compensates for the bubble's negative top margin. */
 private val SENDER_NAME_BOTTOM_PADDING = 3.dp - NEGATIVE_MARGIN_FOR_BUBBLE
 
 /** Shared instance so that rows which never slide keep comparing equal, and keep skipping. */
@@ -217,6 +219,7 @@ fun TimelineItemEventRow(
             eventSink = eventSink,
             modifier = contentModifier,
             onContentLayoutChange = onContentLayoutChange,
+            hideActionsFromAccessibility = selectionData.isSelectionModeActive && selectionData.canBeSelected,
         )
     },
 ) {
@@ -760,7 +763,7 @@ private fun MessageSenderInformation(
     ) {
         Avatar(
             modifier = Modifier
-                // GUA FORK: a name taller than the avatar grows upwards, so the avatar stays in the corner cut out of the bubble.
+                // GUA FORK: keeps the avatar in the bubble's cut-out when the name is taller than the avatar.
                 .align(Alignment.Bottom)
                 .testTag(TestTags.timelineItemSenderAvatar)
                 .clip(CircleShape)
@@ -943,7 +946,6 @@ private fun MessageEventBubbleContent(
                 ThreadDecoration(
                     modifier = Modifier
                         .padding(top = 8.dp, start = 12.dp, end = 12.dp)
-                        // A sticker has no bubble, so over a chat background the label needs its own.
                         .then(if (event.content is TimelineItemStickerContent) Modifier.legibilityCapsule() else Modifier)
                 )
             }
@@ -1031,6 +1033,8 @@ private fun MessageEventBubbleContent(
     val timestampPosition = if (needsInvalidContentLayout) {
         // The invalid content view will be displayed in all these cases, independent of the event content
         TimestampPosition.Aligned
+    } else if (event.content.messageActions.isNotEmpty() || event.content.serviceCard != null) {
+        TimestampPosition.Below
     } else {
         when (val content = event.content) {
             is TimelineItemImageContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Overlay
@@ -1060,7 +1064,7 @@ private fun MessageEventBubbleContent(
             is TimelineItemAttachmentsContent -> ContentPadding.CaptionedMedia
             is TimelineItemStickerContent,
             is TimelineItemLocationContent -> ContentPadding.Media
-            else -> ContentPadding.Textual
+            else -> if (event.content.serviceCard != null) ContentPadding.CaptionedMedia else ContentPadding.Textual
         }
     }
     CommonLayout(

@@ -8,6 +8,7 @@
 package io.element.android.features.expressions.impl.panel
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import io.element.android.features.expressions.api.gif.GifItem
 import io.element.android.features.expressions.api.sticker.StickerImage
@@ -51,7 +52,7 @@ sealed interface ExpressionOverlay {
 
     data class GifPreview(val item: GifItem, val isSending: Boolean) : ExpressionOverlay
 
-    data class Editor(val editor: StickerEditorState) : ExpressionOverlay
+    data class Editor(val id: Int, val editor: StickerEditorState) : ExpressionOverlay
 
     data class TimelineSticker(val image: StickerImage, val packName: String?) : ExpressionOverlay
 }
@@ -63,6 +64,7 @@ data class StickerEditorState(
     val text: String,
     val isSaving: Boolean,
     val showsNote: Boolean,
+    @StringRes val errorResId: Int?,
 ) {
     val shownPicture: Bitmap? get() = if (isCutOutOn) cutOut ?: picture else picture
 }

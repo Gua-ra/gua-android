@@ -9,16 +9,20 @@
 package io.element.android.libraries.matrix.impl.notification
 
 import io.element.android.libraries.core.bool.orFalse
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.exception.NotificationResolverException
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationData
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.services.toolbox.api.systemclock.SystemClock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.matrix.rustcomponents.sdk.NotificationEvent
 import org.matrix.rustcomponents.sdk.NotificationItem
 import org.matrix.rustcomponents.sdk.use
@@ -53,7 +57,10 @@ class NotificationMapper(
                     isEncrypted = item.roomInfo.isEncrypted.orFalse(),
                     isNoisy = item.isNoisy.orFalse(),
                     timestamp = timestamp,
-                    content = notificationContentMapper.map(item.event).getOrThrow(),
+                    content = notificationContentMapper.map(item.event).getOrElse { error ->
+                        // GUA FORK: the SDK cannot map state events of unknown types. Filter them out instead of reporting an error.
+                        throw if (isStateEvent(item.rawEvent)) NotificationResolverException.EventFilteredOut else error
+                    },
                     hasMention = item.hasMention.orFalse(),
                     roomJoinRule = item.roomInfo.joinRule?.map(),
                 )
@@ -74,6 +81,11 @@ class NotificationContentMapper {
                 )
             )
         }
+}
+
+private fun isStateEvent(rawEvent: String): Boolean {
+    val event = tryOrNull { Json.parseToJsonElement(rawEvent) } as? JsonObject
+    return event != null && "state_key" in event
 }
 
 private fun NotificationItem.timestamp(): Long? {

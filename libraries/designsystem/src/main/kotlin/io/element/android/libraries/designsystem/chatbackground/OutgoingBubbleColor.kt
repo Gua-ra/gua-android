@@ -10,5 +10,4 @@ package io.element.android.libraries.designsystem.chatbackground
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** Null keeps the stock outgoing bubble. */
 val LocalOutgoingBubbleColor = staticCompositionLocalOf<Color?> { null }

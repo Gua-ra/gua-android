@@ -281,30 +281,29 @@ class TimelineViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `with media previews off, an image you sent shows without a Show button`() =
+    fun `an outgoing image has no Show button when media previews are disabled`() =
         assertShowButton(aTimelineItemImageContent(), isMine = true, shown = false)
 
     @Test
-    fun `with media previews off, a sticker you sent shows without a Show button`() =
+    fun `an outgoing sticker has no Show button when media previews are disabled`() =
         assertShowButton(aTimelineItemStickerContent(), isMine = true, shown = false)
 
     @Test
-    fun `with media previews off, a video you sent shows without a Show button`() =
+    fun `an outgoing video has no Show button when media previews are disabled`() =
         assertShowButton(aTimelineItemVideoContent(), isMine = true, shown = false)
 
     @Test
-    fun `with media previews off, an image from someone else stays behind a Show button`() =
+    fun `an incoming image has a Show button when media previews are disabled`() =
         assertShowButton(aTimelineItemImageContent(), isMine = false, shown = true)
 
     @Test
-    fun `with media previews off, a sticker from someone else stays behind a Show button`() =
+    fun `an incoming sticker has a Show button when media previews are disabled`() =
         assertShowButton(aTimelineItemStickerContent(), isMine = false, shown = true)
 
     @Test
-    fun `with media previews off, a video from someone else stays behind a Show button`() =
+    fun `an incoming video has a Show button when media previews are disabled`() =
         assertShowButton(aTimelineItemVideoContent(), isMine = false, shown = true)
 
-    // One event per test: a taller item first would push the others off Robolectric's small screen.
     private fun assertShowButton(content: TimelineItemEventContent, isMine: Boolean, shown: Boolean) = runAndroidComposeUiTest {
         setTimelineView(
             state = aTimelineState(timelineItems = persistentListOf(aTimelineItemEvent(isMine = isMine, content = content))),

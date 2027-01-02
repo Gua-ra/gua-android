@@ -39,11 +39,6 @@ internal val ACCOUNT_DATA_REFRESH_INTERVAL = 5.seconds
 internal val ACCOUNT_DATA_ECHO_TIMEOUT = 30.seconds
 internal val ACCOUNT_DATA_SYNC_TIMEOUT = 10.seconds
 
-/**
- * One global account data event, kept as its raw JSON so edits keep what this version does not know.
- * It is read like `global.gua.chat_theme`: from the cache, then the store at start and after syncs,
- * with optimistic edits that roll back when the write fails.
- */
 internal class AccountDataDocument(
     private val eventType: String,
     private val matrixClient: MatrixClient,
@@ -65,11 +60,14 @@ internal class AccountDataDocument(
     private var latestRead = 0L
     private var hasSkippedRead = false
 
-    /** The contents the server accepted, oldest first, until the store has caught up with them. */
+    /** Writes accepted by the homeserver but not yet returned by the local store, oldest first. */
     private var recentWrites = emptyList<JsonObject>()
     private var isNewestWriteEchoed = false
 
-    /** What the store held besides this device's writes while they were pending. */
+    /**
+     * Store contents observed before the latest write was echoed.
+     * If the latest write equals one of them, a matching read does not confirm the echo.
+     */
     private var otherContents = emptyList<JsonObject>()
     private var restartedSinceWrite = false
     private var isEchoOverdue = false
@@ -90,7 +88,7 @@ internal class AccountDataDocument(
             refresh(isAfterSync = false)
         }
         val roomListService = matrixClient.roomListService
-        // The SDK cannot observe a custom account data type, so the local store is read again after syncs.
+        // The SDK cannot observe custom account data types. Read the local store again after each sync.
         val refreshRequests = Channel<Unit>(Channel.CONFLATED)
         merge(
             roomListService.syncUpdates,
@@ -100,7 +98,7 @@ internal class AccountDataDocument(
                 .map { },
         )
             .onEach {
-                // Noted here because the refresh can run seconds later, when an older sync would pass for a newer one.
+                // Record the sync on receipt. The refresh is throttled and may run after the echo timeout even if the sync preceded it.
                 synchronized(lock) { if (isEchoOverdue) hasSyncedSinceOverdue = true }
                 refreshRequests.trySend(Unit)
             }
@@ -114,20 +112,18 @@ internal class AccountDataDocument(
     }
 
     /**
-     * Shows the edit at once; a failed write puts the stored content back. [edit] may throw to refuse,
-     * or return the content it was given to leave it as it is.
-     * A write replaces the whole event, so the edit starts from the store and not from the last refresh,
-     * and waits for the store to hold what other devices changed while this one was offline.
+     * Applies [edit] to synced content. An account data write replaces the whole event, including changes from other devices.
+     * [edit] may throw to abort, or return its argument to skip the write.
      */
     suspend fun update(edit: (JsonObject) -> JsonObject): Result<Unit> {
-        // Takes its place in line before anything suspends: edits that wait for the same sync resume together.
-        // In the session's scope, because the screen that asked can close during the wait.
+        // Chain the edit before suspending. Edits waiting for the same sync would otherwise resume in an undefined order.
+        // Use the session scope, because the screen may close while waiting.
         val startedWrite = synchronized(lock) {
             val previousEdit = lastEdit
             sessionCoroutineScope.async {
                 val isSynced = waitForSync()
                 previousEdit?.join()
-                // The connection can have been lost while the previous edit waited for a write.
+                // Recheck, because sync may stop while the previous edit is pending.
                 if (isSynced && isRoomListSynced()) startWrite(edit) else Result.failure(notSynced())
             }.also { lastEdit = it }
         }
@@ -136,7 +132,7 @@ internal class AccountDataDocument(
 
     private fun isRoomListSynced() = matrixClient.roomListService.state.value == RoomListService.State.Running
 
-    private fun notSynced() = IllegalStateException("Not synced, so $eventType may be out of date")
+    private fun notSynced() = IllegalStateException("The room list is not synced; $eventType may be outdated")
 
     private suspend fun waitForSync(): Boolean = withTimeoutOrNull(ACCOUNT_DATA_SYNC_TIMEOUT) {
         matrixClient.roomListService.state.first { it == RoomListService.State.Running }
@@ -146,23 +142,22 @@ internal class AccountDataDocument(
         while (true) {
             refresh(isAfterSync = false).onFailure { return Result.failure(it) }
             val pendingWrite = synchronized(lock) {
-                // A write that failed since the read was skipped leaves older content behind, so the store is read again.
+                // After a skipped read and a failed write, the content may be outdated. Refresh it before applying the edit.
                 if (hasSkippedRead && writesInFlight == 0) return@synchronized null
                 val content = runCatchingExceptions { edit(state.value) }.getOrElse { return Result.failure(it) }
                 if (content !== state.value) return Result.success(enqueueWrite(content))
                 if (writesInFlight == 0) return Result.success(CompletableDeferred(Result.success(Unit)))
                 lastWrite
             }
-            // What makes the edit unnecessary is only shown so far, and goes away if its write fails.
+            // The edit is a no-op on the optimistic content. Re-evaluate it after the pending write, which may fail.
             if (pendingWrite != null) {
                 pendingWrite.join()
-                // That write can have failed because the connection was lost.
                 if (!waitForSync()) return Result.failure(notSynced())
             }
         }
     }
 
-    /** Called with the lock held: the last write to reach the server must be the newest edit. */
+    /** Callers must hold [lock]. Writes are serialized to ensure that the newest edit reaches the homeserver last. */
     private fun enqueueWrite(content: JsonObject): Deferred<Result<Unit>> {
         val request = ++requestCount
         writesInFlight++
@@ -177,7 +172,7 @@ internal class AccountDataDocument(
 
     private suspend fun write(content: JsonObject, request: Long): Result<Unit> {
         val json = content.toString()
-        // Clearing writes {}: MSC3391 deletion is off on Gua's servers.
+        // MSC3391 account data deletion is disabled on Gua servers. `{}` clears the content.
         val result = matrixClient.setAccountData(eventType, json)
         val mustReadAgain = synchronized(lock) {
             writesInFlight--
@@ -209,24 +204,24 @@ internal class AccountDataDocument(
     }
 
     private suspend fun refresh(isAfterSync: Boolean): Result<Unit> {
-        // Both taken before the read: a sync or a write that lands during it may not be in what it returns.
+        // Capture the sync and write state before the read. The result may not include a sync or write that completes during the read.
         val (read, settledWrites) = synchronized(lock) {
             val hasRestarted = restartedSinceWrite && isRoomListSynced()
             ++readCount to recentWrites.takeIf { hasSyncedSinceOverdue || hasRestarted }
         }
         val json = matrixClient.getAccountData(eventType).getOrElse { return Result.failure(it) }
-        // Before a sync the store may have been cleared, so only a stored value replaces the cached one.
+        // Without a preceding sync, a missing value may be caused by a cleared store. Keep the cached value.
         val stored = if (json == null && !isAfterSync) null else parseJsonObject(json)
         if (applyStored(stored, read, settledWrites)) cache.save(eventType, stored.toString())
         return Result.success(Unit)
     }
 
     /**
-     * Reads can be stale until this device's writes are echoed back or the room list restarts.
-     * The echo never shows when another device writes before the next read, so a sync settles it after a while.
+     * Ignores reads until the store returns the writes of this device.
+     * If a write from another device replaces the echo, a sync restart or a sync after the echo timeout ends the wait.
      */
     private fun applyStored(value: JsonObject?, read: Long, settledWrites: List<JsonObject>?): Boolean = synchronized(lock) {
-        // Edits and refreshes read on their own, so an older read can finish last.
+        // Reads run concurrently and may complete out of order.
         if (read <= latestRead) return false
         latestRead = read
         if (value != null && value != state.value) otherContents = otherContents + value
@@ -238,7 +233,7 @@ internal class AccountDataDocument(
         if (value == null) return false
         val hasCaughtUp = when {
             recentWrites.isEmpty() || settledWrites === recentWrites -> true
-            // Undoing an edit writes earlier content again, so this may not be the echo yet, and the edit itself may still follow.
+            // If the edit restored earlier content, the store may still hold the old copy. A match does not confirm the echo in that case.
             value == recentWrites.last() -> value !in otherContents && value !in recentWrites.dropLast(1)
             isNewestWriteEchoed && value !in recentWrites -> true
             else -> return false

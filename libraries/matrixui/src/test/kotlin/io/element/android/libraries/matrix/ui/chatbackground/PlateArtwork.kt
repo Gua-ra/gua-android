@@ -29,17 +29,13 @@ private const val TEST_SHADER = "test-plate.agsl"
 internal const val LIGHT_PLATE = "test-plate-light.png"
 internal const val DARK_PLATE = "test-plate-dark.png"
 
-/** The light test plate's quadrants, then the colour of the whole dark one. */
 internal val LIGHT_TOP_LEFT = Color.rgb(200, 40, 40)
 internal val LIGHT_TOP_RIGHT = Color.rgb(40, 200, 40)
 internal val LIGHT_BOTTOM_LEFT = Color.rgb(40, 40, 200)
 internal val LIGHT_BOTTOM_RIGHT = Color.rgb(200, 200, 40)
 internal val DARK = Color.rgb(90, 0, 90)
 
-/**
- * A static artwork stands in, with a test shader and pictures of known colours. Its shader stays compiled for the other tests of the
- * session, so none of them may expect this artwork to have none.
- */
+/** The compiled shader remains in the process-wide cache. Other tests must not assume that [ChatArtwork.Knit] has no shader. */
 internal fun mockPlateArtwork(): ChatArtwork = ChatArtwork.Knit.also { artwork ->
     mockkObject(artwork)
     every { artwork.isLive } returns true
@@ -63,7 +59,6 @@ internal fun withPlateArtwork(block: suspend TestScope.(ChatArtwork) -> Unit) = 
     }
 }
 
-/** What the shader draws over [frame] on a canvas of [size]. */
 internal fun LiveWallpaperShader.drawn(
     plate: LiveWallpaperPlate?,
     size: IntSize = IntSize(40, 80),
@@ -78,7 +73,7 @@ internal fun LiveWallpaperShader.drawn(
     return bitmap
 }
 
-/** A canvas over a bitmap refuses a RuntimeShader unless this hidden switch is on. */
+/** Software canvases reject a RuntimeShader unless this hidden API enables hardware features. */
 private fun Canvas.allowingShaders() = apply {
     Canvas::class.java.getMethod("setHwFeaturesInSwModeEnabled", Boolean::class.javaPrimitiveType).invoke(this, true)
 }

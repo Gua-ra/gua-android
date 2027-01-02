@@ -22,7 +22,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.seconds
 
-/** ML Kit subject segmentation. Its model downloads on first use, and until then every cut-out fails. */
+/** ML Kit downloads the model on first use. Calls fail until the download completes. */
 @Inject
 class MlKitSubjectCutout : SubjectCutout {
     override suspend fun cutOut(image: Bitmap): Bitmap? {
@@ -34,7 +34,7 @@ class MlKitSubjectCutout : SubjectCutout {
         return try {
             withTimeoutOrNull(TIMEOUT) {
                 runCatchingExceptions { segmenter.process(InputImage.fromBitmap(image, 0)).await().foregroundBitmap }
-                    .onFailure { Timber.w(it, "No subject cut-out") }
+                    .onFailure { Timber.w(it, "Subject segmentation failed") }
                     .getOrNull()
             }
         } finally {

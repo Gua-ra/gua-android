@@ -67,6 +67,25 @@ jobs:
           node --test .github/workflows/scripts/publish-play-gate.test.mjs .github/workflows/scripts/publish-firebase-app-distribution.test.mjs
           node --test tools/licensed-assets/stage.test.mjs tools/licensed-assets/check-tree.test.mjs tools/licensed-assets/check-apk.test.mjs tools/wallpapers/*.test.mjs
 
+  # Skipped where the GUA_FORBIDDEN_IDENTIFIERS secret is unavailable: in forks of this repository and for pull requests from
+  # forks and bots. The push run after a merge covers the changes of those pull requests.
+  # Do not run build or test code in this job, because it could read the secret.
+  private-identifiers:
+    name: Private identifiers
+    if: >-
+      github.repository == 'Gua-ra/gua-android' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Check tracked files
+        run: ./tools/scripts/check-private-identifiers.sh
+        env:
+          GUA_FORBIDDEN_IDENTIFIERS: ${{ secrets.GUA_FORBIDDEN_IDENTIFIERS }}
+
   # --- 2. Build the primary fork artifact. ----------------------------------
   build:
     name: Assemble Gplay debug APK
@@ -88,8 +107,8 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
       - name: Assemble Gplay debug APK
         run: ./gradlew :app:assembleGplayDebug $CI_GRADLE_ARG_PROPERTIES
-      # The APK below is a public artifact, so it must not hold licensed artwork.
-      - name: Check the APKs hold no licensed artwork
+      # The debug APK is uploaded as a public workflow artifact.
+      - name: Check that the APKs contain no licensed artwork
         run: node tools/licensed-assets/check-apk.mjs app/build/outputs/apk/gplay/debug/*.apk
       - name: Upload debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

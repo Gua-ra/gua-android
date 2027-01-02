@@ -14,10 +14,7 @@ import java.io.IOException
 
 class GifHostRefusedException(url: HttpUrl) : IOException("Refused a GIF request to ${url.host}")
 
-/**
- * Lets requests reach only the provider's hosts over HTTPS on 443, and follows redirects itself so a
- * redirect cannot lead anywhere else. The client must not follow redirects on its own.
- */
+/** Follows redirects manually and checks each hop against the allowlist. Automatic redirects must be disabled in the OkHttp client. */
 class GifHostAllowlist(
     private val isAllowed: (HttpUrl) -> Boolean = ::isKlipyUrl,
 ) : Interceptor {
@@ -28,7 +25,7 @@ class GifHostAllowlist(
             val response = chain.proceed(request)
             val location = response.header("Location")?.takeIf { response.isRedirect } ?: return response
             response.close()
-            val next = request.url.resolve(location) ?: throw IOException("Unreadable redirect")
+            val next = request.url.resolve(location) ?: throw IOException("Invalid redirect location")
             request = request.newBuilder().url(next).build()
         }
         throw IOException("Too many redirects")

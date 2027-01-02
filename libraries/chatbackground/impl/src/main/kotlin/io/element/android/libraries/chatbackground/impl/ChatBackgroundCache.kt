@@ -7,7 +7,7 @@
 
 package io.element.android.libraries.chatbackground.impl
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.zacsweers.metro.ContributesBinding
@@ -18,6 +18,7 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.preferences.api.store.SessionDataStores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -27,29 +28,28 @@ import java.io.File
 interface ChatBackgroundCache {
     suspend fun load(): Map<RoomId, StoredChatBackground>
 
-    /** Stores [stored] as the most recently used entry. */
     suspend fun save(roomId: RoomId, stored: StoredChatBackground)
 
     suspend fun loadDefaultTheme(): String?
 
     suspend fun saveDefaultTheme(contentJson: String)
 
-    /** A failure is a record that could not be read, which may still name a photo in use. */
+    /** Fails if the record cannot be read. Callers must then keep all photo files, because one may still be in use. */
     suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?>
 
-    suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto?): Result<Unit>
+    suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto): Result<Unit>
+
+    suspend fun forgetDefaultPhoto(fileName: String)
 }
 
-// Lives in the session directory, so signing out deletes it.
 @SingleIn(SessionScope::class)
 @ContributesBinding(SessionScope::class)
 class DataStoreChatBackgroundCache(
     matrixClient: MatrixClient,
+    sessionDataStores: SessionDataStores,
     @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
 ) : ChatBackgroundCache {
-    private val store = PreferenceDataStoreFactory.create(scope = sessionCoroutineScope) {
-        File(matrixClient.sessionPaths.fileDirectory, "chat-backgrounds.preferences_pb")
-    }
+    private val store = sessionDataStores.get(File(matrixClient.sessionPaths.fileDirectory, "chat-backgrounds.preferences_pb"), sessionCoroutineScope)
     private val entriesKey = stringPreferencesKey("entries")
     private val defaultThemeKey = stringPreferencesKey("default_theme")
     private val defaultPhotoKey = stringPreferencesKey("default_photo")
@@ -76,19 +76,19 @@ class DataStoreChatBackgroundCache(
         tryOrNull { store.edit { it[defaultThemeKey] = contentJson } }
     }
 
-    override suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?> = runCatchingExceptions {
-        store.data.first()[defaultPhotoKey]?.let { Json.decodeFromString<LocalDefaultPhoto>(it) }
+    override suspend fun loadDefaultPhoto(): Result<LocalDefaultPhoto?> = runCatchingExceptions { store.data.first().defaultPhoto() }
+
+    override suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto): Result<Unit> = runCatchingExceptions {
+        store.edit { it[defaultPhotoKey] = Json.encodeToString(photo) }
+    }.map { }
+
+    override suspend fun forgetDefaultPhoto(fileName: String) {
+        tryOrNull {
+            store.edit { if (it.defaultPhoto()?.fileName == fileName) it.remove(defaultPhotoKey) }
+        }
     }
 
-    override suspend fun saveDefaultPhoto(photo: LocalDefaultPhoto?): Result<Unit> = runCatchingExceptions {
-        store.edit { preferences ->
-            if (photo == null) {
-                preferences.remove(defaultPhotoKey)
-            } else {
-                preferences[defaultPhotoKey] = Json.encodeToString(photo)
-            }
-        }
-    }.map { }
+    private fun Preferences.defaultPhoto(): LocalDefaultPhoto? = this[defaultPhotoKey]?.let { Json.decodeFromString<LocalDefaultPhoto>(it) }
 
     private companion object {
         const val MAX_ROOMS = 500

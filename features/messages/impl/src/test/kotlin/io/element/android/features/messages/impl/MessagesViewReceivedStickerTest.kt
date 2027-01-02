@@ -65,7 +65,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     private val clicksWithoutSheet = mutableListOf<TimelineItem.Event>()
 
     @Test
-    fun `tapping a received sticker opens its sheet`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `opens the sticker sheet when a received sticker is tapped`() = runAndroidComposeUiTest<ComponentActivity> {
         val content = aReceivedStickerContent()
         setMessagesView(content)
 
@@ -76,7 +76,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     }
 
     @Test
-    fun `tapping an encrypted sticker opens no sheet`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `does not open the sticker sheet for an encrypted sticker`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aReceivedStickerContent(source = anEncryptedStickerSource()))
 
         tapSticker()
@@ -86,7 +86,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     }
 
     @Test
-    fun `without the stickers flag tapping a sticker opens no sheet`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `does not open the sticker sheet when the stickers flag is disabled`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aReceivedStickerContent(), isStickersEnabled = false)
 
         tapSticker()
@@ -96,7 +96,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     }
 
     @Test
-    fun `a hidden sticker shows before it opens`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `reveals a hidden sticker before opening its sheet`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aReceivedStickerContent(), isMediaHidden = true)
 
         clickOn(CommonStrings.action_show)
@@ -107,7 +107,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     }
 
     @Test
-    fun `holding a sticker tells the menu whether it is hidden`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `passes the hidden state of a sticker to the message menu on long press`() = runAndroidComposeUiTest<ComponentActivity> {
         setMessagesView(aReceivedStickerContent(), isMediaHidden = true)
 
         holdSticker()
@@ -118,7 +118,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     }
 
     @Test
-    fun `with TalkBack the first activation of a hidden sticker shows it and the second opens its sheet`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `with TalkBack, reveals a hidden sticker on the first activation and opens its sheet on the second`() = runAndroidComposeUiTest<ComponentActivity> {
         enableTouchExploration()
         setMessagesView(aReceivedStickerContent(), isMediaHidden = true)
 
@@ -131,7 +131,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
     }
 
     @Test
-    fun `the TalkBack message actions know whether a sticker is hidden`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `passes the hidden state of a sticker to the action list when TalkBack is enabled`() = runAndroidComposeUiTest<ComponentActivity> {
         enableTouchExploration()
         setMessagesView(aReceivedStickerContent(), isMediaHidden = true)
 
@@ -191,7 +191,7 @@ class MessagesViewReceivedStickerTest : RobolectricTest() {
                 messageMenuState = aMessageMenuState(eventSink = { menuEvents += it }),
                 actionListState = anActionListState(eventSink = { actionListEvents += it }),
             ).copy(expressionPanelState = panelState)
-            // The rich text editor cannot run here.
+            // The rich text editor does not run under Robolectric.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 MessagesView(
                     state = state,

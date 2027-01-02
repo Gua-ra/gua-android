@@ -45,13 +45,13 @@ class AttachmentThumbnailTest : RobolectricTest() {
     }
 
     @Test
-    fun `a reply preview shows the first frame when GIFs do not play automatically`() = runAndroidComposeUiTest {
+    fun `a reply preview loads only the first frame when GIF autoplay is disabled`() = runAndroidComposeUiTest {
         setThumbnail(playGifsAutomatically = false)
         assertThat(awaitRequest().isFirstFrameOnly).isTrue()
     }
 
     @Test
-    fun `a reply preview loads as before when GIFs play automatically`() = runAndroidComposeUiTest {
+    fun `a reply preview loads the full animation when GIF autoplay is enabled`() = runAndroidComposeUiTest {
         setThumbnail(playGifsAutomatically = true)
         assertThat(awaitRequest().isFirstFrameOnly).isFalse()
     }

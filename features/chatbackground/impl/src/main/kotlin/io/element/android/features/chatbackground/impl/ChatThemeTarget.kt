@@ -41,7 +41,7 @@ data class ChatThemeTargetState(
     val defaultTheme: ChatTheme,
     val hasPermission: Boolean?,
     val isPhotoHidden: Boolean,
-    /** When false, choosing what is shown still replaces the stored content. */
+    /** False if this version does not support the stored content. The displayed theme can then be saved to replace it. */
     val isCurrentUnderstood: Boolean,
     val hasOwnContent: Boolean,
     val isDefaultPhoto: Boolean,
@@ -75,7 +75,7 @@ class RoomChatThemeTarget(
         val hasOwnContent by remember { chatBackgroundService.hasOwnThemeFlow(room) }.collectAsState(false)
         val defaultTheme by chatThemeSetting.theme.collectAsState()
         val isDefaultUnderstood by chatThemeSetting.isContentUnderstood.collectAsState()
-        // Keyed on understanding too: a photo this build cannot show decodes like no photo.
+        // isDefaultUnderstood is a key because an unsupported photo decodes to the same theme as no photo.
         val isDefaultPhoto = remember(defaultTheme, isDefaultUnderstood) { ChatThemeContent.hasPhoto(chatThemeSetting.currentContent()) }
         val hasPermission by room.permissionsAsState<Boolean?>(null) { it.canChangeChatBackground() }
         val mediaPreviewValue by remember { mediaPreviewService.mediaPreviewConfigFlow.mapState { it.mediaPreviewValue } }.collectAsState()
@@ -94,7 +94,7 @@ class RoomChatThemeTarget(
     override suspend fun set(edit: ChatThemeEdit): Result<Unit> = chatBackgroundService.set(room, edit, chatThemeSetting.currentContent())
 
     override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft, onUploaded: (url: String) -> Unit): Result<Unit> {
-        // The permission can go while the confirmation is open, and an upload cannot be taken back.
+        // Recheck before uploading. The permission can be revoked while the confirmation is open, and an upload cannot be undone.
         if (!room.roomPermissions().use(false) { it.canChangeChatBackground() }) {
             return Result.failure(IllegalStateException("No permission to set the chat theme"))
         }
@@ -114,7 +114,6 @@ class PersonalDefaultChatThemeTarget(
     override fun present(): ChatThemeTargetState {
         val current by chatThemeSetting.theme.collectAsState()
         val isCurrentUnderstood by chatThemeSetting.isContentUnderstood.collectAsState()
-        // The user's own photo always shows.
         return ChatThemeTargetState(
             current = current,
             defaultTheme = current,

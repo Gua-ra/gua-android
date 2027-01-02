@@ -38,6 +38,9 @@ class DefaultIdentityResetGuard(
     private val inFlightLock = Any()
     private var inFlight: Deferred<Result<Unit>>? = null
 
+    override val runningReset: Deferred<Result<Unit>>?
+        get() = synchronized(inFlightLock) { inFlight?.takeIf { it.isActive } }
+
     override suspend fun acquire(): Boolean = transitions.withLock {
         if (isResetCallRunning()) return@withLock false
         if (hold.value) return@withLock true
@@ -54,7 +57,7 @@ class DefaultIdentityResetGuard(
 
     override fun runReset(operation: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
         synchronized(inFlightLock) {
-            inFlight?.takeIf { it.isActive }?.let { return it }
+            runningReset?.let { return it }
             val deferred = sessionCoroutineScope.async {
                 val held = transitions.withLock { hold.value }
                 if (!held) {
@@ -87,5 +90,5 @@ class DefaultIdentityResetGuard(
         syncService.startSync()
     }
 
-    private fun isResetCallRunning(): Boolean = synchronized(inFlightLock) { inFlight?.isActive == true }
+    private fun isResetCallRunning(): Boolean = runningReset != null
 }

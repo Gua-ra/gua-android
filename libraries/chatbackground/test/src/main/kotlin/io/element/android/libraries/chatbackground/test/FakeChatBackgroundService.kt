@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +33,8 @@ class FakeChatBackgroundService(
     val sentEdits = mutableListOf<ChatThemeEdit>()
     val sentContents = mutableListOf<String>()
     val sentThemes = mutableListOf<ChatTheme>()
+
+    override val retrySignals = MutableSharedFlow<Unit>()
 
     data class TimelineEvent(val roomId: RoomId, val eventId: EventId, val timestamp: Long, val contentJson: String?)
 

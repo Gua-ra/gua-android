@@ -50,7 +50,7 @@ class DefaultStickerLibrarySettingTest {
         """{"favourites":[{"body":"Cat","url":"mxc://gua.global/cat"},{"body":"Dog","url":"mxc://gua.global/dog"}],"v":1}"""
 
     @Test
-    fun `the cached library shows before the store is read`() = runTest {
+    fun `exposes the cached library when the account data read fails`() = runTest {
         val cache = InMemoryAccountDataCache(mapOf(StickerLibraryCodec.EVENT_TYPE to catFavourite))
         val setting = createSetting(cache = cache, readResult = { Result.failure(Exception("store")) })
 
@@ -62,7 +62,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `the stored library replaces the cached one at session start and is cached`() = runTest {
+    fun `replaces the cached library with the stored account data on preload`() = runTest {
         val cache = InMemoryAccountDataCache(mapOf(StickerLibraryCodec.EVENT_TYPE to catFavourite))
         val setting = createSetting(cache = cache, stored = { dogFavourite })
 
@@ -74,7 +74,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an empty store keeps the cached library until a sync confirms there is none`() = runTest {
+    fun `discards the cached library only when the store is still empty after a sync`() = runTest {
         val roomListService = FakeRoomListService()
         val cache = InMemoryAccountDataCache(mapOf(StickerLibraryCodec.EVENT_TYPE to catFavourite))
         val setting = createSetting(cache = cache, roomListService = roomListService, isSynced = false)
@@ -89,7 +89,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `sync updates are read at most once every five seconds, and the last one is not lost`() = runTest {
+    fun `limits sync-triggered reads to one every five seconds without dropping the last update`() = runTest {
         val roomListService = FakeRoomListService()
         var reads = 0
         var stored: String? = null
@@ -122,7 +122,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit shows at once, then is stored and cached`() = runTest {
+    fun `applies an edit optimistically before storing and caching it`() = runTest {
         val cache = InMemoryAccountDataCache()
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(cache = cache, writes = writes)
@@ -141,7 +141,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `edits build on each other and keep unknown keys`() = runTest {
+    fun `applies consecutive edits cumulatively and preserves unknown keys`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { """{"future":true,"v":1}""" }, writes = writes, now = 1_762_905_600_000)
         setting.preload()
@@ -157,7 +157,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `adding to a full library is refused without a write`() = runTest {
+    fun `rejects a new sticker without a write when the library is full`() = runTest {
         val images = (0 until StickerLibraryCodec.MAX_STICKERS).joinToString(",") { """"s$it":{"url":"mxc://gua.global/s$it"}""" }
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { """{"images":{$images},"v":1}""" }, writes = writes)
@@ -172,7 +172,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a stale read does not undo an edit until its echo arrives`() = runTest {
+    fun `ignores stale reads until the local edit is echoed`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = catFavourite
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -205,7 +205,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a restarted room list accepts a value other than the unechoed edit`() = runTest {
+    fun `accepts the stored library after a room list restart if the edit has not been echoed`() = runTest {
         val roomListService = FakeRoomListService()
         val setting = createSetting(roomListService = roomListService, stored = { catFavourite })
         roomListService.postState(RoomListService.State.Running)
@@ -224,7 +224,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `another device's library is accepted when this device's write never shows in the store`() = runTest {
+    fun `accepts a library from another device after the echo timeout`() = runTest {
         val roomListService = FakeRoomListService()
         var stored: String? = null
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -246,7 +246,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit without a sync since the last write builds on that write`() = runTest {
+    fun `applies an edit on top of an unechoed write when no sync has occurred since`() = runTest {
         val setting = createSetting(stored = { """{"v":1}""" })
         setting.preload()
         runCurrent()
@@ -259,7 +259,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit keeps what another device stored since the last refresh`() = runTest {
+    fun `preserves changes stored by another device since the last refresh when applying an edit`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         var stored: String? = null
         val setting = createSetting(stored = { stored }, writes = writes)
@@ -273,7 +273,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit before the library is loaded keeps the stored one`() = runTest {
+    fun `applies an edit to the stored library when preload has not run`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { dogFavourite }, writes = writes)
 
@@ -283,7 +283,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit is refused when the stored library cannot be read`() = runTest {
+    fun `rejects an edit when the stored library cannot be read`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(readResult = { Result.failure(Exception("store")) }, writes = writes)
 
@@ -293,7 +293,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a failed write puts the stored library back`() = runTest {
+    fun `rolls back to the stored library when the write fails`() = runTest {
         val cache = InMemoryAccountDataCache()
         val setting = createSetting(cache = cache, stored = { catFavourite }, writeResult = { Result.failure(Exception("offline")) })
         setting.preload()
@@ -307,7 +307,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a failed write does not undo a newer edit`() = runTest {
+    fun `does not roll back a newer edit when an earlier write fails`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(
             writes = writes,
@@ -325,7 +325,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a slow read does not replace a newer one`() = runTest {
+    fun `ignores the result of a read that completes after a newer read`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         var reads = 0
         val setting = createSetting(
@@ -353,7 +353,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a failed edit shows what another device stored meanwhile`() = runTest {
+    fun `rolls back a failed edit to the latest library stored by another device`() = runTest {
         val roomListService = FakeRoomListService()
         var stored = noFavourites
         val setting = createSetting(
@@ -379,7 +379,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an echo that arrives before the server answers still counts`() = runTest {
+    fun `accepts an echo received before the write request completes`() = runTest {
         val roomListService = FakeRoomListService()
         var stored = noFavourites
         val setting = createSetting(
@@ -408,7 +408,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `the late echo of an undone edit does not bring it back`() = runTest {
+    fun `ignores a late echo of a reverted edit`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         var stored = dogFavourite
@@ -432,7 +432,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an undone edit stays undone when another device had stored the same library before`() = runTest {
+    fun `does not treat an identical library from another device as an echo`() = runTest {
         val roomListService = FakeRoomListService()
         var stored = dogFavourite
         val setting = createSetting(roomListService = roomListService, stored = { stored })
@@ -454,7 +454,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `undoing an edit on another device is accepted once the store has caught up`() = runTest {
+    fun `accepts a revert made on another device after the last write is echoed`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         var stored = noFavourites
@@ -479,7 +479,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit reads the store again when a write failed after its read was overtaken`() = runTest {
+    fun `rereads the store before applying an edit when a failed write follows a skipped read`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         val firstWrite = CompletableDeferred<Result<Unit>>()
@@ -489,7 +489,7 @@ class DefaultStickerLibrarySettingTest {
         val setting = createSetting(
             roomListService = roomListService,
             readResult = {
-                // The second edit's read, and the one made after the first write fails.
+                // Read 4 is for the second edit. Read 6 follows the failure of the first write.
                 if (++reads == 4 || reads == 6) slowRead.await()
                 Result.success(stored)
             },
@@ -519,7 +519,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a sync handled late counts from when it arrived`() = runTest {
+    fun `evaluates the echo timeout when a sync is received, even if the refresh is delayed`() = runTest {
         val roomListService = FakeRoomListService()
         val setting = createSetting(roomListService = roomListService, stored = { noFavourites })
         setting.preload()
@@ -529,7 +529,6 @@ class DefaultStickerLibrarySettingTest {
         advanceTimeBy(ACCOUNT_DATA_ECHO_TIMEOUT - 2.seconds)
         roomListService.emitSyncUpdate()
         advanceTimeBy(1.seconds)
-        // Before the echo is overdue, but read only after it is.
         roomListService.emitSyncUpdate()
         advanceTimeBy(ACCOUNT_DATA_REFRESH_INTERVAL)
         settle()
@@ -542,7 +541,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `saving the same sticker twice adds it once`() = runTest {
+    fun `adds a sticker once when it is saved twice concurrently`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(writes = writes)
         setting.preload()
@@ -557,7 +556,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `saving a sticker again tries again when the save it relied on fails`() = runTest {
+    fun `retries the write for a concurrent duplicate save when the first write fails`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(writes = writes, writeResult = { Result.failure(Exception("offline")) })
         setting.preload()
@@ -572,7 +571,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `saving a sticker again waits for a sync when the connection was lost meanwhile`() = runTest {
+    fun `fails a concurrent duplicate save without another write when the connection is lost and not restored`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(
@@ -595,7 +594,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `a sticker another device already saved is not added again`() = runTest {
+    fun `does not add a sticker that another device has already saved`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(stored = { """{"images":{"a":{"body":"Cat","url":"mxc://gua.global/cat"}},"v":1}""" }, writes = writes)
 
@@ -606,7 +605,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `edits reach the server in order whichever thread runs first`() = runTest {
+    fun `sends edits in call order regardless of coroutine scheduling`() = runTest {
         val dispatcher = LastInFirstOutDispatcher()
         val sessionScope = CoroutineScope(dispatcher)
         val writes = mutableListOf<Pair<String, String>>()
@@ -636,7 +635,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit waits until the room list has synced, then keeps what another device stored`() = runTest {
+    fun `delays an edit until the room list is synced and applies it to the synced library`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         var stored = noFavourites
@@ -653,7 +652,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `edits that waited for the same sync are applied in the order they were made`() = runTest {
+    fun `applies edits waiting for the same sync in call order`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         var reads = 0
@@ -679,7 +678,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit that waits for a sync is stored even when the screen that asked has closed`() = runTest {
+    fun `completes an edit waiting for a sync after the caller is cancelled`() = runTest {
         val roomListService = FakeRoomListService()
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(roomListService = roomListService, isSynced = false, stored = { noFavourites }, writes = writes)
@@ -694,7 +693,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `an edit is refused when the room list does not sync`() = runTest {
+    fun `rejects an edit when the room list does not sync before the timeout`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val setting = createSetting(isSynced = false, stored = { noFavourites }, writes = writes)
 
@@ -708,7 +707,7 @@ class DefaultStickerLibrarySettingTest {
     }
 
     @Test
-    fun `deleting a sticker writes it out of the favourites too`() = runTest {
+    fun `removes a deleted sticker from the favourites`() = runTest {
         val writes = mutableListOf<Pair<String, String>>()
         val stored = """{"favourites":[{"url":"mxc://gua.global/cat"}],"images":{"a":{"url":"mxc://gua.global/cat"}},"v":1}"""
         val setting = createSetting(stored = { stored }, writes = writes)
@@ -756,7 +755,7 @@ class DefaultStickerLibrarySettingTest {
         )
     }
 
-    /** A thread pool gives no order between two coroutines that were just started. */
+    /** Simulates a thread pool that runs concurrently started coroutines in reverse order. */
     private class LastInFirstOutDispatcher : CoroutineDispatcher() {
         private val blocks = ArrayDeque<Runnable>()
 

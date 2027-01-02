@@ -27,9 +27,13 @@ import io.element.android.libraries.chatbackground.api.ChatPhotoCredit
 import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.core.extensions.flatMap
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
+import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @AssistedInject
@@ -38,6 +42,8 @@ class ChatThemePresenter(
     private val matrixClient: MatrixClient,
     private val photoProcessor: ChatBackgroundPhotoProcessor,
     private val mediaPickerProvider: PickerProvider,
+    private val snackbarDispatcher: SnackbarDispatcher,
+    @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<ChatThemeState> {
     @AssistedFactory
     fun interface Factory {
@@ -134,7 +140,6 @@ class ChatThemePresenter(
                 ChatThemeEvent.Save -> if (canChange) {
                     if (photoDraft != null && target.mode == ChatThemeMode.Chat) action.value = AsyncAction.ConfirmingNoParams else save()
                 }
-                // Not ignored without permission: the target checks it again and answers with the error.
                 ChatThemeEvent.SharePhoto -> if (action.value.isConfirming()) save()
                 ChatThemeEvent.Cancel -> when {
                     action.value.isConfirming() -> action.value = AsyncAction.Uninitialized
@@ -172,7 +177,6 @@ class ChatThemePresenter(
         action.value = AsyncAction.Loading
         photoProcessor.process(uri)
             .flatMap { upload ->
-                // The personal default's photo is never uploaded, so the server's limit does not apply.
                 val maxSize = if (target.mode == ChatThemeMode.Chat) matrixClient.getMaxFileUploadSize().getOrNull() else null
                 if (maxSize != null && upload.data.size > maxSize) Result.failure(PhotoTooLargeException()) else Result.success(upload)
             }
@@ -184,15 +188,22 @@ class ChatThemePresenter(
     }
 
     private fun CoroutineScope.save(action: MutableState<AsyncAction<Unit>>, onSaved: () -> Unit, write: suspend () -> Result<Unit>) {
-        // Before launching, so a second tap on Share wallpaper no longer finds a confirmation.
+        // Set synchronously to prevent a double tap from starting two uploads.
         action.value = AsyncAction.Loading
-        launch {
+        val screenScope = this
+        sessionCoroutineScope.launch {
             write()
                 .onSuccess {
                     onSaved()
                     action.value = AsyncAction.Uninitialized
                 }
-                .onFailure { action.value = AsyncAction.Failure(it) }
+                .onFailure {
+                    if (screenScope.isActive) {
+                        action.value = AsyncAction.Failure(it)
+                    } else {
+                        snackbarDispatcher.post(SnackbarMessage(R.string.gua_chat_background_error_generic))
+                    }
+                }
         }
     }
 }

@@ -32,7 +32,7 @@ import org.junit.Test
 
 class StickerLibraryCodecTest {
     @Test
-    fun `the shared fixtures decode as expected`() {
+    fun `decoding matches the shared fixtures`() {
         val cases = SharedFixtures.cases("library", "decode")
 
         assertThat(cases).isNotEmpty()
@@ -44,7 +44,7 @@ class StickerLibraryCodecTest {
     }
 
     @Test
-    fun `the shared fixtures edit as expected`() {
+    fun `updates match the shared fixtures`() {
         val cases = SharedFixtures.cases("library", "operations")
 
         assertThat(cases).isNotEmpty()
@@ -70,7 +70,7 @@ class StickerLibraryCodecTest {
     }
 
     @Test
-    fun `the shared shortcode fixtures generate as expected`() {
+    fun `generated shortcodes match the shared fixtures`() {
         val cases = SharedFixtures.root.getValue("shortcodes").jsonArray.map { it.jsonObject }
 
         assertThat(cases).isNotEmpty()
@@ -84,7 +84,7 @@ class StickerLibraryCodecTest {
     }
 
     @Test
-    fun `a library read back after an add shows the new sticker first`() {
+    fun `decoding lists the most recently added sticker first`() {
         val content = StickerLibraryCodec.add(JsonObject(emptyMap()), aStickerImage("mxc://gua.global/a"), now = 1_000)
         val updated = StickerLibraryCodec.add(content, aStickerImage("mxc://gua.global/b"), now = 2_000)
 
@@ -94,7 +94,7 @@ class StickerLibraryCodecTest {
     }
 
     @Test
-    fun `a list is written only when it has entries or was already there`() {
+    fun `removing an entry neither creates a missing list nor deletes one that becomes empty`() {
         assertThat(StickerLibraryCodec.unfavourite(parseJsonObject("{}"), "mxc://gua.global/a")).isEqualTo(parseJsonObject("""{"v":1}"""))
         assertThat(StickerLibraryCodec.delete(parseJsonObject("""{"v":3}"""), "a")).isEqualTo(parseJsonObject("""{"v":3}"""))
         assertThat(StickerLibraryCodec.unfavourite(parseJsonObject("""{"favourites":[{"url":"mxc://gua.global/a"}]}"""), "mxc://gua.global/a"))

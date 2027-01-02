@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-// SharedPreferences rather than DataStore: the first read is synchronous, so no screen draws a frame with the default.
+// Uses SharedPreferences because it loads synchronously. With DataStore, the first frame would use the default value.
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class DefaultGifAutoplayStore(

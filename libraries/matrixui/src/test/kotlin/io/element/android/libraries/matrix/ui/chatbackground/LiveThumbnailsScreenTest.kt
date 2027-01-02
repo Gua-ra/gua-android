@@ -69,7 +69,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
     fun tearDown() = LiveWallpaperSession.reset()
 
     @Test
-    fun `a screen animates its live tiles in view, from its leading edge at the same distance`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `equidistant live tiles are ordered from the leading edge in both layout directions`() = runAndroidComposeUiTest<ComponentActivity> {
         var direction by mutableStateOf(LayoutDirection.Ltr)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) { Screen() }
@@ -80,7 +80,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
     }
 
     @Test
-    fun `tiles that scroll under the top of the viewport stop counting, and nothing starts during the scroll`() =
+    fun `tiles scrolled to less than half visible stop animating, and no tile starts during a scroll`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setContent { Screen() }
             runOnIdle { assertThat(thumbnails!!.canStart).isTrue() }
@@ -99,7 +99,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         }
 
     @Test
-    fun `a tile that a lazy row has scrolled out of view stops counting at once, and counts again when it comes back`() =
+    fun `a tile scrolled out of a lazy row does not animate until it is visible again`() =
         runAndroidComposeUiTest<ComponentActivity> {
             val rowState = LazyListState()
             setContent {
@@ -120,7 +120,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         }
 
     @Test
-    fun `every still condition of the wallpaper policy and either slow flag stop the tiles, and a dialog pauses them`() =
+    fun `thermal throttling and exceeded frame budgets stop the tiles, and a dialog pauses them`() =
         runAndroidComposeUiTest<ComponentActivity> {
             var isCovered by mutableStateOf(false)
             setContent { Screen(isCovered = isCovered) }
@@ -129,9 +129,9 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
                 stop()
                 runOnIdle { assertWithMessage(name).that(thumbnails!!.artworksToAnimate).isEmpty() }
             }
-            assertStops("the chat's flag") { LiveWallpaperSession.isOverFrameBudget = true }
+            assertStops("wallpaper frame budget") { LiveWallpaperSession.isOverFrameBudget = true }
             LiveWallpaperSession.reset()
-            assertStops("the thumbnails' flag") { LiveWallpaperSession.areThumbnailsOverFrameBudget = true }
+            assertStops("thumbnail frame budget") { LiveWallpaperSession.areThumbnailsOverFrameBudget = true }
             LiveWallpaperSession.reset()
             isCovered = true
             runOnIdle {
@@ -140,14 +140,14 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
             }
             isCovered = false
             val powerManager = shadowOf(activity!!.getSystemService(Context.POWER_SERVICE) as PowerManager)
-            assertStops("heat") { powerManager.setCurrentThermalStatus(PowerManager.THERMAL_STATUS_MODERATE) }
+            assertStops("thermal throttling") { powerManager.setCurrentThermalStatus(PowerManager.THERMAL_STATUS_MODERATE) }
             powerManager.setCurrentThermalStatus(PowerManager.THERMAL_STATUS_NONE)
         }
 
     @Test
-    fun `the loop draws the tiles in view until a dialog, a lost window focus, Remove animations or a scroll stops it, and goes on after each`() =
+    fun `the frame loop stops for a dialog, lost window focus, disabled animations or scrolling, and resumes afterwards`() =
         runAndroidComposeUiTest<ComponentActivity> {
-            // With a clock the test drives, the test harness runs the loop.
+            // Compose test rules cancel infinite animations while autoAdvance is true.
             mainClock.autoAdvance = false
             var isCovered by mutableStateOf(false)
             val scrollState = ScrollState(0)
@@ -156,14 +156,14 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
             assertThat(drawnFramesIn(millis = 1_000)).isAtLeast(14)
             val outOfView = with(density) { 250.dp.toPx() }
             listOf<Triple<String, () -> Unit, () -> Unit>>(
-                Triple("a dialog", { isCovered = true }, { isCovered = false }),
-                Triple("a lost window focus", { setWindowFocused(false) }, { setWindowFocused(true) }),
-                Triple("Remove animations", { setAnimatorDurationScale(0f) }, { setAnimatorDurationScale(1f) }),
-                Triple("a scroll", { scrollState.dispatchRawDelta(outOfView) }, { scrollState.dispatchRawDelta(-outOfView) }),
+                Triple("dialog", { isCovered = true }, { isCovered = false }),
+                Triple("lost window focus", { setWindowFocused(false) }, { setWindowFocused(true) }),
+                Triple("disabled animations", { setAnimatorDurationScale(0f) }, { setAnimatorDurationScale(1f) }),
+                Triple("scrolling", { scrollState.dispatchRawDelta(outOfView) }, { scrollState.dispatchRawDelta(-outOfView) }),
             ).forEach { (name, stop, goOn) ->
                 stop()
                 waitForIdle()
-                // A frame can be on its way when the change lands.
+                // A frame may already be pending when the change is applied.
                 mainClock.advanceTimeBy(100)
                 assertWithMessage(name).that(drawnFramesIn(millis = 2_000)).isEqualTo(0)
                 goOn()
@@ -173,7 +173,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         }
 
     @Test
-    fun `the thumbnails' slow flag leaves the chat's wallpaper moving`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `exceeding the thumbnail frame budget does not stop the chat wallpaper`() = runAndroidComposeUiTest<ComponentActivity> {
         LiveWallpaperSession.areThumbnailsOverFrameBudget = true
         var motion: WallpaperMotion? = null
         setContent { motion = rememberWallpaperMotion(isCovered = false) }
@@ -181,7 +181,7 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
     }
 
     @Test
-    fun `previews and UI tests only have stills`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `live thumbnails are disabled in previews and UI tests`() = runAndroidComposeUiTest<ComponentActivity> {
         val inModes = mutableListOf<LiveThumbnails?>()
         setContent {
             listOf(LocalInspectionMode, LocalUiTestMode).forEach { mode ->
@@ -193,13 +193,13 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
 
     @Config(sdk = [30])
     @Test
-    fun `below Android 13 there are only stills`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `live thumbnails are disabled below Android 13`() = runAndroidComposeUiTest<ComponentActivity> {
         setContent { Screen() }
         runOnIdle { assertThat(thumbnails).isNull() }
     }
 
     @Test
-    fun `a test that stops infinite animations never starts a tile`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `no shader is loaded when the test rule cancels infinite animations`() = runAndroidComposeUiTest<ComponentActivity> {
         mockkObject(LiveWallpaperShaders)
         try {
             setContent { Screen() }
@@ -212,7 +212,6 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         }
     }
 
-    /** Two live tiles and a still one, of 200 dp, at the top of a viewport that scrolls under a bar. */
     @Composable
     private fun Screen(isCovered: Boolean = false, scrollState: ScrollState = rememberScrollState()) {
         val tiles = rememberLiveThumbnails(isCovered = isCovered, isScrolling = { scrollState.isScrollInProgress })
@@ -245,12 +244,11 @@ class LiveThumbnailsScreenTest : RobolectricTest() {
         return runOnIdle { thumbnails!!.drawnFrames } - before
     }
 
-    /** As the system does when the notification shade or another window takes the focus. */
     private fun AndroidComposeUiTest<ComponentActivity>.setWindowFocused(isFocused: Boolean) {
         Shadow.extract<ShadowViewRootImpl>(activity!!.window.decorView.parent).callWindowFocusChanged(isFocused)
     }
 
-    /** As the system does when Remove animations changes. Robolectric's hidden setDurationScale only sets the scale, so this tells the listeners. */
+    /** Also notifies the listeners, because Robolectric's implementation of the hidden ValueAnimator.setDurationScale does not. */
     private fun setAnimatorDurationScale(scale: Float) {
         ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, scale)
         val listeners = ValueAnimator::class.java.getDeclaredField("sDurationScaleChangeListeners").apply { isAccessible = true }.get(null) as List<*>

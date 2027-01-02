@@ -15,8 +15,8 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeStickerSender(
-    private val uploadResult: (StickerFile) -> Result<StickerImage> = { lambdaError() },
-    private val sendResult: (StickerImage, StickerRelation) -> Result<EventId> = { _, _ -> lambdaError() },
+    private val uploadResult: suspend (StickerFile) -> Result<StickerImage> = { lambdaError() },
+    private val sendResult: suspend (StickerImage, StickerRelation) -> Result<EventId> = { _, _ -> lambdaError() },
 ) : StickerSender {
     override suspend fun upload(file: StickerFile): Result<StickerImage> = uploadResult(file)
 

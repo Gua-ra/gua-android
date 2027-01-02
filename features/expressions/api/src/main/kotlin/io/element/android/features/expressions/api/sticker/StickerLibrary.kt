@@ -21,8 +21,8 @@ data class StickerLibrary(
 data class OwnSticker(
     val shortcode: String,
     val image: StickerImage,
-    /** Milliseconds since the epoch, null when another app added it. */
+    /** Epoch milliseconds. Null if the client that added the sticker did not set [StickerLibraryCodec.ADDED_KEY]. */
     val addedAt: Long?,
 )
 
-class StickerLimitReachedException : Exception("My stickers already holds ${StickerLibraryCodec.MAX_STICKERS} stickers")
+class StickerLimitReachedException : Exception("My stickers has reached the limit of ${StickerLibraryCodec.MAX_STICKERS} stickers")

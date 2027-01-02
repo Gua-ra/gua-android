@@ -32,23 +32,23 @@ import java.security.MessageDigest
 import java.text.Normalizer
 
 class ChatArtworkManifestTest {
-    // Unit tests run from the module's folder.
+    // Relative to the module directory, which is the working directory of Gradle unit tests.
     private val assets = File("src/main/assets/${ChatArtwork.ASSETS_FOLDER}")
     private val manifest = Json.parseToJsonElement(File(assets, "manifest.json").readText()).jsonObject
     private val artworks = manifest.getValue("artworks").jsonArray.map { it.jsonObject }
 
-    // Set only where the private store is checked out; without it a restricted artwork's files are not checked.
+    // Set only when the private asset store is available. The tests skip restricted files without it.
     private val store = System.getenv("GUA_LICENSED_ASSETS_DIR")?.takeIf { it.isNotEmpty() }?.let { File(it, "wallpapers") }
 
     private fun fileOf(artwork: ChatArtwork, name: String): File? = if (artwork.isRestricted) store?.let { File(it, name) } else File(assets, name)
 
     @Test
-    fun `the catalog lists the manifest's artworks in its order`() {
+    fun `the catalog lists the same artworks as the manifest in the same order`() {
         assertThat(ChatArtwork.entries.map { it.id }).isEqualTo(artworks.map { it.string("id") })
     }
 
     @Test
-    fun `the retired ids are the manifest's, each with a listed artwork and no longer listed itself`() {
+    fun `retired IDs match the manifest aliases, resolve to listed artworks and are not listed themselves`() {
         val aliases = manifest.obj("aliases").mapValues { it.value.jsonPrimitive.content }
         val listed = artworks.map { it.string("id") }
         assertThat(ChatArtwork.aliases.mapValues { it.value.id }).isEqualTo(aliases)
@@ -57,7 +57,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every artwork agrees with the manifest`() {
+    fun `every artwork's metadata matches the manifest`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
             message.that(artwork.section.id).isEqualTo(entry.string("section"))
@@ -82,7 +82,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `a restricted artwork's files are not in the assets`() {
+    fun `the assets contain no restricted artwork files`() {
         ChatArtwork.entries.filter { it.isRestricted }.forEach { artwork ->
             listOf(artwork.lightFile, artwork.darkFile).forEach { file ->
                 assertWithMessage(file).that(File(assets, file).exists()).isFalse()
@@ -91,7 +91,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo has the manifest's credit for each appearance and no other artwork has one`() {
+    fun `photo credits match the manifest in both appearances and other artworks have none`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val message = assertWithMessage(artwork.id)
             if (!artwork.isPhoto) {
@@ -113,7 +113,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo file in the manifest has an author and a licence`() {
+    fun `every photo credit in the manifest has an author and a licence`() {
         val credits = manifestCredits()
         assertThat(credits).isNotEmpty()
         credits.forEach { (where, credit) ->
@@ -123,7 +123,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo file in the catalog has an author and a licence`() {
+    fun `every photo credit in the catalog has an author and a licence`() {
         catalogCredits().forEach { (where, credit) ->
             assertWithMessage(where).that(credit.author.trim()).isNotEmpty()
             assertWithMessage(where).that(credit.licence.manifestName.trim()).isNotEmpty()
@@ -131,12 +131,12 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every credit link in the manifest is https on a licence or photo source site`() {
+    fun `every credit link in the manifest uses HTTPS and an allowed host`() {
         assertLinksOnCreditSites(manifestLinks())
     }
 
     @Test
-    fun `every credit link in the catalog is https on a licence or photo source site`() {
+    fun `every credit link in the catalog uses HTTPS and an allowed host`() {
         assertLinksOnCreditSites(catalogLinks())
     }
 
@@ -151,7 +151,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `all rights reserved in the manifest always comes with a notice the app bundles, and no licence link`() {
+    fun `every all-rights-reserved credit in the manifest has a bundled notice and no licence link`() {
         val reserved = manifestCredits().filter { (_, credit) -> credit.string("licence") == ChatPhotoLicence.AllRightsReserved.manifestName }
         assertThat(reserved).isNotEmpty()
         reserved.forEach { (where, credit) ->
@@ -161,7 +161,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `all rights reserved in the catalog always comes with a bundled notice, and no licence link`() {
+    fun `every all-rights-reserved credit in the catalog has a bundled notice and no licence link`() {
         val reserved = catalogCredits().filter { (_, credit) -> credit.licence == ChatPhotoLicence.AllRightsReserved }
         assertThat(reserved).isNotEmpty()
         reserved.forEach { (where, credit) ->
@@ -171,18 +171,17 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every photo's files carry their credit in XMP and no EXIF`() {
+    fun `every photo file contains its credit as XMP metadata and has no EXIF metadata`() {
         ChatArtwork.photos.flatMap { photo -> listOf(true, false).map { photo to it } }.forEach { (photo, isLight) ->
             val credit = requireNotNull(photo.credit(isLight))
             val chunks = webpChunks(fileOf(photo, photo.file(isLight)) ?: return@forEach)
             val message = assertWithMessage(photo.file(isLight))
             message.that(chunks.keys).doesNotContain("EXIF")
             val xmp = chunks.getValue("XMP ").decodeToString()
-            // Files baked before an accent was added to a name keep the old spelling.
+            // Ignores diacritics, because the metadata of some files contains author names without accents.
             val names = xmp.withoutDiacritics()
             message.that(names).contains("<dc:creator><rdf:Seq><rdf:li>${xmlEscaped(credit.author).withoutDiacritics()}</rdf:li></rdf:Seq></dc:creator>")
             message.that(names).contains("<rdf:li xml:lang=\"x-default\">${xmlEscaped(credit.text ?: "Photo: ${credit.author}").withoutDiacritics()}. ")
-            // A licence with a bundled notice has no link to state, so the statement baked into its file is not checked.
             credit.licence.deedUrl?.let { url ->
                 message.that(xmp).contains("<xmpRights:WebStatement>$url</xmpRights:WebStatement>")
             }
@@ -196,7 +195,7 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `every artwork's images, plates and Android shader are in the assets with the manifest's checksums`() {
+    fun `the images, plates and Android shaders in the assets match the manifest checksums`() {
         ChatArtwork.entries.zip(artworks).forEach { (artwork, entry) ->
             val checksums = entry.obj("sha256")
             entry.androidFiles().forEach { file ->
@@ -208,14 +207,14 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the assets hold only the files the manifest lists for Android, so no iOS shader and nothing of a removed artwork`() {
+    fun `the assets contain only the files that the manifest lists for Android`() {
         val unrestricted = ChatArtwork.entries.zip(artworks).filterNot { (artwork, _) -> artwork.isRestricted }.map { (_, entry) -> entry }
         val listed = unrestricted.flatMap { it.androidFiles() } + ChatArtwork.NOISE_FILE + "manifest.json"
         assertThat(assets.list().orEmpty().toList()).containsExactlyElementsIn(listed)
     }
 
     @Test
-    fun `exactly the shaders that declare a plate have one for each appearance, named after the artwork`() {
+    fun `the manifest lists light and dark plates, named after the artwork, for exactly the shaders that declare one`() {
         artworks.forEach { entry ->
             val id = entry.string("id")
             val files = entry.obj("files").mapValues { it.value.jsonPrimitive.content }
@@ -237,13 +236,13 @@ class ChatArtworkManifestTest {
     }
 
     @Test
-    fun `the grain tile is in the assets with the manifest's checksum`() {
+    fun `the grain tile in the assets matches the manifest checksum`() {
         val noise = manifest.obj("noise")
         assertThat(noise.string("file")).isEqualTo(ChatArtwork.NOISE_FILE)
         assertThat(sha256(File(assets, ChatArtwork.NOISE_FILE))).isEqualTo(noise.string("sha256"))
     }
 
-    // Chosen by section, not by having a credit, so a photo that lacks one fails here instead of being skipped.
+    // Filters by section instead of by credit, because a photo without a credit must fail the test.
     private fun manifestCredits(): List<Pair<String, JsonObject>> = artworks
         .filter { it.string("section") == ChatArtworkSection.Photos.id }
         .flatMap { entry ->
@@ -286,7 +285,6 @@ private val CREDIT_LINK_HOSTS = setOf("creativecommons.org", "commons.wikimedia.
 
 private val CODE_HOSTS = listOf("github.com", "githubusercontent.com", "gitlab.com", "bitbucket.org", "codeberg.org")
 
-// The paths code hosts give files, trees and commits, whatever the host.
 private val REPOSITORY_PATH = Regex("""/(-/)?(blob|tree|raw|src|commit|commits)/|\.git(/|$)""")
 
 private fun isCodeRepository(uri: URI): Boolean {

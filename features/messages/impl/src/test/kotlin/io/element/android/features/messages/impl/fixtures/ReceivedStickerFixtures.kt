@@ -17,10 +17,9 @@ import io.element.android.libraries.mediaviewer.test.util.FileExtensionExtractor
 
 const val A_STICKER_URL = "mxc://gua.global/wave"
 
-/** A plain source as the SDK mapper builds it: the JSON is always there. */
 fun aPlainStickerSource(url: String = A_STICKER_URL) = MediaSource(url, """{"url":"$url"}""")
 
-/** Some bridges send a sticker's media encrypted, as the `file` of an attachment. */
+/** Some bridges send an encrypted `file` in `m.sticker` events. */
 fun anEncryptedStickerSource(url: String = A_STICKER_URL) = MediaSource(
     url = url,
     json = """{"file":{"url":"$url","key":{"kty":"oct","key_ops":["encrypt","decrypt"],"alg":"A256CTR","k":"aWF6","ext":true},""" +
@@ -44,7 +43,6 @@ fun aStickerInfo(
     isAnimated = isAnimated,
 )
 
-/** The timeline content of an `m.sticker` event, whose `body` the SDK mapper passes as the filename. */
 fun aReceivedStickerContent(
     body: String = "Waving cat",
     source: MediaSource = aPlainStickerSource(),

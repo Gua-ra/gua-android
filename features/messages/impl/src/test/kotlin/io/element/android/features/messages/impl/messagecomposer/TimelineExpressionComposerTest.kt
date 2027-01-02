@@ -44,7 +44,7 @@ import org.junit.Test
 
 class TimelineExpressionComposerTest {
     @Test
-    fun `from the main chat, a reply to a message in a thread stays in that thread, as a text reply does`() = runTest {
+    fun `uses a thread relation when replying to a threaded message from the main timeline`() = runTest {
         val composer = createComposer(
             mode = aReplyMode(),
             timelineItems = listOf(anEvent(AN_EVENT_ID, threadInfo = TimelineItemThreadInfo.ThreadResponse(A_THREAD_ID))),
@@ -54,7 +54,7 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `a reply to a sticker, a poll or an undecryptable message in a thread finds the thread even when the room lookup does not`() = runTest {
+    fun `resolves the thread of stickers, polls and undecryptable messages from the loaded event`() = runTest {
         listOf(aTimelineItemStickerContent(), aTimelineItemPollContent(), aTimelineItemEncryptedContent()).forEach { content ->
             val composer = createComposer(
                 mode = aReplyMode(),
@@ -69,7 +69,7 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `a reply to a message that is not loaded asks the room for its thread`() = runTest {
+    fun `queries the room for the thread root when the event being replied to is not loaded`() = runTest {
         val threadRootIdForEvent = lambdaRecorder<EventId, Result<ThreadId?>> { Result.success(A_THREAD_ID) }
         val composer = createComposer(mode = aReplyMode(), threadRootIdForEvent = threadRootIdForEvent)
 
@@ -78,7 +78,7 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `in a thread, a reply to a chosen message answers that message rather than the latest event`() = runTest {
+    fun `replies to the selected event in a thread`() = runTest {
         val composer = createComposer(
             timeline = FakeTimeline(mode = Timeline.Mode.Thread(A_THREAD_ID), getLatestEventIdResult = { Result.success(AN_EVENT_ID_2) }),
             mode = aReplyMode(),
@@ -88,7 +88,7 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `in a thread without a reply, a sticker falls back to the thread's latest event`() = runTest {
+    fun `uses the latest thread event as the fallback when no reply is selected`() = runTest {
         val composer = createComposer(
             timeline = FakeTimeline(mode = Timeline.Mode.Thread(A_THREAD_ID), getLatestEventIdResult = { Result.success(AN_EVENT_ID_2) }),
         )
@@ -97,14 +97,14 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `a thread without a known latest event falls back to its root`() = runTest {
+    fun `uses the thread root as the fallback when the latest event is unknown`() = runTest {
         val composer = createComposer(timeline = FakeTimeline(mode = Timeline.Mode.Thread(A_THREAD_ID), getLatestEventIdResult = { Result.success(null) }))
 
         assertThat(composer.stickerRelation()).isEqualTo(StickerRelation.Thread(rootId = A_THREAD_ID, latestEventId = A_THREAD_ID.asEventId()))
     }
 
     @Test
-    fun `outside a thread a reply is a reply`() = runTest {
+    fun `uses a plain reply relation for events outside threads`() = runTest {
         val reply = aReplyMode()
         val loaded = createComposer(mode = reply, timelineItems = listOf(anEvent(AN_EVENT_ID, threadInfo = null)))
         val notLoaded = createComposer(mode = reply, threadRootIdForEvent = { Result.success(null) })
@@ -116,7 +116,7 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `a reply to a thread root from the main chat stays in the main chat, as a text reply does`() = runTest {
+    fun `uses a plain reply relation for a thread root in the main timeline`() = runTest {
         val root = anEvent(
             AN_EVENT_ID,
             threadInfo = TimelineItemThreadInfo.ThreadRoot(ThreadSummary(latestEvent = AsyncData.Uninitialized, numberOfReplies = 2), latestEventText = null),
@@ -127,21 +127,32 @@ class TimelineExpressionComposerTest {
     }
 
     @Test
-    fun `when the answered message cannot be loaded, a plain reply is sent`() = runTest {
+    fun `falls back to a plain reply when the thread root lookup fails`() = runTest {
         val composer = createComposer(mode = aReplyMode(), threadRootIdForEvent = { Result.failure(IllegalStateException("Not found")) })
 
         assertThat(composer.stickerRelation()).isEqualTo(StickerRelation.Reply(AN_EVENT_ID))
     }
 
     @Test
-    fun `sending ends a reply and an emoji is inserted as text`() = runTest {
+    fun `closes the reply after sending and inserts emojis as text`() = runTest {
         val events = mutableListOf<MessageComposerEvent>()
         val composer = createComposer(mode = aReplyMode(), events = events)
 
-        composer.onSent()
+        composer.onSent(answered = AN_EVENT_ID)
         composer.insertEmoji("🐈")
 
         assertThat(events).containsExactly(MessageComposerEvent.CloseSpecialMode, MessageComposerEvent.InsertText("🐈")).inOrder()
+    }
+
+    @Test
+    fun `does not close a reply to a different event after sending`() = runTest {
+        val events = mutableListOf<MessageComposerEvent>()
+        val composer = createComposer(mode = aReplyMode(), events = events)
+
+        composer.onSent(answered = null)
+        composer.onSent(answered = AN_EVENT_ID_2)
+
+        assertThat(events).isEmpty()
     }
 
     private fun anEvent(

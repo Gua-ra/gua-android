@@ -54,6 +54,7 @@ import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvi
 import io.element.android.features.messages.test.timeline.voicemessages.composer.FakeDefaultVoiceMessageComposerPresenterFactory
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationState
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetState
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
@@ -1577,7 +1578,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - the chat shows the theme its chat theme presenter gives`() = runTest {
+    fun `present - exposes the theme from the chat background presenter`() = runTest {
         val theme = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora), ChatBubbleColor.Green)
         createMessagesPresenter(chatTheme = theme).testWithLifecycleOwner {
             assertThat(consumeItemsUntilTimeout().last().chatTheme).isEqualTo(theme)
@@ -1585,7 +1586,7 @@ class MessagesPresenterTest {
     }
 
     @Test
-    fun `present - handle action save sticker hands the sticker to the panel`() = runTest {
+    fun `present - handle action save sticker sends the sticker to the expression panel`() = runTest {
         val panelEvents = mutableListOf<ExpressionPanelEvent>()
         val panelState = object : ExpressionPanelState by ExpressionPanelState.Disabled {
             override val isEnabled = true
@@ -1596,6 +1597,15 @@ class MessagesPresenterTest {
             awaitItem().eventSink(MessagesEvent.HandleAction(TimelineItemAction.SaveSticker, aMessageEvent(isMine = false, content = content)))
             advanceUntilIdle()
             assertThat(panelEvents).containsExactly(ExpressionPanelEvent.SaveTimelineSticker(content.toStickerImage()!!))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - exposes the state of the service card sheet`() = runTest {
+        val sheetState = aServiceCardSheetState()
+        createMessagesPresenter(serviceCardSheetState = sheetState).testWithLifecycleOwner {
+            assertThat(awaitItem().serviceCardSheetState).isSameInstanceAs(sheetState)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1633,6 +1643,7 @@ class MessagesPresenterTest {
         roomMemberModerationPresenter: Presenter<RoomMemberModerationState> = Presenter {
             aRoomMemberModerationState()
         },
+        serviceCardSheetState: ServiceCardSheetState = aServiceCardSheetState(),
         encryptionService: FakeEncryptionService = FakeEncryptionService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         actionListEventSink: (ActionListEvent) -> Unit = {},
@@ -1659,6 +1670,7 @@ class MessagesPresenterTest {
             pinnedMessagesBannerPresenter = { aLoadedPinnedMessagesBannerState() },
             roomCallStatePresenter = { aStandByCallState() },
             roomMemberModerationPresenter = roomMemberModerationPresenter,
+            serviceCardSheetPresenter = { serviceCardSheetState },
             snackbarDispatcher = SnackbarDispatcher(),
             dispatchers = coroutineDispatchers,
             clipboardHelper = clipboardHelper,

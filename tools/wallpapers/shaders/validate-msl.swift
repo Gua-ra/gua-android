@@ -5,11 +5,8 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
-// Compiles every generated .msl at runtime (as the iOS app does), renders each golden case offscreen
-// at twice the golden's size (the goldens are stored 2x box-downsampled) and compares.
 // Usage: swift tools/wallpapers/shaders/validate-msl.swift <folder with .msl files> [goldens folder] [--out <folder for the Metal renders>]
-// Exits non-zero when a case is over the limits (harness.mjs: mean 1.5/255, max 10/255, and the
-// allowances there) or a shader fails to compile.
+// Exits non-zero when a shader fails to compile or a case exceeds the limits.
 
 import CoreGraphics
 import Foundation
@@ -28,7 +25,7 @@ struct Uniforms {
     var pad: Float = 0
 }
 
-// Same limits and allowances as harness.mjs.
+// Must match LIMIT_MEAN, LIMIT_MAX and ALLOWANCES in harness.mjs.
 let limitMean = 1.5
 let limitMax = 10.0
 let allowances: [String: (mean: Double, max: Double)] = ["molten-pearl": (0.1, 16), "ipe": (0.1, 16)]
@@ -62,7 +59,7 @@ let options = MTLCompileOptions()
 options.mathMode = .safe
 options.mathFloatingPointFunctions = .precise
 
-// Raw 8-bit RGBA of a PNG, with no colour management.
+/// Decodes the image in its own colour space to avoid a conversion.
 func loadRGBA(_ url: URL) -> (width: Int, height: Int, pixels: [UInt8])? {
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
           let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
@@ -93,7 +90,7 @@ func savePNG(_ pixels: [UInt8], width: Int, height: Int, to url: URL) {
     }
 }
 
-// 2x box downsample, each channel rounded half up, exactly as downsample2x in harness.mjs.
+/// Must match downsample2x in harness.mjs.
 func downsample2x(_ pixels: [UInt8], width: Int, height: Int) -> [UInt8] {
     let outWidth = width / 2, outHeight = height / 2
     var out = [UInt8](repeating: 255, count: outWidth * outHeight * 4)

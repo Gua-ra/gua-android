@@ -65,7 +65,7 @@ internal class CoilMediaFetcher(
                 val maxBytes = kind.maxBytes
                 if (maxBytes != null && file.length() > maxBytes) {
                     mediaFile.close()
-                    throw MediaTooLargeException("The media is ${file.length()} bytes, over the $maxBytes allowed")
+                    throw MediaTooLargeException("The media size of ${file.length()} bytes exceeds the limit of $maxBytes bytes")
                 }
                 val maxPixelEdge = kind.maxPixelEdge
                 if (maxPixelEdge != null) {
@@ -73,7 +73,7 @@ internal class CoilMediaFetcher(
                     BitmapFactory.decodeFile(file.path, options)
                     if (options.outWidth !in 1..maxPixelEdge || options.outHeight !in 1..maxPixelEdge) {
                         mediaFile.close()
-                        throw MediaTooLargeException("The image is ${options.outWidth}x${options.outHeight} px, outside 1..$maxPixelEdge")
+                        throw MediaTooLargeException("The image size ${options.outWidth}x${options.outHeight} px is outside the range 1..$maxPixelEdge px")
                     }
                 }
                 SourceFetchResult(

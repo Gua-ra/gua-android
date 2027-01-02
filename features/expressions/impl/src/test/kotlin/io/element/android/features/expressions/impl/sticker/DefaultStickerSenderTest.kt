@@ -13,12 +13,18 @@ import io.element.android.features.expressions.api.sticker.StickerFile
 import io.element.android.features.expressions.api.sticker.StickerImage
 import io.element.android.features.expressions.api.sticker.StickerRelation
 import io.element.android.features.expressions.api.sticker.StickerSendException
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
+import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -30,7 +36,7 @@ class DefaultStickerSenderTest {
     )
 
     @Test
-    fun `an image is sent as an m-sticker event with its info`() = runTest {
+    fun `sends the image and its info in a sticker event`() = runTest {
         val sends = mutableListOf<Pair<String, String>>()
         val sender = createSender(sendRawResult = { type, content ->
             sends += type to content
@@ -46,7 +52,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `a reply and a thread add their relation`() = runTest {
+    fun `sets the event relation for replies and threads`() = runTest {
         val contents = mutableListOf<String>()
         val sender = createSender(sendRawResult = { _, content ->
             contents += content
@@ -65,7 +71,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `a failed send is a send failure`() = runTest {
+    fun `returns SendFailed when sending fails`() = runTest {
         val sender = createSender(sendRawResult = { _, _ -> Result.failure(Exception("offline")) })
 
         val result = sender.send(cat, StickerRelation.None)
@@ -74,7 +80,43 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `an upload returns the image at its display size`() = runTest {
+    fun `sends the sticker through a reopened room when the original room is closed`() = runTest {
+        val sends = mutableListOf<String>()
+        val reopened = FakeJoinedRoom(sendRawResult = { type, _ ->
+            sends += type
+            Result.success(AN_EVENT_ID)
+        })
+        val sender = DefaultStickerSender(
+            matrixClient = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, reopened) },
+            room = FakeJoinedRoom(
+                roomCoroutineScope = CoroutineScope(Job().apply { cancel() }),
+                sendRawResult = { _, _ -> Result.failure(IllegalStateException("destroyed")) },
+            ),
+        )
+
+        val result = sender.send(cat, StickerRelation.None)
+
+        assertThat(result.getOrNull()).isEqualTo(AN_EVENT_ID)
+        assertThat(sends).containsExactly("m.sticker")
+        reopened.baseRoom.assertDestroyed()
+    }
+
+    @Test
+    fun `returns SendFailed when the closed room cannot be reopened`() = runTest {
+        val sender = DefaultStickerSender(
+            matrixClient = object : MatrixClient by FakeMatrixClient() {
+                override suspend fun getJoinedRoom(roomId: RoomId): JoinedRoom = error("The local store failed")
+            },
+            room = FakeJoinedRoom(roomCoroutineScope = CoroutineScope(Job().apply { cancel() })),
+        )
+
+        val result = sender.send(cat, StickerRelation.None)
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(StickerSendException.SendFailed::class.java)
+    }
+
+    @Test
+    fun `returns the uploaded image with its display dimensions`() = runTest {
         val matrixClient = FakeMatrixClient().apply { givenUploadMediaResult(Result.success("mxc://gua.global/new")) }
         val sender = createSender(matrixClient = matrixClient)
 
@@ -90,7 +132,7 @@ class DefaultStickerSenderTest {
     }
 
     @Test
-    fun `a failed upload is an upload failure`() = runTest {
+    fun `returns UploadFailed when the upload fails`() = runTest {
         val matrixClient = FakeMatrixClient().apply { givenUploadMediaResult(Result.failure(Exception("offline"))) }
         val sender = createSender(matrixClient = matrixClient)
 

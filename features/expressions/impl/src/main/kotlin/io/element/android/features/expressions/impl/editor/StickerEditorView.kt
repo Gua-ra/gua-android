@@ -7,7 +7,7 @@
 
 package io.element.android.features.expressions.impl.editor
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -36,13 +34,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -50,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.expressions.impl.R
@@ -67,7 +68,6 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlin.math.roundToInt
 
 private val TEXT_OUTLINE_COLOR = Color(0xE6000000)
 private val SCREEN_PADDING = 16.dp
@@ -101,7 +101,6 @@ internal fun StickerEditorView(
     }
 }
 
-/** The canvas gets the height the title and controls leave, so the note stays in view; below its minimum the editor scrolls. */
 @Composable
 private fun EditorLayout(
     viewportHeight: Dp,
@@ -155,6 +154,14 @@ private fun EditorControls(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        editor.errorResId?.let { errorResId ->
+            Text(
+                text = stringResource(errorResId),
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textCriticalPrimary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         val canSave = editor.shownPicture != null && !editor.isSaving
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(text = stringResource(CommonStrings.action_cancel), onClick = { eventSink(PanelEvent.DismissOverlay) })
@@ -182,12 +189,11 @@ private fun EditorControls(
 }
 
 @Composable
-private fun EditorCanvas(
+internal fun EditorCanvas(
     editor: StickerEditorState,
     frame: EditorFrame,
     onFrameChange: (EditorFrame) -> Unit,
 ) {
-    val density = LocalDensity.current
     val currentFrame by rememberUpdatedState(frame)
     BoxWithConstraints(
         modifier = Modifier
@@ -200,15 +206,10 @@ private fun EditorCanvas(
         if (picture == null) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
         } else {
-            val bitmap = remember(picture) { picture.asImageBitmap() }
-            val destination = EditorGeometry.destination(picture.width, picture.height, side, frame)
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                modifier = Modifier
-                    .offset { IntOffset(destination.left.roundToInt(), destination.top.roundToInt()) }
-                    .size(with(density) { destination.width.toDp() }, with(density) { destination.height.toDp() }),
-            )
+            // Rendered on a canvas, because layout would constrain the image to its bounds and mirror the offset in RTL.
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawIntoCanvas { it.nativeCanvas.drawFramed(picture, side, frame) }
+            }
         }
         Box(
             modifier = Modifier
@@ -228,7 +229,7 @@ private fun EditorCanvas(
     }
 }
 
-/** Matches the text the 512 px render draws, scaled to the preview. */
+/** Must match the text rendered by [AndroidStickerEditorEngine]. */
 @Composable
 private fun EditorText(text: String, side: Float, modifier: Modifier = Modifier) {
     val density = LocalDensity.current

@@ -22,7 +22,7 @@ import org.junit.Test
 
 class ExpressionToggleButtonTest : RobolectricTest() {
     @Test
-    fun `the closed panel's button names GIFs only while GIF search is on`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `mentions GIFs in the accessibility label only when GIF search is enabled`() = runAndroidComposeUiTest<ComponentActivity> {
         var showsGifs by mutableStateOf(true)
         setContent { ExpressionToggleButton(isPanelOpen = false, showsGifs = showsGifs, onClick = {}) }
         onNodeWithContentDescription(activity!!.getString(R.string.gua_a11y_expressions_open)).assertExists()
@@ -34,7 +34,7 @@ class ExpressionToggleButtonTest : RobolectricTest() {
     }
 
     @Test
-    fun `the open panel's button offers the keyboard`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `uses the keyboard accessibility label when the panel is open`() = runAndroidComposeUiTest<ComponentActivity> {
         setContent { ExpressionToggleButton(isPanelOpen = true, showsGifs = false, onClick = {}) }
         onNodeWithContentDescription(activity!!.getString(R.string.gua_a11y_expressions_keyboard)).assertExists()
     }

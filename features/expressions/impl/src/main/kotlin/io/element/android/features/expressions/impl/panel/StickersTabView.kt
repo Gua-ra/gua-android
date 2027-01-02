@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,11 +67,16 @@ private val MIN_LABEL_SIZE = 7.sp
 @Composable
 internal fun StickersTabView(
     state: DefaultExpressionPanelState,
+    isSearchKeyboardOpen: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val gridState = rememberLazyGridState()
+    val isSearching = state.stickerQuery.isNotBlank()
+    // Reset the grid state for each query. A retained state stays anchored to the first visible item and hides sections inserted above it.
+    val gridState = key(state.stickerQuery) { rememberLazyGridState() }
     val coroutineScope = rememberCoroutineScope()
-    val headerIndices = state.stickerSections.runningFold(0) { index, section -> index + 1 + section.tiles.size + section.extraTiles() }
+    val headerIndices = state.stickerSections.runningFold(0) { index, section ->
+        index + 1 + section.tiles.size + if (section.hasCreateTile(isSearching)) 1 else 0
+    }
     Column(modifier) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(TILE_CELL_MIN_WIDTH),
@@ -82,7 +88,7 @@ internal fun StickersTabView(
                 item(key = section.key(), span = { GridItemSpan(maxLineSpan) }) {
                     SectionHeader(section.kind)
                 }
-                if (section.kind == StickerSectionKind.Recent) {
+                if (section.hasCreateTile(isSearching)) {
                     item(key = "create") {
                         CreateStickerTile(onClick = { state.panelSink(PanelEvent.CreateSticker) })
                     }
@@ -97,7 +103,7 @@ internal fun StickersTabView(
                     )
                 }
             }
-            if (state.stickerQuery.isNotBlank() && state.stickerSections.all { it.tiles.isEmpty() }) {
+            if (isSearching && state.stickerSections.all { it.tiles.isEmpty() }) {
                 item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         text = stringResource(R.string.gua_stickers_none_found),
@@ -108,14 +114,16 @@ internal fun StickersTabView(
                 }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 4.dp),
-        ) {
-            state.stickerSections.forEachIndexed { index, section ->
-                SectionShortcut(section = section, onClick = { coroutineScope.launch { gridState.animateScrollToItem(headerIndices[index]) } })
+        if (!isSearchKeyboardOpen) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp),
+            ) {
+                state.stickerSections.forEachIndexed { index, section ->
+                    SectionShortcut(section = section, onClick = { coroutineScope.launch { gridState.animateScrollToItem(headerIndices[index]) } })
+                }
             }
         }
     }
@@ -174,7 +182,6 @@ private fun CreateStickerTile(onClick: () -> Unit) {
         ) {
             Icon(imageVector = CompoundIcons.Plus(), contentDescription = null, tint = ElementTheme.colors.iconSecondary, modifier = Modifier.size(20.dp))
             val style = ElementTheme.typography.fontBodyXsMedium
-            // Shrinks rather than clips when large text would not fit two lines in the tile.
             BasicText(
                 text = label,
                 modifier = Modifier.weight(1f, fill = false),
@@ -260,4 +267,4 @@ private fun StickerSection.key(): String = when (val kind = kind) {
     is StickerSectionKind.Pack -> "pack:${kind.eventType}:${kind.stateKey}"
 }
 
-private fun StickerSection.extraTiles(): Int = if (kind == StickerSectionKind.Recent) 1 else 0
+private fun StickerSection.hasCreateTile(isSearching: Boolean): Boolean = kind == StickerSectionKind.Recent && !isSearching

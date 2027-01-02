@@ -25,6 +25,8 @@ class FakeImageFiles(
 
     override fun copy(uri: Uri): File? = copyResult(uri)
 
+    override fun isGif(file: File): Boolean = true
+
     override fun facts(file: File, mimeType: String): ImageFacts? = factsResult(file, mimeType)
 
     override fun decode(file: File, maxSide: Int): Bitmap? = decodeResult(file, maxSide)

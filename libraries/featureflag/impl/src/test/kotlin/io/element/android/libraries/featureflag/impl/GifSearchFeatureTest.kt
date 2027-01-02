@@ -17,7 +17,7 @@ import org.junit.Test
 
 class GifSearchFeatureTest {
     @Test
-    fun `GIF search is off by default in every build, including those with stickers on`() {
+    fun `GIF search is disabled by default in every build`() {
         BuildType.entries.forEach { buildType ->
             listOf("global.gua", "global.gua.dev").forEach { applicationId ->
                 val buildMeta = aBuildMeta(buildType = buildType, applicationId = applicationId)
@@ -27,7 +27,7 @@ class GifSearchFeatureTest {
     }
 
     @Test
-    fun `GIF search is listed in the developer settings and can be turned on there`() = runTest {
+    fun `GIF search can be enabled from the developer settings`() = runTest {
         val buildMeta = aBuildMeta(buildType = BuildType.RELEASE, applicationId = "global.gua.dev")
         val service = DefaultFeatureFlagService(
             providers = setOf(FakeMutableFeatureFlagProvider(priority = 0, buildMeta = buildMeta)),

@@ -52,7 +52,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `the hd file and its still are sent as an animated webp image, untouched`() = runTest {
+    fun `sends the original HD rendition as an animated WebP image with its still as the thumbnail`() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(WEBP_BYTES)))
         server.enqueue(MockResponse().setBody(Buffer().write(JPEG_BYTES)))
         val mediaSender = RecordingMediaSender()
@@ -86,7 +86,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `an hd file over 1,5 MB sends md, in the thread the composer is in`() = runTest {
+    fun `sends the MD rendition to the current thread when the HD file exceeds the size limit`() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(WEBP_BYTES)))
         server.enqueue(MockResponse().setBody(Buffer().write(JPEG_BYTES)))
         val mediaSender = RecordingMediaSender()
@@ -102,7 +102,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `a missing still sends the GIF without a thumbnail`() = runTest {
+    fun `sends the GIF without a thumbnail when the still cannot be downloaded`() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(WEBP_BYTES)))
         server.enqueue(MockResponse().setResponseCode(404))
         val mediaSender = RecordingMediaSender()
@@ -116,7 +116,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `a failed download sends nothing and leaves no file behind`() = runTest {
+    fun `returns DownloadFailed without sending and deletes temporary files when the download fails`() = runTest {
         server.enqueue(MockResponse().setResponseCode(500))
         val mediaSender = RecordingMediaSender()
         val cacheDir = temporaryFolder.newFolder()
@@ -130,7 +130,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `a failed send is a send failure and the files are removed`() = runTest {
+    fun `returns SendFailed and deletes temporary files when sending fails`() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(WEBP_BYTES)))
         server.enqueue(MockResponse().setBody(Buffer().write(JPEG_BYTES)))
         val cacheDir = temporaryFolder.newFolder()
@@ -143,7 +143,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `an item without an animated rendition is refused`() = runTest {
+    fun `rejects an item without an animated rendition`() = runTest {
         val result = createSender().send(
             GifItem(id = "x", title = "X", renditions = emptyMap()),
             caption = null,
@@ -156,7 +156,7 @@ class DefaultGifSenderTest {
     }
 
     @Test
-    fun `the file name is a safe version of the body`() {
+    fun `sanitizes the body for use as a file name`() {
         assertThat(DefaultGifSender.fileName("Hello")).isEqualTo("Hello")
         assertThat(DefaultGifSender.fileName("  a/b\\c  ")).isEqualTo("a b c")
         assertThat(DefaultGifSender.fileName("..")).isEqualTo("GIF")

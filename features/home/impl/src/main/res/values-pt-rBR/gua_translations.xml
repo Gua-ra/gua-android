@@ -16,7 +16,7 @@
     <string name="gua_account_recovery_banner_message_generic">Se foi você, pode ignorar este aviso. Se não foi, cancele em um dispositivo onde você ainda está conectado.</string>
     <string name="gua_account_recovery_banner_action">Cancelar recuperação</string>
     <string name="gua_account_recovery_cancel_title">Cancelar a recuperação?</string>
-    <string name="gua_account_recovery_cancel_message">Cancele se não foi você quem iniciou. Se foi, será preciso começar de novo.</string>
+    <string name="gua_account_recovery_cancel_message">Cancele se não foi você que iniciou. Se foi você, será preciso começar de novo.</string>
     <string name="gua_account_recovery_cancelled">Recuperação cancelada</string>
     <string name="gua_account_recovery_cancel_failed">Não foi possível cancelar a recuperação. Tente novamente.</string>
     <string name="banner_swipe_avatar_content">Deslize para cima ou para baixo no seu avatar para alternar entre suas contas sem precisar abrir as configurações do app.</string>

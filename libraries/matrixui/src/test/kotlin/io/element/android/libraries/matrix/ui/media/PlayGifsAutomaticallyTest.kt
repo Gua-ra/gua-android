@@ -22,7 +22,7 @@ import org.junit.Test
 
 class PlayGifsAutomaticallyTest : RobolectricTest() {
     @Test
-    fun `readers follow the stored setting as it changes`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `LocalPlayGifsAutomatically is updated when the setting changes`() = runAndroidComposeUiTest<ComponentActivity> {
         val setting = MutableStateFlow(false)
         setContent {
             CompositionLocalProvider(playGifsAutomaticallyFrom(setting)) {

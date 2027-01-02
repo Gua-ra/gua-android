@@ -33,7 +33,7 @@ class SnackbarHostStateTest : RobolectricTest() {
     private var actionCount = 0
 
     @Test
-    fun `tapping the action of a message runs it once and goes on to the next message`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `clicking the action runs it once and shows the next message`() = runAndroidComposeUiTest<ComponentActivity> {
         setSnackbarHost()
         dispatcher.post(aMessageWithAction())
         dispatcher.post(SnackbarMessage(CommonStrings.common_link_copied_to_clipboard))
@@ -48,7 +48,7 @@ class SnackbarHostStateTest : RobolectricTest() {
     }
 
     @Test
-    fun `a message whose action is not tapped goes away without running it`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a message is dismissed after its duration without running the action`() = runAndroidComposeUiTest<ComponentActivity> {
         setSnackbarHost()
         dispatcher.post(aMessageWithAction())
 
@@ -62,7 +62,7 @@ class SnackbarHostStateTest : RobolectricTest() {
     }
 
     @Test
-    fun `a message without an action shows no button and goes away after the short time`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `a message without an action shows no button and is dismissed after the short duration`() = runAndroidComposeUiTest<ComponentActivity> {
         setSnackbarHost()
         dispatcher.post(SnackbarMessage(CommonStrings.common_error))
 
@@ -92,7 +92,7 @@ class SnackbarHostStateTest : RobolectricTest() {
     }
 
     private companion object {
-        // A little over the 4 and 10 seconds of the short and long durations, for the fade out.
+        // SnackbarDuration.Short is 4 s and SnackbarDuration.Long is 10 s. The extra second allows for the fade-out animation.
         const val SHORT_MILLIS = 5_000L
         const val LONG_MILLIS = 11_000L
     }

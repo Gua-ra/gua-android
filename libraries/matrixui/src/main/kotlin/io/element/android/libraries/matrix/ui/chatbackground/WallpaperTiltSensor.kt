@@ -39,10 +39,10 @@ import androidx.compose.ui.unit.Constraints
 private const val SETTLE_MILLIS = 300
 private const val NANOS_PER_SECOND = 1_000_000_000.0
 
-// Skips gyroscope noise that moves the picture by hundredths of a pixel, so a phone at rest does not redraw the chat at the sensor's rate.
+// Filters out gyroscope noise, which would trigger redraws at the sensor rate on a stationary device.
 private const val MIN_TILT_CHANGE = 0.001f
 
-/** The gyroscope's tilt in the interface's frame. Read [value] only while drawing, so a new tilt redraws without recomposing. */
+/** Tilt in interface coordinates. Do not read [value] in composition, because it changes at the sensor rate. */
 @Stable
 internal class WallpaperTiltSensor(
     private val sensorManager: SensorManager,
@@ -55,7 +55,7 @@ internal class WallpaperTiltSensor(
     private val tracker = WallpaperTiltTracker()
 
     fun start() {
-        // Continues from wherever a cut-short settle left the picture, turned back into the device's frame, instead of jumping to rest.
+        // [value] can be nonzero after an interrupted settle().
         val rotation = view.display?.rotation ?: Surface.ROTATION_0
         tracker.continueFrom(wallpaperTiltInInterface((4 - rotation) % 4, WallpaperTiltVector(value.x.toDouble(), value.y.toDouble())))
         sensorManager.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME)
@@ -78,7 +78,7 @@ internal class WallpaperTiltSensor(
     override fun onSensorChanged(event: SensorEvent) {
         val (rateX, rateY, rateZ) = event.values
         tracker.sample(event.timestamp / NANOS_PER_SECOND, rateX.toDouble(), rateY.toDouble(), rateZ.toDouble())
-        // Read on every sample: a half turn from one landscape to the other changes no configuration.
+        // A 180° rotation between landscape orientations does not trigger a configuration change. Read the rotation for every sample.
         val tilt = wallpaperTiltInInterface(view.display?.rotation ?: Surface.ROTATION_0, tracker.tilt)
         val next = Offset(tilt.x.toFloat(), tilt.y.toFloat())
         if ((next - value).getDistance() >= MIN_TILT_CHANGE) {
@@ -89,7 +89,6 @@ internal class WallpaperTiltSensor(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 }
 
-/** Null without a gyroscope, so the wallpaper never tilts and keeps its plain framing. */
 @Composable
 internal fun rememberWallpaperTiltSensor(): WallpaperTiltSensor? {
     val context = LocalContext.current
@@ -100,10 +99,6 @@ internal fun rememberWallpaperTiltSensor(): WallpaperTiltSensor? {
     }
 }
 
-/**
- * Listens to [sensor] only while [motion] animates. A pause holds the tilt; a still condition brings the picture back to rest, at once
- * when animations are off.
- */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 internal fun WallpaperTiltEffect(sensor: WallpaperTiltSensor, motion: WallpaperMotion) {
@@ -120,7 +115,7 @@ internal fun WallpaperTiltEffect(sensor: WallpaperTiltSensor, motion: WallpaperM
     }
 }
 
-/** [sensor] moves the wallpaper up to [shift] px each way, so it is laid out [shift] px larger than its view on every side. */
+/** [shift] is the maximum displacement and the overscan on every side, in pixels. */
 internal data class WallpaperParallax(val sensor: WallpaperTiltSensor, val shift: Int)
 
 internal fun Modifier.wallpaperParallax(parallax: WallpaperParallax): Modifier = this

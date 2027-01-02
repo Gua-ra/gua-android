@@ -27,7 +27,6 @@ data class GifRendition(
 )
 
 data class GifItem(
-    /** What favourites and recents store; the provider looks items up by it. */
     val id: String,
     val title: String,
     val renditions: Map<GifSize, GifRendition>,

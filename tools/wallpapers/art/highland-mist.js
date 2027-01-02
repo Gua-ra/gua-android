@@ -39,9 +39,8 @@ Please see LICENSE files in the repository root for full details. */
     ],
   };
 
-  // ---------------------------------------------------------------- araucaria
-
-  // w half-width, h height, edge height of the outer tips, n branchlets, fat their thickness, body how far the middle is filled, belly its sag
+  // Brush dimensions in tuft radii: w is the half-width, h the height, edge the height of the outer tips, fat the branchlet
+  // thickness and belly the sag. n is the number of branchlets and body the filled fraction of the height.
   const BRUSHES = [
     { w: 1.24, h: 0.86, edge: 0.22, n: 12, fat: 0.16, body: 0.68, belly: 0.16 },
     { w: 1.1, h: 1.06, edge: 0.3, n: 11, fat: 0.16, body: 0.7, belly: 0.2 },
@@ -53,7 +52,6 @@ Please see LICENSE files in the repository root for full details. */
     { w: 1.38, h: 0.76, edge: -0.2, n: 13, fat: 0.15, body: 0.68, belly: 0.02 },
   ];
 
-  // A tuft is a flat brush: branchlets leave the end of the branch sideways and turn up at their tips.
   function tuft(g, r, x, y, R, axis, c, lod, lx, ly, kind) {
     if (lod > 1) R *= 1.12;
     if (!lod) {
@@ -79,7 +77,6 @@ Please see LICENSE files in the repository root for full details. */
       const u = lerp(-1, 1, (i + 0.1 + 0.8 * r()) / N), tip = top(u) * (0.84 + 0.34 * r()), e = u * W * (0.92 + 0.18 * r());
       B.push({ u, a: pt(u * 0.22 * W, 0.02), b: pt(e * 0.74, low(u) + 0.1 - 0.3 * (1 - Math.abs(u))), e: pt(e * (1 + 0.1 * r()), -tip), w: R * fat * (0.8 + 0.4 * r()) });
     }
-    // a nearer, shorter row in front of them
     const C = [];
     for (let i = 0, m = lod > 1 ? 5 + Math.floor(r() * 3) : 0; i < m; i++) {
       const u = lerp(-0.8, 0.8, (i + r()) / m), tip = top(u) * (0.3 + 0.4 * r()), e = u * W;
@@ -110,7 +107,6 @@ Please see LICENSE files in the repository root for full details. */
     for (let i = 12; i >= 0; i--) { const u = i / 6 - 1, p = pt(u * W * 0.62, low(u)); g.lineTo(p[0], p[1]); }
     g.closePath();
     g.fill();
-    // each branchlet is its own path: overlapping shapes wound opposite ways would cancel out in one
     for (const q of B) {
       g.beginPath();
       blade(q, 0, 1, 1, 0, 0);
@@ -150,7 +146,7 @@ Please see LICENSE files in the repository root for full details. */
   }
 
   const FORMS = {
-    // reach and tip by whorl position t, 0 the lowest whorl and 1 the top; everything in units of the tree's height
+    // Lengths are in tree heights. t is the whorl position, from 0 at the lowest whorl to 1 at the top.
     old: (r) => {
       const cb = 0.7 + 0.07 * r(), R = 0.29 + 0.07 * r(), drop = 0.1 + 0.06 * r();
       return { cb, R, girth: 0.0155, n: 5, per: 8, size: 0.034, extra: 3.4, strays: 0, tuftFrom: 0.72, reach: (t) => R * (1 - 0.84 * Math.pow(t, 1.05)), tip: (t, q) => 0.955 - drop * Math.pow(q / R, 2.2) };
@@ -173,7 +169,6 @@ Please see LICENSE files in the repository root for full details. */
     },
   };
 
-  // Branches leave the trunk in whorls all the way round and are drawn from the far side to the near one.
   function araucaria(g, x, yb, H, o) {
     const r = rng(o.seed), c = o.tone, lod = o.lod, F = FORMS[o.form](r);
     const q0 = r(), lean = (o.lean == null ? (q0 - 0.5) * 0.05 : o.lean) * H, bow = (r() - 0.5) * 0.03 * H;
@@ -255,7 +250,6 @@ Please see LICENSE files in the repository root for full details. */
         const [a, b, d, e] = p.limb;
         g.strokeStyle = css(mix(c.back, c.wood, sstep(0.1, 0.6, near)));
         g.lineCap = 'round';
-        // stepped widths taper the limb toward its tip
         const at = (t) => { const s = 1 - t; return [0, 1].map((i) => s * s * s * a[i] + 3 * s * s * t * b[i] + 3 * s * t * t * d[i] + t * t * t * e[i]); };
         const steps = lod > 1 ? 7 : lod ? 3 : 1, fine = lod ? 6 : 8;
         for (let i = 0; i < steps; i++) {
@@ -271,7 +265,6 @@ Please see LICENSE files in the repository root for full details. */
     }
   }
 
-  // A young araucaria: a narrow cone of drooping branches clothed in needles from trunk to tip, with turned-up ends.
   function young(g, x, yb, H, o) {
     const r = rng(o.seed), c = o.tone, lean = o.lean * H, W = o.wide * H, dx = o.sx - x, lx = dx / Math.hypot(dx, o.sy - yb), parts = [];
     const tx = (v) => x + lean * v * v, ty = (v) => yb - v * H;
@@ -333,9 +326,6 @@ Please see LICENSE files in the repository root for full details. */
     needles(tip, H * o.fat * 0.6, o.fine, 0);
   }
 
-  // ---------------------------------------------------------------- broadleaf trees, ferns, grass
-
-  // A distant leafy mass: a lobed outline.
   function mass(g, r, x, y, rx, ry) {
     const p0 = r() * TAU, p1 = r() * TAU, p2 = r() * TAU, k = 5, n = 30;
     g.beginPath();
@@ -354,7 +344,6 @@ Please see LICENSE files in the repository root for full details. */
     tall: { w: 0.6, stem: 0.2, boughs: 6, flat: 0.95, arch: 0.75 },
     shrub: { w: 1.5, stem: 0, boughs: 5, flat: 0.7, arch: 0.55 },
   };
-  // Trees and shrubs on the far ridge, where only the silhouette shows.
   function broadleaf(g, r, x, yb, H, kind, c) {
     const K = LEAFY[kind], W = H * K.w * (0.85 + 0.35 * r()), stem = H * K.stem * (0.8 + 0.4 * r()), n = K.boughs + Math.floor(r() * 3), B = [];
     const lean = (r() - 0.5) * 0.22 * H, ch = H - stem, cy = yb - stem - ch * 0.42;
@@ -380,7 +369,6 @@ Please see LICENSE files in the repository root for full details. */
     for (const [bx, by, R] of B) mass(g, r, bx, by, R, R * K.flat);
   }
 
-  // Shrubs are painted leaf by leaf. Leaves of one tone share a direction of growth and fuse into broad masses with a leafy edge.
   function shrub(g, r, x, yb, H, kind, c, lx, U, twigs) {
     const leaf = (px, py, a, l, k) => {
       const sx = Math.cos(a) * l, sy = Math.sin(a) * l, ox = -sy * k, oy = sx * k;
@@ -402,7 +390,6 @@ Please see LICENSE files in the repository root for full details. */
     };
 
     if (kind === 'broom') {
-      // many upright stems, bare below and brushy above
       const n = 11 + Math.floor(r() * 5), lean = (r() - 0.5) * 0.25, S = [];
       for (let i = 0; i < n; i++) {
         const u = lerp(-1, 1, (i + r()) / n), a = -Math.PI / 2 + lean + u * 0.62, l = H * (0.62 + 0.42 * r()) * (1 - 0.2 * u * u);
@@ -426,7 +413,6 @@ Please see LICENSE files in the repository root for full details. */
     }
 
     if (kind === 'arch') {
-      // a clump of long leaves that arch over and hang
       const n = 34, S = [];
       for (let i = 0; i < n; i++) { const u = lerp(-1, 1, (i + r()) / n); S.push({ u, l: H * (0.6 + 0.7 * r()) * (0.78 + 0.22 * Math.abs(u)), q: r() }); }
       S.sort((p, q) => q.q * 0.6 - Math.abs(q.u) * 0.4 - (p.q * 0.6 - Math.abs(p.u) * 0.4));
@@ -442,7 +428,6 @@ Please see LICENSE files in the repository root for full details. */
       return;
     }
 
-    // round: a few boughs of unequal size, each a dark mass with one side opened up by light
     const W = H * (0.62 + 0.3 * r()), n = 4 + Math.floor(r() * 3), hi = (r() - 0.5) * 1.1, B = [];
     for (let i = 0; i < n; i++) {
       const u = lerp(-1, 1, (i + 0.2 + 0.6 * r()) / n), tall = (1 - 0.55 * Math.pow(Math.abs(u - hi) / 1.5, 1.3)) * (0.74 + 0.36 * r()), R = H * (0.21 + 0.1 * r());
@@ -457,7 +442,6 @@ Please see LICENSE files in the repository root for full details. */
       const low = clamp(i / (B.length - 1), 0, 1), sh = mix(mix(c.mid, c.dark, 0.72), c.dark, low);
       layer(sh, () => {
         g.ellipse(bx, by, rx * 0.92, ry * 0.9, 0, 0, TAU);
-        // the rim grows in bunches with gaps between them
         for (let j = 0, m = Math.round(clamp((11 * rx) / U, 7, 24)); j < m; j++) { const a = ((j + r()) / m) * TAU, o = 0.66 + 0.2 * r(), z = 0.1 * U / rx; for (let e = 0; e < 8; e++) spot(root, bx, by, rx, ry, a + (e - 3.5) * 0.5 * z, o + 0.12 * r(), 1.1, 0.1, 0.28); }
       });
       const sx = bx + lx * rx * 0.2, sy = by - ry * 0.3, keep = 1 - 0.55 * low;
@@ -487,7 +471,6 @@ Please see LICENSE files in the repository root for full details. */
     }
     order.sort((a, b) => a[2] - b[2]);
     for (const [a, l, q] of order) {
-      // fronds near the vertical lean to one side and arch over level: a tip that rolls back down would look like a knob
       const near = Math.abs(a) < 0.45, L = H * l * (near ? 0.85 : 1), sx = Math.sin(near ? tip * (0.3 + 0.5 * q) : a), up = Math.cos(a), ex = cx + sx * L * (near ? 1.5 : 0.95 + 0.25 * q), ey = cy - up * L * (near ? 0.62 - 0.35 * Math.abs(sx) : 0.55) + (near ? 0 : Math.abs(sx) * L * (0.2 + 0.42 * q));
       const kx = cx + sx * L * (near ? 0.15 : 0.5), ky = cy - L * (near ? 0.5 : 0.3 + 0.42 * Math.max(0, up));
       g.strokeStyle = css(mix(c.dark, sx * lx > 0.1 ? c.lit : c.mid, 0.25 + 0.6 * q));
@@ -500,7 +483,6 @@ Please see LICENSE files in the repository root for full details. */
       g.stroke();
       g.lineWidth = H * 0.013;
       g.beginPath();
-      // leaflets hang from the rib, longest at its middle
       for (let j = 2; j <= 17; j++) {
         const s = j / 18, p = at(s), p2 = at(s + 0.03), dx = p2[0] - p[0], dy = p2[1] - p[1], d = Math.hypot(dx, dy) || 1, f = H * (near ? 0.048 : 0.07) * Math.sin(Math.PI * Math.pow(s, 0.7)) + H * 0.004;
         for (const e of [-1, 1]) {
@@ -511,7 +493,6 @@ Please see LICENSE files in the repository root for full details. */
       g.stroke();
     }
     if (curl) {
-      // one young frond, still rolled up
       const ux = cx - H * 0.125, uy = cy - H * 0.305, R = H * 0.032;
       g.strokeStyle = css(mix(c.dark, c.mid, 0.35));
       g.lineWidth = H * 0.02;
@@ -537,8 +518,6 @@ Please see LICENSE files in the repository root for full details. */
     }
     g.fill();
   }
-
-  // ---------------------------------------------------------------- scene
 
   function render(ctx, w, h, { dark }) {
     const P = dark ? NIGHT : DAY, S = w, sunX = 0.7 * w, sunY = 0.165 * h;
@@ -566,15 +545,13 @@ Please see LICENSE files in the repository root for full details. */
     };
     const bell = (x, c, s) => Math.exp(-((x - c) / s) * ((x - c) / s));
     const land = (fn) => ridge(w, h, S, fn);
-    // the foot of every hill dissolves into mist
     const hill = (g, rd, col, depth) => {
       ridgePath(g, rd);
       g.fillStyle = vlin(g, rd.top, rd.top + depth * h, [[0, col], [0.35, mix(col, P.mist, 0.22)], [0.7, mix(col, P.mist, 0.6)], [1, mix(col, P.mist, 0.85)]]);
       g.fill();
     };
-    // draws on a sheet of its own, veils it with mist by height, fades its foot out, then lays it on the picture
     const sheet = (y0, y1, veil, fade, draw) => {
-      // thousands of small paths: a CPU-backed canvas draws them many times faster than a GPU one
+      // willReadFrequently selects a CPU canvas, which is many times faster for thousands of small paths.
       const L = mk(w, Math.ceil((y1 - y0) * h)), g = L.getContext('2d', { willReadFrequently: true }), top = Math.round(y0 * h);
       g.translate(0, -top);
       draw(g);
@@ -595,7 +572,6 @@ Please see LICENSE files in the repository root for full details. */
       if (lod) return shrub(g, rng(seed), x, y, H * h * (lod > 1 ? 0.86 : 0.9), SHRUBS[kind] || kind, c, lx, Math.sqrt(H * 0.02) * h, lod > 1);
       broadleaf(g, rng(seed), x, y, H * h, kind, c);
     };
-    // broadleaf forest between x0 and x1: emergent trees behind, lower crowns and shrubs before them
     const woods = (g, rd, x0, x1, H, count, seed, c, lod, gap) => {
       const r = rng(seed);
       for (let row = 0; row < 3; row++) for (let i = 0; i < count; i++) {
@@ -609,14 +585,12 @@ Please see LICENSE files in the repository root for full details. */
     const pine = (g, rd, xn, H, form, seed, tone, lod, more) => araucaria(g, xn * w, ridgeAt(rd, xn) + (0.004 + ((more && more.sink) || 0)) * h, H * h, { form, seed, tone, lod, sx: sunX, sy: sunY, ...more });
     const thin = (T, k) => Object.fromEntries(Object.entries(T).map(([n, v]) => [n, mix(v, P.mist, k)]));
 
-    // far ranges
     const r0 = land((x) => 0.326 - 0.034 * bell(x, 0.17, 0.11) - 0.02 * bell(x, 0.33, 0.1) - 0.011 * bell(x, 0.52, 0.06) - 0.006 * f1(x * 6, 11, 4) - 0.003 * Math.abs(n1(x * 17, 19)));
     hill(ctx, r0, P.far[0], 0.085);
     const r1 = land((x) => 0.352 - 0.034 * bell(x, 0.86, 0.17) - 0.013 * bell(x, 0.6, 0.12) - 0.004 * bell(x, 0.1, 0.1) - 0.007 * f1(x * 6 + 4, 12, 4) - 0.002 * Math.abs(n1(x * 19, 18)));
     hill(ctx, r1, P.far[1], 0.075);
     mist(0.31, 0.385, 0.5, 31, 0.035, 0.02);
 
-    // a far ridge with its skyline of forest, lone crowns and open grass
     const r2 = land((x) => 0.39 - 0.03 * bell(x, 0.56, 0.17) - 0.01 * bell(x, 0.02, 0.14) + 0.006 * x - 0.007 * f1(x * 5 + 9, 13, 3));
     sheet(0.3, 0.64, [0.3, 0.64, [0, 0]], null, (g) => {
       const T = P.tone[0], L = P.leaf[0];
@@ -630,7 +604,6 @@ Please see LICENSE files in the repository root for full details. */
     });
     mist(0.36, 0.44, 0.66, 37, 0.04, -0.02);
 
-    // middle distance
     const r3 = land((x) => 0.438 - 0.032 * sstep(0.4, 1.0, x) - 0.012 * bell(x, 0.04, 0.12) - 0.006 * f1(x * 4 + 2, 14, 3));
     sheet(0.28, 0.56, [0.34, 0.46, [0, 0.08, 0.25, 0.55, 0.85]], [0.43, 0.5], (g) => {
       const T = P.tone[1], L = P.leaf[1];
@@ -643,13 +616,11 @@ Please see LICENSE files in the repository root for full details. */
     });
     mist(0.39, 0.48, 0.6, 43, 0.045, 0.03);
 
-    // crowns standing in the fog, their hill hidden
     sheet(0.3, 0.56, [0.36, 0.48, [0.1, 0.2, 0.5, 0.8, 1]], [0.42, 0.475], (g) => {
       const flat = land((x) => 0.478 - 0.01 * Math.sin(x * 5)), T = P.tone[1];
       pine(g, flat, 0.545, 0.066, 'old', 842, T, 1);
     });
 
-    // the near ridge
     const r4 = land((x) => 0.478 - 0.022 * bell(x, 0.24, 0.2) + 0.012 * bell(x, 0.6, 0.12) - 0.011 * sstep(0.68, 0.95, x) - 0.003 * f1(x * 7 + 1, 15, 3));
     sheet(0.2, 0.61, [0.3, 0.56, [0, 0.04, 0.09, 0.19, 0.4, 0.78, 0.95]], [0.485, 0.6], (g) => {
       const sapling = (g, xn, H, seed, o) => young(g, xn * w, ridgeAt(r4, xn) + 0.004 * h, H * h, { ...o, seed, tone: P.tone[2], sx: sunX, sy: sunY });
@@ -679,8 +650,6 @@ Please see LICENSE files in the repository root for full details. */
       g.fill();
     });
 
-    // the sea of fog: broad drifts, and the crests of three lost hills that rise out of it and sink back in
-    // by day the drifts under the messages carry the scene's green, not the near-white of the mist between the trees
     const m0 = hx(dark ? P.mist : P.fog), m1 = hx(P.mistLow), swing = dark ? 0.72 : 1;
     const crests = [
       { y: (u) => 0.612 - 0.034 * bell(u, 0.78, 0.36) + 0.016 * bell(u, 0.2, 0.3), from: 0.16, to: 1.2, deep: 0.075, sd: 71, a: 0.85 },
@@ -693,9 +662,9 @@ Please see LICENSE files in the repository root for full details. */
       let t = (dark ? 0.36 : 0) + swing * 0.2 * k + (dark ? 0.4 : 0.2) * sstep(0.55, 1, v);
       for (const c of crests) {
         const e = v - c.y(u) - 0.006 * f1(u * 3.2 + c.sd, c.sd, 3), on = c.a * sstep(c.from, c.from + 0.34, u) * sstep(c.to, c.to - 0.34, u);
-        // mist gathers above the crest, the slope darkens at once below it and fades into the next layer
         if (dark) t += step * on * (e < 0 ? -0.3 * Math.exp(e / 0.05) : 0) + step * on * sstep(-0.003, 0.006, e) * (0.7 * Math.exp(-Math.max(0, e) / c.deep));
-        // By day the crests are deeper, so rim and shade blend across the crest: a switch at the crest would show the field's coarse cells as steps.
+        // The day variant has more contrast at the crests. Blend across each crest because a hard transition would reveal the
+        // coarse cells of the field as steps.
         else { const s = sstep(-0.012, 0.012, e); t += step * on * ((1 - s) * -0.3 * Math.exp(Math.min(0, e) / 0.05) + s * 0.7 * Math.exp(-Math.max(0, e) / c.deep)); }
       }
       t = clamp(t, 0, 1);

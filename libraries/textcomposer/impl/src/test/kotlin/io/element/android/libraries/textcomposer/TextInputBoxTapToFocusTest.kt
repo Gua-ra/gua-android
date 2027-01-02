@@ -38,7 +38,7 @@ class TextInputBoxTapToFocusTest : RobolectricTest() {
     private var buttonClicks = 0
 
     @Test
-    fun `a tap in the empty space below the text of a tall box focuses the editor`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `tapping the empty space below the text focuses the editor`() = runAndroidComposeUiTest<ComponentActivity> {
         setTallTextInputBox()
         onNodeWithTag(BOX).performTouchInput { click(bottomCenter - Offset(0f, 40.dp.toPx())) }
         waitForIdle()
@@ -46,7 +46,7 @@ class TextInputBoxTapToFocusTest : RobolectricTest() {
     }
 
     @Test
-    fun `a tap on the trailing button presses the button only`() = runAndroidComposeUiTest<ComponentActivity> {
+    fun `tapping the trailing button does not focus the editor`() = runAndroidComposeUiTest<ComponentActivity> {
         setTallTextInputBox()
         onNodeWithContentDescription(TRAILING_BUTTON).performClick()
         waitForIdle()

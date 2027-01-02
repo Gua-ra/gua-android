@@ -150,9 +150,11 @@ class DefaultIdentityResetGuardTest {
 
         assertThat(guard.acquire()).isFalse()
         assertThat(events).isEmpty()
+        assertThat(guard.runningReset).isSameInstanceAs(operation)
 
         gate.complete(Unit)
         operation.await()
+        assertThat(guard.runningReset).isNull()
         assertThat(guard.acquire()).isTrue()
     }
 
