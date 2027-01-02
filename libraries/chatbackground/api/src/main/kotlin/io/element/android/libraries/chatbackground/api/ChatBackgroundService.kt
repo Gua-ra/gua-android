@@ -21,9 +21,13 @@ interface ChatBackgroundService {
     /** The cached theme first, then the server's, then every newer local change; the server is read again on each return to the foreground. */
     fun themeFlow(room: JoinedRoom): Flow<ChatTheme>
 
+    fun isThemeUnderstoodFlow(room: JoinedRoom): Flow<Boolean>
+
+    fun hasOwnThemeFlow(room: JoinedRoom): Flow<Boolean>
+
     /** Applies only if newer than the current theme, so old events reached by scrolling back are ignored. */
     fun onTimelineEvent(roomId: RoomId, eventId: EventId, timestamp: Long, contentJson: String?)
 
-    /** Applies [theme] locally as soon as the server accepts it. A photo must be uploaded first. */
-    suspend fun set(room: JoinedRoom, theme: ChatTheme): Result<Unit>
+    /** Edits the chat's stored content, or [default] when it has none, and applies it locally once the server accepts. A photo must be uploaded first. */
+    suspend fun set(room: JoinedRoom, edit: ChatThemeEdit, default: ChatThemeDefaultContent): Result<Unit>
 }

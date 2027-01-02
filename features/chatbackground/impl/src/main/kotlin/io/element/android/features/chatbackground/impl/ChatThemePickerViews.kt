@@ -194,6 +194,11 @@ internal fun ChatWallpaperPickerView(
         ) {
             ListItem(
                 content = { Text(stringResource(R.string.gua_chat_theme_choose_photo)) },
+                supportingContent = if (state.mode == ChatThemeMode.Chat) {
+                    { Text(stringResource(R.string.gua_chat_background_photo_privacy_note)) }
+                } else {
+                    null
+                },
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
                 enabled = state.canChange,
                 onClick = { state.eventSink(ChatThemeEvent.ChoosePhoto) },

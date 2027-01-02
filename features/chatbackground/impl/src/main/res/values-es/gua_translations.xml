@@ -49,4 +49,7 @@
   <string name="gua_chat_theme_photo_credits">Créditos de las fotos</string>
   <string name="gua_chat_theme_photo_source">Fuente</string>
   <string name="gua_chat_theme_photo_changes">Recortada y redimensionada para móviles.</string>
+  <string name="gua_chat_background_photo_privacy_note">Las fotos del tema de un chat se suben a tu servidor sin cifrado de extremo a extremo, incluso en chats cifrados. Cualquier persona con sesión iniciada en tu servidor que tenga el enlace puede abrirlas, y también los administradores del servidor. Se quedan en el servidor después de cambiar el tema y no puedes eliminarlas. Quienes se unan al chat más tarde también pueden verlas.</string>
+  <string name="gua_chat_theme_default_photo_local_note">Esta foto se queda solo en este dispositivo. No se sube ni se sincroniza con tus otros dispositivos.</string>
+  <string name="gua_chat_theme_default_photo_uploaded_note">Una versión anterior subió esta foto a tu servidor. Cambiar tu fondo predeterminado no la quita del servidor.</string>
 </resources>

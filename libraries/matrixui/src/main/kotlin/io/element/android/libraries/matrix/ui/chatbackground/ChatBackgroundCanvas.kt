@@ -57,12 +57,14 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
+import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val CROSSFADE_DURATION_MS = 200
 internal const val MAX_DECODED_EDGE_PX = 2048
 private const val MAX_SOURCE_EDGE_PX = 4096
+private const val FILE_URL_PREFIX = "file://"
 
 @Composable
 fun ChatBackgroundService.collectThemeAsState(room: JoinedRoom): State<ChatTheme> {
@@ -181,8 +183,14 @@ private fun PhotoBackground(photo: ChatBackground.Photo) {
                     maxBytes = ChatBackground.Photo.MAX_SIZE,
                     maxPixelEdge = MAX_SOURCE_EDGE_PX,
                 )
+                // The personal default's photo can be a file kept on this device.
+                val data = if (photo.url.startsWith(FILE_URL_PREFIX)) {
+                    File(photo.url.removePrefix(FILE_URL_PREFIX))
+                } else {
+                    MediaRequestData(MediaSource(photo.url), kind)
+                }
                 ImageRequest.Builder(context)
-                    .data(MediaRequestData(MediaSource(photo.url), kind))
+                    .data(data)
                     .size(widthPx, heightPx)
                     // Another member's photo must decode as a still raster, never as SVG or an endless animation.
                     .decoderFactory(BitmapFactoryDecoder.Factory())

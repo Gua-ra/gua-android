@@ -20,6 +20,9 @@ data class ChatThemeState(
     /** Null until the permissions have loaded. */
     val hasPermission: Boolean?,
     val isPhotoHidden: Boolean,
+    val isCurrentUnderstood: Boolean,
+    val hasOwnContent: Boolean,
+    val isDefaultPhoto: Boolean,
     val page: ChatThemePage,
     val preview: ChatThemePreview?,
     val photoDraft: ChatBackgroundPhotoDraft?,
@@ -32,10 +35,14 @@ data class ChatThemeState(
         get() = hasPermission == true
 
     val baseTheme: ChatTheme
-        get() = baseChatTheme(mode, current, defaultTheme)
+        get() = baseChatTheme(mode, current, defaultTheme, hasOwnContent, isDefaultPhoto)
 
     val shownBase: ChatTheme
         get() = hidingPhoto(baseTheme)
+
+    /** Only an earlier version uploaded the personal default's photo. */
+    val showsUploadedDefaultPhoto: Boolean
+        get() = mode == ChatThemeMode.Default && (current.background as? ChatBackground.Photo)?.url?.startsWith("mxc://") == true
 
     val defaultTile: ChatTheme
         get() = when (mode) {
@@ -44,6 +51,9 @@ data class ChatThemeState(
         }
 
     fun canSave(theme: ChatTheme, isPickerChoice: Boolean = false) = canChange && isChange(theme, current, baseTheme, isPickerChoice)
+
+    /** Wallpaper, tile and Default choices replace stored content this build does not show as stored. */
+    fun canSaveChoice(theme: ChatTheme, isPickerChoice: Boolean) = canChange && isChoiceChange(theme, current, baseTheme, isPickerChoice, isCurrentUnderstood)
 
     /** Saving no theme makes a chat follow the default, so its preview shows that. */
     fun shownTheme(saving: ChatTheme): ChatTheme = if (saving == ChatTheme.STOCK) defaultTile else hidingPhoto(saving)
@@ -56,10 +66,13 @@ data class ChatThemeState(
 internal fun isChange(theme: ChatTheme, current: ChatTheme, base: ChatTheme, isPickerChoice: Boolean) =
     theme != current && !(isPickerChoice && theme == base)
 
-/** A chat that follows the default starts its pickers from the default without its photo, which stays private. */
-internal fun baseChatTheme(mode: ChatThemeMode, current: ChatTheme, defaultTheme: ChatTheme): ChatTheme =
-    if (mode == ChatThemeMode.Chat && current == ChatTheme.STOCK) {
-        if (defaultTheme.background is ChatBackground.Photo) defaultTheme.copy(background = ChatBackground.None) else defaultTheme
+internal fun isChoiceChange(theme: ChatTheme, current: ChatTheme, base: ChatTheme, isPickerChoice: Boolean, isCurrentUnderstood: Boolean) =
+    !isCurrentUnderstood || isChange(theme, current, base, isPickerChoice)
+
+/** A chat following the default starts from it without its photo, which stays private. */
+internal fun baseChatTheme(mode: ChatThemeMode, current: ChatTheme, defaultTheme: ChatTheme, hasOwnContent: Boolean, isDefaultPhoto: Boolean): ChatTheme =
+    if (mode == ChatThemeMode.Chat && !hasOwnContent && current == ChatTheme.STOCK) {
+        if (isDefaultPhoto || defaultTheme.background is ChatBackground.Photo) defaultTheme.copy(background = ChatBackground.None) else defaultTheme
     } else {
         current
     }

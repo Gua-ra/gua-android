@@ -29,6 +29,7 @@ import io.element.android.features.messages.impl.typing.aTypingRoomMember
 import io.element.android.libraries.chatbackground.api.ChatArtwork
 import io.element.android.libraries.matrix.api.core.UniqueId
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetailsPreviewParam
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -44,6 +45,7 @@ internal fun aChatBackgroundTimelineItems(): ImmutableList<TimelineItem> = persi
         content = aTimelineItemTextContent(body = "How does it look?"),
         groupPosition = TimelineItemGroupPosition.Last,
         timelineItemReactions = aTimelineItemReactions(count = 2),
+        inReplyTo = InReplyToDetailsPreviewParam().values.first(),
     ),
     aTimelineItemEvent(
         content = aTimelineItemTextContent(body = "I picked a new theme for us"),

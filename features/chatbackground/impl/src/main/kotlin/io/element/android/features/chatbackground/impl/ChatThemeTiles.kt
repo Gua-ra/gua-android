@@ -32,6 +32,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,9 +55,11 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.designsystem.chatbackground.LocalChatBackgroundActive
+import io.element.android.libraries.designsystem.chatbackground.bubbleBackground
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
-import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
 import io.element.android.libraries.matrix.ui.chatbackground.ChatBackgroundCanvas
 import io.element.android.libraries.matrix.ui.chatbackground.outgoingBubbleColor
 
@@ -198,12 +201,16 @@ private fun TileBubbles(theme: ChatTheme, isLive: Boolean) {
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.65f)
-                .height(14.dp)
-                .background(ElementTheme.colors.messageFromOtherBackground, RoundedCornerShape(7.dp)),
-        )
+        // The incoming bubble follows the tile's wallpaper, not the screen's.
+        CompositionLocalProvider(LocalChatBackgroundActive provides (theme.background != ChatBackground.None)) {
+            val incoming = incomingBubbleStyle()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.65f)
+                    .height(14.dp)
+                    .bubbleBackground(incoming.color, RoundedCornerShape(7.dp), incoming.hasShadow),
+            )
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.End)

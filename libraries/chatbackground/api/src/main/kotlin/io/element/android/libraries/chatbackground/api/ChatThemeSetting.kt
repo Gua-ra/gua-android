@@ -10,11 +10,18 @@ package io.element.android.libraries.chatbackground.api
 import kotlinx.coroutines.flow.StateFlow
 
 interface ChatThemeSetting {
-    /** The stock look until the cached or stored default has loaded. */
+    /** The stock look until the cached or stored default has loaded. A photo kept on this device replaces the stored wallpaper. */
     val theme: StateFlow<ChatTheme>
+
+    val isContentUnderstood: StateFlow<Boolean>
 
     fun preload()
 
-    /** Shows [theme] straight away; a failed write puts the stored default back. */
-    suspend fun set(theme: ChatTheme): Result<Unit>
+    fun currentContent(): ChatThemeDefaultContent
+
+    /** Shows the edited default straight away; a failed write puts the stored default back. */
+    suspend fun set(edit: ChatThemeEdit): Result<Unit>
+
+    /** Never uploaded or written to account data. */
+    suspend fun setLocalPhoto(photo: ChatBackgroundPhotoUpload, dim: Int, alignX: Int, alignY: Int): Result<Unit>
 }

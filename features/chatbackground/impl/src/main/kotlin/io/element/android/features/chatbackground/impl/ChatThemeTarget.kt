@@ -12,12 +12,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.Inject
+import io.element.android.libraries.chatbackground.api.ChatBackground
 import io.element.android.libraries.chatbackground.api.ChatBackgroundService
 import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.ChatThemeContent
+import io.element.android.libraries.chatbackground.api.ChatThemeEdit
 import io.element.android.libraries.chatbackground.api.ChatThemeSetting
 import io.element.android.libraries.chatbackground.api.isChatPhotoHidden
 import io.element.android.libraries.chatbackground.api.isPrivateChat
 import io.element.android.libraries.core.coroutine.mapState
+import io.element.android.libraries.core.extensions.flatMap
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.media.MediaPreviewService
 import io.element.android.libraries.matrix.api.media.isPreviewEnabled
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -35,6 +40,10 @@ data class ChatThemeTargetState(
     val defaultTheme: ChatTheme,
     val hasPermission: Boolean?,
     val isPhotoHidden: Boolean,
+    /** When false, choosing what is shown still replaces the stored content. */
+    val isCurrentUnderstood: Boolean,
+    val hasOwnContent: Boolean,
+    val isDefaultPhoto: Boolean,
 )
 
 interface ChatThemeTarget {
@@ -43,7 +52,9 @@ interface ChatThemeTarget {
     @Composable
     fun present(): ChatThemeTargetState
 
-    suspend fun set(theme: ChatTheme): Result<Unit>
+    suspend fun set(edit: ChatThemeEdit): Result<Unit>
+
+    suspend fun setPhoto(draft: ChatBackgroundPhotoDraft): Result<Unit>
 }
 
 @Inject
@@ -52,13 +63,19 @@ class RoomChatThemeTarget(
     private val chatBackgroundService: ChatBackgroundService,
     private val chatThemeSetting: ChatThemeSetting,
     private val mediaPreviewService: MediaPreviewService,
+    private val matrixClient: MatrixClient,
 ) : ChatThemeTarget {
     override val mode = ChatThemeMode.Chat
 
     @Composable
     override fun present(): ChatThemeTargetState {
         val current by chatBackgroundService.collectThemeAsState(room)
+        val isCurrentUnderstood by remember { chatBackgroundService.isThemeUnderstoodFlow(room) }.collectAsState(true)
+        val hasOwnContent by remember { chatBackgroundService.hasOwnThemeFlow(room) }.collectAsState(false)
         val defaultTheme by chatThemeSetting.theme.collectAsState()
+        val isDefaultUnderstood by chatThemeSetting.isContentUnderstood.collectAsState()
+        // Keyed on understanding too: a photo this build cannot show decodes like no photo.
+        val isDefaultPhoto = remember(defaultTheme, isDefaultUnderstood) { ChatThemeContent.hasPhoto(chatThemeSetting.currentContent()) }
         val hasPermission by room.permissionsAsState<Boolean?>(null) { it.canChangeChatBackground() }
         val mediaPreviewValue by remember { mediaPreviewService.mediaPreviewConfigFlow.mapState { it.mediaPreviewValue } }.collectAsState()
         val joinRule by remember { room.roomInfoFlow.mapState { it.joinRule } }.collectAsState()
@@ -67,10 +84,18 @@ class RoomChatThemeTarget(
             defaultTheme = defaultTheme,
             hasPermission = hasPermission,
             isPhotoHidden = isChatPhotoHidden(joinRule.isPrivateChat(), mediaPreviewValue.isPreviewEnabled(joinRule)),
+            isCurrentUnderstood = isCurrentUnderstood,
+            hasOwnContent = hasOwnContent,
+            isDefaultPhoto = isDefaultPhoto,
         )
     }
 
-    override suspend fun set(theme: ChatTheme): Result<Unit> = chatBackgroundService.set(room, theme)
+    override suspend fun set(edit: ChatThemeEdit): Result<Unit> = chatBackgroundService.set(room, edit, chatThemeSetting.currentContent())
+
+    override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft): Result<Unit> {
+        return matrixClient.uploadMedia(draft.upload.mimetype, draft.upload.data)
+            .flatMap { url -> set(ChatThemeEdit.Wallpaper(draft.toPhoto(url))) }
+    }
 }
 
 @Inject
@@ -82,9 +107,33 @@ class PersonalDefaultChatThemeTarget(
     @Composable
     override fun present(): ChatThemeTargetState {
         val current by chatThemeSetting.theme.collectAsState()
+        val isCurrentUnderstood by chatThemeSetting.isContentUnderstood.collectAsState()
         // The user's own photo always shows.
-        return ChatThemeTargetState(current = current, defaultTheme = current, hasPermission = true, isPhotoHidden = false)
+        return ChatThemeTargetState(
+            current = current,
+            defaultTheme = current,
+            hasPermission = true,
+            isPhotoHidden = false,
+            isCurrentUnderstood = isCurrentUnderstood,
+            hasOwnContent = true,
+            isDefaultPhoto = false,
+        )
     }
 
-    override suspend fun set(theme: ChatTheme): Result<Unit> = chatThemeSetting.set(theme)
+    override suspend fun set(edit: ChatThemeEdit): Result<Unit> = chatThemeSetting.set(edit)
+
+    override suspend fun setPhoto(draft: ChatBackgroundPhotoDraft): Result<Unit> =
+        chatThemeSetting.setLocalPhoto(draft.upload, draft.dim, draft.alignX, draft.alignY)
 }
+
+private fun ChatBackgroundPhotoDraft.toPhoto(url: String) = ChatBackground.Photo(
+    url = url,
+    mimetype = upload.mimetype,
+    width = upload.width,
+    height = upload.height,
+    size = upload.data.size.toLong(),
+    blurhash = upload.blurhash,
+    dim = dim,
+    alignX = alignX,
+    alignY = alignY,
+)

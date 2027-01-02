@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.chatbackground.bubbleSurfaceColor
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -77,7 +78,7 @@ private fun TimelineItemAttachmentHeaderView(
         Box(
             modifier = Modifier
                 .size(iconSize)
-                .background(ElementTheme.colors.bgCanvasDefault, RoundedCornerShape(4.dp)),
+                .background(bubbleSurfaceColor, RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (isLoading) {

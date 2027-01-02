@@ -78,6 +78,7 @@ private const val NUDGE = 100
 internal fun ChatBackgroundPhotoPreviewView(
     draft: ChatBackgroundPhotoDraft,
     theme: ChatTheme,
+    mode: ChatThemeMode,
     canChange: Boolean,
     eventSink: (ChatThemeEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -113,6 +114,7 @@ internal fun ChatBackgroundPhotoPreviewView(
             PreviewControls(
                 draft = draft,
                 isDarkPreview = isDarkPreview,
+                mode = mode,
                 canChange = canChange,
                 eventSink = eventSink,
                 modifier = Modifier
@@ -127,6 +129,7 @@ internal fun ChatBackgroundPhotoPreviewView(
 private fun PreviewControls(
     draft: ChatBackgroundPhotoDraft,
     isDarkPreview: Boolean,
+    mode: ChatThemeMode,
     canChange: Boolean,
     eventSink: (ChatThemeEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -159,7 +162,12 @@ private fun PreviewControls(
             },
         )
         Text(
-            text = stringResource(R.string.gua_chat_background_photo_note),
+            text = stringResource(
+                when (mode) {
+                    ChatThemeMode.Chat -> R.string.gua_chat_background_photo_note
+                    ChatThemeMode.Default -> R.string.gua_chat_theme_default_photo_local_note
+                }
+            ),
             style = ElementTheme.typography.fontBodySmRegular,
             color = ElementTheme.colors.textSecondary,
         )
@@ -277,6 +285,7 @@ internal fun ChatBackgroundPhotoPreviewViewPreview(@PreviewParameter(ChatBackgro
         ChatBackgroundPhotoPreviewView(
             draft = draft,
             theme = ChatTheme(bubble = ChatBubbleColor.Blue),
+            mode = ChatThemeMode.Chat,
             canChange = true,
             eventSink = {},
         )

@@ -406,6 +406,58 @@ class ChatThemeViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `the photo privacy note shows under Choose a photo for a chat only`() = runAndroidComposeUiTest<ComponentActivity> {
+        var mode by mutableStateOf(ChatThemeMode.Chat)
+        setContent {
+            ChatThemeView(
+                state = aChatThemeState(mode = mode, page = ChatThemePage.WallpaperPicker),
+                onBackClick = EnsureNeverCalled(),
+                onOpenUrl = EnsureNeverCalledWithParam(),
+            )
+        }
+        val note = activity!!.getString(R.string.gua_chat_background_photo_privacy_note)
+        onNodeWithText(note).assertExists()
+        mode = ChatThemeMode.Default
+        onNodeWithText(note).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the photo preview of a chat says the photo is not encrypted, and of the default that it stays on this device`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var mode by mutableStateOf(ChatThemeMode.Chat)
+            setContent {
+                ChatThemeView(
+                    state = aChatThemeState(mode = mode, photoDraft = aChatBackgroundPhotoDraft()),
+                    onBackClick = EnsureNeverCalled(),
+                    onOpenUrl = EnsureNeverCalledWithParam(),
+                )
+            }
+            val chatNote = activity!!.getString(R.string.gua_chat_background_photo_note)
+            val localNote = activity!!.getString(R.string.gua_chat_theme_default_photo_local_note)
+            onNodeWithText(chatNote).assertExists()
+            onNodeWithText(localNote).assertDoesNotExist()
+            mode = ChatThemeMode.Default
+            onNodeWithText(chatNote).assertDoesNotExist()
+            onNodeWithText(localNote).assertExists()
+        }
+
+    @Test
+    fun `a default photo on the server is pointed out, and one kept on this device is not`() = runAndroidComposeUiTest<ComponentActivity> {
+        var current by mutableStateOf(ChatTheme(aChatBackgroundPhoto()))
+        setContent {
+            ChatThemeView(
+                state = aChatThemeState(mode = ChatThemeMode.Default, current = current),
+                onBackClick = EnsureNeverCalled(),
+                onOpenUrl = EnsureNeverCalledWithParam(),
+            )
+        }
+        val note = activity!!.getString(R.string.gua_chat_theme_default_photo_uploaded_note)
+        onNode(hasText(note)).performScrollTo()
+        current = ChatTheme(aChatBackgroundPhoto().copy(url = "file:///data/chat-theme-default-photo/photo.jpg"))
+        onNodeWithText(note).assertDoesNotExist()
+    }
+
+    @Test
     fun `the photo preview saves the photo, and back cancels it`() = runAndroidComposeUiTest<ComponentActivity> {
         val eventsRecorder = EventsRecorder<ChatThemeEvent>()
         setChatThemeView(aChatThemeState(photoDraft = aChatBackgroundPhotoDraft(), eventSink = eventsRecorder))
