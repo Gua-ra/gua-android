@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
@@ -76,6 +77,7 @@ import io.element.android.features.messages.impl.messagemenu.messageMenuBubble
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
+import io.element.android.features.messages.impl.timeline.actions.messageActions
 import io.element.android.features.messages.impl.timeline.components.event.TimelineItemEventContentView
 import io.element.android.features.messages.impl.timeline.components.receipt.ReadReceiptViewState
 import io.element.android.features.messages.impl.timeline.components.receipt.TimelineItemReadReceiptView
@@ -99,7 +101,14 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.ensureActiveLiveLocation
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.protection.mustBeProtected
+import io.element.android.features.messages.impl.timeline.servicecards.serviceCard
 import io.element.android.libraries.architecture.AsyncData
+import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleReplyColor
+import io.element.android.libraries.designsystem.chatbackground.LocalIsInIncomingBubble
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryText
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleShadow
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
+import io.element.android.libraries.designsystem.chatbackground.legibilityCapsule
 import io.element.android.libraries.designsystem.colors.AvatarColorsProvider
 import io.element.android.libraries.designsystem.components.EqualWidthColumn
 import io.element.android.libraries.designsystem.components.avatar.Avatar
@@ -164,6 +173,9 @@ val SENDER_AVATAR_BORDER_WIDTH = 3.dp
 
 private val BUBBLE_INCOMING_OFFSET = 16.dp
 
+/** GUA FORK: compensates for the bubble's negative top margin. */
+private val SENDER_NAME_BOTTOM_PADDING = 3.dp - NEGATIVE_MARGIN_FOR_BUBBLE
+
 /** Shared instance so that rows which never slide keep comparing equal, and keep skipping. */
 internal val NoSelectionOffset: Density.() -> IntOffset = { IntOffset.Zero }
 
@@ -196,6 +208,7 @@ fun TimelineItemEventRow(
 
         TimelineItemEventContentView(
             eventId = event.eventId,
+            isMine = event.isMine,
             content = event.content,
             timelineProtectionState = timelineProtectionState,
             onContentClick = onContentClick,
@@ -206,6 +219,7 @@ fun TimelineItemEventRow(
             eventSink = eventSink,
             modifier = contentModifier,
             onContentLayoutChange = onContentLayoutChange,
+            hideActionsFromAccessibility = selectionData.isSelectionModeActive && selectionData.canBeSelected,
         )
     },
 ) {
@@ -433,11 +447,13 @@ private fun ThreadSummaryView(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
+        val chipShape = RoundedCornerShape(8.dp)
         Row(
             modifier = Modifier
                 .then(if (!isOutgoing) Modifier.padding(start = 16.dp) else Modifier)
+                .incomingBubbleShadow(chipShape, hasShadow = !isOutgoing && incomingBubbleStyle().hasShadow)
                 .graphicsLayer {
-                    shape = RoundedCornerShape(8.dp)
+                    shape = chipShape
                     clip = true
                 }
                 .background(MessageEventBubbleDefaults.backgroundBubbleColor(isOutgoing))
@@ -456,7 +472,7 @@ private fun ThreadSummaryView(
             Text(
                 text = pluralStringResource(CommonPlurals.common_replies, threadSummary.numberOfReplies.toInt(), threadSummary.numberOfReplies),
                 style = ElementTheme.typography.fontBodySmMedium,
-                color = ElementTheme.colors.textSecondary,
+                color = ElementTheme.colors.bubbleSecondaryText(isOutgoing),
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -478,7 +494,7 @@ private fun ThreadSummaryView(
                 Text(
                     text = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
                     style = ElementTheme.typography.fontBodySmMedium,
-                    color = ElementTheme.colors.textSecondary,
+                    color = ElementTheme.colors.bubbleSecondaryText(isOutgoing),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -489,7 +505,7 @@ private fun ThreadSummaryView(
                     Text(
                         text = it,
                         style = ElementTheme.typography.fontBodySmRegular,
-                        color = ElementTheme.colors.textSecondary,
+                        color = ElementTheme.colors.bubbleSecondaryText(isOutgoing),
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
                     )
@@ -572,6 +588,7 @@ private fun TimelineItemEventRowContent(
                     }
                     .offset(selectionIndicatorOffset)
                     .padding(start = 16.dp)
+                    .legibilityCapsule(RoundedCornerShape(6.dp), PaddingValues(0.dp))
                     .size(24.dp),
             )
         }
@@ -630,6 +647,7 @@ private fun TimelineItemEventRowContent(
         val bubbleState = BubbleState(
             groupPosition = event.groupPosition,
             isMine = event.isMine,
+            displayBackground = event.content !is TimelineItemStickerContent,
             timelineRoomInfo = timelineRoomInfo,
         )
         MessageEventBubble(
@@ -682,6 +700,7 @@ private fun TimelineItemEventRowContent(
                 contentDescription = stringResource(CommonStrings.common_pinned),
                 tint = ElementTheme.colors.iconTertiary,
                 modifier = Modifier
+                    .legibilityCapsule(CircleShape, PaddingValues(0.dp))
                     .padding(1.dp)
                     .size(16.dp)
                     .constrainAs(pinIcon) {
@@ -744,6 +763,8 @@ private fun MessageSenderInformation(
     ) {
         Avatar(
             modifier = Modifier
+                // GUA FORK: keeps the avatar in the bubble's cut-out when the name is taller than the avatar.
+                .align(Alignment.Bottom)
                 .testTag(TestTags.timelineItemSenderAvatar)
                 .clip(CircleShape)
                 .clickable(onClick = onClick),
@@ -752,10 +773,12 @@ private fun MessageSenderInformation(
         )
         SenderName(
             modifier = Modifier
+                .padding(bottom = SENDER_NAME_BOTTOM_PADDING)
                 .testTag(TestTags.timelineItemSenderName)
                 .clip(RoundedCornerShape(6.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 4.dp)
+                .legibilityCapsule(),
             senderId = senderId,
             senderProfile = senderProfile,
             senderNameMode = SenderNameMode.Timeline(avatarColors.foreground),
@@ -920,7 +943,11 @@ private fun MessageEventBubbleContent(
 
         val threadDecoration = @Composable {
             if (showThreadDecoration) {
-                ThreadDecoration(modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp))
+                ThreadDecoration(
+                    modifier = Modifier
+                        .padding(top = 8.dp, start = 12.dp, end = 12.dp)
+                        .then(if (event.content is TimelineItemStickerContent) Modifier.legibilityCapsule() else Modifier)
+                )
             }
         }
         val contentWithTimestamp = @Composable {
@@ -933,7 +960,7 @@ private fun MessageEventBubbleContent(
                     traversalIndex = -1f
                 },
                 content = { onContentLayoutChange ->
-                    eventContentView(contentModifier, onContentLayoutChange)
+                    CompositionLocalProvider(LocalIsInIncomingBubble provides !event.isMine) { eventContentView(contentModifier, onContentLayoutChange) }
                 }
             )
         }
@@ -957,7 +984,11 @@ private fun MessageEventBubbleContent(
 
             val contentHasError = currentContentValidationState.hasError() || inReplyTo is InReplyToDetails.Error
             val borderColor = if (contentHasError) ElementTheme.colors.borderCriticalSubtle else ElementTheme.colors.separatorPrimary
-            val backgroundColor = if (contentHasError) ElementTheme.colors.bgCriticalSubtle else ElementTheme.colors.bgCanvasDefault
+            val backgroundColor = when {
+                contentHasError -> ElementTheme.colors.bgCriticalSubtle
+                !event.isMine && incomingBubbleStyle().hasShadow -> IncomingBubbleReplyColor
+                else -> ElementTheme.colors.bgCanvasDefault
+            }
             Box(
                 modifier = talkbackCompatModifier
                     .border(1.dp, borderColor, shape)
@@ -1002,6 +1033,8 @@ private fun MessageEventBubbleContent(
     val timestampPosition = if (needsInvalidContentLayout) {
         // The invalid content view will be displayed in all these cases, independent of the event content
         TimestampPosition.Aligned
+    } else if (event.content.messageActions.isNotEmpty() || event.content.serviceCard != null) {
+        TimestampPosition.Below
     } else {
         when (val content = event.content) {
             is TimelineItemImageContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Overlay
@@ -1031,7 +1064,7 @@ private fun MessageEventBubbleContent(
             is TimelineItemAttachmentsContent -> ContentPadding.CaptionedMedia
             is TimelineItemStickerContent,
             is TimelineItemLocationContent -> ContentPadding.Media
-            else -> ContentPadding.Textual
+            else -> if (event.content.serviceCard != null) ContentPadding.CaptionedMedia else ContentPadding.Textual
         }
     }
     CommonLayout(

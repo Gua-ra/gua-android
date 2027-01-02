@@ -1,0 +1,292 @@
+{
+  "aliases": {
+    "photo-lencois-dunes": "photo-lencois-lagoon",
+    "photo-yukon-sun": "photo-yukon-trail",
+    "photo-yukon-forest": "photo-yukon-trail",
+    "photo-yukon-sled": "photo-yukon-trail",
+    "photo-yukon-sled-2": "photo-yukon-trail",
+    "photo-nunavik-aurora": "photo-jasper-aurora",
+    "currents-live": "currents"
+  },
+  "artworks": [
+    {
+      "id": "glass-drops",
+      "lab": "live-bubble-lamp",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "purple", "dark": "pink" },
+      "anchor": { "x": 0.5, "y": 0.08 },
+      "still_time": 0,
+      "fallback_preset": "blush"
+    },
+    {
+      "id": "glass-drops-blue",
+      "lab": "live-glass-drops-blue",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "teal", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.35 },
+      "still_time": 14,
+      "fallback_preset": "sky"
+    },
+    {
+      "id": "molten-pearl",
+      "lab": "live-molten-pearl",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "purple", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "still_time": 24,
+      "fallback_preset": "sky"
+    },
+    {
+      "id": "silk",
+      "lab": "live-silk",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "teal", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "still_time": 0,
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "ipe",
+      "lab": "live-ipe",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "pink", "dark": "yellow" },
+      "anchor": { "x": 0.5, "y": 0 },
+      "still_time": 24,
+      "fallback_preset": "sunset"
+    },
+    {
+      "id": "rain-on-glass",
+      "lab": "live-rain-glass",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "green", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.3 },
+      "still_time": 48,
+      "fallback_preset": "aurora"
+    },
+    {
+      "id": "pantanal",
+      "art": "pantanal",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "green", "dark": "green" },
+      "anchor": { "x": 0.5, "y": 0.38 },
+      "still_time": 24,
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "glacier-lake",
+      "art": "glacier-lake",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "teal", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.35 },
+      "still_time": 24,
+      "fallback_preset": "ocean"
+    },
+    {
+      "id": "boreal",
+      "lab": "live-boreal",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "blue", "dark": "green" },
+      "anchor": { "x": 0.5, "y": 0.3 },
+      "still_time": 151,
+      "fallback_preset": "graphite",
+      "lab_size": true
+    },
+    {
+      "id": "lagoon",
+      "lab": "live-lagoon",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "blue", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "still_time": 36,
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "sea-sparks",
+      "lab": "live-sea-sparks",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "blue", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.3 },
+      "still_time": 0,
+      "fallback_preset": "aurora",
+      "lab_size": true
+    },
+    {
+      "id": "moon-tide",
+      "art": "moon-tide",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "blue", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.72 },
+      "still_time": 31,
+      "fallback_preset": "ocean"
+    },
+    {
+      "id": "tropic-dusk",
+      "lab": "live-tropic-dusk",
+      "section": "live",
+      "live": true,
+      "bubble": { "light": "pink", "dark": "orange" },
+      "anchor": { "x": 0.5, "y": 0.35 },
+      "still_time": 24,
+      "fallback_preset": "sunset"
+    },
+    {
+      "id": "dune-lagoons",
+      "lab": "nature.dunes",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "teal", "dark": "purple" },
+      "anchor": { "x": 0.5, "y": 0.25 },
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "palm-coast",
+      "lab": "nature.palms",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "orange", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.2 },
+      "fallback_preset": "ocean"
+    },
+    {
+      "id": "highland-mist",
+      "art": "highland-mist",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "green" },
+      "anchor": { "x": 0.5, "y": 0.3 },
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "canola-sky",
+      "art": "canola-sky",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "green", "dark": "orange" },
+      "anchor": { "x": 0.4, "y": 0.38 },
+      "fallback_preset": "sand"
+    },
+    {
+      "id": "harbour-fog",
+      "lab": "nature.fog",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "blue" },
+      "anchor": { "x": 0.7, "y": 0.3 },
+      "fallback_preset": "ocean"
+    },
+    {
+      "id": "canyon-glow",
+      "lab": "nature.canyon",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "purple" },
+      "anchor": { "x": 0.5, "y": 0.3 },
+      "fallback_preset": "sand"
+    },
+    {
+      "id": "polar-ice",
+      "art": "polar-ice",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "purple" },
+      "anchor": { "x": 0.5, "y": 0.3 },
+      "fallback_preset": "night"
+    },
+    {
+      "id": "guara",
+      "lab": "nature.guara",
+      "section": "nature",
+      "live": false,
+      "bubble": { "light": "green", "dark": "green" },
+      "anchor": { "x": 0.78, "y": 0.19 },
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "currents",
+      "lab": "pattern-currents",
+      "section": "patterns",
+      "live": false,
+      "bubble": { "light": "purple", "dark": "purple" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "fallback_preset": "lavender"
+    },
+    {
+      "id": "azulejo",
+      "lab": "pattern-azulejo",
+      "section": "patterns",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "fallback_preset": "sky"
+    },
+    {
+      "id": "calcadao",
+      "lab": "pattern-calcadao",
+      "section": "patterns",
+      "live": false,
+      "bubble": { "light": "teal", "dark": "teal" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "fallback_preset": "sand"
+    },
+    {
+      "id": "knit",
+      "lab": "pattern-knit",
+      "section": "patterns",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0 },
+      "fallback_preset": "sand"
+    },
+    {
+      "id": "doodles-brasil",
+      "lab": "doodle-brasil",
+      "section": "patterns",
+      "live": false,
+      "bubble": { "light": "green", "dark": "green" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "fallback_preset": "mint"
+    },
+    {
+      "id": "doodles-canada",
+      "lab": "doodle-canada",
+      "section": "patterns",
+      "live": false,
+      "bubble": { "light": "blue", "dark": "blue" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "fallback_preset": "sand"
+    },
+    {
+      "id": "paper",
+      "lab": "paper",
+      "section": "minimal",
+      "live": false,
+      "option": "cream",
+      "bubble": { "light": "green", "dark": "green" },
+      "anchor": { "x": 0.5, "y": 0.5 },
+      "fallback_preset": "sand",
+      "lab_texture": true
+    },
+    {
+      "id": "paper-cut",
+      "lab": "papercut",
+      "section": "minimal",
+      "live": false,
+      "option": "apricot",
+      "bubble": { "light": "teal", "dark": "orange" },
+      "anchor": { "x": 1, "y": 0 },
+      "fallback_preset": "sand"
+    }
+  ]
+}

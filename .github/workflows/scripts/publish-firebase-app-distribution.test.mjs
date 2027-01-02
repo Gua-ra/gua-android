@@ -191,12 +191,11 @@ function startFake(scenario) {
       return send(200, next);
     }
     if (route === `PATCH /fb/v1/${APP}/releases/r1`) return send(200, { name: `${APP}/releases/r1` });
-    if (route === `GET /fb/v1/projects/${PROJECT}/groups/android-beta`) {
+    if (route === `GET /fb/v1/projects/${PROJECT}/groups/first-stage`) {
       return scenario.groupExists
         ? send(200, { name: "g", testerCount: 3, releaseCount: 2 })
         : send(404, { error: { status: "NOT_FOUND", message: "group not found" } });
     }
-    if (route === `POST /fb/v1/projects/${PROJECT}/groups`) return send(200, { name: `projects/${PROJECT}/groups/android-beta` });
     if (route === `POST /fb/v1/${APP}/releases/r1:distribute`) return send(200, {});
     send(500, { error: { status: "INTERNAL", message: `unexpected ${route}` } });
   });
@@ -234,6 +233,7 @@ function envFor(fake, fixtures, overrides = {}) {
     PLAY_SIGNING_CERT_SHA256: fixtures.fingerprint,
     FIREBASE_PROJECT_NUMBER: PROJECT,
     FIREBASE_ANDROID_APP_ID: APP_ID,
+    FIREBASE_BETA_GROUP: "first-stage",
     WORK_DIR: fixtures.dir,
     PLAY_API_BASE: `${fake.base}/play`,
     FIREBASE_API_BASE: `${fake.base}/fb`,
@@ -260,11 +260,12 @@ describe("readConfig", () => {
     PLAY_SIGNING_CERT_SHA256: OTHER_CERT,
     FIREBASE_PROJECT_NUMBER: PROJECT,
     FIREBASE_ANDROID_APP_ID: APP_ID,
+    FIREBASE_BETA_GROUP: "first-stage",
   };
   it("names missing settings without values", () => {
     assert.throws(
       () => readConfig({ VERSION_CODE }),
-      /missing PLAY_SERVICE_ACCOUNT_JSON, PLAY_SIGNING_CERT_SHA256, FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID/,
+      /missing PLAY_SERVICE_ACCOUNT_JSON, PLAY_SIGNING_CERT_SHA256, FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID, FIREBASE_BETA_GROUP/,
     );
   });
   it("refuses QA and debug packages", () => {
@@ -275,15 +276,18 @@ describe("readConfig", () => {
     assert.throws(() => readConfig({ ...base, FIREBASE_PROJECT_NUMBER: "1" }), /another project/);
     assert.throws(() => readConfig({ ...base, FIREBASE_ANDROID_APP_ID: "1:511804071315:ios:abc" }), /not an Android Firebase app id/);
   });
-  it("accepts a fingerprint with or without colons and defaults the group", () => {
+  it("requires a tester group", () => {
+    assert.equal(readConfig(base).group, "first-stage");
+    assert.throws(() => readConfig({ ...base, FIREBASE_BETA_GROUP: "" }), /missing FIREBASE_BETA_GROUP/);
+    assert.throws(() => readConfig({ ...base, FIREBASE_BETA_GROUP: "Beta Group" }), /not a group alias/);
+  });
+  it("accepts a fingerprint with or without colons", () => {
     assert.equal(readConfig(base).expectedFingerprint, normalizeFingerprint(OTHER_CERT));
     assert.equal(
       readConfig({ ...base, PLAY_SIGNING_CERT_SHA256: OTHER_CERT.replace(/:/g, "").toLowerCase() }).expectedFingerprint,
       normalizeFingerprint(OTHER_CERT),
     );
-    assert.equal(readConfig(base).group, "android-beta");
     assert.throws(() => readConfig({ ...base, PLAY_SIGNING_CERT_SHA256: "abc" }), /not a SHA-256 fingerprint/);
-    assert.throws(() => readConfig({ ...base, FIREBASE_BETA_GROUP: "Beta Group" }), /not a group alias/);
   });
 });
 
@@ -349,7 +353,7 @@ describe("publish flow", () => {
     fixtures = buildFixtures();
   });
 
-  it("downloads the Play APK, checks its certificate, uploads, sets notes, creates the group and distributes", async (t) => {
+  it("downloads the Play APK, checks its certificate, checks the group, uploads, sets notes and distributes", async (t) => {
     if (!jdkTools(t, fixtures)) return;
     const notes = join(fixtures.dir, `${VERSION_CODE}.txt`);
     writeFileSync(notes, "Beta build.\n");
@@ -366,7 +370,7 @@ describe("publish flow", () => {
         { status: 200, json: { generatedApks: [archivedGroup(fixtures.fingerprint), withoutTargetingInfo(universalGroup(fixtures.fingerprint))] } },
       ],
       polls: [{ name: "op1", done: false }, doneOperation("RELEASE_CREATED")],
-      groupExists: false,
+      groupExists: true,
     });
     try {
       const { outcome, error, logs } = await runMain(
@@ -383,28 +387,26 @@ describe("publish flow", () => {
         `GET /play/applications/global.gua/generatedApks/${VERSION_CODE}`,
         `GET /play/applications/global.gua/generatedApks/${VERSION_CODE}/downloads/dl-universal:download?alt=media`,
         "POST /token",
+        `GET /fb/v1/projects/${PROJECT}/groups/first-stage`,
         `POST /fb/upload/v1/${APP}/releases:upload`,
         `GET /fb/v1/${APP}/releases/-/operations/op1`,
         `GET /fb/v1/${APP}/releases/-/operations/op1`,
         `PATCH /fb/v1/${APP}/releases/r1?updateMask=releaseNotes.text`,
-        `GET /fb/v1/projects/${PROJECT}/groups/android-beta`,
-        `POST /fb/v1/projects/${PROJECT}/groups?groupId=android-beta`,
         `POST /fb/v1/${APP}/releases/r1:distribute`,
       ]);
-      const upload = fake.calls[6];
+      const upload = fake.calls[7];
       assert.equal(upload.headers["x-goog-upload-protocol"], "raw");
       assert.equal(upload.headers["x-goog-upload-file-name"], `global.gua-${VERSION_CODE}.apk`);
       assert.equal(upload.headers["content-type"], "application/octet-stream");
       assert.equal(upload.length, apk.length);
-      assert.ok(fake.bodies[6].equals(apk));
+      assert.ok(fake.bodies[7].equals(apk));
       assert.ok(fake.calls.slice(1).every((c) => c.path === "/token" || c.headers.authorization?.startsWith("Bearer tok-")));
-      assert.deepEqual(JSON.parse(fake.bodies[9]), { releaseNotes: { text: "Beta build." } });
-      assert.deepEqual(JSON.parse(fake.bodies[11]), { displayName: "Android beta" });
-      assert.deepEqual(JSON.parse(fake.bodies[12]), { groupAliases: ["android-beta"] });
+      assert.deepEqual(JSON.parse(fake.bodies[10]), { releaseNotes: { text: "Beta build." } });
+      assert.deepEqual(JSON.parse(fake.bodies[11]), { groupAliases: ["first-stage"] });
 
       assert.ok(logs.some((l) => l.includes("read by keytool")));
       assert.ok(logs.includes(`::add-mask::${SA.client_email}`));
-      assert.ok(logs.some((l) => l.startsWith("::notice::Created the empty Firebase App Distribution group android-beta")));
+      assert.ok(logs.some((l) => l === "group first-stage: 3 tester(s), 2 release(s)"));
       assert.ok(logs.at(-1).includes(RELEASE.testingUri) && logs.at(-1).includes(RELEASE.firebaseConsoleUri));
       assert.ok(!logs.some((l) => l.includes("tok-") || l.includes("PRIVATE KEY")));
       assert.equal(
@@ -417,7 +419,7 @@ describe("publish flow", () => {
     }
   });
 
-  it("treats RELEASE_UNMODIFIED as success, keeps an existing group and skips absent notes", async (t) => {
+  it("treats RELEASE_UNMODIFIED as success, and skips absent notes", async (t) => {
     if (!jdkTools(t, fixtures)) return;
     const fake = await startFake({
       apk: readFileSync(fixtures.v1),
@@ -430,10 +432,29 @@ describe("publish flow", () => {
       assert.equal(error, undefined, error?.message);
       assert.equal(outcome.result, "RELEASE_UNMODIFIED");
       const routes = fake.calls.map((c) => `${c.method} ${c.path}`);
-      assert.ok(!routes.some((r) => r.startsWith("PATCH") || r.includes("groups?groupId")));
+      assert.ok(!routes.some((r) => r.startsWith("PATCH")));
       assert.ok(routes.includes(`POST /fb/v1/${APP}/releases/r1:distribute`));
       assert.ok(logs.some((l) => l.startsWith("::notice::No release notes")));
-      assert.ok(logs.some((l) => l === "group android-beta: 3 tester(s), 2 release(s)"));
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it("uploads nothing when the tester group does not exist", async (t) => {
+    if (!jdkTools(t, fixtures)) return;
+    const fake = await startFake({
+      apk: readFileSync(fixtures.v1),
+      list: [{ status: 200, json: { generatedApks: [universalGroup(fixtures.fingerprint)] } }],
+      polls: [doneOperation("RELEASE_CREATED")],
+      groupExists: false,
+    });
+    try {
+      const { error } = await runMain(envFor(fake, fixtures));
+      assert.match(error?.message ?? "", /group first-stage does not exist; nothing was uploaded/);
+      assert.deepEqual(
+        fake.calls.filter((c) => c.path.startsWith("/fb/")).map((c) => `${c.method} ${c.path}`),
+        [`GET /fb/v1/projects/${PROJECT}/groups/first-stage`],
+      );
     } finally {
       await fake.close();
     }
@@ -569,6 +590,7 @@ describe("publish flow", () => {
       apk: readFileSync(fixtures.v1),
       list: [{ status: 200, json: { generatedApks: [universalGroup(fixtures.fingerprint)] } }],
       polls: [{ name: "op1", done: true, error: { code: 3, message: "The binary's package name does not match the app" } }],
+      groupExists: true,
     });
     try {
       const { error } = await runMain(envFor(fake, fixtures));

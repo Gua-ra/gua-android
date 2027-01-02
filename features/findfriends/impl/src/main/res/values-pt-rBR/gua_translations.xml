@@ -20,7 +20,7 @@
     <string name="screen_find_friends_permission_action">Permitir acesso</string>
     <string name="screen_find_friends_permission_denied_action">Abrir configurações</string>
 
-    <string name="screen_find_friends_empty_title">Nenhum contato no Gua ainda</string>
+    <string name="screen_find_friends_empty_title">Ainda não há contatos no Gua</string>
     <string name="screen_find_friends_empty_message">Nenhum dos seus contatos está no Gua ainda. Convide-os e eles aparecerão aqui.</string>
     <string name="screen_find_friends_empty_action">Verificar novamente</string>
 

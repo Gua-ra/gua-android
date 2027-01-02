@@ -89,6 +89,9 @@ interface JoinedRoom : BaseRoom {
      */
     suspend fun typingNotice(isTyping: Boolean): Result<Unit>
 
+    /** Sends the event without a local echo. The event is encrypted in encrypted rooms. */
+    suspend fun sendRaw(eventType: String, content: String): Result<EventId>
+
     /**
      * Invites a user to this room.
      *
@@ -323,4 +326,9 @@ interface JoinedRoom : BaseRoom {
      * the user's display name across all of their rooms.
      */
     suspend fun setOwnMemberDisplayName(displayName: String): Result<Unit>
+
+    suspend fun sendStateEventRaw(eventType: String, stateKey: String, content: String): Result<EventId>
+
+    /** Emits events from the local store only. An empty list can mean that the sync response omitted the event type. */
+    fun stateEventsFlow(type: StateEventType): Flow<List<RoomStateEvent>>
 }

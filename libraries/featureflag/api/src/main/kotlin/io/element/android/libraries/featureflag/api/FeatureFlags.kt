@@ -186,6 +186,22 @@ enum class FeatureFlags(
         defaultValue = { false },
         isFinished = false,
     ),
+    ChatBackgrounds(
+        key = "feature.chat_backgrounds",
+        title = "Chat themes",
+        description = "GUA FORK: show the Chat theme rows in Settings and chat details. Themes set from other devices always show.",
+        defaultValue = { true },
+        isFinished = false,
+    ),
+    ResolverVerification(
+        key = "feature.resolver_verification",
+        title = "Resolver verification",
+        description = "GUA FORK: after a phone number is resolved, verify the routing service's answer against its signed roster, " +
+            "transparency log and routing policy, and log the outcome. Report-only: it never changes which server the app connects to." +
+            "\n\nOff is the kill switch.",
+        defaultValue = { true },
+        isFinished = false,
+    ),
     ReceiveNotificationsFromOtherSignedInAccounts(
         key = "feature.receive_notifications_from_other_signed_in_accounts",
         title = "Receive notifications from other signed-in accounts",
@@ -193,7 +209,21 @@ enum class FeatureFlags(
             "Note this may result in duplicate notifications if you have multiple accounts signed in on the same device, it should only be used for testing.",
         defaultValue = { false },
         isFinished = false,
-    )
+    ),
+    StickersAndGifs(
+        key = "feature.stickers_and_gifs",
+        title = "Stickers and GIFs",
+        description = "Show the sticker and GIF panel in the composer.",
+        defaultValue = { true },
+        isFinished = false,
+    ),
+    GifSearch(
+        key = "feature.gif_search",
+        title = "GIF search",
+        description = "Show the GIF tab in the sticker and GIF panel. Off in every build until a GIF provider is chosen.",
+        defaultValue = { false },
+        isFinished = false,
+    ),
 }
 
 /**

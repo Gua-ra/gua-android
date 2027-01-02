@@ -24,6 +24,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.roomdetails.impl.members.aRoomMember
 import io.element.android.features.userprofile.shared.aUserProfileState
+import io.element.android.libraries.chatbackground.api.ChatArtwork
+import io.element.android.libraries.chatbackground.api.ChatBackground
+import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
+import io.element.android.libraries.chatbackground.api.ChatBubbleColor
+import io.element.android.libraries.chatbackground.api.ChatTheme
+import io.element.android.libraries.chatbackground.api.nameRes
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -308,6 +314,67 @@ class RoomDetailsViewTest : RobolectricTest() {
 
     @Config(qualifiers = "h1500dp")
     @Test
+    fun `click on the chat theme row invokes expected callback`() = runAndroidComposeUiTest {
+        ensureCalledOnce { callback ->
+            setRoomDetailView(
+                state = aRoomDetailsState(
+                    eventSink = EventsRecorder(expectEvents = false),
+                    chatBackgroundRow = ChatBackgroundRowState(
+                        theme = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Mint), ChatBubbleColor.Green),
+                        canChange = true,
+                    ),
+                ),
+                onChatBackgroundClick = callback,
+            )
+            onNodeWithText(activity!!.getString(ChatBackgroundPreset.Mint.nameRes)).assertExists()
+            clickOn(R.string.gua_chat_theme_row_title)
+        }
+    }
+
+    @Config(qualifiers = "h1500dp")
+    @Test
+    fun `the chat theme row displays Default when the room has no theme`() = runAndroidComposeUiTest<ComponentActivity> {
+        setRoomDetailView(
+            state = aRoomDetailsState(
+                eventSink = EventsRecorder(expectEvents = false),
+                chatBackgroundRow = ChatBackgroundRowState(ChatTheme.STOCK, canChange = true),
+            ),
+        )
+        onNodeWithText(activity!!.getString(ChatTheme.STOCK.nameRes(isLight = true))).assertExists()
+    }
+
+    @Config(qualifiers = "h1500dp")
+    @Test
+    fun `the chat theme row displays the fallback preset name for an unavailable photo`() = runAndroidComposeUiTest<ComponentActivity> {
+        val wolf = ChatArtwork.PhotoManedWolfSmiling
+        setRoomDetailView(
+            state = aRoomDetailsState(
+                eventSink = EventsRecorder(expectEvents = false),
+                chatBackgroundRow = ChatBackgroundRowState(wolf.theme, canChange = true),
+            ),
+        )
+        onNodeWithText(activity!!.getString(wolf.fallbackPreset.nameRes)).assertExists()
+        onNodeWithText(activity!!.getString(wolf.nameRes)).assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "h1500dp")
+    @Test
+    fun `the chat theme row opens the theme screen even without permission to change the theme`() = runAndroidComposeUiTest<ComponentActivity> {
+        ensureCalledOnce { callback ->
+            setRoomDetailView(
+                state = aRoomDetailsState(
+                    eventSink = EventsRecorder(expectEvents = false),
+                    chatBackgroundRow = ChatBackgroundRowState(ChatTheme.STOCK, canChange = false),
+                ),
+                onChatBackgroundClick = callback,
+            )
+            onNodeWithText(activity!!.getString(R.string.gua_chat_background_row_no_permission)).assertExists()
+            clickOn(R.string.gua_chat_theme_row_title)
+        }
+    }
+
+    @Config(qualifiers = "h1500dp")
+    @Test
     fun `click on report room  invokes expected callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setRoomDetailView(
@@ -391,6 +458,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setRoomDetailView(
     onSecurityAndPrivacyClick: () -> Unit = EnsureNeverCalled(),
     onProfileClick: (UserId) -> Unit = EnsureNeverCalledWithParam(),
     onReportRoomClick: () -> Unit = EnsureNeverCalled(),
+    onChatBackgroundClick: () -> Unit = EnsureNeverCalled(),
     additionalSections: @Composable ColumnScope.() -> Unit = {},
 ) {
     setContent {
@@ -412,6 +480,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setRoomDetailView(
             onSecurityAndPrivacyClick = onSecurityAndPrivacyClick,
             onProfileClick = onProfileClick,
             onReportRoomClick = onReportRoomClick,
+            onChatBackgroundClick = onChatBackgroundClick,
             leaveRoomView = {},
             additionalSections = additionalSections,
         )

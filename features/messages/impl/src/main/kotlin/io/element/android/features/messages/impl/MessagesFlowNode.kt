@@ -43,6 +43,7 @@ import io.element.android.features.location.api.ShowLocationMode
 import io.element.android.features.messages.api.MessagesEntryPoint
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.AttachmentsPreviewNode
+import io.element.android.features.messages.impl.chatbackground.PauseLiveWallpapersUnder
 import io.element.android.features.messages.impl.pinned.DefaultPinnedEventsTimelineProvider
 import io.element.android.features.messages.impl.pinned.list.PinnedMessagesListNode
 import io.element.android.features.messages.impl.report.ReportMessageNode
@@ -66,6 +67,7 @@ import io.element.android.features.messages.impl.timeline.model.event.blurHash
 import io.element.android.features.messages.impl.timeline.model.event.duration
 import io.element.android.features.poll.api.create.CreatePollEntryPoint
 import io.element.android.features.poll.api.create.CreatePollMode
+import io.element.android.features.servicecards.api.card.ServiceLocale
 import io.element.android.libraries.androidutils.system.DeviceHasVulkanSupport
 import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
@@ -181,7 +183,12 @@ class MessagesFlowNode(
         ) : NavTarget
 
         @Parcelize
-        data class AttachmentPreview(val timelineMode: Timeline.Mode, val attachments: ImmutableList<Attachment>, val inReplyToEventId: EventId?) : NavTarget
+        data class AttachmentPreview(
+            val timelineMode: Timeline.Mode,
+            val attachments: ImmutableList<Attachment>,
+            val inReplyToEventId: EventId?,
+            val serviceLocale: ServiceLocale?,
+        ) : NavTarget
 
         @Parcelize
         data class LocationViewer(val mode: ShowLocationMode) : NavTarget
@@ -295,12 +302,17 @@ class MessagesFlowNode(
                         )
                     }
 
-                    override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) {
+                    override fun navigateToPreviewAttachments(
+                        attachments: ImmutableList<Attachment>,
+                        inReplyToEventId: EventId?,
+                        serviceLocale: ServiceLocale?,
+                    ) {
                         backstack.push(
                             NavTarget.AttachmentPreview(
                                 attachments = attachments,
                                 timelineMode = Timeline.Mode.Live,
                                 inReplyToEventId = inReplyToEventId,
+                                serviceLocale = serviceLocale,
                             )
                         )
                     }
@@ -457,6 +469,7 @@ class MessagesFlowNode(
                     attachments = navTarget.attachments,
                     timelineMode = navTarget.timelineMode,
                     inReplyToEventId = navTarget.inReplyToEventId,
+                    serviceLocale = navTarget.serviceLocale,
                 )
                 createNode<AttachmentsPreviewNode>(buildContext, listOf(inputs))
             }
@@ -623,12 +636,17 @@ class MessagesFlowNode(
                         )
                     }
 
-                    override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) {
+                    override fun navigateToPreviewAttachments(
+                        attachments: ImmutableList<Attachment>,
+                        inReplyToEventId: EventId?,
+                        serviceLocale: ServiceLocale?,
+                    ) {
                         backstack.push(
                             NavTarget.AttachmentPreview(
                                 attachments = attachments,
                                 timelineMode = Timeline.Mode.Thread(navTarget.threadRootId),
                                 inReplyToEventId = inReplyToEventId,
+                                serviceLocale = serviceLocale,
                             )
                         )
                     }
@@ -989,7 +1007,7 @@ class MessagesFlowNode(
             LocalMentionSpanUpdater provides mentionSpanUpdater
         ) {
             Box(modifier = modifier) {
-                BackstackView()
+                PauseLiveWallpapersUnder(overlay) { BackstackView() }
                 OverlayView()
                 AsyncIndicatorHost(modifier = Modifier.statusBarsPadding(), state = asyncIndicatorState)
             }

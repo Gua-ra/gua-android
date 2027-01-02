@@ -119,6 +119,12 @@ interface NotificationSettingsService {
     /** Whether the homeserver is able to push encrypted events to the device, which decides how much a notification can show before decryption. */
     suspend fun canHomeServerPushEncryptedEventsToDevice(): Result<Boolean>
 
-    /** The push rules as raw JSON, for debugging and bug reports; `null` when the server returned none. */
+    /** Returns the push rules of the last sync as raw JSON, or `null` if the server returned none. */
     suspend fun getRawPushRules(): Result<String?>
+
+    /**
+     * Creates or replaces an underride push rule for [eventType]. Override and room rules take precedence, including room mutes.
+     * Applies to rooms with two members when [isOneToOne] is true, and to larger rooms otherwise.
+     */
+    suspend fun setEventTypePushRule(ruleId: String, eventType: String, isOneToOne: Boolean, isNotifying: Boolean): Result<Unit>
 }

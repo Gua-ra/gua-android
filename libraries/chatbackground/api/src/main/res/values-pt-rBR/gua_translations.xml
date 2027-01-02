@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+  <string name="gua_chat_background_preset_aurora">Aurora</string>
+  <string name="gua_chat_background_preset_mint">Menta</string>
+  <string name="gua_chat_background_preset_sky">Céu</string>
+  <string name="gua_chat_background_preset_sand">Areia</string>
+  <string name="gua_chat_background_preset_blush">Rosa</string>
+  <string name="gua_chat_background_preset_lavender">Lavanda</string>
+  <string name="gua_chat_background_preset_graphite">Grafite</string>
+  <string name="gua_chat_background_preset_sunset">Pôr do sol</string>
+  <string name="gua_chat_background_preset_ocean">Oceano</string>
+  <string name="gua_chat_background_preset_night">Noite</string>
+  <string name="gua_chat_background_value_default">Padrão</string>
+  <string name="gua_chat_background_value_photo">Foto</string>
+  <string name="gua_chat_theme_preset_dawn">Amanhecer</string>
+  <string name="gua_chat_theme_preset_forest">Floresta</string>
+  <string name="gua_chat_theme_preset_dusk">Crepúsculo</string>
+  <string name="gua_chat_theme_preset_citrus">Cítrico</string>
+  <string name="gua_chat_theme_bubble_green">Verde</string>
+  <string name="gua_chat_theme_bubble_teal">Verde-azulado</string>
+  <string name="gua_chat_theme_bubble_blue">Azul</string>
+  <string name="gua_chat_theme_bubble_purple">Roxo</string>
+  <string name="gua_chat_theme_bubble_pink">Rosa</string>
+  <string name="gua_chat_theme_bubble_orange">Laranja</string>
+  <string name="gua_chat_theme_bubble_yellow">Amarelo</string>
+  <string name="gua_chat_theme_bubble_graphite">Grafite</string>
+  <string name="gua_chat_theme_art_glass_drops">Gotas de vidro</string>
+  <string name="gua_chat_theme_art_glass_drops_blue">Gotas de vidro azuis</string>
+  <string name="gua_chat_theme_art_molten_pearl">Pérola líquida</string>
+  <string name="gua_chat_theme_art_silk">Seda</string>
+  <string name="gua_chat_theme_art_ipe">Ipê</string>
+  <string name="gua_chat_theme_art_rain_on_glass">Chuva na janela</string>
+  <string name="gua_chat_theme_art_pantanal">Pantanal</string>
+  <string name="gua_chat_theme_art_boreal">Boreal</string>
+  <string name="gua_chat_theme_art_lagoon">Lagoa</string>
+  <string name="gua_chat_theme_art_sea_sparks">Faíscas do mar</string>
+  <string name="gua_chat_theme_art_tropic_dusk">Crepúsculo tropical</string>
+  <string name="gua_chat_theme_art_dune_lagoons">Lagoas nas dunas</string>
+  <string name="gua_chat_theme_art_palm_coast">Costa das palmeiras</string>
+  <string name="gua_chat_theme_art_highland_mist">Névoa na serra</string>
+  <string name="gua_chat_theme_art_glacier_lake">Lago glacial</string>
+  <string name="gua_chat_theme_art_canola_sky">Céu de canola</string>
+  <string name="gua_chat_theme_art_harbour_fog">Neblina no porto</string>
+  <string name="gua_chat_theme_art_canyon_glow">Luz do cânion</string>
+  <string name="gua_chat_theme_art_polar_ice">Gelo polar</string>
+  <string name="gua_chat_theme_art_moon_tide">Maré de lua</string>
+  <string name="gua_chat_theme_art_guara">Guará</string>
+  <string name="gua_chat_theme_art_currents">Correntes</string>
+  <string name="gua_chat_theme_art_azulejo">Azulejo</string>
+  <string name="gua_chat_theme_art_calcadao">Calçadão</string>
+  <string name="gua_chat_theme_art_knit">Tricô</string>
+  <string name="gua_chat_theme_art_doodles_brasil">Brasil</string>
+  <string name="gua_chat_theme_art_doodles_canada">Canadá</string>
+  <string name="gua_chat_theme_art_paper">Papel</string>
+  <string name="gua_chat_theme_art_paper_cut">Papel recortado</string>
+  <string name="gua_chat_theme_art_photo_lencois_lagoon">Lençóis Maranhenses</string>
+  <string name="gua_chat_theme_art_photo_gruta_azul">Gruta Azul</string>
+  <string name="gua_chat_theme_art_photo_ipe">Ipê ao entardecer</string>
+  <string name="gua_chat_theme_art_photo_araucaria">Copa da araucária</string>
+  <string name="gua_chat_theme_art_photo_maned_wolf">Lobo-guará dormindo</string>
+  <string name="gua_chat_theme_art_photo_maned_wolf_standing">Lobo-guará</string>
+  <string name="gua_chat_theme_art_photo_maned_wolf_smiling">Lobo-guará sorrindo</string>
+  <string name="gua_chat_theme_art_photo_yukon_trail">Trilha do Yukon</string>
+  <string name="gua_chat_theme_art_photo_peyto_lake">Lago Peyto</string>
+  <string name="gua_chat_theme_art_photo_lone_canoe">Canoa solitária</string>
+  <string name="gua_chat_theme_art_photo_jasper_aurora">Aurora em Jasper</string>
+  <string name="gua_chat_theme_art_photo_lac_delage">Lago ao luar</string>
+  <string name="gua_chat_theme_art_photo_quebec_ice">Cedro congelado</string>
+  <string name="gua_chat_theme_art_photo_quebec_leaves">Folhas de bordo</string>
+  <string name="gua_chat_theme_photo_licence_all_rights_reserved">Todos os direitos reservados</string>
+</resources>

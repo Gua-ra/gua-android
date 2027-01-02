@@ -21,9 +21,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.TimelineEvent
+import io.element.android.features.messages.impl.timeline.actions.displaysBody
+import io.element.android.features.messages.impl.timeline.actions.messageActions
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.rememberPresenter
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
@@ -41,6 +45,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStickerContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
@@ -49,6 +54,7 @@ import io.element.android.features.messages.impl.timeline.model.event.ensureActi
 import io.element.android.features.messages.impl.timeline.model.event.formattedCaptionOrNull
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.servicecards.api.ui.ServiceCardViewState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.components.EqualWidthColumn
 import io.element.android.libraries.matrix.api.core.EventId
@@ -67,6 +73,7 @@ import io.element.android.wysiwyg.link.Link
 @Composable
 fun TimelineItemEventContentView(
     eventId: EventId?,
+    isMine: Boolean,
     content: TimelineItemEventContent,
     onContentClick: (() -> Unit)?,
     onGalleryItemClick: ((Int) -> Unit),
@@ -77,9 +84,11 @@ fun TimelineItemEventContentView(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     onContentLayoutChange: (ContentAvoidingLayoutData) -> Unit = {},
+    // GUA FORK: true in selection mode, where the row is exposed to accessibility services as a checkbox.
+    hideActionsFromAccessibility: Boolean = false,
 ) {
-    val hideMediaContent = remember(eventId, timelineProtectionState.protectionState) {
-        timelineProtectionState.hideMediaContent(eventId)
+    val hideMediaContent = remember(eventId, isMine, timelineProtectionState.protectionState) {
+        timelineProtectionState.hideMediaContent(eventId, isMine)
     }
 
     val onShowContentClick = remember(timelineProtectionState.eventSink) {
@@ -139,12 +148,40 @@ fun TimelineItemEventContentView(
                     content = content,
                     onContentLayoutChange = calculatedOnContentLayoutChange,
                 )
-                is TimelineItemTextBasedContent -> TimelineItemTextView(
-                    content = content,
-                    onLinkClick = onLinkClick,
-                    onLinkLongClick = onLinkLongClick,
-                    onContentLayoutChange = calculatedOnContentLayoutChange,
-                )
+                is TimelineItemTextContent if content.serviceCard != null -> {
+                    val presenter: Presenter<ServiceCardViewState> = presenterFactories.rememberPresenter(content)
+                    TimelineItemServiceCardView(
+                        state = presenter.present(),
+                        message = content.serviceCard,
+                        actions = content.actions,
+                        onLinkClick = onLinkClick,
+                        onLinkLongClick = onLinkLongClick,
+                        onLongClick = onLongClick,
+                        hideActionsFromAccessibility = hideActionsFromAccessibility,
+                    )
+                }
+                is TimelineItemTextBasedContent -> {
+                    // GUA FORK: the actions must be siblings of the text because EqualWidthColumn equalizes the widths of its direct children.
+                    val actions = content.messageActions
+                    if (content.displaysBody) {
+                        TimelineItemTextView(
+                            content = content,
+                            onLinkClick = onLinkClick,
+                            onLinkLongClick = onLinkLongClick,
+                            onContentLayoutChange = calculatedOnContentLayoutChange,
+                        )
+                    }
+                    if (actions.isNotEmpty()) {
+                        TimelineItemMessageActionsView(
+                            actions = actions,
+                            onLinkClick = onLinkClick,
+                            onLongClick = onLongClick,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .then(if (hideActionsFromAccessibility) Modifier.semantics { hideFromAccessibility() } else Modifier),
+                        )
+                    }
+                }
                 is TimelineItemUnknownContent -> TimelineItemUnknownView(
                     content = content,
                     onContentLayoutChange = calculatedOnContentLayoutChange,

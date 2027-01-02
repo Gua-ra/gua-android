@@ -44,6 +44,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.timeline.servicecards.serviceCard
 import io.element.android.libraries.designsystem.colors.gradientSubtleColors
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -87,6 +88,7 @@ internal fun TimelineItemRow(
         { event, contentModifier, onContentLayoutChange ->
             TimelineItemEventContentView(
                 eventId = event.eventId,
+                isMine = event.isMine,
                 content = event.content,
                 timelineProtectionState = timelineProtectionState,
                 onContentClick = { onContentClick(event) },
@@ -97,6 +99,7 @@ internal fun TimelineItemRow(
                 eventSink = eventSink,
                 modifier = contentModifier,
                 onContentLayoutChange = onContentLayoutChange,
+                hideActionsFromAccessibility = selectionData.isSelectionModeActive && selectionData.canBeSelected,
             )
         },
 ) {
@@ -253,6 +256,7 @@ private fun TimelineItemRowContent(
                                     }
                                     // For Polls, allow the answers to be traversed by Talkback
                                     isTraversalGroup = timelineItem.content is TimelineItemPollContent ||
+                                        timelineItem.content.serviceCard != null ||
                                         timelineItem.failedToSend ||
                                         timelineItem.messageShield != null
                                     // TODO Also set to true when the event has link(s)

@@ -48,6 +48,7 @@ import io.element.android.features.userprofile.api.UserProfileVerificationState
 import io.element.android.features.userprofile.shared.blockuser.BlockUserDialogs
 import io.element.android.features.userprofile.shared.blockuser.BlockUserSection
 import io.element.android.libraries.architecture.coverage.ExcludeFromCoverage
+import io.element.android.libraries.chatbackground.api.nameRes
 import io.element.android.libraries.designsystem.atomic.atoms.MatrixBadgeAtom
 import io.element.android.libraries.designsystem.atomic.molecules.MatrixBadgeRowMolecule
 import io.element.android.libraries.designsystem.components.ClickableLinkText
@@ -88,6 +89,8 @@ import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.ui.chatbackground.rememberUnavailableArtworks
+import io.element.android.libraries.matrix.ui.chatbackground.resolved
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toText
 import io.element.android.libraries.testtags.TestTags
@@ -121,6 +124,7 @@ fun RoomDetailsView(
     onSecurityAndPrivacyClick: () -> Unit,
     onProfileClick: (UserId) -> Unit,
     onReportRoomClick: () -> Unit,
+    onChatBackgroundClick: () -> Unit,
     modifier: Modifier = Modifier,
     additionalSections: @Composable ColumnScope.() -> Unit = {},
     leaveRoomView: @Composable () -> Unit,
@@ -306,6 +310,9 @@ fun RoomDetailsView(
                         state.eventSink(RoomDetailsEvent.SetFavorite(it))
                     }
                 )
+                state.chatBackgroundRow?.let { row ->
+                    ChatBackgroundItem(row = row, onClick = onChatBackgroundClick)
+                }
                 if (state.canShowSecurityAndPrivacy && state.roomType is RoomDetailsType.Room) {
                     SecurityAndPrivacyItem(
                         onClick = onSecurityAndPrivacyClick
@@ -727,6 +734,25 @@ private fun FavoriteItem(
 }
 
 @Composable
+private fun ChatBackgroundItem(
+    row: ChatBackgroundRowState,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        content = { Text(stringResource(R.string.gua_chat_theme_row_title)) },
+        supportingContent = if (row.canChange == false) {
+            { Text(stringResource(R.string.gua_chat_background_row_no_permission)) }
+        } else {
+            null
+        },
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Theme())),
+        trailingContent = ListItemContent.Text(stringResource(row.theme.resolved(rememberUnavailableArtworks()).nameRes(ElementTheme.isLightTheme))),
+        // Enabled even without permission, because the screen also displays the photo credits.
+        onClick = onClick,
+    )
+}
+
+@Composable
 private fun ProfileItem(
     verificationState: UserProfileVerificationState,
     onClick: () -> Unit,
@@ -937,6 +963,7 @@ private fun ContentToPreview(state: RoomDetailsState) {
         onSecurityAndPrivacyClick = {},
         onProfileClick = {},
         onReportRoomClick = {},
+        onChatBackgroundClick = {},
         leaveRoomView = {},
     )
 }

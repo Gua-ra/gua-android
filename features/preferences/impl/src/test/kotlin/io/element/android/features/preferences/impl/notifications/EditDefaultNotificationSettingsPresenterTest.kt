@@ -19,8 +19,11 @@ import io.element.android.libraries.matrix.test.notificationsettings.FakeNotific
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
+import io.element.android.libraries.push.test.notifications.FakeStickerPushRules
 import io.element.android.tests.testutils.awaitLastSequentialItem
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
+import io.element.android.tests.testutils.consumeItemsUntilTimeout
+import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -159,6 +162,30 @@ class EditDefaultNotificationSettingsPresenterTest {
     }
 
     @Test
+    fun `present - changing the default notification mode updates the sticker push rules`() = runTest {
+        val notificationSettingsService = FakeNotificationSettingsService(
+            getRoomsWithUserDefinedRulesResult = { Result.success(emptyList()) },
+        )
+        val update = lambdaRecorder<Unit> {}
+        val presenter = createEditDefaultNotificationSettingPresenter(
+            notificationSettingsService = notificationSettingsService,
+            stickerPushRules = FakeStickerPushRules(update),
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            consumeItemsUntilTimeout()
+            update.assertions().isNeverCalled()
+
+            initialState.eventSink(EditDefaultNotificationSettingStateEvent.SetNotificationMode(RoomNotificationMode.ALL_MESSAGES))
+            consumeItemsUntilTimeout()
+
+            update.assertions().isCalledOnce()
+            assertThat(notificationSettingsService.getDefaultRoomNotificationMode(isEncrypted = false, isOneToOne = false).getOrNull())
+                .isEqualTo(RoomNotificationMode.ALL_MESSAGES)
+        }
+    }
+
+    @Test
     fun `present - edit default notification setting failed`() = runTest {
         val notificationSettingsService = FakeNotificationSettingsService(
             getRoomsWithUserDefinedRulesResult = { Result.success(emptyList()) },
@@ -195,11 +222,13 @@ class EditDefaultNotificationSettingsPresenterTest {
     private fun createEditDefaultNotificationSettingPresenter(
         notificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
         roomListService: FakeRoomListService = FakeRoomListService(),
+        stickerPushRules: FakeStickerPushRules = FakeStickerPushRules(),
     ): EditDefaultNotificationSettingPresenter {
         return EditDefaultNotificationSettingPresenter(
             notificationSettingsService = notificationSettingsService,
             isDm = false,
             roomListService = roomListService,
+            stickerPushRules = stickerPushRules,
         )
     }
 }

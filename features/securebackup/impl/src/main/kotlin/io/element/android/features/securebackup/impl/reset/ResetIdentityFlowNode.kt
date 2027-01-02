@@ -12,6 +12,7 @@ import android.app.Activity
 import android.net.Uri
 import android.os.Parcelable
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,13 +38,10 @@ import io.element.android.features.securebackup.impl.reset.password.ResetIdentit
 import io.element.android.features.securebackup.impl.reset.root.ResetIdentityRootNode
 import io.element.android.features.verifysession.api.OutgoingVerificationEntryPoint
 import io.element.android.libraries.androidutils.browser.openUrlInChromeCustomTab
-import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.architecture.createNode
-import io.element.android.libraries.core.coroutine.CoroutineDispatchers
-import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.locale.withUiLocales
 import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -52,24 +50,18 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.auth.OAuthRedirectUrlProvider
-import io.element.android.libraries.matrix.api.encryption.IdentityOAuthResetHandle
 import io.element.android.libraries.matrix.api.encryption.IdentityPasswordResetHandle
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
 import io.element.android.libraries.oauth.api.OAuthAction
 import io.element.android.libraries.oauth.api.OAuthActionFlow
-import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.parcelize.Parcelize
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
@@ -87,10 +79,8 @@ class ResetIdentityFlowNode(
     private val matrixClient: MatrixClient,
     private val oAuthActionFlow: OAuthActionFlow,
     private val identityResetPendingStore: IdentityResetPendingStore,
+    private val approvedIdentityReset: ApprovedIdentityReset,
     private val snackbarDispatcher: SnackbarDispatcher,
-    private val dispatchers: CoroutineDispatchers,
-    private val sessionStore: SessionStore,
-    private val okHttpClient: () -> OkHttpClient,
     private val outgoingVerificationEntryPoint: OutgoingVerificationEntryPoint,
 ) : BaseFlowNode<ResetIdentityFlowNode.NavTarget>(
     backstack = BackStack(initialElement = NavTarget.Root, savedStateMap = buildContext.savedStateMap),
@@ -122,23 +112,15 @@ class ResetIdentityFlowNode(
     private var startResetJob: Job? = null
     private var hasFinished = false
 
-    /** True from the moment the approved upload starts until it has settled one way or the other. */
     private var resetInFlight = false
 
     private var isDestroyed = false
 
-    /** True while the approved upload runs, so the screen can say so. */
-    private val finishing = MutableStateFlow(false)
-
-    /** Set once MAS is on screen, taken by the attempt that runs when the approval comes back. */
-    private var pendingResetHandle: IdentityOAuthResetHandle? = null
+    @VisibleForTesting
+    internal val finishing = MutableStateFlow(false)
 
     override fun onBuilt() {
         super.onBuilt()
-
-        resetIdentityFlowManager.whenResetIsDone {
-            finishOnce()
-        }
 
         // GUA FORK: the approval page hands control back on the app's own scheme once the user
         // has approved, and that arrives here as an OAuth action. It is the only signal worth
@@ -152,8 +134,10 @@ class ResetIdentityFlowNode(
                 }
             }
         }
+        joinRunningReset()
         lifecycle.subscribe(onDestroy = {
             isDestroyed = true
+            approvedIdentityReset.withdraw()
             approvalJob?.cancel()
             approvalJob = null
             // GUA FORK: an attempt still running on the session scope keeps the guard until it ends.
@@ -182,7 +166,7 @@ class ResetIdentityFlowNode(
                             snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_still_finishing))
                             return
                         }
-                        pendingResetHandle = null
+                        approvedIdentityReset.withdraw()
                         cancelResetJob()
                         sessionCoroutineScope.launch {
                             resetIdentityFlowManager.cancel()
@@ -241,11 +225,33 @@ class ResetIdentityFlowNode(
         // Instead of cancelling the reset job on every ON_START, we can do it before starting a new attempt
         cancelResetJob()
 
-        // GUA FORK: the guard must hold the sync before the SDK mints the new identity.
+        finishing.value = true
+        val approval = approvedIdentityReset.requestApproval()
+        finishing.value = false
+        if (isDestroyed) return@launch
+
+        when (approval) {
+            ApprovedIdentityReset.Approval.Granted -> finishApprovedReset()
+            is ApprovedIdentityReset.Approval.PageRequired -> {
+                // GUA FORK: use an ephemeral tab. If a shared browser session were signed in to another account, the approval would apply to that account.
+                Timber.d("Launching reset confirmation in MAS")
+                val url = sessionEnterpriseService.tweakMasUrl(approval.url).withAppIdentity().withUiLocales()
+                activity.openUrlInChromeCustomTab(null, darkTheme, url, ephemeral = true)
+            }
+            ApprovedIdentityReset.Approval.PasswordRequired -> startPasswordReset()
+            is ApprovedIdentityReset.Approval.Failed -> {
+                Timber.e(approval.error, "Could not request the reset approval.")
+                snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_failed))
+            }
+        }
+    }
+
+    /** The SDK deletes the key backup before the password is entered. Gua homeservers do not use password login. */
+    private suspend fun startPasswordReset() {
         if (!matrixClient.identityResetGuard.acquire()) {
             Timber.d("A reset call from an earlier attempt is still running; not starting another.")
             snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_still_finishing))
-            return@launch
+            return
         }
 
         val handleResult = resetIdentityFlowManager.getResetHandle()
@@ -253,129 +259,49 @@ class ResetIdentityFlowNode(
             // since each call to `startReset` will create a new one
             .first { it.isSuccess() || it.isFailure() }
 
-        when (handleResult) {
-            is AsyncData.Failure -> {
-                cancelResetJob()
-                Timber.e(handleResult.error, "Could not load the reset identity handle.")
+        when (val handle = handleResult.dataOrNull()) {
+            is IdentityPasswordResetHandle -> {
+                resetIdentityFlowManager.whenResetIsDone { finishOnce() }
+                backstack.push(NavTarget.ResetPassword)
+            }
+            else -> {
                 matrixClient.identityResetGuard.releaseIfIdle()
-            }
-            is AsyncData.Success -> {
-                when (val handle = handleResult.data) {
-                    null -> {
-                        Timber.d("No reset handle return, the reset is done.")
-                        matrixClient.identityResetGuard.releaseIfIdle()
-                    }
-                    is IdentityOAuthResetHandle -> {
-                        // GUA FORK: from here on this account carries a freshly minted identity
-                        // that the server has never seen. Until an approval lands it, the setup
-                        // banner must not try to repair around it. See IdentityResetPendingStore.
-                        identityResetPendingStore.markPending()
-
-                        // GUA FORK: approve from the app's own session first. The Custom Tab
-                        // shares Chrome's cookies, which on most phones hold no session at all,
-                        // so the page would demand a whole new phone-number login; on a phone
-                        // whose browser holds another account it would approve the reset for
-                        // that account. The server now accepts the access token the app already
-                        // uses, for this user only, and the upload can follow at once.
-                        finishing.value = true
-                        val approved = approveFromApp(handle.url)
-                        if (approved) {
-                            pendingResetHandle = handle
-                            finishApprovedReset()
-                            return@launch
-                        }
-                        finishing.value = false
-
-                        // Older servers: fall back to the approval page in a Custom Tab. A private
-                        // one where the browser supports it, so the page cannot open under a
-                        // browser session that belongs to another account.
-                        Timber.d("Launching reset confirmation in MAS")
-                        val url = sessionEnterpriseService.tweakMasUrl(handle.url).withAppIdentity().withUiLocales()
-                        activity.openUrlInChromeCustomTab(null, darkTheme, url, ephemeral = true)
-
-                        // Nothing runs while the tab is open. The approval page hands control
-                        // back once the user has approved, and that is the moment to upload;
-                        // the handle waits here until then.
-                        pendingResetHandle = handle
-                        Timber.d("Waiting for the approval to come back before resetOAuth")
-                    }
-                    is IdentityPasswordResetHandle -> backstack.push(NavTarget.ResetPassword)
-                }
-            }
-            else -> Unit
-        }
-    }
-
-    /**
-     * Asks the server to open the reset window for this account, authenticated with the
-     * session's own access token. False when the server does not offer this (an older
-     * deployment) or refuses, in which case the approval page is the fallback.
-     */
-    private suspend fun approveFromApp(approvalUrl: String): Boolean = withContext(dispatchers.io) {
-        val accessToken = sessionStore.getSession(matrixClient.sessionId.value)?.accessToken
-        if (accessToken.isNullOrEmpty()) return@withContext false
-        val endpoint = runCatchingExceptions {
-            Uri.parse(approvalUrl).buildUpon().path(APP_APPROVAL_PATH).clearQuery().fragment(null).build().toString()
-        }.getOrNull() ?: return@withContext false
-        val request = Request.Builder()
-            .url(endpoint)
-            .header("Authorization", "Bearer $accessToken")
-            .post(ByteArray(0).toRequestBody(null))
-            .build()
-        runCatchingExceptions { okHttpClient().newCall(request).execute().use { it.code } }
-            .onFailure { Timber.w(it, "App-side approval failed; falling back to the approval page.") }
-            .map { code ->
-                if (code in 200..299) {
-                    Timber.d("Reset approved from the app's own session")
-                    true
+                if (handle == null && handleResult.isSuccess()) {
+                    onResetLanded()
                 } else {
-                    Timber.w("App-side approval answered $code; falling back to the approval page.")
-                    false
+                    Timber.e(handleResult.errorOrNull(), "Could not load the reset identity handle.")
+                    abandonAttempt()
                 }
             }
-            .getOrDefault(false)
+        }
     }
 
-    /**
-     * Uploads the new identity once the reset is approved. The wait is bounded and the call is never
-     * cancelled: a cancelled reset cannot be told apart from a successful one.
-     */
+    /** The reset call must not be cancelled, because the SDK reports a cancelled reset as successful. */
     private fun finishApprovedReset() {
-        val handle = pendingResetHandle ?: return
         if (resetInFlight) return
-        pendingResetHandle = null
-
-        Timber.d("Approval came back, starting resetOAuth")
         resetInFlight = true
-        finishing.value = true
 
-        val operation = matrixClient.identityResetGuard.runReset {
-            withContext(dispatchers.io) { handle.resetOAuth() }
-        }
-
-        // On the SESSION scope, not this node's. whenResetIsDone finishes the node the moment the
-        // backup transitions to ENABLED, which happens partway through resetOAuth, and finishing
-        // the node cancels its lifecycleScope.
+        // Use the session scope. Dismissing the screen must not cancel result handling and cleanup.
         resetJob = sessionCoroutineScope.launch {
-            val watched = withTimeoutOrNull(RESET_CALL_CEILING) { operation.await() }
-            if (watched == null) {
-                Timber.w("resetOAuth has not settled within $RESET_CALL_CEILING; it keeps running under the guard.")
-                finishing.value = false
-                snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_still_finishing))
-            }
-
-            val result = watched ?: operation.await()
-            finishing.value = false
-
             try {
+                val operation = approvedIdentityReset.reset() ?: return@launch
+                Timber.d("Reset approved and started")
+                finishing.value = true
+
+                val watched = withTimeoutOrNull(RESET_CALL_CEILING) { operation.await() }
+                if (watched == null) {
+                    Timber.w("The reset did not complete within $RESET_CALL_CEILING and is still running.")
+                    finishing.value = false
+                    snackbarDispatcher.post(SnackbarMessage(R.string.gua_encryption_reset_still_finishing))
+                }
+
+                val result = watched ?: operation.await()
+                finishing.value = false
+
                 result.fold(
-                    onSuccess = {
-                        identityResetPendingStore.clear()
-                        keyStorageProvisioner.start()
-                        finishOnce()
-                    },
+                    onSuccess = { onResetLanded() },
                     onFailure = { error ->
-                        Timber.e(error, "The identity reset failed after the approval came back.")
+                        Timber.e(error, "The approved identity reset failed.")
                         abandonAttempt()
                     },
                 )
@@ -384,7 +310,27 @@ class ResetIdentityFlowNode(
                 resetInFlight = false
             }
         }
-        resetJob?.invokeOnCompletion { Timber.d("resetOAuth ended") }
+    }
+
+    /** Closes this screen when a reset started by an earlier instance succeeds. That instance handles the result. */
+    @VisibleForTesting
+    internal fun joinRunningReset() {
+        val operation = matrixClient.identityResetGuard.runningReset ?: return
+        resetInFlight = true
+        finishing.value = true
+        sessionCoroutineScope.launch {
+            withTimeoutOrNull(RESET_CALL_CEILING) { operation.join() }
+            finishing.value = false
+            val result = operation.await()
+            resetInFlight = false
+            if (result.isSuccess) finishOnce()
+        }
+    }
+
+    private fun onResetLanded() {
+        identityResetPendingStore.clear()
+        keyStorageProvisioner.start()
+        finishOnce()
     }
 
     /**
@@ -416,6 +362,7 @@ class ResetIdentityFlowNode(
             finishing.value = false
             if (recovered) {
                 Timber.d("Keys arrived from the other device")
+                identityResetPendingStore.clear()
                 finishOnce()
             } else {
                 Timber.w("Keys did not arrive from the other device within $RECOVERY_FROM_OTHER_DEVICE_CEILING")
@@ -468,8 +415,7 @@ class ResetIdentityFlowNode(
 
         // This intercepts the back navigation so we only cancel this job when the user actually navigates up
         if (navigatesUp && !resetInFlight) {
-            // Cleared synchronously so a late approval cannot upload with a handle about to be cancelled.
-            pendingResetHandle = null
+            approvedIdentityReset.withdraw()
             cancelResetJob()
             sessionCoroutineScope.launch {
                 if (resetInFlight) return@launch
@@ -523,9 +469,6 @@ class ResetIdentityFlowNode(
          * upload cannot turn into minutes of spinner.
          */
         val RESET_CALL_CEILING = 20.seconds
-
-        /** The server endpoint that opens the reset window for the caller's own account. */
-        const val APP_APPROVAL_PATH = "/api/gua/identity-reset/allow"
 
         /**
          * The other device answers within a second or two once the emojis match, but the keys

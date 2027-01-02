@@ -31,6 +31,9 @@ data class MediaRequestData(
         data class File(
             val fileName: String,
             val mimeType: String,
+            val maxBytes: Long? = null,
+            /** Also rejects images whose dimensions cannot be read. */
+            val maxPixelEdge: Int? = null,
         ) : Kind
 
         data class Thumbnail(val width: Long, val height: Long) : Kind {

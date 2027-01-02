@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.actionlist
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.expressions.test.FakeStickerLibrarySetting
 import io.element.android.features.messages.impl.aUserEventPermissions
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
@@ -1608,5 +1609,6 @@ private fun createActionListPresenter(
         timelineMode = timelineMode,
         featureFlagService = featureFlagService,
         getRecentEmojis = recentEmojis,
+        stickerLibrarySetting = FakeStickerLibrarySetting(),
     )
 }

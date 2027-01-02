@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryTextColor
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -184,7 +185,7 @@ private fun ColumnScope.DisclosedPollBottomNotice(
     Text(
         modifier = Modifier.align(Alignment.End),
         style = ElementTheme.typography.fontBodyXsRegular,
-        color = ElementTheme.colors.textSecondary,
+        color = bubbleSecondaryTextColor,
         text = stringResource(CommonStrings.common_poll_total_votes, votesCount),
     )
 }
@@ -196,7 +197,7 @@ private fun ColumnScope.UndisclosedPollBottomNotice() {
             .align(Alignment.Start)
             .padding(start = 34.dp),
         style = ElementTheme.typography.fontBodyXsRegular,
-        color = ElementTheme.colors.textSecondary,
+        color = bubbleSecondaryTextColor,
         text = stringResource(CommonStrings.common_poll_undisclosed_text),
     )
 }

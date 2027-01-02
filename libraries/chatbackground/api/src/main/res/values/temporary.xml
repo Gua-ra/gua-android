@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+  <string name="gua_chat_background_preset_aurora">Aurora</string>
+  <string name="gua_chat_background_preset_mint">Mint</string>
+  <string name="gua_chat_background_preset_sky">Sky</string>
+  <string name="gua_chat_background_preset_sand">Sand</string>
+  <string name="gua_chat_background_preset_blush">Blush</string>
+  <string name="gua_chat_background_preset_lavender">Lavender</string>
+  <string name="gua_chat_background_preset_graphite">Graphite</string>
+  <string name="gua_chat_background_preset_sunset">Sunset</string>
+  <string name="gua_chat_background_preset_ocean">Ocean</string>
+  <string name="gua_chat_background_preset_night">Night</string>
+  <string name="gua_chat_background_value_default">Default</string>
+  <string name="gua_chat_background_value_photo">Photo</string>
+  <string name="gua_chat_theme_preset_dawn">Dawn</string>
+  <string name="gua_chat_theme_preset_forest">Forest</string>
+  <string name="gua_chat_theme_preset_dusk">Dusk</string>
+  <string name="gua_chat_theme_preset_citrus">Citrus</string>
+  <string name="gua_chat_theme_bubble_green">Green</string>
+  <string name="gua_chat_theme_bubble_teal">Teal</string>
+  <string name="gua_chat_theme_bubble_blue">Blue</string>
+  <string name="gua_chat_theme_bubble_purple">Purple</string>
+  <string name="gua_chat_theme_bubble_pink">Pink</string>
+  <string name="gua_chat_theme_bubble_orange">Orange</string>
+  <string name="gua_chat_theme_bubble_yellow">Yellow</string>
+  <string name="gua_chat_theme_bubble_graphite">Graphite</string>
+  <string name="gua_chat_theme_art_glass_drops">Glass Drops</string>
+  <string name="gua_chat_theme_art_glass_drops_blue">Glass Drops Blue</string>
+  <string name="gua_chat_theme_art_molten_pearl">Molten Pearl</string>
+  <string name="gua_chat_theme_art_silk">Silk</string>
+  <string name="gua_chat_theme_art_ipe">Ipê</string>
+  <string name="gua_chat_theme_art_rain_on_glass">Rain on Glass</string>
+  <string name="gua_chat_theme_art_pantanal">Pantanal</string>
+  <string name="gua_chat_theme_art_boreal">Boreal</string>
+  <string name="gua_chat_theme_art_lagoon">Lagoon</string>
+  <string name="gua_chat_theme_art_sea_sparks">Sea Sparks</string>
+  <string name="gua_chat_theme_art_tropic_dusk">Tropic Dusk</string>
+  <string name="gua_chat_theme_art_dune_lagoons">Dune Lagoons</string>
+  <string name="gua_chat_theme_art_palm_coast">Palm Coast</string>
+  <string name="gua_chat_theme_art_highland_mist">Highland Mist</string>
+  <string name="gua_chat_theme_art_glacier_lake">Glacier Lake</string>
+  <string name="gua_chat_theme_art_canola_sky">Canola Sky</string>
+  <string name="gua_chat_theme_art_harbour_fog">Harbour Fog</string>
+  <string name="gua_chat_theme_art_canyon_glow">Canyon Glow</string>
+  <string name="gua_chat_theme_art_polar_ice">Polar Ice</string>
+  <string name="gua_chat_theme_art_moon_tide">Moon Tide</string>
+  <string name="gua_chat_theme_art_guara">Guará</string>
+  <string name="gua_chat_theme_art_currents">Currents</string>
+  <string name="gua_chat_theme_art_azulejo">Azulejo</string>
+  <string name="gua_chat_theme_art_calcadao">Calçadão</string>
+  <string name="gua_chat_theme_art_knit">Knit</string>
+  <string name="gua_chat_theme_art_doodles_brasil">Brasil</string>
+  <string name="gua_chat_theme_art_doodles_canada">Canada</string>
+  <string name="gua_chat_theme_art_paper">Paper</string>
+  <string name="gua_chat_theme_art_paper_cut">Paper Cut</string>
+  <string name="gua_chat_theme_art_photo_lencois_lagoon">Lençóis Maranhenses</string>
+  <string name="gua_chat_theme_art_photo_gruta_azul">Blue Grotto</string>
+  <string name="gua_chat_theme_art_photo_ipe">Ipê at Sunset</string>
+  <string name="gua_chat_theme_art_photo_araucaria">Araucária Crown</string>
+  <string name="gua_chat_theme_art_photo_maned_wolf">Sleeping Maned Wolf</string>
+  <string name="gua_chat_theme_art_photo_maned_wolf_standing">Maned Wolf</string>
+  <string name="gua_chat_theme_art_photo_maned_wolf_smiling">Smiling Maned Wolf</string>
+  <string name="gua_chat_theme_art_photo_yukon_trail">Yukon Trail</string>
+  <string name="gua_chat_theme_art_photo_peyto_lake">Peyto Lake</string>
+  <string name="gua_chat_theme_art_photo_lone_canoe">Lone Canoe</string>
+  <string name="gua_chat_theme_art_photo_jasper_aurora">Jasper Aurora</string>
+  <string name="gua_chat_theme_art_photo_lac_delage">Moonlit Lake</string>
+  <string name="gua_chat_theme_art_photo_quebec_ice">Cedar Ice</string>
+  <string name="gua_chat_theme_art_photo_quebec_leaves">Maple Leaves</string>
+  <string name="gua_chat_theme_photo_licence_all_rights_reserved">All rights reserved</string>
+</resources>

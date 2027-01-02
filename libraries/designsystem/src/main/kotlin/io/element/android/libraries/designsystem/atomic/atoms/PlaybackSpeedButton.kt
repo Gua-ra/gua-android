@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.chatbackground.bubbleSurfaceColor
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -42,7 +43,7 @@ fun PlaybackSpeedButton(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(
-                color = ElementTheme.colors.bgCanvasDefault,
+                color = bubbleSurfaceColor,
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),

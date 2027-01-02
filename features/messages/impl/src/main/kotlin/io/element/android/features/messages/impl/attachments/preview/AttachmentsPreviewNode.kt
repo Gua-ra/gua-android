@@ -23,6 +23,8 @@ import io.element.android.compound.colors.SemanticColorsLightDark
 import io.element.android.compound.theme.ForcedDarkElementTheme
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.servicecards.api.card.ServiceLocale
+import io.element.android.features.servicecards.api.ui.ProvideServiceLocale
 import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.di.RoomScope
@@ -46,6 +48,7 @@ class AttachmentsPreviewNode(
         val attachments: ImmutableList<Attachment>,
         val timelineMode: Timeline.Mode,
         val inReplyToEventId: EventId?,
+        val serviceLocale: ServiceLocale?,
     ) : NodeInputs
 
     private val inputs: Inputs = inputs()
@@ -70,11 +73,14 @@ class AttachmentsPreviewNode(
             colors = colors,
         ) {
             val state = presenter.present()
-            AttachmentsPreviewView(
-                state = state,
-                localMediaRenderer = localMediaRenderer,
-                modifier = modifier
-            )
+            // GUA FORK: payment receipts use the approved service locale.
+            ProvideServiceLocale(inputs.serviceLocale) {
+                AttachmentsPreviewView(
+                    state = state,
+                    localMediaRenderer = localMediaRenderer,
+                    modifier = modifier
+                )
+            }
         }
     }
 }

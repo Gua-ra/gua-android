@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,11 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemGrou
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleState
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleStatePreviewParam
 import io.element.android.libraries.core.extensions.to01
+import io.element.android.libraries.designsystem.chatbackground.IncomingBubbleStyle
+import io.element.android.libraries.designsystem.chatbackground.LocalMessageBubbleIsMine
+import io.element.android.libraries.designsystem.chatbackground.LocalOutgoingBubbleColor
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleShadowDrawing
+import io.element.android.libraries.designsystem.chatbackground.incomingBubbleStyle
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -48,7 +55,6 @@ import io.element.android.libraries.designsystem.text.toDp
 import io.element.android.libraries.designsystem.text.toPx
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.messageFromMeBackground
-import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
@@ -87,11 +93,14 @@ fun MessageEventBubble(
     }
 
     // Ignore state.isHighlighted for now, we need a design decision on it.
-    val backgroundBubbleColor by rememberUpdatedState(customBackgroundColor ?: MessageEventBubbleDefaults.backgroundBubbleColor(state.isMine))
+    val defaultBackgroundColor = if (state.displayBackground) MessageEventBubbleDefaults.backgroundBubbleColor(state.isMine) else Color.Transparent
+    val backgroundBubbleColor by rememberUpdatedState(customBackgroundColor ?: defaultBackgroundColor)
     val radiusPx = (avatarRadius + SENDER_AVATAR_BORDER_WIDTH).toPx()
     val yOffsetPx = -(NEGATIVE_MARGIN_FOR_BUBBLE + avatarRadius).toPx()
 
     val updatedBorderColor by rememberUpdatedState(borderColor)
+    // GUA FORK: the shadow is rendered outside the clipped layer, which would otherwise cut it off.
+    val shadowContext = LocalGraphicsContext.current.shadowContext.takeIf { state.castsIncomingShadow(incomingBubbleStyle()) }
     BoxWithConstraints(
         modifier = modifier
             .drawWithCache {
@@ -99,8 +108,15 @@ fun MessageEventBubble(
                 val cutTopStart = state.cutTopStart && !isLifted()
                 // Calculate the outline of the background and cache it
                 val outline = MessageEventBubbleDefaults.shape(cutTopStart, state.groupPosition, state.isMine).createOutline(size, layoutDirection, this)
+                val avatarCutCenter = Offset(x = if (layoutDirection == LayoutDirection.Rtl) size.width else 0f, y = yOffsetPx)
+                // GUA FORK: the message menu clips the lifted bubble to its bounds. Skip the shadow, which would be cut off.
+                val drawShadow = shadowContext?.takeIf { !isLifted() }?.let {
+                    val shape = MessageEventBubbleDefaults.shape(cutTopStart, state.groupPosition, state.isMine)
+                    incomingBubbleShadowDrawing(it, shape, avatarCutCenter.takeIf { cutTopStart }, radiusPx)
+                }
 
                 onDrawWithContent {
+                    drawShadow?.invoke(this)
                     // Draw the contents in a layer to be able to clip them with the same outline
                     // For some reason, doing this clipping outside a layer messes up with the touch events
                     drawInLayer(
@@ -121,10 +137,7 @@ fun MessageEventBubble(
                         if (cutTopStart) {
                             drawCircle(
                                 color = Color.Black,
-                                center = Offset(
-                                    x = if (layoutDirection == LayoutDirection.Rtl) size.width else 0f,
-                                    y = yOffsetPx,
-                                ),
+                                center = avatarCutCenter,
                                 radius = radiusPx,
                                 blendMode = BlendMode.Clear,
                             )
@@ -146,8 +159,9 @@ fun MessageEventBubble(
                         .toDp()
                 )
                 .then(clickableModifier),
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(LocalMessageBubbleIsMine provides state.isMine) { content() }
+        }
     }
 }
 
@@ -183,9 +197,9 @@ object MessageEventBubbleDefaults {
     @Composable
     fun backgroundBubbleColor(isMine: Boolean): Color {
         return if (isMine) {
-            ElementTheme.colors.messageFromMeBackground
+            LocalOutgoingBubbleColor.current ?: ElementTheme.colors.messageFromMeBackground
         } else {
-            ElementTheme.colors.messageFromOtherBackground
+            incomingBubbleStyle().color
         }
     }
 
@@ -224,3 +238,6 @@ internal fun MessageEventBubblePreview(@PreviewParameter(BubbleStatePreviewParam
         }
     }
 }
+
+/** GUA FORK: excludes content without a bubble background, such as stickers, because the shadow would show through it. */
+internal fun BubbleState.castsIncomingShadow(style: IncomingBubbleStyle): Boolean = !isMine && displayBackground && style.hasShadow

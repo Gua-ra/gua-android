@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+  <string name="gua_chat_background_dim">Escurecer no modo escuro</string>
+  <string name="gua_chat_background_preview_light">Claro</string>
+  <string name="gua_chat_background_preview_dark">Escuro</string>
+  <string name="gua_chat_background_preview_appearance_note">Apenas uma prévia. A conversa segue suas configurações de aparência.</string>
+  <string name="gua_chat_background_position_hint">Arraste para posicionar a foto</string>
+  <string name="gua_chat_background_error_generic">Não foi possível alterar o fundo. Tente novamente.</string>
+  <string name="gua_chat_background_error_too_large">Esta foto é grande demais. Escolha outra.</string>
+  <string name="gua_chat_background_preview_a11y">Prévia do fundo</string>
+  <string name="gua_chat_background_sample_incoming">Como ficou?</string>
+  <string name="gua_chat_background_sample_outgoing">Ficou ótimo!</string>
+  <string name="gua_chat_background_sample_today">Hoje</string>
+  <string name="gua_chat_background_a11y_move_left">Mover a foto para a esquerda</string>
+  <string name="gua_chat_background_a11y_move_right">Mover a foto para a direita</string>
+  <string name="gua_chat_background_a11y_move_up">Mover a foto para cima</string>
+  <string name="gua_chat_background_a11y_move_down">Mover a foto para baixo</string>
+  <string name="gua_chat_theme_screen_title">Tema da conversa</string>
+  <string name="gua_chat_theme_settings_title">Temas de conversa</string>
+  <string name="gua_chat_theme_chat_bubble">Balões de conversa</string>
+  <string name="gua_chat_theme_wallpaper">Papel de parede</string>
+  <string name="gua_chat_theme_section_featured">Destaques</string>
+  <string name="gua_chat_theme_section_live">Animados</string>
+  <string name="gua_chat_theme_section_nature">Natureza</string>
+  <string name="gua_chat_theme_section_patterns">Estampas</string>
+  <string name="gua_chat_theme_section_minimal">Minimalistas</string>
+  <string name="gua_chat_theme_section_gradients">Degradês</string>
+  <string name="gua_chat_theme_classic">Clássico</string>
+  <string name="gua_chat_theme_default_note">Escolha um tema padrão para suas conversas. Você pode alterá-lo em cada conversa.</string>
+  <string name="gua_chat_theme_chat_note">Todos na conversa veem este tema.</string>
+  <string name="gua_chat_theme_no_permission">Somente administradores e moderadores podem alterá-lo.</string>
+  <string name="gua_chat_theme_action_set_theme">Aplicar tema</string>
+  <string name="gua_chat_theme_action_set_default">Definir como padrão</string>
+  <string name="gua_chat_theme_action_set">Aplicar</string>
+  <string name="gua_chat_theme_progress">Definindo tema…</string>
+  <string name="gua_chat_theme_choose_photo">Escolher uma foto</string>
+  <string name="gua_chat_theme_photo_caption_default">Este papel de parede só aparece neste dispositivo.</string>
+  <string name="gua_chat_theme_photo_caption_chat">Compartilhe um papel de parede com todos nesta conversa.</string>
+  <string name="gua_chat_theme_no_wallpaper">Sem papel de parede</string>
+  <string name="gua_chat_theme_bubble_standard">Padrão</string>
+  <string name="gua_chat_theme_bubble_a11y">Balão: %1$s</string>
+  <string name="gua_chat_theme_live_badge">Animado</string>
+  <string name="gua_chat_theme_section_photos">Fotografia</string>
+  <string name="gua_chat_theme_photo_credit">Foto: %1$s</string>
+  <string name="gua_chat_theme_photo_credit_licence">Foto: %1$s · %2$s</string>
+  <string name="gua_chat_theme_photo_credits">Créditos das fotos</string>
+  <string name="gua_chat_theme_photo_source">Fonte</string>
+  <string name="gua_chat_theme_photo_changes">Recortadas e redimensionadas para celulares.</string>
+  <string name="gua_chat_theme_photo_licence_notice_title">Licença da foto</string>
+  <string name="gua_chat_theme_photo_licence_notice_bonfa">Gabriel Bonfa licenciou esta foto ao Gua somente para uso nos apps oficiais do Gua para iOS, Android e web. A foto não está coberta por nenhuma licença de código aberto, incluindo as dos apps do Gua. Ela não pode ser usada nem redistribuída sem autorização.</string>
+  <string name="gua_chat_theme_default_photo_uploaded_note">Uma versão anterior enviou esta foto ao seu servidor. Mudar o seu padrão não a remove do servidor.</string>
+  <string name="gua_chat_theme_photo_share_title">Compartilhar este papel de parede?</string>
+  <string name="gua_chat_theme_photo_share_message">Esta foto será compartilhada na conversa sem criptografia de ponta a ponta. Mudar o papel de parede não apaga a foto enviada.</string>
+  <string name="gua_chat_theme_photo_share_about">Sobre a privacidade das fotos</string>
+  <string name="gua_chat_theme_photo_share_link">Qualquer pessoa conectada ao Gua que tenha o link da foto pode abri-la.</string>
+  <string name="gua_chat_theme_photo_share_admins">Os administradores do servidor podem vê-la.</string>
+  <string name="gua_chat_theme_photo_share_members">Quem entrar nesta conversa depois poderá vê-la.</string>
+  <string name="gua_chat_theme_photo_share_retention">Ela fica no servidor até que um administrador a apague. Você não pode apagá-la.</string>
+  <string name="gua_chat_theme_photo_share_confirm">Compartilhar papel de parede</string>
+</resources>

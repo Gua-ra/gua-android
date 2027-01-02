@@ -87,6 +87,31 @@ class RustNotificationServiceTest {
     }
 
     @Test
+    fun `an unsupported state event is filtered out while an unsupported message returns the error`() = runTest {
+        val error = IllegalStateException("Unsupported event")
+        val unreadableEvent = object : FakeFfiTimelineEvent() {
+            override fun content(): TimelineEventContent = throw error
+        }
+
+        fun anUnreadableResult(rawEvent: String) = aRustBatchNotificationResultOk(
+            notificationStatus = NotificationStatus.Event(aRustNotificationItem(aRustNotificationEventTimeline(unreadableEvent), rawEvent = rawEvent)),
+        )
+
+        val sut = createRustNotificationService(
+            notificationClient = FakeFfiNotificationClient(
+                notificationItemResult = mapOf(
+                    AN_EVENT_ID.value to anUnreadableResult("""{"type":"global.gua.room.background","state_key":"","content":{}}"""),
+                    AN_EVENT_ID_2.value to anUnreadableResult("""{"type":"m.room.message","content":{"state_key":""}}"""),
+                ),
+            ),
+        )
+        val result = sut.getNotifications(mapOf(A_ROOM_ID to listOf(AN_EVENT_ID, AN_EVENT_ID_2))).getOrThrow()
+
+        assertThat(result[AN_EVENT_ID]!!.exceptionOrNull()).isEqualTo(NotificationResolverException.EventFilteredOut)
+        assertThat(result[AN_EVENT_ID_2]!!.exceptionOrNull()).isEqualTo(error)
+    }
+
+    @Test
     fun `test unable to resolve event`() = runTest {
         val notificationClient = FakeFfiNotificationClient(
             notificationItemResult = emptyMap(),

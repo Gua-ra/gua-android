@@ -30,6 +30,7 @@ dependencies {
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.matrix.api)
+    api(projects.libraries.chatbackground.api)
     implementation(projects.libraries.matrixmedia.api)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.core)
@@ -40,5 +41,7 @@ dependencies {
     implementation(projects.libraries.previewutils)
 
     testCommonDependencies(libs, true)
+    testImplementation(projects.libraries.matrixmedia.test)
     testImplementation(projects.libraries.matrix.test)
+    testImplementation(libs.serialization.json)
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.poll.api.R
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryTextColor
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -123,7 +124,7 @@ internal fun PollAnswerView(
                             Text(
                                 text = nbVotesText,
                                 style = ElementTheme.typography.fontBodySmRegular,
-                                color = ElementTheme.colors.textSecondary,
+                                color = bubbleSecondaryTextColor,
                             )
                         }
                     }

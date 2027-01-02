@@ -76,11 +76,14 @@ fun ExpandableBottomSheetLayout(
     modifier: Modifier = Modifier,
     sheetShape: Shape = RectangleShape,
     backgroundColor: Color = Color.Transparent,
+    // GUA FORK: enforced during measurement, because maxBottomSheetContentHeight lags behind the keyboard animation.
+    minContentHeight: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     var minBottomContentHeightPx by remember { mutableIntStateOf(0) }
     var currentBottomContentHeightPx by remember { mutableIntStateOf(minBottomContentHeightPx) }
     val maxBottomContentHeightPx = with(LocalDensity.current) { maxBottomSheetContentHeight.roundToPx() }
+    val minContentHeightPx = with(LocalDensity.current) { minContentHeight.roundToPx() }
     var calculatedMaxBottomContentHeightPx by remember(maxBottomContentHeightPx) { mutableIntStateOf(maxBottomContentHeightPx) }
     val animatable = remember { Animatable(0f) }
 
@@ -161,7 +164,7 @@ fun ExpandableBottomSheetLayout(
         content = composables,
         modifier = modifier,
         measurePolicy = { measurables, constraints ->
-            calculatedMaxBottomContentHeightPx = min(constraints.maxHeight, maxBottomContentHeightPx)
+            calculatedMaxBottomContentHeightPx = min(max(constraints.maxHeight - minContentHeightPx, 0), maxBottomContentHeightPx)
 
             val contentMeasurables = measurables[0]
             val bottomContentMeasurables = measurables[1]

@@ -40,4 +40,6 @@ sealed interface OtherState {
     data object SpaceChild : OtherState
     data object SpaceParent : OtherState
     data class Custom(val eventType: String) : OtherState
+
+    data class ChatBackground(val contentJson: String?) : OtherState
 }

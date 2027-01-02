@@ -258,7 +258,28 @@ class PreferencesRootViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `click on Media upload quality invokes the expected callback`() = runAndroidComposeUiTest {
+    fun `click on Chat themes invokes the expected callback`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
+        ensureCalledOnce { callback ->
+            setView(
+                aPreferencesRootState(
+                    showChatThemeItem = true,
+                    eventSink = eventsRecorder,
+                ),
+                onOpenChatTheme = callback,
+            )
+            onNode(hasText("Chat themes") and hasClickAction()).performScrollTo().performClick()
+        }
+    }
+
+    @Test
+    fun `when showChatThemeItem is false, Chat themes is not shown`() = runAndroidComposeUiTest {
+        setView(aPreferencesRootState(showChatThemeItem = false))
+        assertNoNodeWithText(R.string.gua_chat_theme_settings_row_title)
+    }
+
+    @Test
+    fun `click on Media settings invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
         ensureCalledOnce { callback ->
             setView(
@@ -267,7 +288,7 @@ class PreferencesRootViewTest : RobolectricTest() {
                 ),
                 onOpenMediaSettings = callback,
             )
-            val text = activity!!.getString(CommonStrings.common_media_upload_quality)
+            val text = activity!!.getString(R.string.gua_media_settings_title)
             onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         }
     }
@@ -523,6 +544,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onOpenMediaSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLocationSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLabs: () -> Unit = EnsureNeverCalled(),
+    onOpenChatTheme: () -> Unit = EnsureNeverCalled(),
     onEditProfileClick: (MatrixUser) -> Unit = EnsureNeverCalledWithParam(),
     onSecureBackupClick: () -> Unit = EnsureNeverCalled(),
     onManageAccountClick: (url: String) -> Unit = EnsureNeverCalledWithParam(),
@@ -549,6 +571,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onOpenMediaSettings = onOpenMediaSettings,
             onOpenLocationSettings = onOpenLocationSettings,
             onOpenLabs = onOpenLabs,
+            onOpenChatTheme = onOpenChatTheme,
             onEditProfileClick = onEditProfileClick,
             onSecureBackupClick = onSecureBackupClick,
             onManageAccountClick = onManageAccountClick,

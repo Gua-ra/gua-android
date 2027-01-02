@@ -29,7 +29,7 @@
   <string name="a11y_gallery_scanning">"Galería, escaneando %1$d"</string>
   <string name="a11y_gallery_video">"Galería, vídeo %1$d"</string>
   <string name="a11y_hide_password">"Ocultar contraseña"</string>
-  <string name="a11y_info">"Info"</string>
+  <string name="a11y_info">"Información"</string>
   <string name="a11y_join_call">"Unirse a la llamada"</string>
   <string name="a11y_jump_to_bottom">"Ir al final"</string>
   <string name="a11y_jump_to_unread">"Ir a los mensajes no leídos"</string>

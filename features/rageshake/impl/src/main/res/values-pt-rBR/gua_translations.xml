@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright 2026 Gua
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<!-- GUA FORK: translations of upstream strings that Element has not translated. Remove an entry when upstream ships one. -->
+<resources>
+    <string name="screen_bug_report_github_issue_description">"Você pode informar o número de um ticket de erro relacionado no GitHub, se houver."</string>
+    <string name="screen_bug_report_github_issue_label">"Ticket de erro no GitHub"</string>
+</resources>

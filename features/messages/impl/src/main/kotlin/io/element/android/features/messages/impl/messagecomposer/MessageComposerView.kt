@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -27,6 +29,7 @@ import io.element.android.libraries.designsystem.components.async.AsyncActionVie
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.textcomposer.TextComposer
+import io.element.android.libraries.textcomposer.model.RichContent
 import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.VoiceMessagePlayerEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
@@ -38,14 +41,26 @@ internal fun MessageComposerView(
     state: MessageComposerState,
     voiceMessageState: VoiceMessageComposerState,
     modifier: Modifier = Modifier,
+    expressionButton: (@Composable () -> Unit)? = null,
+    onReceiveContent: ((RichContent) -> Unit)? = null,
+    onComposerAction: () -> Unit = {},
 ) {
     val view = LocalView.current
     fun sendMessage() {
+        onComposerAction()
         state.eventSink(MessageComposerEvent.SendMessage)
     }
 
     fun sendUri(uri: Uri) {
         state.eventSink(MessageComposerEvent.SendUri(uri))
+    }
+
+    // GUA FORK: the text fields retain the callback from their first composition, before the feature flag is loaded.
+    val currentOnReceiveContent by rememberUpdatedState(onReceiveContent)
+
+    fun receiveContent(content: RichContent) {
+        val onContent = currentOnReceiveContent
+        if (onContent != null) onContent(content) else sendUri(content.uri)
     }
 
     fun onAddAttachment() {
@@ -81,6 +96,7 @@ internal fun MessageComposerView(
     }
 
     val onVoiceRecorderEvent = { press: VoiceMessageRecorderEvent ->
+        if (press == VoiceMessageRecorderEvent.Start) onComposerAction()
         voiceMessageState.eventSink(VoiceMessageComposerEvent.RecorderEvent(press))
     }
 
@@ -118,7 +134,8 @@ internal fun MessageComposerView(
         resolveAtRoomMentionDisplay = state.resolveAtRoomMentionDisplay,
         onError = ::onError,
         onTyping = ::onTyping,
-        onSelectRichContent = ::sendUri,
+        onSelectRichContent = ::receiveContent,
+        expressionButton = expressionButton,
     )
 
     AsyncActionView(

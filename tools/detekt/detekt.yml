@@ -243,6 +243,16 @@ Compose:
       - LocalSdkIntVersionProvider
       - LocalTimelineEventRendererConfig
       - LocalMessageMenuController
+      - LocalChatBackgroundActive
+      - LocalOutgoingBubbleColor
+      - LocalLiveWallpaperHidden
+      - LocalPlayGifsAutomatically
+      - LocalUnavailableArtworks
+      - LocalChatPhotoRetries
+      - LocalIsInIncomingBubble
+      - LocalServiceCardSheetSink
+      - LocalServiceLocale
+      - LocalMessageBubbleIsMine
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

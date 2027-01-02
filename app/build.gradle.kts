@@ -108,6 +108,14 @@ android {
         }
     }
 
+    // GUA FORK: disable language splits. Play would install only the device languages, but a service card can be rendered in
+    // any supported language.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     signingConfigs {
         getByName("debug") {
             keyAlias = "androiddebugkey"
@@ -254,6 +262,8 @@ android {
             buildConfigFieldStr("FLAVOR_DESCRIPTION", "FDroid")
         }
     }
+    // GUA FORK: tools/licensed-assets/stage.mjs writes artwork here that must not ship in the fdroid flavor.
+    sourceSets.getByName("gplay").assets.srcDir("licensed-assets")
 
     packaging {
         resources.pickFirsts += setOf(
@@ -341,6 +351,7 @@ dependencies {
     implementation(projects.appnav)
     implementation(projects.appconfig)
     implementation(projects.services.analytics.compose)
+    implementation(projects.libraries.matrixui)
 
     if (ModulesConfig.pushProvidersConfig.includeFirebase) {
         "gplayImplementation"(projects.libraries.pushproviders.firebase)
@@ -352,6 +363,9 @@ dependencies {
     // Google Play Services fused location backend. Discovered at runtime via ServiceLoader by the
     // location feature.
     "gplayImplementation"(libs.maplibre.compose.location.runtime.gms)
+
+    // ML Kit subject segmentation requires Google Play services.
+    "gplayImplementation"(projects.features.expressions.mlkit)
 
     implementation(libs.appyx.core)
     implementation(libs.androidx.splash)
@@ -387,6 +401,7 @@ licensee {
     allowUrl("https://opensource.org/license/bsd-2-clause")
     allowUrl("https://opensource.org/licenses/MIT")
     allowUrl("https://developer.android.com/studio/terms.html")
+    allowUrl("https://developers.google.com/ml-kit/terms")
     allowUrl("https://www.zetetic.net/sqlcipher/license/")
     allowUrl("https://jsoup.org/license")
     allowUrl("https://asm.ow2.io/license.html")

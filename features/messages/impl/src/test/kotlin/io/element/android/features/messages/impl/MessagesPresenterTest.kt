@@ -13,13 +13,18 @@ package io.element.android.features.messages.impl
 import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.PinUnpinAction
+import io.element.android.features.expressions.api.panel.ExpressionPanelEvent
+import io.element.android.features.expressions.api.panel.ExpressionPanelPresenter
+import io.element.android.features.expressions.api.panel.ExpressionPanelState
 import io.element.android.features.location.test.FakeActiveLiveLocationShareManager
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListState
 import io.element.android.features.messages.impl.actionlist.anActionListState
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
+import io.element.android.features.messages.impl.chatbackground.MessagesChatBackgroundPresenter
 import io.element.android.features.messages.impl.crypto.identity.anIdentityChangeState
 import io.element.android.features.messages.impl.fixtures.aMessageEvent
+import io.element.android.features.messages.impl.fixtures.aReceivedStickerContent
 import io.element.android.features.messages.impl.link.aLinkState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerState
@@ -49,10 +54,15 @@ import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvi
 import io.element.android.features.messages.test.timeline.voicemessages.composer.FakeDefaultVoiceMessageComposerPresenterFactory
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationState
+import io.element.android.features.servicecards.api.sheet.ServiceCardSheetState
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.chatbackground.api.ChatBackground
+import io.element.android.libraries.chatbackground.api.ChatBackgroundPreset
+import io.element.android.libraries.chatbackground.api.ChatBubbleColor
+import io.element.android.libraries.chatbackground.api.ChatTheme
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
@@ -1567,6 +1577,39 @@ class MessagesPresenterTest {
         }
     }
 
+    @Test
+    fun `present - exposes the theme from the chat background presenter`() = runTest {
+        val theme = ChatTheme(ChatBackground.Preset(ChatBackgroundPreset.Aurora), ChatBubbleColor.Green)
+        createMessagesPresenter(chatTheme = theme).testWithLifecycleOwner {
+            assertThat(consumeItemsUntilTimeout().last().chatTheme).isEqualTo(theme)
+        }
+    }
+
+    @Test
+    fun `present - handle action save sticker sends the sticker to the expression panel`() = runTest {
+        val panelEvents = mutableListOf<ExpressionPanelEvent>()
+        val panelState = object : ExpressionPanelState by ExpressionPanelState.Disabled {
+            override val isEnabled = true
+            override val eventSink: (ExpressionPanelEvent) -> Unit = { panelEvents += it }
+        }
+        val content = aReceivedStickerContent()
+        createMessagesPresenter(expressionPanelState = panelState).testWithLifecycleOwner {
+            awaitItem().eventSink(MessagesEvent.HandleAction(TimelineItemAction.SaveSticker, aMessageEvent(isMine = false, content = content)))
+            advanceUntilIdle()
+            assertThat(panelEvents).containsExactly(ExpressionPanelEvent.SaveTimelineSticker(content.toStickerImage()!!))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - exposes the state of the service card sheet`() = runTest {
+        val sheetState = aServiceCardSheetState()
+        createMessagesPresenter(serviceCardSheetState = sheetState).testWithLifecycleOwner {
+            assertThat(awaitItem().serviceCardSheetState).isSameInstanceAs(sheetState)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun TestScope.createMessagesPresenter(
         coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
         timeline: Timeline = FakeTimeline(),
@@ -1600,12 +1643,15 @@ class MessagesPresenterTest {
         roomMemberModerationPresenter: Presenter<RoomMemberModerationState> = Presenter {
             aRoomMemberModerationState()
         },
+        serviceCardSheetState: ServiceCardSheetState = aServiceCardSheetState(),
         encryptionService: FakeEncryptionService = FakeEncryptionService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         actionListEventSink: (ActionListEvent) -> Unit = {},
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { _ -> lambdaError() },
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
+        chatTheme: ChatTheme = ChatTheme.STOCK,
+        expressionPanelState: ExpressionPanelState = ExpressionPanelState.Disabled,
     ): MessagesPresenter {
         return MessagesPresenter(
             navigator = navigator,
@@ -1624,6 +1670,7 @@ class MessagesPresenterTest {
             pinnedMessagesBannerPresenter = { aLoadedPinnedMessagesBannerState() },
             roomCallStatePresenter = { aStandByCallState() },
             roomMemberModerationPresenter = roomMemberModerationPresenter,
+            serviceCardSheetPresenter = { serviceCardSheetState },
             snackbarDispatcher = SnackbarDispatcher(),
             dispatchers = coroutineDispatchers,
             clipboardHelper = clipboardHelper,
@@ -1642,7 +1689,9 @@ class MessagesPresenterTest {
             addRecentEmoji = addRecentEmoji,
             markAsFullyRead = markAsFullyRead,
             liveLocationShareManager = liveLocationShareManager,
+            expressionPanelPresenterFactory = { ExpressionPanelPresenter { expressionPanelState } },
             sessionCoroutineScope = backgroundScope,
+            chatBackgroundPresenterFactory = { MessagesChatBackgroundPresenter { chatTheme } },
         )
     }
 }

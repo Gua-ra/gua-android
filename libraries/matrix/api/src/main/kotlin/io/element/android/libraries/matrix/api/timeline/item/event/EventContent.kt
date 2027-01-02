@@ -42,6 +42,7 @@ data class StickerContent(
     val info: ImageInfo,
     val source: MediaSource,
     val threadInfo: EventThreadInfo?,
+    val inReplyTo: InReplyTo? = null,
 ) : EventContent {
     val bestDescription: String
         get() = body ?: filename

@@ -43,6 +43,8 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAudio
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeImage
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
+import io.element.android.libraries.designsystem.chatbackground.bubbleSecondaryTextColor
+import io.element.android.libraries.designsystem.chatbackground.bubbleSurfaceColor
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
@@ -188,7 +190,7 @@ private fun AttachmentListItem(
             modifier = Modifier
                 .size(iconSize)
                 .clip(RoundedCornerShape(4.dp))
-                .background(ElementTheme.colors.bgCanvasDefault),
+                .background(bubbleSurfaceColor),
             contentAlignment = Alignment.Center,
         ) {
             if (attachment.thumbnailSource != null) {
@@ -253,7 +255,7 @@ private fun AttachmentListItem(
             )
             Text(
                 text = "${attachment.fileExtension} • ${attachment.formattedFileSize}",
-                color = ElementTheme.colors.textSecondary,
+                color = bubbleSecondaryTextColor,
                 style = ElementTheme.typography.fontBodySmRegular,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
