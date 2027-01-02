@@ -14,14 +14,14 @@ name: Publish to Google Play
 #   - workflow_dispatch with firebase_version_code set (and app=prod)
 #                            -> Firebase only: no build and no Play upload. The versionCode named is
 #                               already on Play (any track, draft included) and publish-firebase-only
-#                               hands exactly that build to the beta group, after the same `production`
-#                               approval as any production action. The environment only lets `main`
-#                               deploy, so dispatch it with --ref main.
+#                               hands exactly that build to the first-stage group or, with
+#                               firebase_all_testers, to every beta tester, after the same
+#                               `production` approval as any production action. The environment only
+#                               lets `main` deploy, so dispatch it with --ref main.
 #   Every successful production upload is followed by publish-firebase, which hands the same build
-#   to the Android beta testers through Firebase App Distribution. That holds for a merge to main
-#   and for every app=prod dispatch, to internal, alpha, beta or production alike: the Firebase group
-#   is the beta channel, and it is meant to receive every production-signed upload. Only the QA app
-#   never reaches it.
+#   to the first-stage group through Firebase App Distribution. That holds for a merge to main and
+#   for every app=prod dispatch, to internal, alpha, beta or production alike. The QA app never
+#   reaches Firebase.
 #
 # This is a separate file from release.yml because release.yml is upstream's "give me unsigned
 # artifacts on demand" workflow: it is dispatch-only by design, and adding PR/push triggers there
@@ -58,6 +58,10 @@ on:
         description: "Firebase only: publish this versionCode, already on Play, to App Distribution. No build, no Play upload; needs app=prod; track and status are ignored"
         type: string
         default: ""
+      firebase_all_testers:
+        description: "With firebase_version_code: distribute the build to every beta tester (android-beta) instead of the first-stage group"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,6 +87,7 @@ jobs:
       prod: ${{ steps.gate.outputs.prod }}
       firebase_only: ${{ steps.gate.outputs.firebase_only }}
       firebase_version_code: ${{ steps.gate.outputs.firebase_version_code }}
+      firebase_group: ${{ steps.gate.outputs.firebase_group }}
       track: ${{ steps.gate.outputs.track }}
       status: ${{ steps.gate.outputs.status }}
     steps:
@@ -103,6 +108,8 @@ jobs:
           INPUT_TRACK: ${{ inputs.track }}
           INPUT_STATUS: ${{ inputs.status }}
           INPUT_FIREBASE_VERSION_CODE: ${{ inputs.firebase_version_code }}
+          INPUT_FIREBASE_ALL_TESTERS: ${{ inputs.firebase_all_testers }}
+          FIRST_STAGE_GROUP: ${{ vars.FIREBASE_BETA_GROUP }}
         run: bash .github/workflows/scripts/publish-play-gate.sh
 
   # QA app (global.gua.dev, dev backend), for PRs labelled `release-qa` and dispatches with app=qa.
@@ -509,9 +516,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" ||
             gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha | grep -qx "$SHA"
 
-  # Android beta testers get every production-signed upload through Firebase App Distribution: this
-  # job follows every successful publish-prod, whether it went to production, internal, alpha or
-  # beta, because the Firebase group is the beta channel. What they get is the universal APK Play
+  # The first-stage testers get every production-signed upload through Firebase App Distribution:
+  # this job follows every successful publish-prod, whether it went to production, internal, alpha
+  # or beta. The gate refuses the group of all beta testers here. What they get is the universal APK Play
   # generated and signed for the versionCode publish-prod uploaded, so it is the approved build and
   # nothing is rebuilt; its signing certificate is checked against PLAY_SIGNING_CERT_SHA256 before it
   # is uploaded. Uploading the same bytes twice answers RELEASE_UNMODIFIED, so re-running this job
@@ -520,8 +527,8 @@ jobs:
   #                                       APKs; it also needs roles/firebaseappdistro.admin on the
   #                                       Firebase project
   #   vars FIREBASE_PROJECT_NUMBER, FIREBASE_ANDROID_APP_ID (the global.gua app), FIREBASE_BETA_GROUP
-  #        (alias of the tester group; the job fails if the variable is empty or the group does not
-  #        exist), PLAY_SIGNING_CERT_SHA256 (the Play app signing certificate, as shown in Play Console)
+  #        (alias of the first-stage group; the gate fails if the variable is empty or names
+  #        android-beta, and the job fails if the group does not exist), PLAY_SIGNING_CERT_SHA256 (the Play app signing certificate, as shown in Play Console)
   # Details and one-time setup: docs/gua/RELEASE_PLAY.md.
   publish-firebase:
     name: Publish to Firebase App Distribution
@@ -550,7 +557,7 @@ jobs:
           PLAY_SIGNING_CERT_SHA256: ${{ vars.PLAY_SIGNING_CERT_SHA256 }}
           FIREBASE_PROJECT_NUMBER: ${{ vars.FIREBASE_PROJECT_NUMBER }}
           FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
-          FIREBASE_BETA_GROUP: ${{ vars.FIREBASE_BETA_GROUP }}
+          FIREBASE_BETA_GROUP: ${{ needs.gate.outputs.firebase_group }}
           RELEASE_NOTES_FILE: fastlane/metadata/android/en-US/changelogs/${{ needs.publish-prod.outputs.version_code }}.txt
           WORK_DIR: ${{ runner.temp }}
         run: node .github/workflows/scripts/publish-firebase-app-distribution.mjs
@@ -563,7 +570,8 @@ jobs:
   # and the same `production` approval as publish-prod: what reaches the beta testers is a production
   # decision, and the environment's branch rule means the dispatch runs from main.
   publish-firebase-only:
-    name: Publish Play versionCode ${{ needs.gate.outputs.firebase_version_code }} to Firebase App Distribution
+    # The approver sees this name, so it says who receives the build.
+    name: Publish Play versionCode ${{ needs.gate.outputs.firebase_version_code }} to ${{ needs.gate.outputs.firebase_group }} on Firebase
     needs: gate
     if: needs.gate.outputs.firebase_only == 'true'
     runs-on: ubuntu-latest
@@ -600,7 +608,7 @@ jobs:
           PLAY_SIGNING_CERT_SHA256: ${{ vars.PLAY_SIGNING_CERT_SHA256 }}
           FIREBASE_PROJECT_NUMBER: ${{ vars.FIREBASE_PROJECT_NUMBER }}
           FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
-          FIREBASE_BETA_GROUP: ${{ vars.FIREBASE_BETA_GROUP }}
+          FIREBASE_BETA_GROUP: ${{ needs.gate.outputs.firebase_group }}
           RELEASE_NOTES_FILE: fastlane/metadata/android/en-US/changelogs/${{ needs.gate.outputs.firebase_version_code }}.txt
           WORK_DIR: ${{ runner.temp }}
         run: node .github/workflows/scripts/publish-firebase-app-distribution.mjs

@@ -12,9 +12,10 @@
 #
 # Env: EVENT (github.event_name), HEAD_REPO and THIS_REPO (repository full names), IS_LABELLED
 #      ("true" when the pull request carries the deploy label), INPUT_APP, INPUT_TRACK, INPUT_STATUS
-#      and INPUT_FIREBASE_VERSION_CODE (the workflow_dispatch inputs), GITHUB_OUTPUT.
+#      INPUT_FIREBASE_VERSION_CODE and INPUT_FIREBASE_ALL_TESTERS (the workflow_dispatch inputs),
+#      FIRST_STAGE_GROUP (the FIREBASE_BETA_GROUP variable), GITHUB_OUTPUT.
 # Outputs: qa, prod, firebase_only (each true/false; at most one is true), firebase_version_code
-#      (set only with firebase_only), track, status.
+#      (set only with firebase_only), firebase_group (empty for a QA ship), track, status.
 
 set -euo pipefail
 
@@ -24,6 +25,8 @@ firebase_only=false
 firebase_version_code=""
 track=internal
 status=draft
+# The group of every beta tester. Only a Firebase-only dispatch with firebase_all_testers reaches it.
+all_testers_group=android-beta
 
 case "${EVENT:-}" in
   pull_request)
@@ -51,14 +54,14 @@ case "${EVENT:-}" in
     ;;
   workflow_dispatch)
     # Firebase-only: the versionCode named is already on Play, so nothing is built and nothing is
-    # uploaded to Play; publish-firebase-only hands that existing build to the beta group. It is
-    # a production action (the beta group gets the production app and nothing else), so it needs
+    # uploaded to Play; publish-firebase-only hands that existing build to a tester group. It is
+    # a production action (the groups get the production app and nothing else), so it needs
     # app=prod and the job waits on the `production` environment.
     requested_code="${INPUT_FIREBASE_VERSION_CODE:-}"
     requested_code="${requested_code//[[:space:]]/}"
     if [ -n "$requested_code" ]; then
       if [ "${INPUT_APP:-}" != "prod" ]; then
-        echo "::error::firebase_version_code publishes an existing Play build of the production app to the beta group, so it needs app=prod. The QA app never reaches Firebase."
+        echo "::error::firebase_version_code publishes an existing Play build of the production app to a tester group, so it needs app=prod. The QA app never reaches Firebase."
         exit 1
       fi
       case "$requested_code" in
@@ -90,18 +93,36 @@ case "${EVENT:-}" in
     ;;
 esac
 
+if [ "${INPUT_FIREBASE_ALL_TESTERS:-}" = "true" ] && [ "$firebase_only" != "true" ]; then
+  echo "::error::firebase_all_testers opens a build that is already on Play to every beta tester, so it needs firebase_version_code."
+  exit 1
+fi
+firebase_group=""
+if [ "${INPUT_FIREBASE_ALL_TESTERS:-}" = "true" ]; then
+  firebase_group="$all_testers_group"
+elif [ "$prod" = "true" ] || [ "$firebase_only" = "true" ]; then
+  firebase_group="${FIRST_STAGE_GROUP:-}"
+  firebase_group="${firebase_group//[[:space:]]/}"
+  # Fails before the build, so an upload cannot notify every beta tester by mistake.
+  if [ -z "$firebase_group" ] || [ "$firebase_group" = "$all_testers_group" ]; then
+    echo "::error::The FIREBASE_BETA_GROUP variable must name the first-stage group, not $all_testers_group. To reach every beta tester, dispatch with firebase_version_code and firebase_all_testers."
+    exit 1
+  fi
+fi
+
 {
   echo "qa=$qa"
   echo "prod=$prod"
   echo "firebase_only=$firebase_only"
   echo "firebase_version_code=$firebase_version_code"
+  echo "firebase_group=$firebase_group"
   echo "track=$track"
   echo "status=$status"
 } >> "$GITHUB_OUTPUT"
 
 if [ "$firebase_only" = "true" ]; then
   echo "::notice::Firebase-only mode: versionCode $firebase_version_code is published from Play to Firebase App Distribution; nothing is built or uploaded to Play. track and status are ignored."
-  echo "qa=false prod=false firebase_only=true firebase_version_code=$firebase_version_code"
+  echo "qa=false prod=false firebase_only=true firebase_version_code=$firebase_version_code firebase_group=$firebase_group"
 else
-  echo "qa=$qa prod=$prod track=$track status=$status"
+  echo "qa=$qa prod=$prod track=$track status=$status firebase_group=$firebase_group"
 fi
